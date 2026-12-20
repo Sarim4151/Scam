@@ -23,9 +23,9 @@ import com.hinnka.mycamera.raw.RawRenderingEngine
  */
 object RangefinderColors {
     val ObsidianBlack = Color(0xFF000000)
-    val SmokedGlassSurface = Color(0xAD121212)
-    val FrostedSheetSurface = Color(0xE60B0B0B)
-    val HairlineBorder = Color(0xFF2A2A2A)
+    val SmokedGlassSurface = Color(0x66121212)
+    val FrostedSheetSurface = Color(0xF0101010)
+    val HairlineBorder = Color(0x36FFFFFF)
     val PrimaryText = Color(0xFFF5F5F5)
     val MutedSecondary = Color(0xFF8A8A8A)
 

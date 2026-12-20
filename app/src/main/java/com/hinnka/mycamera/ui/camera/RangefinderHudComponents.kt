@@ -75,11 +75,13 @@ fun RangefinderTopTelemetryRibbon(
     filmStripOpen: Boolean,
     histogramActive: Boolean,
     splitCompareActive: Boolean,
+    moreOpen: Boolean = false,
     flashMode: Int,
     onPipelineClick: () -> Unit,
     onEnginePillClick: () -> Unit,
     onSplitCompareClick: () -> Unit,
     onHistogramClick: () -> Unit,
+    onMoreClick: () -> Unit = {},
     onFlashClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -153,6 +155,15 @@ fun RangefinderTopTelemetryRibbon(
                     .padding(horizontal = 2.dp),
             )
             Text(
+                text = "•••",
+                style = RangefinderTypography.TabularTelemetry,
+                fontSize = 11.sp,
+                color = if (moreOpen) accentColor else RangefinderColors.PrimaryText,
+                modifier = Modifier
+                    .clickable(onClick = onMoreClick)
+                    .padding(horizontal = 3.dp),
+            )
+            Text(
                 text = when (flashMode) {
                     1 -> "FL"
                     2 -> "AF"
@@ -172,6 +183,76 @@ fun RangefinderTopTelemetryRibbon(
                 modifier = Modifier
                     .size(18.dp)
                     .clickable(onClick = onSettingsClick),
+            )
+        }
+    }
+}
+
+@Composable
+fun RangefinderContextualSubPills(
+    isPortraitMode: Boolean,
+    isNightMode: Boolean,
+    isRecordingVideo: Boolean,
+    virtualApertureLabel: String,
+    lightingLabel: String,
+    accentColor: Color,
+    onApertureClick: () -> Unit,
+    onLightingClick: () -> Unit,
+    onNightClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!isPortraitMode && !isNightMode && !isRecordingVideo) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isRecordingVideo) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentColor = accentColor)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFF3B30)),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("REC", style = RangefinderTypography.TabularTelemetry)
+            }
+        }
+        if (isPortraitMode) {
+            Text(
+                text = "$virtualApertureLabel ▾",
+                style = RangefinderTypography.TabularTelemetry,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentColor = accentColor)
+                    .clickable(onClick = onApertureClick)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+            Text(
+                text = "☀ $lightingLabel ▾",
+                style = RangefinderTypography.TabularTelemetry,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentColor = accentColor)
+                    .clickable(onClick = onLightingClick)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+        if (isNightMode) {
+            Text(
+                text = "☾ Night Sight ▾",
+                style = RangefinderTypography.TabularTelemetry,
+                color = accentColor,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentActive = true, accentColor = accentColor)
+                    .clickable(onClick = onNightClick)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
     }

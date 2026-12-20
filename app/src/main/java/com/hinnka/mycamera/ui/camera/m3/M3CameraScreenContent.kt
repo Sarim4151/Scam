@@ -560,6 +560,7 @@ internal fun M3CameraLayout(
                 filmStripOpen = engineFilmStripOpen,
                 histogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF,
                 splitCompareActive = splitCompareVisible,
+                moreOpen = moreBentoOpen,
                 flashMode = state.flashMode,
                 onPipelineClick = onMoreSettingsClick,
                 onEnginePillClick = {
@@ -574,6 +575,11 @@ internal fun M3CameraLayout(
                     viewModel.cycleProScopeMode()
                     onHistogramChange(viewModel.proScopeMode.value != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
                 },
+                onMoreClick = {
+                    engineFilmStripOpen = false
+                    viewModel.setVirtualLightingStudioOpen(false)
+                    moreBentoOpen = !moreBentoOpen
+                },
                 onFlashClick = { viewModel.toggleFlash() },
                 onSettingsClick = {
                     engineFilmStripOpen = false
@@ -581,6 +587,21 @@ internal fun M3CameraLayout(
                     viewModel.setVirtualLightingStudioOpen(false)
                     onActivePanelChange(
                         if (activePanel == ActivePanel.SETTINGS) ActivePanel.NONE else ActivePanel.SETTINGS
+                    )
+                },
+            )
+            com.hinnka.mycamera.ui.camera.RangefinderContextualSubPills(
+                isPortraitMode = state.captureMode == CaptureMode.PORTRAIT,
+                isNightMode = rawToneMappingParameters.usePhotonHdr && state.captureMode == CaptureMode.PHOTO,
+                isRecordingVideo = state.videoRecordingState.isRecording,
+                virtualApertureLabel = String.format("f/%.1f", state.physicalAperture ?: 2.8f),
+                lightingLabel = if (vLightConfig.enabled) "Studio Light" else "Natural light",
+                accentColor = adaptiveAccent,
+                onApertureClick = { moreBentoOpen = true },
+                onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
+                onNightClick = {
+                    onRawToneMappingParametersChange(
+                        rawToneMappingParameters.copy(usePhotonHdr = !rawToneMappingParameters.usePhotonHdr)
                     )
                 },
             )
@@ -1121,47 +1142,6 @@ internal fun M3CameraLayout(
                 )
             }
         }
-        com.hinnka.mycamera.ui.camera.RangefinderModeRail(
-            activeTab = if (moreBentoOpen) com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE else activeRangefinderTab,
-            accentColor = adaptiveAccent,
-            onSelectTab = { tab ->
-                if (tab == com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE) {
-                    engineFilmStripOpen = false
-                    viewModel.setVirtualLightingStudioOpen(false)
-                    moreBentoOpen = !moreBentoOpen
-                } else {
-                    moreBentoOpen = false
-                    engineFilmStripOpen = false
-                    viewModel.setVirtualLightingStudioOpen(false)
-                    activeRangefinderTab = tab
-                    when (tab) {
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.STREET -> {
-                            viewModel.setQuickShotEnabled(true)
-                            viewModel.setCaptureMode(CaptureMode.PHOTO)
-                        }
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO -> {
-                            viewModel.setQuickShotEnabled(false)
-                            viewModel.setCaptureMode(CaptureMode.PHOTO)
-                        }
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PRO -> {
-                            viewModel.setQuickShotEnabled(false)
-                            viewModel.setCaptureMode(CaptureMode.PHOTO)
-                        }
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PORTRAIT -> {
-                            viewModel.setCaptureMode(CaptureMode.PORTRAIT)
-                        }
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.CINEMA -> {
-                            viewModel.setCaptureMode(CaptureMode.VIDEO)
-                        }
-                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE -> Unit
-                    }
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .graphicsLayer { alpha = hudAlpha },
-        )
         if (showFocusBracketDialog) {
             com.hinnka.mycamera.ui.camera.FocusBracketDialog(
                 state = focusBracketState,
