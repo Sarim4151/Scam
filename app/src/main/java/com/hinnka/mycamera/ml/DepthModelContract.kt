@@ -4,6 +4,8 @@ import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import org.tensorflow.lite.Tensor
 import java.io.File
+import java.io.FileInputStream
+import java.nio.channels.FileChannel
 import kotlin.math.sqrt
 
 /**
@@ -43,11 +45,15 @@ internal val depthPro2Contract = DepthModelContract(
     outputDataType = DataType.FLOAT32,
 )
 
-internal fun inspectImportedDepthModel(file: File): DepthModelContract =
-    Interpreter(file, Interpreter.Options().setUseXNNPACK(true)).use { interpreter ->
+internal fun inspectImportedDepthModel(file: File): DepthModelContract {
+    val mappedBuffer = FileInputStream(file).channel.use { channel ->
+        channel.map(FileChannel.MapMode.READ_ONLY, 0L, channel.size())
+    }
+    return Interpreter(mappedBuffer, Interpreter.Options().setUseXNNPACK(true)).use { interpreter ->
         interpreter.allocateTensors()
         inspectDepthModelContract(interpreter, imported = true)
     }
+}
 
 internal fun inspectDepthModelContract(interpreter: Interpreter, model: DepthModel): DepthModelContract {
     val imported = model is DepthModel.Imported

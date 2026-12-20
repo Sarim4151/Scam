@@ -2,6 +2,7 @@ package com.hinnka.mycamera.ml
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import android.provider.OpenableColumns
 import com.hinnka.mycamera.BuildConfig
 import com.hinnka.mycamera.gallery.GalleryManager
@@ -375,6 +376,13 @@ object DepthModelManager {
     }
 
     private suspend fun copyImportedModel(context: Context, uri: Uri, destination: File): String {
+        val reportedSize = queryContentSizeBytes(context, uri)
+        if (reportedSize != null) {
+            if (reportedSize > MAX_IMPORT_MODEL_BYTES) {
+                throw IOException("Depth model exceeds the 2 GB import limit")
+            }
+            ensureEnoughStorage(destination.parentFile ?: context.filesDir, reportedSize)
+        }
         val digest = MessageDigest.getInstance("SHA-256")
         val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open depth model")
         DataInputStream(stream).use { input ->
@@ -384,14 +392,16 @@ object DepthModelManager {
             FileOutputStream(destination).use { output ->
                 digest.update(header)
                 output.write(header)
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                val buffer = ByteArray(STREAM_COPY_BUFFER_SIZE)
                 var size = header.size.toLong()
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
-                    size += count
-                    if (size > Int.MAX_VALUE) throw IOException("Depth model exceeds the memory-mapped file limit")
+                    size += count.toLong()
+                    if (size > MAX_IMPORT_MODEL_BYTES) {
+                        throw IOException("Depth model exceeds the 2 GB import limit")
+                    }
                     digest.update(buffer, 0, count)
                     output.write(buffer, 0, count)
                 }
@@ -399,6 +409,28 @@ object DepthModelManager {
             }
         }
         return digest.hexDigest()
+    }
+
+    private fun queryContentSizeBytes(context: Context, uri: Uri): Long? = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) {
+                cursor.getLong(index).takeIf { it > 0L }
+            } else null
+        }
+    } catch (e: RuntimeException) {
+        PLog.w(TAG, "Cannot read the imported depth model size", e)
+        null
+    }
+
+    private fun ensureEnoughStorage(targetDir: File, fileSizeBytes: Long) {
+        val availableBytes = runCatching { StatFs(targetDir.absolutePath).availableBytes }.getOrNull() ?: return
+        val requiredBytes = fileSizeBytes + STORAGE_SAFETY_MARGIN_BYTES
+        if (availableBytes < requiredBytes) {
+            val needMb = (requiredBytes / (1024L * 1024L))
+            val freeMb = (availableBytes / (1024L * 1024L))
+            throw IOException("Not enough free storage to import depth model: need ${needMb} MB, available ${freeMb} MB")
+        }
     }
 
     private fun importedDisplayName(context: Context, uri: Uri, checksum: String): String {
@@ -649,6 +681,9 @@ object DepthModelManager {
     }
 
     private const val DEFAULT_BUFFER_SIZE = 64 * 1024
+    private const val STREAM_COPY_BUFFER_SIZE = 1024 * 1024
+    private const val MAX_IMPORT_MODEL_BYTES = 2L * 1024L * 1024L * 1024L
+    private const val STORAGE_SAFETY_MARGIN_BYTES = 128L * 1024L * 1024L
     private const val PROGRESS_UPDATE_BYTES = 256 * 1024L
     private const val TFLITE_HEADER_SIZE = 8
     private const val IMPORT_STAGING_PREFIX = ".import-"

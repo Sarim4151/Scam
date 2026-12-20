@@ -1168,7 +1168,7 @@
     <string name="depth_model_apple_license_action">View Apple’s model license</string>
     <string name="depth_model_import_action">Import model…</string>
     <string name="depth_model_import_title">Import depth model</string>
-    <string name="depth_model_import_requirements">Use a .tflite model with one fixed-size, ImageNet-normalized RGB input (NCHW or NHWC) and a single-channel depth output. Supported tensor types are float32 and quantized uint8 or int8.</string>
+    <string name="depth_model_import_requirements">Use a .tflite model up to 2 GB with one fixed-size, ImageNet-normalized RGB input (NCHW or NHWC) and a single-channel depth output. Supported tensor types are float32 and quantized uint8 or int8.</string>
     <string name="depth_model_output_depth">Depth (larger values are farther)</string>
     <string name="depth_model_output_inverse_depth">Inverse depth (larger values are nearer)</string>
     <string name="depth_model_importing">Importing and verifying the model…</string>
