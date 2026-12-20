@@ -31,8 +31,8 @@ class ZslRingBuffer<T>(
 
     fun maxCapacity(): Int {
         val snapshot = DeviceCapabilityProfile.current()
-        val avail = snapshot?.memory?.availMemBytes ?: (256L * 1024L * 1024L)
-        if (snapshot?.memory?.isLowMemory == true || (snapshot?.memory?.trimLevel ?: 0) >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        val avail = snapshot?.resources?.availMemBytes ?: (256L * 1024L * 1024L)
+        if (snapshot?.resources?.lowMemory == true || (snapshot?.resources?.trimMemoryLevel ?: 0) >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             return 0
         }
         val frameBytes = estimatedFrameBytes().coerceAtLeast(1024L * 1024L)

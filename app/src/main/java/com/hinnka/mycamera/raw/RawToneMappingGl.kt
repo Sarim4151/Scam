@@ -256,7 +256,7 @@ object RawToneMappingGl {
         return result
     }
 
-    private fun computeXyzD50ToGamut(colorSpace: ColorSpace): FloatArray? {
+    internal fun computeXyzD50ToGamut(colorSpace: ColorSpace): FloatArray? {
         if (colorSpace == ColorSpace.HNCS) {
             return invertMatrix3x3(HncsProfileManager.HNCS_RGB_TO_XYZ_D50)
         }
@@ -307,7 +307,7 @@ object RawToneMappingGl {
         return abs(x - 0.3457f) < 0.002f && abs(y - 0.3585f) < 0.002f
     }
 
-    private fun invertMatrix3x3(m: FloatArray): FloatArray? {
+    internal fun invertMatrix3x3(m: FloatArray): FloatArray? {
         if (m.size != 9) return null
         val det = m[0] * (m[4] * m[8] - m[5] * m[7]) -
             m[1] * (m[3] * m[8] - m[5] * m[6]) +
@@ -327,7 +327,7 @@ object RawToneMappingGl {
         )
     }
 
-    private fun multiplyMatrix3x3(a: FloatArray, b: FloatArray): FloatArray {
+    internal fun multiplyMatrix3x3(a: FloatArray, b: FloatArray): FloatArray {
         val result = FloatArray(9)
         for (row in 0..2) {
             for (col in 0..2) {

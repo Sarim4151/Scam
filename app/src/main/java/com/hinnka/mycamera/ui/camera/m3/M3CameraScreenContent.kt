@@ -482,8 +482,8 @@ internal fun M3CameraLayout(
         var activeRangefinderTab by remember { mutableStateOf(com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO) }
 
         // Viewfinder Corner Brackets, Horizon Level & Engraved Live EXIF
-        val liveFocalMm = state.getCurrentCameraInfo()?.focalLengths?.firstOrNull()?.let { "${(it * 4.5f).roundToInt()}mm" } ?: "24mm"
-        val liveAperture = state.physicalAperture.takeIf { it > 0f }?.let { String.format("f/%.1f", it) } ?: "f/1.8"
+        val liveFocalMm = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f }?.let { "${it.roundToInt()}mm" } ?: "24mm"
+        val liveAperture = (state.physicalAperture ?: 0f).takeIf { it > 0f }?.let { String.format("f/%.1f", it) } ?: "f/1.8"
         val liveShutter = if (state.shutterSpeed > 0L) "1/${(1_000_000_000L / state.shutterSpeed.coerceAtLeast(1L)).coerceAtLeast(1L)}s" else "Auto"
         val liveIso = if (state.iso > 0) "ISO ${state.iso}" else "Auto"
         com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
@@ -502,7 +502,7 @@ internal fun M3CameraLayout(
             onEvDragDelta = {},
             modifier = Modifier
                 .pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectTapGestures(
+                    detectTapGestures(
                         onDoubleTap = { stealthPureGlass = !stealthPureGlass },
                     )
                 },
@@ -960,8 +960,8 @@ internal fun M3CameraLayout(
         }
 
         // Compact Focus Peaking, Tv/ISO-P & Hyperfocal Readout pills (left edge)
-        val focalMmNum = state.getCurrentCameraInfo()?.focalLengths?.firstOrNull()?.times(4.5f) ?: 24f
-        val apNum = state.physicalAperture.takeIf { it > 0f } ?: 1.8f
+        val focalMmNum = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f
+        val apNum = (state.physicalAperture ?: 0f).takeIf { it > 0f } ?: 1.8f
         val hfMeters = com.hinnka.mycamera.camera.ExposurePrioritySolver.computeHyperfocalMeters(focalMmNum, apNum)
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1049,21 +1049,21 @@ internal fun M3CameraLayout(
                     when (tab) {
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.STREET -> {
                             viewModel.setQuickShotEnabled(true)
-                            onCaptureModeChange(CaptureMode.PHOTO)
+                            viewModel.setCaptureMode(CaptureMode.PHOTO)
                         }
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO -> {
                             viewModel.setQuickShotEnabled(false)
-                            onCaptureModeChange(CaptureMode.PHOTO)
+                            viewModel.setCaptureMode(CaptureMode.PHOTO)
                         }
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.PRO -> {
                             viewModel.setQuickShotEnabled(false)
-                            onCaptureModeChange(CaptureMode.PHOTO)
+                            viewModel.setCaptureMode(CaptureMode.PHOTO)
                         }
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.PORTRAIT -> {
-                            onCaptureModeChange(CaptureMode.PORTRAIT)
+                            viewModel.setCaptureMode(CaptureMode.PORTRAIT)
                         }
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.CINEMA -> {
-                            onCaptureModeChange(CaptureMode.VIDEO)
+                            viewModel.setCaptureMode(CaptureMode.VIDEO)
                         }
                         com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE -> Unit
                     }

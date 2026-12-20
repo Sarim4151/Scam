@@ -3236,10 +3236,9 @@ void main() {
 
     private fun isOnGlThread(): Boolean = Thread.currentThread() === glThread
 
-    @Volatile
-    var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
-
     companion object {
+        @Volatile
+        var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
         private const val TAG = "LutImageProcessor"
         private const val LUT_LUMINANCE_OFFSET = 1e-4f
         private const val CLARITY_PYRAMID_LEVELS = 3

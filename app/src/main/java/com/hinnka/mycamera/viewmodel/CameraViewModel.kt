@@ -714,7 +714,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val contentRepository = ContentRepository.getInstance(application)
     private val presetPackageManager = PresetPackageManager(application, contentRepository)
 
-    private val userPreferencesRepository = contentRepository.userPreferencesRepository
+    internal val userPreferencesRepository = contentRepository.userPreferencesRepository
     private val previewEyeFocusProcessor = PreviewEyeFocusProcessor(application)
 
     // 计费管理器

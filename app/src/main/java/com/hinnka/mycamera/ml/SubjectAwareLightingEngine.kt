@@ -111,7 +111,7 @@ class SubjectAwareLightingEngine {
                 confBuffer.rewind()
                 for (y in 0 until h) {
                     for (x in 0 until w) {
-                        val c = if (confBuffer.hasRemaining()) confBuffer.float.coerceIn(0f, 1f) else 0f
+                        val c = if (confBuffer.hasRemaining()) confBuffer.getFloat().coerceIn(0f, 1f) else 0f
                         r8.put((c * 255f).toInt().toByte())
                         if (c > 0.35f) {
                             sumX += x * c

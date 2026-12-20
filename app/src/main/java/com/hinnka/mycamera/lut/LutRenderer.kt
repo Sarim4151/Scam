@@ -1043,7 +1043,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     private var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
 
     @Volatile
-    private var focusPeakingEnabled = false
+    private var rangefinderFocusPeakingEnabled = false
 
     @Volatile
     private var focusPeakingColor = androidx.compose.ui.graphics.Color(0xFFFF4D36)
@@ -1058,7 +1058,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     private var opticalFilterParams = OpticalFilterParams()
 
     fun setFocusPeaking(enabled: Boolean, color: androidx.compose.ui.graphics.Color) {
-        focusPeakingEnabled = enabled
+        rangefinderFocusPeakingEnabled = enabled
         focusPeakingColor = color
     }
 
@@ -1262,14 +1262,14 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uNoiseSeedLocation, (System.currentTimeMillis() % 10000) / 1000f)
             GLES30.glUniform1f(locations.uLowResLocation, params.lowRes)
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
-            bindHorizonLockUniforms(locations.program, width, height)
-            bindCinemaMonitoringUniforms(locations.program)
-            VirtualLightingShader.bind(locations.program, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
-            com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.program, focusPeakingEnabled, focusPeakingColor)
-            ColorBalanceRgbShader.bind(locations.program, colorBalanceParams)
-            WaveletMicroContrastShader.bind(locations.program, waveletParams)
-            FilmEmulationShader.bind(locations.program, filmEmulationParams)
-            OpticalFilterShader.bind(locations.program, opticalFilterParams)
+            bindHorizonLockUniforms(locations.programId, width, height)
+            bindCinemaMonitoringUniforms(locations.programId)
+            VirtualLightingShader.bind(locations.programId, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
+            com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.programId, rangefinderFocusPeakingEnabled, focusPeakingColor)
+            ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
+            WaveletMicroContrastShader.bind(locations.programId, waveletParams)
+            FilmEmulationShader.bind(locations.programId, filmEmulationParams)
+            OpticalFilterShader.bind(locations.programId, opticalFilterParams)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

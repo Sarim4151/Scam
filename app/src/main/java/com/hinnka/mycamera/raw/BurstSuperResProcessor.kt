@@ -45,13 +45,13 @@ class BurstSuperResProcessor {
      */
     fun maxBurstFramesForMemory(width: Int, height: Int, bytesPerPixel: Int = 2): Int {
         val snapshot = DeviceCapabilityProfile.current()
-        val availBytes = snapshot?.memory?.availMemBytes ?: (512L * 1024L * 1024L)
+        val availBytes = snapshot?.resources?.availMemBytes ?: (512L * 1024L * 1024L)
         val frameBytes = width.toLong() * height.toLong() * bytesPerPixel.toLong()
         if (frameBytes <= 0L) return 4
         // Keep at least 256 MB headroom and use at most 40% of remaining RAM for burst frames
         val usable = ((availBytes - 256L * 1024L * 1024L) * 0.40).toLong().coerceAtLeast(frameBytes * 2L)
         val maxFrames = (usable / frameBytes).toInt().coerceIn(2, 16)
-        if (snapshot?.memory?.isLowMemory == true || (snapshot?.memory?.trimLevel ?: 0) >= 15) {
+        if (snapshot?.resources?.lowMemory == true || (snapshot?.resources?.trimMemoryLevel ?: 0) >= 15) {
             return min(maxFrames, 3)
         }
         return maxFrames

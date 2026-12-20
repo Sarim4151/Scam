@@ -105,7 +105,7 @@ class HdrPlusWienerDenoiser {
         PLog.d(
             TAG,
             "Wiener tile=${tileCfg.tileSize}x${tileCfg.tileSize} frames=$frameCount " +
-                "availRamMB=${(snapshot?.memory?.availMemBytes ?: 0L) / (1024 * 1024)}",
+                "availRamMB=${(snapshot?.resources?.availMemBytes ?: 0L) / (1024 * 1024)}",
         )
         return output
     }

@@ -28,11 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Compare
-import androidx.compose.material.icons.filled.FlashAuto
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -139,33 +134,36 @@ fun RangefinderTopTelemetryRibbon(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.Compare,
-                contentDescription = "Split Compare",
-                tint = if (splitCompareActive) accentColor else RangefinderColors.PrimaryText,
+            Text(
+                text = "A/B",
+                style = RangefinderTypography.TabularTelemetry,
+                fontSize = 10.sp,
+                color = if (splitCompareActive) accentColor else RangefinderColors.PrimaryText,
                 modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onSplitCompareClick),
+                    .clickable(onClick = onSplitCompareClick)
+                    .padding(horizontal = 2.dp),
             )
-            Icon(
-                imageVector = Icons.Default.BarChart,
-                contentDescription = "Histogram",
-                tint = if (histogramActive) accentColor else RangefinderColors.PrimaryText,
+            Text(
+                text = "HIST",
+                style = RangefinderTypography.TabularTelemetry,
+                fontSize = 10.sp,
+                color = if (histogramActive) accentColor else RangefinderColors.PrimaryText,
                 modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onHistogramClick),
+                    .clickable(onClick = onHistogramClick)
+                    .padding(horizontal = 2.dp),
             )
-            Icon(
-                imageVector = when (flashMode) {
-                    1 -> Icons.Default.FlashOn
-                    2 -> Icons.Default.FlashAuto
-                    else -> Icons.Default.FlashOff
+            Text(
+                text = when (flashMode) {
+                    1 -> "FL"
+                    2 -> "AF"
+                    else -> "OFF"
                 },
-                contentDescription = "Flash",
-                tint = if (flashMode != 0) accentColor else RangefinderColors.PrimaryText,
+                style = RangefinderTypography.TabularTelemetry,
+                fontSize = 10.sp,
+                color = if (flashMode != 0) accentColor else RangefinderColors.PrimaryText,
                 modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onFlashClick),
+                    .clickable(onClick = onFlashClick)
+                    .padding(horizontal = 2.dp),
             )
             Icon(
                 imageVector = Icons.Default.Settings,
