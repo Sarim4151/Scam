@@ -14,7 +14,7 @@ android {
         applicationId = "com.sarim.scam"
         minSdk = 30
         targetSdk = 36
-        versionCode = 179
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull()?.let { it + 1000 } ?: 179
         versionName = "1.29.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -35,7 +35,8 @@ android {
 
     signingConfigs {
         getByName("debug") {
-            storeFile = file("debug.keystore")
+            storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
+                .takeIf { it.exists() } ?: file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
