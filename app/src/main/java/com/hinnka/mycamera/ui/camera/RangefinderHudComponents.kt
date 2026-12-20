@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,9 +25,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.FlashAuto
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
@@ -33,12 +37,19 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -48,7 +59,9 @@ import com.hinnka.mycamera.ui.theme.RangefinderColors
 import com.hinnka.mycamera.ui.theme.RangefinderTypography
 import com.hinnka.mycamera.ui.theme.rangefinderPillSurface
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 enum class RangefinderAspectBracket(val label: String, val ratio: Float) {
     RATIO_4_3("4:3", 4f / 3f),
@@ -63,11 +76,14 @@ fun RangefinderTopTelemetryRibbon(
     isP3: Boolean,
     isHdr: Boolean,
     activeEngine: RawRenderingEngine,
+    accentColor: Color,
     filmStripOpen: Boolean,
     histogramActive: Boolean,
+    splitCompareActive: Boolean,
     flashMode: Int,
     onPipelineClick: () -> Unit,
     onEnginePillClick: () -> Unit,
+    onSplitCompareClick: () -> Unit,
     onHistogramClick: () -> Unit,
     onFlashClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -91,14 +107,14 @@ fun RangefinderTopTelemetryRibbon(
             text = pipelineText,
             style = RangefinderTypography.TabularTelemetry,
             modifier = Modifier
-                .rangefinderPillSurface()
+                .rangefinderPillSurface(accentColor = accentColor)
                 .clickable(onClick = onPipelineClick)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         )
 
         Row(
             modifier = Modifier
-                .rangefinderPillSurface(accentActive = filmStripOpen)
+                .rangefinderPillSurface(accentActive = filmStripOpen, accentColor = accentColor)
                 .clickable(onClick = onEnginePillClick)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -106,8 +122,8 @@ fun RangefinderTopTelemetryRibbon(
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(RangefinderColors.AnodizedVermilion),
+                    .clip(CircleShape)
+                    .background(accentColor),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -118,15 +134,23 @@ fun RangefinderTopTelemetryRibbon(
 
         Row(
             modifier = Modifier
-                .rangefinderPillSurface()
+                .rangefinderPillSurface(accentColor = accentColor)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
+                imageVector = Icons.Default.Compare,
+                contentDescription = "Split Compare",
+                tint = if (splitCompareActive) accentColor else RangefinderColors.PrimaryText,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable(onClick = onSplitCompareClick),
+            )
+            Icon(
                 imageVector = Icons.Default.BarChart,
                 contentDescription = "Histogram",
-                tint = if (histogramActive) RangefinderColors.AnodizedVermilion else RangefinderColors.PrimaryText,
+                tint = if (histogramActive) accentColor else RangefinderColors.PrimaryText,
                 modifier = Modifier
                     .size(18.dp)
                     .clickable(onClick = onHistogramClick),
@@ -138,7 +162,7 @@ fun RangefinderTopTelemetryRibbon(
                     else -> Icons.Default.FlashOff
                 },
                 contentDescription = "Flash",
-                tint = if (flashMode != 0) RangefinderColors.AnodizedVermilion else RangefinderColors.PrimaryText,
+                tint = if (flashMode != 0) accentColor else RangefinderColors.PrimaryText,
                 modifier = Modifier
                     .size(18.dp)
                     .clickable(onClick = onFlashClick),
@@ -159,6 +183,7 @@ fun RangefinderTopTelemetryRibbon(
 fun RangefinderEngineFilmStrip(
     visible: Boolean,
     activeEngine: RawRenderingEngine,
+    accentColor: Color,
     onSelectEngine: (RawRenderingEngine) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -177,17 +202,18 @@ fun RangefinderEngineFilmStrip(
         ) {
             items(RawRenderingEngine.entries) { engine ->
                 val selected = engine == activeEngine
+                val dna = engineColorDna(engine)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(
-                            if (selected) RangefinderColors.AnodizedVermilion.copy(alpha = 0.16f)
+                            if (selected) accentColor.copy(alpha = 0.16f)
                             else RangefinderColors.SmokedGlassSurface,
                         )
                         .border(
                             width = 1.dp,
-                            color = if (selected) RangefinderColors.AnodizedVermilion else RangefinderColors.HairlineBorder,
+                            color = if (selected) accentColor else RangefinderColors.HairlineBorder,
                             shape = RoundedCornerShape(10.dp),
                         )
                         .clickable { onSelectEngine(engine) }
@@ -196,12 +222,25 @@ fun RangefinderEngineFilmStrip(
                     Text(
                         text = engineShortLabel(engine),
                         style = RangefinderTypography.TabularTelemetry,
-                        color = if (selected) RangefinderColors.AnodizedVermilion else RangefinderColors.PrimaryText,
+                        color = if (selected) accentColor else RangefinderColors.PrimaryText,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    // 4-dot Color DNA swatch bar: shadows, midtones, skin, highlights
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        dna.forEach { swatch ->
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = engine.workingColorSpace.name,
-                        fontSize = 9.sp,
+                        fontSize = 8.sp,
                         color = RangefinderColors.MutedSecondary,
                     )
                 }
@@ -215,6 +254,8 @@ fun RangefinderViewfinderOverlay(
     aspectBracket: RangefinderAspectBracket,
     horizonRollDegrees: Float,
     showHorizonLevel: Boolean,
+    accentColor: Color,
+    liveExifText: String?,
     focusNormalized: Offset?,
     evOffset: Float,
     onEvDragDelta: (Float) -> Unit,
@@ -235,16 +276,12 @@ fun RangefinderViewfinderOverlay(
             val arm = 18.dp.toPx()
             val bracketColor = RangefinderColors.PrimaryText.copy(alpha = 0.65f)
 
-            // Top-left
             drawLine(bracketColor, Offset(left, top), Offset(left + arm, top), 1.5f)
             drawLine(bracketColor, Offset(left, top), Offset(left, top + arm), 1.5f)
-            // Top-right
             drawLine(bracketColor, Offset(right - arm, top), Offset(right, top), 1.5f)
             drawLine(bracketColor, Offset(right, top), Offset(right, top + arm), 1.5f)
-            // Bottom-left
             drawLine(bracketColor, Offset(left, bottom - arm), Offset(left, bottom), 1.5f)
             drawLine(bracketColor, Offset(left, bottom), Offset(left + arm, bottom), 1.5f)
-            // Bottom-right
             drawLine(bracketColor, Offset(right - arm, bottom), Offset(right, bottom), 1.5f)
             drawLine(bracketColor, Offset(right, bottom - arm), Offset(right, bottom), 1.5f)
 
@@ -254,11 +291,24 @@ fun RangefinderViewfinderOverlay(
                 val halfBar = 44.dp.toPx()
                 val levelColor = if (isLevel) RangefinderColors.LevelSnapGreen else RangefinderColors.PrimaryText.copy(alpha = 0.72f)
                 val rad = Math.toRadians(horizonRollDegrees.toDouble())
-                val dx = (kotlin.math.cos(rad) * halfBar).toFloat()
-                val dy = (kotlin.math.sin(rad) * halfBar).toFloat()
+                val dx = (cos(rad) * halfBar).toFloat()
+                val dy = (sin(rad) * halfBar).toFloat()
                 drawLine(levelColor, Offset(cx - dx, cy - dy), Offset(cx + dx, cy + dy), if (isLevel) 2.5f else 1.5f)
                 drawCircle(levelColor, radius = 3.dp.toPx(), center = Offset(cx, cy))
             }
+        }
+
+        if (!liveExifText.isNullOrBlank()) {
+            Text(
+                text = liveExifText,
+                style = RangefinderTypography.TabularTelemetry,
+                color = RangefinderColors.PrimaryText.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+                    .rangefinderPillSurface(accentColor = accentColor)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
         }
 
         if (focusNormalized != null) {
@@ -282,21 +332,156 @@ fun RangefinderViewfinderOverlay(
                     Box(
                         modifier = Modifier
                             .size(54.dp)
-                            .border(1.5.dp, RangefinderColors.AnodizedVermilion, RoundedCornerShape(4.dp)),
+                            .border(1.5.dp, accentColor, RoundedCornerShape(4.dp)),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = String.format("%+.1f EV", evOffset),
                         style = RangefinderTypography.TabularTelemetry,
-                        color = RangefinderColors.AnodizedVermilion,
+                        color = accentColor,
                         modifier = Modifier
-                            .rangefinderPillSurface()
+                            .rangefinderPillSurface(accentColor = accentColor)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+fun RangefinderSplitCompareCurtain(
+    visible: Boolean,
+    splitFraction: Float,
+    accentColor: Color,
+    onSplitChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!visible) return
+    var containerWidth by remember { mutableFloatStateOf(1080f) }
+    val clamped = splitFraction.coerceIn(0.08f, 0.92f)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { containerWidth = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, dragAmount ->
+                    change.consume()
+                    onSplitChange((clamped + dragAmount / containerWidth).coerceIn(0.08f, 0.92f))
+                }
+            },
+    ) {
+        // Left label: Neutral RAW
+        Text(
+            text = "NEUTRAL RAW",
+            style = RangefinderTypography.TabularTelemetry,
+            fontSize = 9.sp,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp)
+                .rangefinderPillSurface()
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        // Right label: Engine + LUT
+        Text(
+            text = "ENGINE + LUT",
+            style = RangefinderTypography.TabularTelemetry,
+            fontSize = 9.sp,
+            color = accentColor,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp)
+                .rangefinderPillSurface(accentActive = true, accentColor = accentColor)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        // Glowing vertical hairline
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((clamped * containerWidth).roundToInt(), 0) }
+                .width(2.dp)
+                .fillMaxHeight()
+                .background(accentColor.copy(alpha = 0.9f)),
+        )
+    }
+}
+
+@Composable
+fun RangefinderKnurledThumbWheel(
+    label: String,
+    valueText: String,
+    accentColor: Color,
+    onStep: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .width(34.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(RangefinderColors.SmokedGlassSurface)
+            .border(1.dp, RangefinderColors.HairlineBorder, RoundedCornerShape(17.dp))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { change, dragAmount ->
+                    change.consume()
+                    dragAccum -= dragAmount
+                    val threshold = 18f
+                    if (abs(dragAccum) >= threshold) {
+                        val steps = (dragAccum / threshold).roundToInt()
+                        dragAccum -= steps * threshold
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onStep(steps)
+                    }
+                }
+            }
+            .padding(vertical = 8.dp),
+    ) {
+        Text(label, fontSize = 8.sp, color = RangefinderColors.MutedSecondary)
+        Spacer(modifier = Modifier.height(4.dp))
+        Canvas(modifier = Modifier.width(18.dp).height(96.dp)) {
+            val ticks = 13
+            val stepY = size.height / (ticks - 1)
+            for (i in 0 until ticks) {
+                val y = i * stepY
+                val isCenter = i == ticks / 2
+                val xStart = if (isCenter) 0f else if (i % 3 == 0) 4f else 8f
+                drawLine(
+                    color = if (isCenter) accentColor else RangefinderColors.MutedSecondary,
+                    start = Offset(xStart, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = if (isCenter) 2.5f else 1.2f,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = valueText,
+            style = RangefinderTypography.TabularTelemetry,
+            fontSize = 9.sp,
+            color = accentColor,
+        )
+    }
+}
+
+private fun engineColorDna(engine: RawRenderingEngine): List<Color> = when (engine) {
+    RawRenderingEngine.Leica -> listOf(Color(0xFF1A1918), Color(0xFF6B5344), Color(0xFFD69F7E), Color(0xFFF4EDE4))
+    RawRenderingEngine.OpenDRT -> listOf(Color(0xFF141619), Color(0xFF566270), Color(0xFFD9A689), Color(0xFFF7F7F5))
+    RawRenderingEngine.OppoLumoHasselblad,
+    RawRenderingEngine.OppoMaster -> listOf(Color(0xFF161311), Color(0xFF7B5E42), Color(0xFFE0AC82), Color(0xFFFAF3EA))
+    RawRenderingEngine.Hncs -> listOf(Color(0xFF14171A), Color(0xFF5C7267), Color(0xFFD7A688), Color(0xFFF6F4EE))
+    RawRenderingEngine.Fotufilm,
+    RawRenderingEngine.Spektrafilm -> listOf(Color(0xFF11201E), Color(0xFF2E7D73), Color(0xFFD49E7A), Color(0xFFF3EFE2))
+    RawRenderingEngine.SilverMonochrome -> listOf(Color(0xFF111111), Color(0xFF555555), Color(0xFFA8A8A8), Color(0xFFF2F2F2))
+    RawRenderingEngine.SonyInspiredNatural -> listOf(Color(0xFF15181C), Color(0xFF4F6478), Color(0xFFD4A286), Color(0xFFF4F6F9))
+    RawRenderingEngine.GalaxyS26 -> listOf(Color(0xFF121820), Color(0xFF3E6B89), Color(0xFFDBA78C), Color(0xFFF5F8FC))
+    RawRenderingEngine.ApplePhotonic -> listOf(Color(0xFF181615), Color(0xFF6C635C), Color(0xFFE2AE8F), Color(0xFFFAF6F0))
+    RawRenderingEngine.Canon -> listOf(Color(0xFF1D1514), Color(0xFF7D5346), Color(0xFFE5A488), Color(0xFFFAF1EC))
+    RawRenderingEngine.Lumix -> listOf(Color(0xFF13181C), Color(0xFF4A6670), Color(0xFFD39F82), Color(0xFFF2F4F6))
+    RawRenderingEngine.AgX -> listOf(Color(0xFF161618), Color(0xFF5D6068), Color(0xFFD1A48A), Color(0xFFF3F2EE))
+    else -> listOf(Color(0xFF181818), Color(0xFF666666), Color(0xFFD5A58A), Color(0xFFF5F5F5))
 }
 
 private fun engineShortLabel(engine: RawRenderingEngine): String = when (engine) {

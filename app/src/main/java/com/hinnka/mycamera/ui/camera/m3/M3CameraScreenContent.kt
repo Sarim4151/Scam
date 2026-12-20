@@ -464,26 +464,72 @@ internal fun M3CameraLayout(
         )
         val ndAccumState by viewModel.virtualNdState.collectAsState()
         val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
+        val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(rawRenderingEngine)
         var engineFilmStripOpen by remember { mutableStateOf(false) }
         var moreBentoOpen by remember { mutableStateOf(false) }
+        var splitCompareVisible by remember { mutableStateOf(false) }
+        var splitFraction by remember { mutableFloatStateOf(0.5f) }
+        var stealthPureGlass by remember { mutableStateOf(false) }
+        val hudAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (stealthPureGlass) 0f else 1f,
+            label = "StealthPureGlassAlpha",
+        )
         var activeRangefinderTab by remember { mutableStateOf(com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO) }
+
+        // Viewfinder Corner Brackets, Horizon Level & Engraved Live EXIF
+        val liveFocalMm = state.getCurrentCameraInfo()?.focalLengths?.firstOrNull()?.let { "${(it * 4.5f).roundToInt()}mm" } ?: "24mm"
+        val liveAperture = state.physicalAperture.takeIf { it > 0f }?.let { String.format("f/%.1f", it) } ?: "f/1.8"
+        val liveShutter = if (state.shutterSpeed > 0L) "1/${(1_000_000_000L / state.shutterSpeed.coerceAtLeast(1L)).coerceAtLeast(1L)}s" else "Auto"
+        val liveIso = if (state.iso > 0) "ISO ${state.iso}" else "Auto"
+        com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
+            aspectBracket = when (state.aspectRatio) {
+                AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
+                AspectRatio.RATIO_3_2 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_3_2
+                AspectRatio.XPAN -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.XPAN
+                else -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_4_3
+            },
+            horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
+            showHorizonLevel = showLevelIndicator || horizonLockHudState.enabled,
+            accentColor = adaptiveAccent,
+            liveExifText = "$liveFocalMm • $liveAperture • $liveShutter • $liveIso",
+            focusNormalized = null,
+            evOffset = state.exposureCompensation.toFloat(),
+            onEvDragDelta = {},
+            modifier = Modifier
+                .pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectTapGestures(
+                        onDoubleTap = { stealthPureGlass = !stealthPureGlass },
+                    )
+                },
+        )
+
+        com.hinnka.mycamera.ui.camera.RangefinderSplitCompareCurtain(
+            visible = splitCompareVisible,
+            splitFraction = splitFraction,
+            accentColor = adaptiveAccent,
+            onSplitChange = { splitFraction = it },
+        )
 
         // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = topSafeInset),
+                .padding(top = topSafeInset)
+                .graphicsLayer { alpha = hudAlpha },
         ) {
             com.hinnka.mycamera.ui.camera.RangefinderTopTelemetryRibbon(
                 isRaw = state.isRawCaptureEnabled,
                 isP3 = prefsSnapshot.useP3ColorSpace,
                 isHdr = prefsSnapshot.applyUltraHDR,
                 activeEngine = rawRenderingEngine,
+                accentColor = adaptiveAccent,
                 filmStripOpen = engineFilmStripOpen,
                 histogramActive = showHistogram,
+                splitCompareActive = splitCompareVisible,
                 flashMode = state.flashMode,
                 onPipelineClick = onMoreSettingsClick,
                 onEnginePillClick = { engineFilmStripOpen = !engineFilmStripOpen },
+                onSplitCompareClick = { splitCompareVisible = !splitCompareVisible },
                 onHistogramClick = { onHistogramChange(!showHistogram) },
                 onFlashClick = { viewModel.toggleFlash() },
                 onSettingsClick = {
@@ -495,6 +541,7 @@ internal fun M3CameraLayout(
             com.hinnka.mycamera.ui.camera.RangefinderEngineFilmStrip(
                 visible = engineFilmStripOpen,
                 activeEngine = rawRenderingEngine,
+                accentColor = adaptiveAccent,
                 onSelectEngine = { engine ->
                     viewModel.setRawColorEngine(engine)
                     engineFilmStripOpen = false
@@ -502,19 +549,18 @@ internal fun M3CameraLayout(
             )
         }
 
-        // Viewfinder Corner Brackets & Horizon Level
-        com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
-            aspectBracket = when (state.aspectRatio) {
-                AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
-                AspectRatio.RATIO_3_2 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_3_2
-                AspectRatio.XPAN -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.XPAN
-                else -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_4_3
+        // Right-Edge Knurled Thumb Wheel for one-handed EV nudging
+        com.hinnka.mycamera.ui.camera.RangefinderKnurledThumbWheel(
+            label = "EV",
+            valueText = String.format("%+d", state.exposureCompensation),
+            accentColor = adaptiveAccent,
+            onStep = { step ->
+                viewModel.setExposureCompensation(state.exposureCompensation + step)
             },
-            horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
-            showHorizonLevel = showLevelIndicator || horizonLockHudState.enabled,
-            focusNormalized = null,
-            evOffset = state.exposureCompensation.toFloat(),
-            onEvDragDelta = {},
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 10.dp)
+                .graphicsLayer { alpha = hudAlpha },
         )
 
         // Layer 4: Coordinated Bottom M3 Control Deck
@@ -862,11 +908,12 @@ internal fun M3CameraLayout(
         val macroHudState by viewModel.macroModeState.collectAsState()
         val teleprompterHudState by viewModel.teleprompterState.collectAsState()
         com.hinnka.mycamera.ui.camera.RangefinderMoreBentoSheet(
-            visible = moreBentoOpen,
+            visible = moreBentoOpen && !stealthPureGlass,
             macroEnabled = macroHudState.enabled,
             nightLabel = if (rawToneMappingParameters.usePhotonHdr) "HDR+" else "Auto",
             virtualNdLabel = prefsSnapshot.virtualNdStop.label,
             teleprompterEnabled = teleprompterHudState.visible,
+            accentColor = adaptiveAccent,
             onMacroClick = { viewModel.setMacroModeEnabled(!macroHudState.enabled) },
             onNightClick = {
                 onRawToneMappingParametersChange(
@@ -879,10 +926,12 @@ internal fun M3CameraLayout(
             onTeleprompterClick = { viewModel.updateTeleprompter { it.copy(visible = !it.visible) } },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 80.dp),
+                .padding(bottom = 80.dp)
+                .graphicsLayer { alpha = hudAlpha },
         )
         com.hinnka.mycamera.ui.camera.RangefinderModeRail(
             activeTab = if (moreBentoOpen) com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE else activeRangefinderTab,
+            accentColor = adaptiveAccent,
             onSelectTab = { tab ->
                 if (tab == com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE) {
                     moreBentoOpen = !moreBentoOpen
@@ -912,7 +961,9 @@ internal fun M3CameraLayout(
                     }
                 }
             },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .graphicsLayer { alpha = hudAlpha },
         )
         if (audioState.isMonitoring) {
             com.hinnka.mycamera.video.AudioConsolePanel(

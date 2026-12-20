@@ -2,6 +2,9 @@ package com.hinnka.mycamera.ui.camera
 
 import android.hardware.camera2.CameraCharacteristics
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -18,18 +21,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -65,6 +70,7 @@ data class RangefinderDialItem(
 fun RangefinderQuickDialStrip(
     items: List<RangefinderDialItem>,
     showTickRuler: Boolean,
+    accentColor: Color,
     onSelectItem: (String) -> Unit,
     onTickStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -82,7 +88,7 @@ fun RangefinderQuickDialStrip(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 4.dp)
                     .height(28.dp)
-                    .rangefinderPillSurface(accentActive = true)
+                    .rangefinderPillSurface(accentActive = true, accentColor = accentColor)
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dragAmount ->
                             change.consume()
@@ -106,7 +112,7 @@ fun RangefinderQuickDialStrip(
                         val isCenter = i == count / 2
                         val top = if (isCenter) 0f else if (i % 4 == 0) 4f else 8f
                         drawLine(
-                            color = if (isCenter) RangefinderColors.AnodizedVermilion else RangefinderColors.MutedSecondary,
+                            color = if (isCenter) accentColor else RangefinderColors.MutedSecondary,
                             start = androidx.compose.ui.geometry.Offset(x, top),
                             end = androidx.compose.ui.geometry.Offset(x, size.height),
                             strokeWidth = if (isCenter) 2.5f else 1.2f,
@@ -128,12 +134,12 @@ fun RangefinderQuickDialStrip(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(
-                            if (item.selected) RangefinderColors.AnodizedVermilion.copy(alpha = 0.14f)
+                            if (item.selected) accentColor.copy(alpha = 0.14f)
                             else RangefinderColors.SmokedGlassSurface,
                         )
                         .border(
                             width = 1.dp,
-                            color = if (item.selected) RangefinderColors.AnodizedVermilion else RangefinderColors.HairlineBorder,
+                            color = if (item.selected) accentColor else RangefinderColors.HairlineBorder,
                             shape = RoundedCornerShape(10.dp),
                         )
                         .clickable {
@@ -150,7 +156,7 @@ fun RangefinderQuickDialStrip(
                     Text(
                         text = item.valueText,
                         style = RangefinderTypography.TabularTelemetry,
-                        color = if (item.selected) RangefinderColors.AnodizedVermilion else RangefinderColors.PrimaryText,
+                        color = if (item.selected) accentColor else RangefinderColors.PrimaryText,
                     )
                 }
             }
@@ -161,6 +167,7 @@ fun RangefinderQuickDialStrip(
 @Composable
 fun RangefinderLensArc(
     activeCameraId: String,
+    accentColor: Color,
     onSelectCameraId: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -175,7 +182,7 @@ fun RangefinderLensArc(
 
     Row(
         modifier = modifier
-            .rangefinderPillSurface()
+            .rangefinderPillSurface(accentColor = accentColor)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -186,12 +193,12 @@ fun RangefinderLensArc(
             Text(
                 text = mm,
                 style = RangefinderTypography.TabularTelemetry,
-                color = if (selected) RangefinderColors.AnodizedVermilion else RangefinderColors.PrimaryText,
+                color = if (selected) accentColor else RangefinderColors.PrimaryText,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (selected) RangefinderColors.AnodizedVermilion.copy(alpha = 0.16f)
+                        if (selected) accentColor.copy(alpha = 0.16f)
                         else RangefinderColors.ObsidianBlack.copy(alpha = 0.3f),
                     )
                     .clickable {
@@ -207,6 +214,8 @@ fun RangefinderLensArc(
 @Composable
 fun RangefinderDualRingShutter(
     captureProgress: Float?,
+    highlightClipWarning: Boolean,
+    accentColor: Color,
     onShutterClick: () -> Unit,
     onGalleryClick: () -> Unit,
     onEngineToggleClick: () -> Unit,
@@ -214,6 +223,13 @@ fun RangefinderDualRingShutter(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    var pressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1.0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "ShutterRecoil",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -233,36 +249,51 @@ fun RangefinderDualRingShutter(
             Text("GAL", style = RangefinderTypography.TabularTelemetry, fontSize = 10.sp)
         }
 
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onShutterClick()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.size(72.dp)) {
-                drawCircle(
-                    color = RangefinderColors.HairlineBorder,
-                    style = Stroke(width = 3.dp.toPx()),
-                )
-                if (captureProgress != null && captureProgress > 0f) {
-                    drawArc(
-                        color = RangefinderColors.AnodizedVermilion,
-                        startAngle = -90f,
-                        sweepAngle = 360f * captureProgress.coerceIn(0f, 1f),
-                        useCenter = false,
-                        style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(72.dp)
+                    .scale(pressScale)
+                    .clickable {
+                        pressed = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onShutterClick()
+                        pressed = false
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(72.dp)) {
+                    drawCircle(
+                        color = RangefinderColors.HairlineBorder,
+                        style = Stroke(width = 3.dp.toPx()),
+                    )
+                    if (captureProgress != null && captureProgress > 0f) {
+                        drawArc(
+                            color = accentColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f * captureProgress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(RangefinderColors.PrimaryText)
+                        .border(2.dp, RangefinderColors.ObsidianBlack, CircleShape),
+                )
+            }
+            // Tiny highlight-clip indicator dot beside the ring
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
                     .clip(CircleShape)
-                    .background(RangefinderColors.PrimaryText)
-                    .border(2.dp, RangefinderColors.ObsidianBlack, CircleShape),
+                    .background(
+                        if (highlightClipWarning) Color(0xFFFF3B30)
+                        else RangefinderColors.HairlineBorder,
+                    ),
             )
         }
 
@@ -271,7 +302,7 @@ fun RangefinderDualRingShutter(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(RangefinderColors.SmokedGlassSurface)
-                .border(1.dp, RangefinderColors.AnodizedVermilion.copy(alpha = 0.7f), CircleShape)
+                .border(1.dp, accentColor.copy(alpha = 0.7f), CircleShape)
                 .clickable(onClick = onEngineToggleClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -283,6 +314,7 @@ fun RangefinderDualRingShutter(
 @Composable
 fun RangefinderModeRail(
     activeTab: RangefinderModeTab,
+    accentColor: Color,
     onSelectTab: (RangefinderModeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -299,7 +331,7 @@ fun RangefinderModeRail(
             Text(
                 text = tab.label,
                 style = RangefinderTypography.ModeLabel,
-                color = if (selected) RangefinderColors.AnodizedVermilion else RangefinderColors.MutedSecondary,
+                color = if (selected) accentColor else RangefinderColors.MutedSecondary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onSelectTab(tab) }
@@ -316,6 +348,7 @@ fun RangefinderMoreBentoSheet(
     nightLabel: String,
     virtualNdLabel: String,
     teleprompterEnabled: Boolean,
+    accentColor: Color,
     onMacroClick: () -> Unit,
     onNightClick: () -> Unit,
     onVirtualNdClick: () -> Unit,
@@ -341,14 +374,14 @@ fun RangefinderMoreBentoSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BentoCell("Macro", if (macroEnabled) "ON" else "OFF", macroEnabled, onMacroClick, Modifier.weight(1f))
-                BentoCell("Night / Astro", nightLabel, false, onNightClick, Modifier.weight(1f))
-                BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", onVirtualNdClick, Modifier.weight(1f))
+                BentoCell("Macro", if (macroEnabled) "ON" else "OFF", macroEnabled, accentColor, onMacroClick, Modifier.weight(1f))
+                BentoCell("Night / Astro", nightLabel, false, accentColor, onNightClick, Modifier.weight(1f))
+                BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", accentColor, onVirtualNdClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BentoCell("Focus Bracket", "Setup", false, onFocusBracketClick, Modifier.weight(1f))
-                BentoCell("Interval", "Setup", false, onIntervalClick, Modifier.weight(1f))
-                BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, onTeleprompterClick, Modifier.weight(1f))
+                BentoCell("Focus Bracket", "Setup", false, accentColor, onFocusBracketClick, Modifier.weight(1f))
+                BentoCell("Interval", "Setup", false, accentColor, onIntervalClick, Modifier.weight(1f))
+                BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
             }
         }
     }
@@ -359,6 +392,7 @@ private fun BentoCell(
     title: String,
     subtitle: String,
     active: Boolean,
+    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -366,12 +400,12 @@ private fun BentoCell(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (active) RangefinderColors.AnodizedVermilion.copy(alpha = 0.16f)
+                if (active) accentColor.copy(alpha = 0.16f)
                 else RangefinderColors.SmokedGlassSurface,
             )
             .border(
                 width = 1.dp,
-                color = if (active) RangefinderColors.AnodizedVermilion else RangefinderColors.HairlineBorder,
+                color = if (active) accentColor else RangefinderColors.HairlineBorder,
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
@@ -382,7 +416,7 @@ private fun BentoCell(
         Text(
             subtitle,
             style = RangefinderTypography.TabularTelemetry,
-            color = if (active) RangefinderColors.AnodizedVermilion else RangefinderColors.MutedSecondary,
+            color = if (active) accentColor else RangefinderColors.MutedSecondary,
         )
     }
 }
