@@ -549,6 +549,7 @@ internal fun M3CameraLayout(
         val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
+        val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val aiRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
         ) { uri ->
@@ -556,7 +557,7 @@ internal fun M3CameraLayout(
                 aiRestoreScope.launch {
                     val res = viewModel.tiledRestorationRunner.importAndLoad(uri)
                     android.widget.Toast.makeText(
-                        contextForToast,
+                        restoreToastContext,
                         res.fold(
                             onSuccess = { "AI Restore ready ($it • ${viewModel.tiledRestorationRunner.backendLabel})" },
                             onFailure = { "AI Restore failed: ${it.message}" },

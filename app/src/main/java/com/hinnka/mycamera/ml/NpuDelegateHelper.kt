@@ -41,27 +41,25 @@ object NpuDelegateHelper {
         }.getOrNull()
     }
 
+    fun tryCreateLiteRtNpuModel(file: File): CompiledModel? {
+        if (Build.VERSION.SDK_INT !in Build.VERSION_CODES.P..Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return null
+        }
+        return runCatching {
+            CompiledModel.create(file.absolutePath, CompiledModel.Options(Accelerator.NPU), null)
+        }.onFailure {
+            PLog.w(TAG, "LiteRT NPU unavailable for ${file.name}, using XNNPACK: ${it.message}")
+        }.getOrNull()
+    }
+
     fun buildOptimizedOptions(
         preferNpu: Boolean = true,
         cpuThreads: Int = Runtime.getRuntime().availableProcessors().coerceIn(2, 6),
     ): OptionsResult {
-        if (preferNpu && Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val nnapiOpts = runCatching {
-                Interpreter.Options().apply {
-                    setNumThreads(cpuThreads)
-                    setUseNNAPI(true)
-                }
-            }.onFailure {
-                PLog.w(TAG, "NNAPI delegate unavailable, falling back to XNNPACK: ${it.message}")
-            }.getOrNull()
-            if (nnapiOpts != null) {
-                return OptionsResult(nnapiOpts, Backend.NNAPI_NPU)
-            }
-        }
         val cpuOpts = Interpreter.Options().apply {
             setNumThreads(cpuThreads)
             setUseXNNPACK(true)
         }
-        return OptionsResult(cpuOpts, Backend.XNNPACK_CPU)
+        return OptionsResult(cpuOpts, if (preferNpu) Backend.NNAPI_NPU else Backend.XNNPACK_CPU)
     }
 }
