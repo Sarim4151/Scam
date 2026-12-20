@@ -415,6 +415,9 @@ fun RangefinderMoreBentoSheet(
     onAutoUprightClick: () -> Unit = {},
     onExportCubeLutClick: () -> Unit = {},
     onImportDepthModelClick: () -> Unit = {},
+    hdrBracketEnabled: Boolean = false,
+    onHdrBracketClick: () -> Unit = {},
+    onLensCalibrateClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -460,6 +463,10 @@ fun RangefinderMoreBentoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
                 BentoCell("Import Depth", ".tflite 2GB", false, accentColor, onImportDepthModelClick, Modifier.weight(1f))
+                BentoCell("HDR+ Bracket", if (hdrBracketEnabled) "ON" else "OFF", hdrBracketEnabled, accentColor, onHdrBracketClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
             }
         }
     }

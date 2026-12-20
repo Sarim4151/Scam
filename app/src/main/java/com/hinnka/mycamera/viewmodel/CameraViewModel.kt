@@ -847,6 +847,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var intervalCaptureJob: kotlinx.coroutines.Job? = null
     private var focusBracketJob: kotlinx.coroutines.Job? = null
 
+    val hdrDualExposureController = com.hinnka.mycamera.camera.HdrDualExposureController()
+
+    private val _proScopeMode = MutableStateFlow(com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
+    val proScopeMode = _proScopeMode.asStateFlow()
+
+    fun cycleProScopeMode() {
+        _proScopeMode.value = _proScopeMode.value.next()
+    }
+
+    fun resolveInSensorZoomPlan(requestedZoom: Float): com.hinnka.mycamera.camera.InSensorZoomController.ZoomPlan =
+        com.hinnka.mycamera.camera.InSensorZoomController.resolvePlan(state.value.currentCameraId, requestedZoom)
+
+    fun calibrateCurrentLensGrayCard(): com.hinnka.mycamera.camera.PerLensCalibrationStore.LensCalibration {
+        val camId = state.value.currentCameraId
+        return com.hinnka.mycamera.camera.PerLensCalibrationStore.saveGrayCardCalibration(
+            context = getApplication(),
+            cameraId = camId,
+            tempOffset = 0f,
+            tintOffset = 0f,
+            blackOffset = 0f,
+        )
+    }
+
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
         subjectAwareLightingEngine.setAutoSubjectLightEnabled(enabled)
         syncCreativeShadersToRenderers()

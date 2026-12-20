@@ -89,7 +89,7 @@ class DepthEstimator(context: Context, private val model: DepthModel.Estimator =
                 tag = TAG,
                 cacheName = cacheName,
                 modelAssetName = file.name,
-                modelSizeBytes = file.length().toInt(),
+                modelSizeBytes = file.length().coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 modelFingerprint = model.sha256,
                 cacheRoot = file.parentFile.takeIf { model is DepthModel.Imported },
             )

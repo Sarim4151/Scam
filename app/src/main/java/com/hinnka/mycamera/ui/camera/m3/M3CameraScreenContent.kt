@@ -540,6 +540,9 @@ internal fun M3CameraLayout(
             )
         }
 
+        val proScopeMode by viewModel.proScopeMode.collectAsState()
+        val hdrDualState by viewModel.hdrDualExposureController.state.collectAsState()
+
         // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
         Column(
             modifier = Modifier
@@ -555,7 +558,7 @@ internal fun M3CameraLayout(
                 activeEngine = rawRenderingEngine,
                 accentColor = adaptiveAccent,
                 filmStripOpen = engineFilmStripOpen,
-                histogramActive = showHistogram,
+                histogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF,
                 splitCompareActive = splitCompareVisible,
                 flashMode = state.flashMode,
                 onPipelineClick = onMoreSettingsClick,
@@ -567,7 +570,10 @@ internal fun M3CameraLayout(
                     engineFilmStripOpen = !engineFilmStripOpen
                 },
                 onSplitCompareClick = { splitCompareVisible = !splitCompareVisible },
-                onHistogramClick = { onHistogramChange(!showHistogram) },
+                onHistogramClick = {
+                    viewModel.cycleProScopeMode()
+                    onHistogramChange(viewModel.proScopeMode.value != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
+                },
                 onFlashClick = { viewModel.toggleFlash() },
                 onSettingsClick = {
                     engineFilmStripOpen = false
@@ -577,6 +583,17 @@ internal fun M3CameraLayout(
                         if (activePanel == ActivePanel.SETTINGS) ActivePanel.NONE else ActivePanel.SETTINGS
                     )
                 },
+            )
+            com.hinnka.mycamera.ui.camera.ProWaveformOverlay(
+                mode = proScopeMode,
+                lumaBins = null,
+                highlightClipping = false,
+                shadowClipping = false,
+                accentColor = adaptiveAccent,
+                onCycleMode = viewModel::cycleProScopeMode,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(end = 12.dp, top = 4.dp),
             )
             com.hinnka.mycamera.ui.camera.RangefinderEngineFilmStrip(
                 visible = engineFilmStripOpen,
@@ -1082,6 +1099,16 @@ internal fun M3CameraLayout(
                     onImportDepthModelClick = {
                         moreBentoOpen = false
                         depthImportLauncher.launch(arrayOf("*/*"))
+                    },
+                    hdrBracketEnabled = hdrDualState.enabled,
+                    onHdrBracketClick = { viewModel.hdrDualExposureController.toggle() },
+                    onLensCalibrateClick = {
+                        val cal = viewModel.calibrateCurrentLensGrayCard()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Calibrated lens ${cal.cameraId}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
