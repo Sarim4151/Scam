@@ -22,11 +22,11 @@ jobs:
           java-version: '21'
           distribution: 'corretto'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install exact NDK and CMake from build.gradle.kts
-        run: sdkmanager --install "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Install exact Android SDK, NDK, and CMake from build.gradle.kts
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-36" "ndk;29.0.14206865" "cmake;3.22.1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
