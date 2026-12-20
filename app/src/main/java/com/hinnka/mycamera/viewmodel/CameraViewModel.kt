@@ -899,7 +899,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val style = _smartExifFrameStyle.value
         if (style == com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) return bitmap
         val engine = userPreferencesRepository.current.rawRenderingEngine
-        return com.hinnka.mycamera.frame.SmartExifFrame.apply(
+        return com.hinnka.mycamera.frame.SmartExifFrame.renderFrame(
             source = bitmap,
             style = style,
             exifSummary = "$lensLabel • $aperture • $shutter • $iso • ${engine.name}",

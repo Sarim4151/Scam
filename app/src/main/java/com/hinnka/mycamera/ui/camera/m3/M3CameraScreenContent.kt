@@ -631,11 +631,12 @@ internal fun M3CameraLayout(
                     )
                 },
             )
+            val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
             val coachHint = com.hinnka.mycamera.camera.BestShotBurstPicker.framingHint(
                 rollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
                 highlightClip = (liveHistBins?.lastOrNull() ?: 0f) > 0.15f,
                 shadowClip = (liveHistBins?.firstOrNull() ?: 0f) > 0.15f,
-                hasFace = subjectState.hasSubject,
+                hasFace = coachSubjectState.hasSubject,
             )
             if (coachHint != null) {
                 Text(
