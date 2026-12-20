@@ -61,7 +61,7 @@ object VintageBokehShader {
     """.trimIndent()
 
     fun bind(program: Int, profile: OpticalBokehProfile, strength: Float) {
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uVintageBokehProfile"), profile.id)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVintageBokehStrength"), strength.coerceIn(0f, 1f))
+        GLES30.glUniform1i(GlUniformCache.loc(program, "uVintageBokehProfile"), profile.id)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVintageBokehStrength"), strength.coerceIn(0f, 1f))
     }
 }

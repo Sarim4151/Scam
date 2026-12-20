@@ -369,6 +369,9 @@ fun GalleryEditScreen(
 
     // 预览 Bitmap 状态
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var showAiRestoreCatalog by remember { mutableStateOf(false) }
+    var isRunningAiRestore by remember { mutableStateOf(false) }
+    val aiRestoreScope = rememberCoroutineScope()
     var cropPreviewBitmap by remember(editSourcePhoto?.id) { mutableStateOf<Bitmap?>(null) }
     var thumbnailBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var imageHistogram by remember { mutableStateOf<ImageHistogram?>(null) }
@@ -1755,14 +1758,44 @@ fun GalleryEditScreen(
                                     containerColor = if (isM3) colorScheme.surfaceContainerHigh else MenuDefaults.containerColor
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("AI Restore / 4x Upscale") },
+                                        text = { Text(if (isRunningAiRestore) "Running AI Restore..." else "AI Restore / 4x Upscale") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
                                         onClick = {
                                             showMoreMenu = false
-                                            Toast.makeText(
-                                                context,
-                                                "Select a Real-ESRGAN .tflite model in Camera > Model Links or Import AI Restore",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            val modelDirs = listOf(
+                                                java.io.File(context.filesDir, "ml_restoration_models"),
+                                                java.io.File(context.filesDir, "ml_catalog_downloads"),
+                                            )
+                                            val tfliteFile = modelDirs.asSequence()
+                                                .flatMap { it.listFiles()?.asSequence() ?: emptySequence() }
+                                                .firstOrNull { f ->
+                                                    f.isFile && f.name.endsWith(".tflite", ignoreCase = true) &&
+                                                        !f.name.contains("depth", ignoreCase = true)
+                                                }
+                                            if (tfliteFile == null) {
+                                                showAiRestoreCatalog = true
+                                                return@DropdownMenuItem
+                                            }
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                val enhanced = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                    val runner = com.hinnka.mycamera.ml.TiledRestorationModelRunner(context)
+                                                    try {
+                                                        runner.loadFromFile(tfliteFile)
+                                                        runner.enhanceBitmap(srcBmp)
+                                                    } finally {
+                                                        runner.close()
+                                                    }
+                                                }
+                                                previewBitmap = enhanced
+                                                isRunningAiRestore = false
+                                                Toast.makeText(
+                                                    context,
+                                                    "Enhanced with ${tfliteFile.name}",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                         },
                                         leadingIcon = {
                                             Icon(
@@ -2683,6 +2716,12 @@ fun GalleryEditScreen(
                 pendingAiDenoise = false
                 viewModel.revertAiDenoiseEnabled()
             }
+        )
+    }
+
+    if (showAiRestoreCatalog) {
+        com.hinnka.mycamera.ui.components.AiModelCatalogDialog(
+            onDismiss = { showAiRestoreCatalog = false },
         )
     }
 

@@ -925,6 +925,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     )
     val externalMicSummary = _externalMicSummary.asStateFlow()
 
+    private val externalMicCallback: android.media.AudioDeviceCallback? =
+        com.hinnka.mycamera.video.ExternalMicProfileManager.registerHotPlugCallback(getApplication()) { summary ->
+            _externalMicSummary.value = summary
+            if (summary.isExternal) {
+                audioConsoleController.setGainDb(summary.savedGainDb)
+                audioConsoleController.setSafetyLimiter(summary.savedLimiter)
+            }
+        }
+
     fun refreshExternalMic(): com.hinnka.mycamera.video.ExternalMicProfileManager.MicDeviceSummary {
         val detected = com.hinnka.mycamera.video.ExternalMicProfileManager.detectActiveMic(getApplication())
         _externalMicSummary.value = detected
@@ -7111,6 +7120,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
+            getApplication(),
+            externalMicCallback,
+        )
         super.onCleared()
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
         horizonLockStabilizer.release()

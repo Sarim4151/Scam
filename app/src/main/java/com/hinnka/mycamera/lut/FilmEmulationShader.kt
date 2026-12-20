@@ -56,8 +56,8 @@ object FilmEmulationShader {
     """.trimIndent()
 
     fun bind(program: Int, p: FilmEmulationParams) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFilmPcgGrain"), p.grainAmount.coerceIn(0f, 1f))
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFilmHalation"), p.halationAmount.coerceIn(0f, 1f))
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFilmSeed"), p.seed)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFilmPcgGrain"), p.grainAmount.coerceIn(0f, 1f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFilmHalation"), p.halationAmount.coerceIn(0f, 1f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFilmSeed"), p.seed)
     }
 }

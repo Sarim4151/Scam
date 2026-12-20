@@ -1,8 +1,11 @@
 package com.hinnka.mycamera.video
 
 import android.content.Context
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 
 /**
@@ -68,5 +71,35 @@ object ExternalMicProfileManager {
             .edit()
             .putString(micId, j.toString())
             .apply()
+    }
+
+    fun registerHotPlugCallback(
+        context: Context,
+        onMicChanged: (MicDeviceSummary) -> Unit,
+    ): AudioDeviceCallback? {
+        val audioManager = runCatching {
+            context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        }.getOrNull() ?: return null
+        val cb = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                onMicChanged(detectActiveMic(context))
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+                onMicChanged(detectActiveMic(context))
+            }
+        }
+        runCatching {
+            audioManager.registerAudioDeviceCallback(cb, Handler(Looper.getMainLooper()))
+        }
+        return cb
+    }
+
+    fun unregisterHotPlugCallback(context: Context, callback: AudioDeviceCallback?) {
+        if (callback == null) return
+        val audioManager = runCatching {
+            context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        }.getOrNull() ?: return
+        runCatching { audioManager.unregisterAudioDeviceCallback(callback) }
     }
 }

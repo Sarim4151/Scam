@@ -606,7 +606,12 @@ fun SettingsScreen(
     val depthModelState by remember(context.applicationContext) {
         DepthModelManager.observe(context)
     }.collectAsState()
-    val isDepthModelInstalled = DepthModelManager.isInstalled(context)
+    val importedDepthModels by remember(context.applicationContext) {
+        DepthModelManager.observeImported(context)
+    }.collectAsState()
+    val isDepthModelInstalled = remember(depthModelState, importedDepthModels) {
+        DepthModelManager.isAnyDepthModelInstalled(context)
+    }
     var showDepthModelDownloadDialog by remember { mutableStateOf(false) }
     var showAiModelCatalogDialog by remember { mutableStateOf(false) }
     var depthModelImportUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }

@@ -28,7 +28,7 @@ object ZeroDceNightCurveShader {
     """.trimIndent()
 
     fun bind(program: Int, enabled: Boolean, strength: Float = 0.65f) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uZeroDceEnabled"), if (enabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uZeroDceStrength"), strength.coerceIn(0f, 1f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uZeroDceEnabled"), if (enabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uZeroDceStrength"), strength.coerceIn(0f, 1f))
     }
 }

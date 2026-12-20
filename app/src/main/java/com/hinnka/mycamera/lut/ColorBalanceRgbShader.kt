@@ -59,11 +59,11 @@ object ColorBalanceRgbShader {
     """.trimIndent()
 
     fun bind(program: Int, p: ColorBalanceRgbParams) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCbEnabled"), if (p.enabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCbSaturation"), p.saturation.coerceIn(-1f, 1f))
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCbBrilliance"), p.brilliance.coerceIn(-1f, 1f))
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uCbShadowTint"), p.shadowTintR, p.shadowTintG, p.shadowTintB)
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uCbMidtoneTint"), p.midtoneTintR, p.midtoneTintG, p.midtoneTintB)
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uCbHighlightTint"), p.highlightTintR, p.highlightTintG, p.highlightTintB)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCbEnabled"), if (p.enabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCbSaturation"), p.saturation.coerceIn(-1f, 1f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCbBrilliance"), p.brilliance.coerceIn(-1f, 1f))
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uCbShadowTint"), p.shadowTintR, p.shadowTintG, p.shadowTintB)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uCbMidtoneTint"), p.midtoneTintR, p.midtoneTintG, p.midtoneTintB)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uCbHighlightTint"), p.highlightTintR, p.highlightTintG, p.highlightTintB)
     }
 }

@@ -35,7 +35,7 @@ object NeuralWhiteBalanceCorrector {
     """.trimIndent()
 
     fun bind(program: Int, enabled: Boolean, strength: Float = 0.65f) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNeuralWbEnabled"), if (enabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNeuralWbStrength"), strength.coerceIn(0f, 1f))
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uNeuralWbEnabled"), if (enabled) 1f else 0f)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uNeuralWbStrength"), strength.coerceIn(0f, 1f))
     }
 }

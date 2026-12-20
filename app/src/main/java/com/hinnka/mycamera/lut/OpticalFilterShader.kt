@@ -51,9 +51,9 @@ object OpticalFilterShader {
     """.trimIndent()
 
     fun bind(program: Int, p: OpticalFilterParams) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uProMistAmount"), p.proMist.amount)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uProMistAmount"), p.proMist.amount)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uAnamorphicStreak"),
+            GlUniformCache.loc(program, "uAnamorphicStreak"),
             if (p.anamorphicStreakEnabled) p.streakStrength.coerceIn(0f, 1f) else 0f,
         )
     }

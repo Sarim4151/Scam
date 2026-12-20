@@ -41,7 +41,7 @@ object WaveletMicroContrastShader {
 
     fun bind(program: Int, p: WaveletContrastParams) {
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uWaveletBands"),
+            GlUniformCache.loc(program, "uWaveletBands"),
             p.fine.coerceIn(-1f, 1f),
             p.medium.coerceIn(-1f, 1f),
             p.coarse.coerceIn(-1f, 1f),
