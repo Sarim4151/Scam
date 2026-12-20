@@ -73,6 +73,9 @@ object FocusPeakingShader {
     val GLSL_UNIFORMS = """
         uniform float uFocusPeakingEnabled;
         uniform vec3 uFocusPeakingColor;
+        uniform float uFocusZoneEnabled;
+        uniform float uFocusZoneCenter;
+        uniform float uFocusZoneWidth;
     """.trimIndent()
 
     val GLSL_FUNCTIONS = """
@@ -85,12 +88,27 @@ object FocusPeakingShader {
             float gy = edgeLuma.w - edgeLuma.z;
             float edge = sqrt(gx * gx + gy * gy);
             float mask = smoothstep(0.08, 0.24, edge);
+            if (uFocusZoneEnabled > 0.5) {
+                float luma = dot(displayRgb, vec3(0.2126, 0.7152, 0.0722));
+                float zone = 1.0 - smoothstep(uFocusZoneWidth * 0.5, uFocusZoneWidth, abs(luma - uFocusZoneCenter));
+                mask *= (0.35 + 0.65 * zone);
+            }
             return mix(displayRgb, uFocusPeakingColor, mask * 0.85);
         }
     """.trimIndent()
 
-    fun bind(program: Int, enabled: Boolean, color: Color) {
+    fun bind(
+        program: Int,
+        enabled: Boolean,
+        color: Color,
+        focusZoneEnabled: Boolean = false,
+        focusZoneCenter: Float = 0.5f,
+        focusZoneWidth: Float = 0.25f,
+    ) {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusPeakingEnabled"), if (enabled) 1f else 0f)
         GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uFocusPeakingColor"), color.red, color.green, color.blue)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneEnabled"), if (focusZoneEnabled) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneCenter"), focusZoneCenter)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneWidth"), focusZoneWidth.coerceAtLeast(0.05f))
     }
 }

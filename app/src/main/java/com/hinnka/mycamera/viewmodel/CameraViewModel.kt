@@ -849,6 +849,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val hdrDualExposureController = com.hinnka.mycamera.camera.HdrDualExposureController()
 
+    val gyroMotionPsfEstimator by lazy {
+        com.hinnka.mycamera.camera.GyroMotionPsfEstimator(getApplication())
+    }
+
+    fun exportLinearDng(
+        outFile: java.io.File,
+        linearRgb: FloatArray,
+        width: Int,
+        height: Int,
+    ): Boolean = com.hinnka.mycamera.raw.LinearDngWriter.write(outFile, linearRgb, width, height)
+
     private val _proScopeMode = MutableStateFlow(com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
     val proScopeMode = _proScopeMode.asStateFlow()
 

@@ -23,6 +23,7 @@ internal object PolyblurPass {
     val GLSL_UNIFORMS = """
         uniform int uPolyblurMode;
         uniform float uPolyblurStrength;
+        uniform vec2 uPolyblurMotionVec;
     """.trimIndent()
 
     val GLSL_FUNCTIONS = """
@@ -34,11 +35,12 @@ internal object PolyblurPass {
         ) {
             if (uPolyblurMode == 0 || uPolyblurStrength <= 0.001) return centerRgb;
 
-            // 1st-order Gaussian blur G*I
-            vec3 n = texture(tex, uv + vec2(0.0, -texelSize.y)).rgb;
-            vec3 s = texture(tex, uv + vec2(0.0,  texelSize.y)).rgb;
-            vec3 e = texture(tex, uv + vec2( texelSize.x, 0.0)).rgb;
-            vec3 w = texture(tex, uv + vec2(-texelSize.x, 0.0)).rgb;
+            // 1st-order Gaussian / directional gyro-PSF blur G*I
+            vec2 dirOff = length(uPolyblurMotionVec) > 0.05 ? uPolyblurMotionVec * texelSize : vec2(0.0);
+            vec3 n = texture(tex, uv + vec2(0.0, -texelSize.y) + dirOff).rgb;
+            vec3 s = texture(tex, uv + vec2(0.0,  texelSize.y) - dirOff).rgb;
+            vec3 e = texture(tex, uv + vec2( texelSize.x, 0.0) + dirOff).rgb;
+            vec3 w = texture(tex, uv + vec2(-texelSize.x, 0.0) - dirOff).rgb;
             vec3 g1 = (centerRgb * 4.0 + (n + s + e + w) * 2.0) / 12.0;
 
             // 2nd-order wider blur G*(G*I) for polynomial series:
@@ -60,8 +62,15 @@ internal object PolyblurPass {
         }
     """.trimIndent()
 
-    fun bind(program: Int, mode: PolyblurMode, strength: Float = 1.0f) {
+    fun bind(
+        program: Int,
+        mode: PolyblurMode,
+        strength: Float = 1.0f,
+        motionVecX: Float = 0f,
+        motionVecY: Float = 0f,
+    ) {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uPolyblurMode"), mode.id)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uPolyblurStrength"), strength.coerceIn(0f, 1.5f))
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uPolyblurMotionVec"), motionVecX, motionVecY)
     }
 }
