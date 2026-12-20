@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.hinnka.mycamera.ui.theme.rangefinderPillSurface
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hinnka.mycamera.R
@@ -567,7 +569,7 @@ internal fun M3CameraLayout(
                 style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
                 color = if (vLightConfig.enabled || vLightStudioOpen) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
                 modifier = Modifier
-                    .com.hinnka.mycamera.ui.theme.rangefinderPillSurface(
+                    .rangefinderPillSurface(
                         accentActive = vLightConfig.enabled || vLightStudioOpen,
                         accentColor = adaptiveAccent,
                     )
