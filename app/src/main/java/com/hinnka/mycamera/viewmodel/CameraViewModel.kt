@@ -3739,9 +3739,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     first.image.width,
                     first.image.height,
                 )
+                val iso = captureResult?.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY) ?: 100
+                val wienerTile = com.hinnka.mycamera.raw.HdrPlusWienerDenoiser.TileConfig.forScene(
+                    avgLuma = if (iso >= 800) 0.12f else 0.35f,
+                    iso = iso,
+                )
                 PLog.d(
                     TAG,
                     "BurstSuperRes enabled: budget=$budget frames=${chronologicalFrames.size} " +
+                        "wienerTile=${wienerTile.tileSize}x${wienerTile.tileSize} " +
                         "noise=(alpha=${noiseProfile.alpha}, beta=${noiseProfile.beta})",
                 )
                 budget

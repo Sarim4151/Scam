@@ -610,6 +610,16 @@ internal abstract class RawRenderingEngineToneAlgorithm(
         bindColorResources(program, input.toColorResources(includeSpatialEffects = includeSpatialEffects))
         input.bindProfileGainTable(program)
         GLES30.glUniform2f(
+            location(program, "uInputTexelSize"),
+            1f / input.width.coerceAtLeast(1),
+            1f / input.height.coerceAtLeast(1),
+        )
+        GLES30.glUniform1f(
+            location(program, "uGuidedLtmStrength"),
+            input.toneMappingParameters.guidedLtmStrength.coerceIn(0f, 1f),
+        )
+        PolyblurPass.bind(program, input.toneMappingParameters.polyblurMode)
+        GLES30.glUniform2f(
             location(program, "uGlobalUvOrigin"),
             input.globalOriginX.toFloat() / input.fullImageWidth.coerceAtLeast(1),
             input.globalOriginY.toFloat() / input.fullImageHeight.coerceAtLeast(1),

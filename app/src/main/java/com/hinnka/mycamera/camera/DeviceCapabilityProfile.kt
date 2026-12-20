@@ -70,6 +70,9 @@ object DeviceCapabilityProfile {
         val supportsOis: Boolean,
         val supportsPreviewStabilization: Boolean,
         val supportsDisplayP3: Boolean,
+        val supportsHotPixelHq: Boolean = false,
+        val supportsAberrationHq: Boolean = false,
+        val supportsLensShadingMap: Boolean = false,
     ) {
         val hardwareLevelLabel: String
             get() = when (hardwareLevel) {
@@ -466,6 +469,12 @@ object DeviceCapabilityProfile {
                     supportsOis = oisModes.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON),
                     supportsPreviewStabilization = previewStab,
                     supportsDisplayP3 = supportsP3,
+                    supportsHotPixelHq = chars.get(CameraCharacteristics.HOT_PIXEL_AVAILABLE_HOT_PIXEL_MODES)
+                        ?.contains(CameraMetadata.HOT_PIXEL_MODE_HIGH_QUALITY) == true,
+                    supportsAberrationHq = chars.get(CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_ABERRATION_MODES)
+                        ?.contains(CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY) == true,
+                    supportsLensShadingMap = chars.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES)
+                        ?.contains(CameraMetadata.STATISTICS_LENS_SHADING_MAP_MODE_ON) == true,
                 )
             )
         }

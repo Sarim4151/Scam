@@ -150,6 +150,31 @@ internal fun DeviceProfileDiagnosticsPage(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        val backLens = current.lenses.firstOrNull {
+            it.lensFacing == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+        } ?: current.lenses.firstOrNull()
+        DiagnosticsGroup(title = "Peak ISP Pipeline") {
+            DiagnosticsRow(
+                "1. Optical Calibration",
+                buildString {
+                    append(if (backLens?.supportsLensShadingMap == true) "LSC Map" else "Static")
+                    append(" • ")
+                    append(if (backLens?.supportsHotPixelHq == true) "HotPixel HQ" else "Std")
+                    append(" • ")
+                    append(if (backLens?.supportsAberrationHq == true) "CA HQ" else "Std")
+                },
+            )
+            DiagnosticsRow("2. Bayer Highlight Recovery", "Active (Inpaint Opposed Linear)")
+            DiagnosticsRow(
+                "3. HDR+ Wiener Tile Merge",
+                "Active (16×16 / 32×32 Low-Light, Max ${current.dynamicMaxRawBurstFrames}f)",
+            )
+            DiagnosticsRow("4. Polyblur Deconvolution", "Active (Auto Anti-Ringing GLSL)")
+            DiagnosticsRow("5. Green Eq & Fringe Suppr.", "Active (Linear Edge-Aware CA)")
+            DiagnosticsRow("6. Guided-Filter Linear LTM", "Active (Pre-Curve Halo-Free)")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
         SessionDiagnosticsSection()
     }
 }

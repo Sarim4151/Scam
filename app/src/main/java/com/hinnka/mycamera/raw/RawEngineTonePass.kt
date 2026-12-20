@@ -265,6 +265,12 @@ internal class RawEngineTonePass(
 
             void main() {
                 vec3 profileColor = texture(uInputTexture, vTexCoord).rgb;
+                if (uInputTexelSize.x > 0.0) {
+                    profileColor = equilibrateGreenAndSuppressFringe(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
+                    profileColor = reconstructHighlightsOpposed(uInputTexture, vTexCoord, uInputTexelSize, profileColor, 0.985);
+                    profileColor = applyGuidedLinearLtm(uInputTexture, vTexCoord, uInputTexelSize, profileColor, uGuidedLtmStrength);
+                    profileColor = applyPolyblurAntiRing(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
+                }
                 profileColor = applyProfileGainTableMap(profileColor);
                 vec3 exposedProfileColor = prepareProfileGainInput(profileColor);
                 vec3 color = uProfileToEngineTransform * exposedProfileColor;
@@ -633,12 +639,19 @@ internal class RawEngineTonePass(
         out vec4 fragColor;
 
         uniform sampler2D uInputTexture;
+        uniform vec2 uInputTexelSize;
+        uniform float uGuidedLtmStrength;
         uniform float uBlacks;
         uniform float uWhites;
         uniform mat3 uProfileToEngineTransform;
 
+        ${PolyblurPass.GLSL_UNIFORMS}
         ${shaderDefinition.engineUniforms}
         ${shaderDefinition.profileUniforms}
+        ${HighlightReconstructionPass.GLSL_FUNCTIONS}
+        ${GreenEquilibrationFringePass.GLSL_FUNCTIONS}
+        ${GuidedFilterLtmPass.GLSL_FUNCTIONS}
+        ${PolyblurPass.GLSL_FUNCTIONS}
 
         vec3 linearToSrgb(vec3 color) {
             vec3 clampedColor = max(color, vec3(0.0));

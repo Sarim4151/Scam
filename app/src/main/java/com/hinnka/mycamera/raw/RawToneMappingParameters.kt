@@ -26,6 +26,8 @@ data class RawToneMappingParameters(
     val applePhotonicStyle: ApplePhotonicStyle = ApplePhotonicStyle.Standard,
     val oppoLumoXpanCrop: Boolean = false,
     val galaxyS26Vivid: Boolean = false,
+    val polyblurMode: PolyblurMode = PolyblurMode.AUTO,
+    val guidedLtmStrength: Float = 0.45f,
 ) {
     val adaptiveExposureMode: RawAdaptiveExposureMode
         get() = RawAdaptiveExposureMode.resolve(usePhotonHdr, useQualcommAdrc, useGoogleLtm)
