@@ -1980,7 +1980,6 @@ class RawDemosaicProcessor {
                 photonHdrRatio = photonHdrRatio,
                 photonSourceToShortGain = photonSourceToShortGain,
                 mgcTuningSnr = mgcTuningSnr,
-                useP3ColorSpace = useP3ColorSpace,
             )
         } catch (e: CancellationException) {
             throw e
