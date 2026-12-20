@@ -4,11 +4,6 @@ on:
   push:
     branches:
       - main
-      - mod-true-color
-  pull_request:
-    branches:
-      - main
-      - mod-true-color
   workflow_dispatch:
 
 permissions:
@@ -16,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build default debug APK
+    name: Build debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,20 +22,28 @@ jobs:
           java-version: '21'
           distribution: 'corretto'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install exact NDK and CMake from build.gradle.kts
+        run: sdkmanager --install "ndk;29.0.14206865" "cmake;3.22.1"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build default debug APK
-        run: ./gradlew :app:assembleDefaultDebug --build-cache --console=plain
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --build-cache --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: debug-apk-default
-          path: app/build/outputs/apk/default/debug/*.apk
+          name: Scam-debug-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
