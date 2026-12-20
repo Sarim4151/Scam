@@ -18,6 +18,7 @@ android {
         versionName = "1.29.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "FLAVOR", "\"default\"")
         
         ndk {
             abiFilters += listOf("arm64-v8a")
