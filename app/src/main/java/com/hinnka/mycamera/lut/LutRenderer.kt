@@ -1059,8 +1059,17 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var vintageBokehProfile = OpticalBokehProfile.OFF
     @Volatile
+    private var zeroDceEnabled = false
+    @Volatile
+    private var neuralWbEnabled = false
+    @Volatile
     private var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
     private var subjectMaskTextureId = 0
+
+    fun setAiEnhancements(zeroDce: Boolean, neuralWb: Boolean) {
+        zeroDceEnabled = zeroDce
+        neuralWbEnabled = neuralWb
+    }
 
     fun setSubjectAwareLightingEngine(engine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine?) {
         subjectAwareLightingEngine = engine
@@ -1284,6 +1293,8 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             FilmEmulationShader.bind(locations.programId, filmEmulationParams)
             OpticalFilterShader.bind(locations.programId, opticalFilterParams)
             VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
+            ZeroDceNightCurveShader.bind(locations.programId, zeroDceEnabled)
+            com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(locations.programId, neuralWbEnabled)
             val sEngine = subjectAwareLightingEngine
             if (sEngine != null) {
                 if (subjectMaskTextureId == 0) {

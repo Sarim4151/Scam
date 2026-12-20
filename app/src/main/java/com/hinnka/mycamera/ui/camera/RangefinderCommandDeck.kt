@@ -423,6 +423,12 @@ fun RangefinderMoreBentoSheet(
     onMicRefreshClick: () -> Unit = {},
     onBankLoadClick: (com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot) -> Unit = {},
     onBankSaveClick: (com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot) -> Unit = {},
+    zeroDceEnabled: Boolean = false,
+    neuralWbEnabled: Boolean = false,
+    restorationBackendLabel: String = ".tflite 2GB",
+    onZeroDceClick: () -> Unit = {},
+    onNeuralWbClick: () -> Unit = {},
+    onImportRestorationClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -473,6 +479,11 @@ fun RangefinderMoreBentoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
                 BentoCell("Mic Input", micLabel, micExternal, accentColor, onMicRefreshClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))
+                BentoCell("Neural AWB", if (neuralWbEnabled) "ON" else "OFF", neuralWbEnabled, accentColor, onNeuralWbClick, Modifier.weight(1f))
+                BentoCell("AI Restore", restorationBackendLabel, false, accentColor, onImportRestorationClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->

@@ -412,6 +412,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setAiEnhancements(zeroDce: Boolean, neuralWb: Boolean) {
+        queueEvent {
+            renderer.setAiEnhancements(zeroDce, neuralWb)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

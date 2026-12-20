@@ -52,6 +52,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -544,6 +546,26 @@ internal fun M3CameraLayout(
         val hdrDualState by viewModel.hdrDualExposureController.state.collectAsState()
         val liveHistBins by viewModel.liveHistogramBins.collectAsState()
         val micSummary by viewModel.externalMicSummary.collectAsState()
+        val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
+        val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
+        val aiRestoreScope = rememberCoroutineScope()
+        val aiRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                aiRestoreScope.launch {
+                    val res = viewModel.tiledRestorationRunner.importAndLoad(uri)
+                    android.widget.Toast.makeText(
+                        contextForToast,
+                        res.fold(
+                            onSuccess = { "AI Restore ready ($it • ${viewModel.tiledRestorationRunner.backendLabel})" },
+                            onFailure = { "AI Restore failed: ${it.message}" },
+                        ),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
 
         // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
         Column(
@@ -1158,6 +1180,15 @@ internal fun M3CameraLayout(
                             "Saved ${slot.label}",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
+                    },
+                    zeroDceEnabled = zeroDceOn,
+                    neuralWbEnabled = neuralWbOn,
+                    restorationBackendLabel = if (viewModel.tiledRestorationRunner.isReady) viewModel.tiledRestorationRunner.backendLabel else ".tflite 2GB",
+                    onZeroDceClick = { viewModel.toggleZeroDceNight() },
+                    onNeuralWbClick = { viewModel.toggleNeuralWb() },
+                    onImportRestorationClick = {
+                        moreBentoOpen = false
+                        aiRestoreLauncher.launch(arrayOf("*/*"))
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

@@ -1969,6 +1969,8 @@ void main() {
         FilmEmulationShader.bind(program, filmEmulationParams)
         OpticalFilterShader.bind(program, opticalFilterParams)
         VintageBokehShader.bind(program, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
+        ZeroDceNightCurveShader.bind(program, zeroDceEnabled)
+        com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(program, neuralWbEnabled)
         val sEngine = subjectAwareLightingEngine
         if (sEngine != null) {
             if (subjectMaskTexId[0] == 0) {
@@ -3265,6 +3267,10 @@ void main() {
         @Volatile
         var vintageBokehProfile = OpticalBokehProfile.OFF
         @Volatile
+        var zeroDceEnabled = false
+        @Volatile
+        var neuralWbEnabled = false
+        @Volatile
         var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
         private val subjectMaskTexId = IntArray(1)
         private const val TAG = "LutImageProcessor"
@@ -3422,6 +3428,8 @@ void main() {
             ${OpticalFilterShader.GLSL_UNIFORMS}
             ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_UNIFORMS}
             ${VintageBokehShader.GLSL_UNIFORMS}
+            ${ZeroDceNightCurveShader.GLSL_UNIFORMS}
+            ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_UNIFORMS}
             
             // 辅助函数：亮度计算
             const float PI = 3.14159265359;
@@ -3437,6 +3445,8 @@ void main() {
             ${OpticalFilterShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_FUNCTIONS}
             ${VintageBokehShader.GLSL_FUNCTIONS}
+            ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
+            ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_FUNCTIONS}
 
             vec3 applyVintageBokehExport(vec3 colorRgb, vec2 uv, vec2 texelSize) {
                 if (uVintageBokehProfile == 0 || uVintageBokehStrength <= 0.001) return colorRgb;
@@ -3579,11 +3589,14 @@ void main() {
 
                     if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
                         uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
+                        uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
                         dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
                         vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
                         vec3 nFine = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x, 0.0)).rgb, vec3(0.0)));
                         vec3 nMed = srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 3.0)).rgb, vec3(0.0)));
                         vec3 nCoarse = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x * 6.0, uTexelSize.y * 6.0)).rgb, vec3(0.0)));
+                        lin = applyZeroDceNightCurve(lin);
+                        lin = applyNeuralWhiteBalanceLinear(lin);
                         lin = applyColorBalanceRgbLinear(lin);
                         lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
                         lin = applyOpticalFiltersLinear(lin, nMed, nFine);

@@ -863,6 +863,26 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _liveHistogramBins = MutableStateFlow<FloatArray?>(null)
     val liveHistogramBins = _liveHistogramBins.asStateFlow()
 
+    private val _zeroDceNightEnabled = MutableStateFlow(false)
+    val zeroDceNightEnabled = _zeroDceNightEnabled.asStateFlow()
+
+    private val _neuralWbEnabled = MutableStateFlow(false)
+    val neuralWbEnabled = _neuralWbEnabled.asStateFlow()
+
+    val tiledRestorationRunner by lazy {
+        com.hinnka.mycamera.ml.TiledRestorationModelRunner(getApplication())
+    }
+
+    fun toggleZeroDceNight() {
+        _zeroDceNightEnabled.value = !_zeroDceNightEnabled.value
+        syncCreativeShadersToRenderers()
+    }
+
+    fun toggleNeuralWb() {
+        _neuralWbEnabled.value = !_neuralWbEnabled.value
+        syncCreativeShadersToRenderers()
+    }
+
     private val _externalMicSummary = MutableStateFlow(
         com.hinnka.mycamera.video.ExternalMicProfileManager.detectActiveMic(getApplication())
     )
@@ -1029,10 +1049,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.lut.LutImageProcessor.opticalFilterParams = op
         com.hinnka.mycamera.lut.LutImageProcessor.vintageBokehProfile = vb
         com.hinnka.mycamera.lut.LutImageProcessor.subjectAwareLightingEngine = subjectAwareLightingEngine
+        com.hinnka.mycamera.lut.LutImageProcessor.zeroDceEnabled = _zeroDceNightEnabled.value
+        com.hinnka.mycamera.lut.LutImageProcessor.neuralWbEnabled = _neuralWbEnabled.value
         glSurfaceView?.let { view ->
             view.setCreativeGradingParams(cb, wv, fm, op)
             view.setVintageBokehProfile(vb)
             view.setSubjectAwareLightingEngine(subjectAwareLightingEngine)
+            view.setAiEnhancements(_zeroDceNightEnabled.value, _neuralWbEnabled.value)
         }
     }
 
