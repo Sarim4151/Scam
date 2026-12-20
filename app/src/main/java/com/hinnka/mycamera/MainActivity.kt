@@ -261,7 +261,6 @@ open class MainActivity : AppCompatActivity() {
             )
         }
         hideSystemUI()
-        applyMaxDisplayRefreshRate()
         StartupTrace.mark("MainActivity.hideSystemUI applied")
         
         lifecycleScope.launch {
@@ -594,6 +593,11 @@ open class MainActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        window.decorView.post { applyMaxDisplayRefreshRate() }
     }
 
     private fun applyMaxDisplayRefreshRate() {

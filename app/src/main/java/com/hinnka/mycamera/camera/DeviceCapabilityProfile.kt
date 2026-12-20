@@ -255,7 +255,9 @@ object DeviceCapabilityProfile {
     fun probeAsync(context: Context) {
         val appContext = context.applicationContext
         scope.launch {
-            runCatching { refresh(appContext, probeGpuIfNeeded = true) }
+            // Never create an offscreen EGL/GLES context during Application.onCreate;
+            // GPU extensions are recorded on the real GL thread via recordGpuCapabilities().
+            runCatching { refresh(appContext, probeGpuIfNeeded = false) }
                 .onFailure { PLog.w(TAG, "Async capability probe failed: ${it.message}") }
         }
     }
@@ -266,13 +268,21 @@ object DeviceCapabilityProfile {
 
     fun refresh(context: Context, probeGpuIfNeeded: Boolean = false): Snapshot {
         val appContext = context.applicationContext
-        val lenses = cachedLenses ?: probeLenses(appContext).also { cachedLenses = it }
+        val lenses = cachedLenses ?: runCatching { probeLenses(appContext) }
+            .onFailure { PLog.w(TAG, "probeLenses failed: ${it.message}") }
+            .getOrDefault(emptyList())
+            .also { if (it.isNotEmpty()) cachedLenses = it }
         val displayAndEncoder = cachedDisplayAndEncoder
-            ?: probeDisplayAndEncoder(appContext).also { cachedDisplayAndEncoder = it }
+            ?: runCatching { probeDisplayAndEncoder(appContext) }
+                .onFailure { PLog.w(TAG, "probeDisplayAndEncoder failed: ${it.message}") }
+                .getOrDefault(DisplayAndEncoderCapability())
+                .also { cachedDisplayAndEncoder = it }
         if (probeGpuIfNeeded && !cachedGpu.probed) {
-            probeGpuWithOffscreenEgl()?.let { cachedGpu = it }
+            runCatching { probeGpuWithOffscreenEgl() }.getOrNull()?.let { cachedGpu = it }
         }
-        val resources = readRuntimeResources(appContext)
+        val resources = runCatching { readRuntimeResources(appContext) }
+            .onFailure { PLog.w(TAG, "readRuntimeResources failed: ${it.message}") }
+            .getOrDefault(RuntimeResourceState())
         val referenceRaw = lenses.firstOrNull { it.supportsRaw && it.maxRawSize != null }?.maxRawSize
         val dynamicFrames = computeMaxRawBurstFrames(
             rawWidth = referenceRaw?.width ?: DEFAULT_FALLBACK_RAW_WIDTH,

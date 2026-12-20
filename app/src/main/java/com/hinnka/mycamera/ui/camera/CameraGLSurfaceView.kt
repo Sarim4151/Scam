@@ -93,7 +93,7 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         // 设置 OpenGL ES 3.0
         setEGLContextClientVersion(3)
 
-        // Request Display P3 EGL window surface when display supports wide color gamut
+        // Request Display P3 EGL window surface ONLY if driver explicitly advertises the extension
         if (com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder?.isWideColorGamut == true) {
             setEGLWindowSurfaceFactory(object : EGLWindowSurfaceFactory {
                 override fun createWindowSurface(
@@ -102,15 +102,23 @@ class CameraGLSurfaceView @JvmOverloads constructor(
                     config: javax.microedition.khronos.egl.EGLConfig,
                     nativeWindow: Any,
                 ): javax.microedition.khronos.egl.EGLSurface? {
-                    val p3Attribs = intArrayOf(
-                        0x309D, // EGL_GL_COLORSPACE_KHR
-                        0x3363, // EGL_GL_COLORSPACE_DISPLAY_P3_EXT
-                        javax.microedition.khronos.egl.EGL10.EGL_NONE,
-                    )
-                    return runCatching {
-                        egl.eglCreateWindowSurface(display, config, nativeWindow, p3Attribs)
-                    }.getOrNull()?.takeIf { it != javax.microedition.khronos.egl.EGL10.EGL_NO_SURFACE }
-                        ?: egl.eglCreateWindowSurface(display, config, nativeWindow, null)
+                    val exts = runCatching {
+                        egl.eglQueryString(display, javax.microedition.khronos.egl.EGL10.EGL_EXTENSIONS)
+                    }.getOrNull().orEmpty()
+                    if (exts.contains("EGL_EXT_gl_colorspace_display_p3")) {
+                        val p3Attribs = intArrayOf(
+                            0x309D, // EGL_GL_COLORSPACE_KHR
+                            0x3363, // EGL_GL_COLORSPACE_DISPLAY_P3_EXT
+                            javax.microedition.khronos.egl.EGL10.EGL_NONE,
+                        )
+                        val p3Surface = runCatching {
+                            egl.eglCreateWindowSurface(display, config, nativeWindow, p3Attribs)
+                        }.getOrNull()
+                        if (p3Surface != null && p3Surface != javax.microedition.khronos.egl.EGL10.EGL_NO_SURFACE) {
+                            return p3Surface
+                        }
+                    }
+                    return egl.eglCreateWindowSurface(display, config, nativeWindow, null)
                 }
 
                 override fun destroySurface(

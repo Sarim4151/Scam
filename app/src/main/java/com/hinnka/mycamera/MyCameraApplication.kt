@@ -27,6 +27,7 @@ class MyCameraApplication : Application() {
     private val applicationScope = MainScope()
 
     override fun onCreate() {
+        installCrashCatcher()
         super.onCreate()
         StartupTrace.mark("Application.onCreate start")
         instance = this
@@ -71,6 +72,45 @@ class MyCameraApplication : Application() {
                 }
         }
         StartupTrace.mark("Application.onCreate end")
+    }
+
+    private fun installCrashCatcher() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val trace = buildString {
+                appendLine("=== Scam Fatal Crash ===")
+                appendLine("Thread: ${thread.name}")
+                appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+                appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                appendLine()
+                appendLine(android.util.Log.getStackTraceString(throwable))
+            }
+            runCatching {
+                getExternalFilesDir(null)?.let { dir ->
+                    java.io.File(dir, "last_crash.txt").writeText(trace)
+                }
+            }
+            runCatching {
+                val dl = java.io.File(
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                    "scam_crash.txt",
+                )
+                dl.writeText(trace)
+            }
+            val launched = runCatching {
+                val intent = Intent(this, CrashReportActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    putExtra(CrashReportActivity.EXTRA_STACK_TRACE, trace)
+                }
+                startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (launched) {
+                android.os.Process.killProcess(android.os.Process.myPid())
+            } else {
+                previous?.uncaughtException(thread, throwable)
+            }
+        }
     }
 
     override fun onTrimMemory(level: Int) {

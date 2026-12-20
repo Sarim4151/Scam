@@ -45,8 +45,10 @@ class NightSightPipeline(context: Context) : SensorEventListener {
     val astroConfig: StateFlow<AstroConfig> = _astroConfig.asStateFlow()
 
     fun startGyroMonitoring() {
-        gyroSensor?.let {
-            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        runCatching {
+            gyroSensor?.let {
+                sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            }
         }
     }
 
