@@ -40,11 +40,12 @@ internal object GuidedFilterLtmPass {
             float baseLogY = sumLogY / sumW;
             float detailLog = logY - baseLogY;
 
-            // Compress extreme base dynamic range while preserving edge-aware detail
-            float compressedBase = baseLogY * (1.0 - 0.16 * clamp(strength, 0.0, 1.0));
-            // Gentle clean shadow lift below -2.5 EV
-            float shadowLift = 0.22 * clamp(strength, 0.0, 1.0) * smoothstep(-1.5, -4.5, baseLogY);
-            float outY = exp2(compressedBase + shadowLift + detailLog);
+            // Gentle highlight-only compression above -1.0 EV so deep shadows and true blacks
+            // are NEVER lifted into milky grey haze.
+            float s = clamp(strength, 0.0, 1.0);
+            float highExcess = max(baseLogY + 1.0, 0.0);
+            float compressedBase = baseLogY - highExcess * (0.22 * s);
+            float outY = exp2(compressedBase + detailLog * (1.0 + 0.08 * s));
             return max(linearRgb * (outY / y), vec3(0.0));
         }
     """.trimIndent()

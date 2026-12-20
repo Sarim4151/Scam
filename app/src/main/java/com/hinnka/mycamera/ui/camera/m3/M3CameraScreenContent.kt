@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.ui.theme.rangefinderPillSurface
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.hinnka.mycamera.R
 import com.hinnka.mycamera.camera.AspectRatio
 import com.hinnka.mycamera.camera.CameraState
@@ -481,11 +483,11 @@ internal fun M3CameraLayout(
         )
         var activeRangefinderTab by remember { mutableStateOf(com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO) }
 
-        // Viewfinder Corner Brackets, Horizon Level & Engraved Live EXIF
-        val liveFocalMm = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f }?.let { "${it.roundToInt()}mm" } ?: "24mm"
-        val liveAperture = (state.physicalAperture ?: 0f).takeIf { it > 0f }?.let { String.format("f/%.1f", it) } ?: "f/1.8"
-        val liveShutter = if (state.shutterSpeed > 0L) "1/${(1_000_000_000L / state.shutterSpeed.coerceAtLeast(1L)).coerceAtLeast(1L)}s" else "Auto"
-        val liveIso = if (state.iso > 0) "ISO ${state.iso}" else "Auto"
+        val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
+        val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
+        val anySheetOpen = activePanel != ActivePanel.NONE || vLightStudioOpen || moreBentoOpen || engineFilmStripOpen
+
+        // Viewfinder Corner Brackets & Horizon Level (top-bar EXIF text removed to eliminate collision)
         com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
             aspectBracket = when (state.aspectRatio) {
                 AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
@@ -496,7 +498,7 @@ internal fun M3CameraLayout(
             horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
             showHorizonLevel = showLevelIndicator || horizonLockHudState.enabled,
             accentColor = adaptiveAccent,
-            liveExifText = "$liveFocalMm • $liveAperture • $liveShutter • $liveIso",
+            liveExifText = null,
             focusNormalized = null,
             evOffset = state.exposureCompensation.toFloat(),
             onEvDragDelta = {},
@@ -554,50 +556,68 @@ internal fun M3CameraLayout(
             )
         }
 
-        // Right-Edge Knurled Thumb Wheel + 1-Tap Virtual Lighting Orb Pill
-        val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
-        val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 10.dp)
-                .graphicsLayer { alpha = hudAlpha },
-        ) {
-            Text(
-                text = if (vLightConfig.enabled) "ORB" else "LIT",
-                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
-                color = if (vLightConfig.enabled || vLightStudioOpen) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+        // Right-Edge Knurled Thumb Wheel + 1-Tap Virtual Lighting Orb Pill (hidden when any sheet is open)
+        if (!anySheetOpen) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
-                    .rangefinderPillSurface(
-                        accentActive = vLightConfig.enabled || vLightStudioOpen,
-                        accentColor = adaptiveAccent,
-                    )
-                    .clickable { viewModel.setVirtualLightingStudioOpen(!vLightStudioOpen) }
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-            )
-            com.hinnka.mycamera.ui.camera.RangefinderKnurledThumbWheel(
-                label = "EV",
-                valueText = String.format("%+d", state.exposureCompensation),
-                accentColor = adaptiveAccent,
-                onStep = { step ->
-                    viewModel.setExposureCompensation(state.exposureCompensation + step)
-                },
-            )
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+                    .graphicsLayer { alpha = hudAlpha },
+            ) {
+                Text(
+                    text = if (vLightConfig.enabled) "ORB" else "LIT",
+                    style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                    color = if (vLightConfig.enabled || vLightStudioOpen) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                    modifier = Modifier
+                        .rangefinderPillSurface(
+                            accentActive = vLightConfig.enabled || vLightStudioOpen,
+                            accentColor = adaptiveAccent,
+                        )
+                        .clickable { viewModel.setVirtualLightingStudioOpen(!vLightStudioOpen) }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+                com.hinnka.mycamera.ui.camera.RangefinderKnurledThumbWheel(
+                    label = "EV",
+                    valueText = String.format("%+d", state.exposureCompensation),
+                    accentColor = adaptiveAccent,
+                    onStep = { step ->
+                        viewModel.setExposureCompensation(state.exposureCompensation + step)
+                    },
+                )
+            }
         }
 
         if (vLightStudioOpen && !stealthPureGlass) {
-            com.hinnka.mycamera.ui.camera.VirtualLightingStudioPanel(
-                config = vLightConfig,
-                accentColor = adaptiveAccent,
-                onConfigChange = viewModel::updateVirtualLighting,
-                onSelectPreset = viewModel::selectVirtualLightingPreset,
-                onClose = { viewModel.setVirtualLightingStudioOpen(false) },
+            // Opaque click-blocking scrim + full-opaque dark bottom sheet covering bottom deck
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 86.dp),
-            )
+                    .fillMaxSize()
+                    .zIndex(30f)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { viewModel.setVirtualLightingStudioOpen(false) },
+                    ),
+            ) {
+                com.hinnka.mycamera.ui.camera.VirtualLightingStudioPanel(
+                    config = vLightConfig,
+                    accentColor = adaptiveAccent,
+                    onConfigChange = viewModel::updateVirtualLighting,
+                    onSelectPreset = viewModel::selectVirtualLightingPreset,
+                    onClose = { viewModel.setVirtualLightingStudioOpen(false) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                )
+            }
         }
 
         // Layer 4: Coordinated Bottom M3 Control Deck
@@ -959,43 +979,50 @@ internal fun M3CameraLayout(
             )
         }
 
-        // Compact Focus Peaking, Tv/ISO-P & Hyperfocal Readout pills (left edge)
-        val focalMmNum = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f
-        val apNum = (state.physicalAperture ?: 0f).takeIf { it > 0f } ?: 1.8f
-        val hfMeters = com.hinnka.mycamera.camera.ExposurePrioritySolver.computeHyperfocalMeters(focalMmNum, apNum)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 10.dp)
-                .graphicsLayer { alpha = hudAlpha },
-        ) {
-            Text(
-                text = if (focusPeakingOn) "PEAK ●" else "PEAK",
-                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
-                color = if (focusPeakingOn) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
-                modifier = Modifier
-                    .rangefinderPillSurface(accentActive = focusPeakingOn, accentColor = adaptiveAccent)
-                    .clickable { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+        // Compact Focus Peaking, Tv/ISO-P & Hyperfocal Readout pills (PRO / STREET mode only, hidden when sheets are open)
+        val showProEdgePills = !anySheetOpen && (
+            state.isProfessionalMode ||
+                activeRangefinderTab == com.hinnka.mycamera.ui.camera.RangefinderModeTab.PRO ||
+                activeRangefinderTab == com.hinnka.mycamera.ui.camera.RangefinderModeTab.STREET
             )
-            Text(
-                text = expPriority.label,
-                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
-                color = if (expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+        if (showProEdgePills) {
+            val focalMmNum = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f
+            val apNum = (state.physicalAperture ?: 0f).takeIf { it > 0f } ?: 1.8f
+            val hfMeters = com.hinnka.mycamera.camera.ExposurePrioritySolver.computeHyperfocalMeters(focalMmNum, apNum)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .rangefinderPillSurface(accentActive = expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL, accentColor = adaptiveAccent)
-                    .clickable { viewModel.cycleProExposurePriority() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Text(
-                text = String.format("H %.1fm", hfMeters),
-                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
-                fontSize = 9.sp,
-                modifier = Modifier
-                    .rangefinderPillSurface(accentColor = adaptiveAccent)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .graphicsLayer { alpha = hudAlpha },
+            ) {
+                Text(
+                    text = if (focusPeakingOn) "PEAK ●" else "PEAK",
+                    style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                    color = if (focusPeakingOn) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                    modifier = Modifier
+                        .rangefinderPillSurface(accentActive = focusPeakingOn, accentColor = adaptiveAccent)
+                        .clickable { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Text(
+                    text = expPriority.label,
+                    style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                    color = if (expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                    modifier = Modifier
+                        .rangefinderPillSurface(accentActive = expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL, accentColor = adaptiveAccent)
+                        .clickable { viewModel.cycleProExposurePriority() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Text(
+                    text = String.format("H %.1fm", hfMeters),
+                    style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                    fontSize = 9.sp,
+                    modifier = Modifier
+                        .rangefinderPillSurface(accentColor = adaptiveAccent)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
         }
 
         com.hinnka.mycamera.ui.camera.RangefinderMoreBentoSheet(

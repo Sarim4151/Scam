@@ -266,10 +266,13 @@ internal class RawEngineTonePass(
             void main() {
                 vec3 profileColor = texture(uInputTexture, vTexCoord).rgb;
                 if (uInputTexelSize.x > 0.0) {
-                    profileColor = equilibrateGreenAndSuppressFringe(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
                     profileColor = reconstructHighlightsOpposed(uInputTexture, vTexCoord, uInputTexelSize, profileColor, 0.985);
-                    profileColor = applyGuidedLinearLtm(uInputTexture, vTexCoord, uInputTexelSize, profileColor, uGuidedLtmStrength);
-                    profileColor = applyPolyblurAntiRing(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
+                    if (uGuidedLtmStrength > 0.001) {
+                        profileColor = applyGuidedLinearLtm(uInputTexture, vTexCoord, uInputTexelSize, profileColor, uGuidedLtmStrength);
+                    }
+                    if (uPolyblurMode != 0 && uPolyblurStrength > 0.001) {
+                        profileColor = applyPolyblurAntiRing(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
+                    }
                 }
                 profileColor = applyProfileGainTableMap(profileColor);
                 vec3 exposedProfileColor = prepareProfileGainInput(profileColor);

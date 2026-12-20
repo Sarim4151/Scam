@@ -15,7 +15,7 @@ internal object HighlightReconstructionPass {
             float clipLevel
         ) {
             float maxC = max(rgb.r, max(rgb.g, rgb.b));
-            if (maxC < clipLevel * 0.92) return rgb;
+            if (maxC < clipLevel * 0.96) return rgb;
 
             // Sample 4-neighborhood to estimate unclipped opposed chrominance ratio
             vec3 n0 = texture(tex, uv + vec2(texelSize.x, 0.0)).rgb;
@@ -29,7 +29,7 @@ internal object HighlightReconstructionPass {
             if (clipCount == 0 || clipCount == 3) {
                 // Softly desaturate near full 3-channel clip to prevent magenta/cyan cast
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float t = smoothstep(clipLevel * 0.92, clipLevel * 1.15, maxC);
+                float t = smoothstep(clipLevel * 0.96, clipLevel * 1.15, maxC);
                 return mix(rgb, vec3(luma), t * 0.65);
             }
 
@@ -42,7 +42,7 @@ internal object HighlightReconstructionPass {
                 clipped.g ? max(rgb.g, anchor + chromaOffset.g) : rgb.g,
                 clipped.b ? max(rgb.b, anchor + chromaOffset.b) : rgb.b
             );
-            float blend = smoothstep(clipLevel * 0.92, clipLevel, maxC);
+            float blend = smoothstep(clipLevel * 0.96, clipLevel, maxC);
             return mix(rgb, max(recovered, rgb), blend);
         }
     """.trimIndent()

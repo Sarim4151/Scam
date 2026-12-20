@@ -76,11 +76,10 @@ fun VirtualLightingStudioPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(RangefinderColors.FrostedSheetSurface)
-            .border(1.dp, RangefinderColors.HairlineBorder, RoundedCornerShape(18.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .background(Color(0xFF101010))
+            .border(1.dp, RangefinderColors.HairlineBorder, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         // Header row
         Row(
