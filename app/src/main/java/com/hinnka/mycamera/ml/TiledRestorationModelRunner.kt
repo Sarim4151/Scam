@@ -79,7 +79,7 @@ class TiledRestorationModelRunner(private val context: Context) {
         }
     }
 
-    private fun loadFromFile(file: File, name: String) {
+    fun loadFromFile(file: File, name: String = file.name) {
         close()
         val mapped = FileInputStream(file).channel.use { ch ->
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())

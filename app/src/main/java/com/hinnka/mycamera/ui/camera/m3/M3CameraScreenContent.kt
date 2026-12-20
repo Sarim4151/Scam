@@ -659,6 +659,7 @@ internal fun M3CameraLayout(
         val intervalCaptureState by viewModel.intervalCaptureState.collectAsState()
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
+        var showAiModelCatalog by remember { mutableStateOf(false) }
         var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
         val depthImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -1190,6 +1191,10 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         aiRestoreLauncher.launch(arrayOf("*/*"))
                     },
+                    onModelCatalogClick = {
+                        moreBentoOpen = false
+                        showAiModelCatalog = true
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -1200,6 +1205,12 @@ internal fun M3CameraLayout(
                         ),
                 )
             }
+        }
+        if (showAiModelCatalog) {
+            com.hinnka.mycamera.ui.components.AiModelCatalogDialog(
+                restorationRunner = viewModel.tiledRestorationRunner,
+                onDismiss = { showAiModelCatalog = false },
+            )
         }
         if (showFocusBracketDialog) {
             com.hinnka.mycamera.ui.camera.FocusBracketDialog(

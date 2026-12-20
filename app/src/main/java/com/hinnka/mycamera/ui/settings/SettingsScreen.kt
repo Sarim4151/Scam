@@ -608,6 +608,7 @@ fun SettingsScreen(
     }.collectAsState()
     val isDepthModelInstalled = DepthModelManager.isInstalled(context)
     var showDepthModelDownloadDialog by remember { mutableStateOf(false) }
+    var showAiModelCatalogDialog by remember { mutableStateOf(false) }
     var depthModelImportUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
     val depthModelImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -919,6 +920,12 @@ fun SettingsScreen(
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
             },
+        )
+    }
+
+    if (showAiModelCatalogDialog) {
+        com.hinnka.mycamera.ui.components.AiModelCatalogDialog(
+            onDismiss = { showAiModelCatalogDialog = false },
         )
     }
 
@@ -1385,6 +1392,19 @@ fun SettingsScreen(
                             description = "Import local Depth Anything / MiDaS .tflite model (up to 2 GB via mmap)",
                             onClick = {
                                 depthModelImportLauncher.launch(arrayOf("*/*"))
+                            }
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        NavigationSettingItem(
+                            title = "Direct AI Model Downloads",
+                            description = "Download Depth Anything V2 & Real-ESRGAN .tflite models inside the app",
+                            onClick = {
+                                showAiModelCatalogDialog = true
                             }
                         )
 
