@@ -83,7 +83,7 @@ internal object VirtualLightingShader {
 
     fun bind(program: Int, config: VirtualLightingConfig, mirrorHorizontal: Boolean = false) {
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uVLightEnabled"),
+            GlUniformCache.loc(program, "uVLightEnabled"),
             if (config.enabled) 1f else 0f,
         )
         if (!config.enabled) return
@@ -97,17 +97,17 @@ internal object VirtualLightingShader {
         val ly = (-cos(azRad) * cosEl).toFloat()
         val lz = sin(elRad).toFloat().coerceAtLeast(-0.85f)
 
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uVLightDir"), lx, ly, lz)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightDir"), lx, ly, lz)
         GLES30.glUniform2f(
-            GLES30.glGetUniformLocation(program, "uVLightPos"),
+            GlUniformCache.loc(program, "uVLightPos"),
             0.5f + lx * 0.45f,
             0.5f + ly * 0.45f,
         )
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVLightDistance"), config.distance)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVLightIntensity"), config.intensity)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVLightSoftness"), config.softness)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVLightFill"), config.fillRatio)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVLightRim"), config.rimIntensity)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightDistance"), config.distance)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightIntensity"), config.intensity)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightSoftness"), config.softness)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightFill"), config.fillRatio)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightRim"), config.rimIntensity)
 
         val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
         val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
@@ -119,23 +119,23 @@ internal object VirtualLightingShader {
         secondaryTintBuf[1] = sec[1]
         secondaryTintBuf[2] = sec[2]
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uVLightPrimaryTint"),
+            GlUniformCache.loc(program, "uVLightPrimaryTint"),
             primaryTintBuf[0],
             primaryTintBuf[1],
             primaryTintBuf[2],
         )
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uVLightSecondaryTint"),
+            GlUniformCache.loc(program, "uVLightSecondaryTint"),
             secondaryTintBuf[0],
             secondaryTintBuf[1],
             secondaryTintBuf[2],
         )
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uVLightDualGel"),
+            GlUniformCache.loc(program, "uVLightDualGel"),
             if (config.dualGelEnabled) 1f else 0f,
         )
         GLES30.glUniform1i(
-            GLES30.glGetUniformLocation(program, "uVLightGobo"),
+            GlUniformCache.loc(program, "uVLightGobo"),
             config.goboPattern.id,
         )
     }

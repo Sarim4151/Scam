@@ -4221,7 +4221,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         releaseFilmGrainSourceFramebuffer()
 
         // 释放 HDF 实时预览资源
-        if (hdfExtractBlurHProgram != 0) GLES30.glDeleteProgram(hdfExtractBlurHProgram)
+        if (hdfExtractBlurHProgram != 0) { GlUniformCache.invalidate(hdfExtractBlurHProgram); GLES30.glDeleteProgram(hdfExtractBlurHProgram) }
         if (hdfBlurVProgram != 0) GLES30.glDeleteProgram(hdfBlurVProgram)
         if (hdfCompositeProgram != 0) GLES30.glDeleteProgram(hdfCompositeProgram)
         if (softLightBlurHProgram != 0) GLES30.glDeleteProgram(softLightBlurHProgram)

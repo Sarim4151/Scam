@@ -880,8 +880,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleLensOpticalCorrection() {
         val cur = _lensOpticalConfig.value
+        val equivMm = state.value.getCurrentCameraInfo()?.focalLength35mmEquivalent ?: 24f
         _lensOpticalConfig.value = if (!cur.enabled) {
-            cur.copy(enabled = true, distK1 = -0.045f, tcaRed = 1.002f, tcaBlue = 0.998f, vignetteK1 = 0.16f)
+            com.hinnka.mycamera.lut.LensOpticalCorrectionShader.defaultForFocal35mm(equivMm, enabled = true)
         } else {
             cur.copy(enabled = false)
         }
@@ -892,8 +893,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _astroStackMode.value = _astroStackMode.value.next()
     }
 
-    fun matchReferencePhotoToCube(uri: android.net.Uri): java.io.File? =
-        com.hinnka.mycamera.lut.ReferenceColorMatcherLut.matchAndExportCube(getApplication(), uri)
+    fun matchReferencePhotoToCube(uri: android.net.Uri): java.io.File? {
+        val file = com.hinnka.mycamera.lut.ReferenceColorMatcherLut.matchAndExportCube(getApplication(), uri)
+        val built = com.hinnka.mycamera.lut.ReferenceColorMatcherLut.buildLutConfigFromUri(getApplication(), uri)
+        if (built != null) {
+            runCatching {
+                val info = contentRepository.importGeneratedLut(built.second, built.first, "Matched")
+                setLut(info.id)
+            }
+        }
+        return file
+    }
 
     fun toggleLiveDepthBokeh() {
         val next = !_liveDepthBokehEnabled.value

@@ -3194,6 +3194,7 @@ void main() {
             liveBlitProgram = 0
         }
         if (shaderProgram != 0) {
+            GlUniformCache.invalidate(shaderProgram)
             GLES30.glDeleteProgram(shaderProgram)
         }
         releaseImageRenderTargets()

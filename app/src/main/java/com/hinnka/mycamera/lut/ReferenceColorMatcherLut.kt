@@ -129,4 +129,39 @@ object ReferenceColorMatcherLut {
             PLog.w(TAG, "Reference color match export failed: ${it.message}")
         }.getOrNull()
     }
+
+    fun buildLutConfigFromUri(context: Context, uri: Uri, gridSize: Int = 33): Pair<String, LutConfig>? {
+        return runCatching {
+            val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return null
+            val grade = analyzeReferenceBitmap(bmp)
+            bmp.recycle()
+
+            val data = FloatArray(gridSize * gridSize * gridSize * 3)
+            val denom = (gridSize - 1).toFloat()
+            var idx = 0
+            for (b in 0 until gridSize) {
+                val fb = b / denom
+                for (g in 0 until gridSize) {
+                    val fg = g / denom
+                    for (r in 0 until gridSize) {
+                        val fr = r / denom
+                        val y = 0.2126f * fr + 0.7152f * fg + 0.0722f * fb
+                        val wS = (1f - (y / 0.35f)).coerceIn(0f, 1f)
+                        val wH = ((y - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                        val wM = (1f - wS - wH).coerceIn(0f, 1f)
+                        data[idx++] = (((fr - 0.5f) * grade.contrastSlope + 0.5f) +
+                            grade.shadowTintR * wS + grade.midTintR * wM + grade.highTintR * wH).coerceIn(0f, 1f)
+                        data[idx++] = (((fg - 0.5f) * grade.contrastSlope + 0.5f) +
+                            grade.shadowTintG * wS + grade.midTintG * wM + grade.highTintG * wH).coerceIn(0f, 1f)
+                        data[idx++] = (((fb - 0.5f) * grade.contrastSlope + 0.5f) +
+                            grade.shadowTintB * wS + grade.midTintB * wM + grade.highTintB * wH).coerceIn(0f, 1f)
+                    }
+                }
+            }
+            val title = "Matched_${System.currentTimeMillis() % 100000}"
+            title to LutConfig(size = gridSize, data = data, title = title)
+        }.getOrNull()
+    }
 }

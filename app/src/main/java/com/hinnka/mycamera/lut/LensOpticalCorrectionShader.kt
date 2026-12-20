@@ -51,4 +51,16 @@ object LensOpticalCorrectionShader {
         GLES30.glUniform1f(GlUniformCache.loc(program, "uLensTcaBlue"), c.tcaBlue.coerceIn(0.985f, 1.015f))
         GLES30.glUniform1f(GlUniformCache.loc(program, "uLensVigK1"), c.vignetteK1.coerceIn(-0.3f, 0.6f))
     }
+
+    fun defaultForFocal35mm(equivFocalMm: Float, enabled: Boolean = true): LensOpticalConfig =
+        if (equivFocalMm in 1f..19f) {
+            // Ultra-wide (0.5x/0.6x) stronger barrel & TCA correction
+            LensOpticalConfig(enabled = enabled, distK1 = -0.055f, tcaRed = 1.0025f, tcaBlue = 0.9975f, vignetteK1 = 0.22f)
+        } else if (equivFocalMm > 45f) {
+            // Telephoto minimal distortion, subtle corner illumination
+            LensOpticalConfig(enabled = enabled, distK1 = 0.0f, tcaRed = 1.0f, tcaBlue = 1.0f, vignetteK1 = 0.08f)
+        } else {
+            // Main wide lens
+            LensOpticalConfig(enabled = enabled, distK1 = -0.02f, tcaRed = 1.001f, tcaBlue = 0.999f, vignetteK1 = 0.12f)
+        }
 }
