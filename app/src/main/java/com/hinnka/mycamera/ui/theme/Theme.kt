@@ -24,11 +24,11 @@ import com.hinnka.mycamera.data.CameraUiStyle
 import com.hinnka.mycamera.data.UserPreferencesRepository
 import com.hinnka.mycamera.model.AppAppearance
 
-val LocalCameraUiStyle = staticCompositionLocalOf { CameraUiStyle.CLASSIC }
+val LocalCameraUiStyle = staticCompositionLocalOf { CameraUiStyle.MATERIAL3 }
 
 private data class ThemePreferencesSnapshot(
     val accentColor: Int = AppAppearance.DEFAULT_ACCENT_COLOR,
-    val uiStyle: CameraUiStyle = CameraUiStyle.CLASSIC,
+    val uiStyle: CameraUiStyle = CameraUiStyle.MATERIAL3,
     val useDynamicColor: Boolean = true,
 )
 

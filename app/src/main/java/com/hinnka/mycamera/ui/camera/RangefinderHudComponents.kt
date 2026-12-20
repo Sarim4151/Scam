@@ -192,11 +192,12 @@ fun RangefinderEngineFilmStrip(
         modifier = modifier,
     ) {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(RangefinderColors.ObsidianBlack.copy(alpha = 0.85f)),
+                .background(Color(0xFF101010))
+                .border(1.dp, Color(0xFF2A2A2A)),
         ) {
             items(RawRenderingEngine.entries) { engine ->
                 val selected = engine == activeEngine

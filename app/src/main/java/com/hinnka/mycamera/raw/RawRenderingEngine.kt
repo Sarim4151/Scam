@@ -114,7 +114,7 @@ enum class RawRenderingEngine(
     OpenDRT(
         shaderId = 17,
         workingColorSpace = ColorSpace.BT2020,
-        defaultExposureCompensationEv = RAW_RENDERING_ENGINE_DEFAULT_EXPOSURE_EV,
+        defaultExposureCompensationEv = 0f,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
     ApplePhotonic(

@@ -318,26 +318,65 @@ fun RangefinderModeRail(
     onSelectTab: (RangefinderModeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val mainTabs = remember {
+        RangefinderModeTab.entries.filter { it != RangefinderModeTab.MORE }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(RangefinderColors.ObsidianBlack)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RangefinderModeTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            Text(
-                text = tab.label,
-                style = RangefinderTypography.ModeLabel,
-                color = if (selected) accentColor else RangefinderColors.MutedSecondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelectTab(tab) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
+        // Modern centered floating pill-capsule mode switcher with horizontal scroll
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xE6111111))
+                .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(50))
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+        ) {
+            items(mainTabs.size) { idx ->
+                val tab = mainTabs[idx]
+                val selected = tab == activeTab
+                Text(
+                    text = tab.label,
+                    style = RangefinderTypography.ModeLabel,
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) Color(0xFF0A0A0A) else RangefinderColors.PrimaryText.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) accentColor else Color.Transparent)
+                        .clickable { onSelectTab(tab) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
         }
+        // Dedicated MORE drawer pill
+        val moreSelected = activeTab == RangefinderModeTab.MORE
+        Text(
+            text = "MORE",
+            style = RangefinderTypography.ModeLabel,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (moreSelected) Color(0xFF0A0A0A) else RangefinderColors.PrimaryText,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (moreSelected) accentColor else Color(0xE6111111))
+                .border(
+                    1.dp,
+                    if (moreSelected) accentColor else Color(0xFF2A2A2A),
+                    RoundedCornerShape(50),
+                )
+                .clickable { onSelectTab(RangefinderModeTab.MORE) }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        )
     }
 }
 
@@ -351,6 +390,10 @@ fun RangefinderMoreBentoSheet(
     liveCompositeActive: Boolean = false,
     multiExposureLabel: String = "OFF",
     redNightUiEnabled: Boolean = false,
+    virtualLightingEnabled: Boolean = false,
+    focusPeakingEnabled: Boolean = false,
+    exposurePriorityLabel: String = "M",
+    hyperfocalLabel: String = "H --",
     accentColor: Color,
     onMacroClick: () -> Unit,
     onNightClick: () -> Unit,
@@ -361,6 +404,9 @@ fun RangefinderMoreBentoSheet(
     onLiveCompositeClick: () -> Unit = {},
     onMultiExposureClick: () -> Unit = {},
     onRedNightUiClick: () -> Unit = {},
+    onVirtualLightingClick: () -> Unit = {},
+    onFocusPeakingClick: () -> Unit = {},
+    onExposurePriorityClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -372,13 +418,17 @@ fun RangefinderMoreBentoSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(RangefinderColors.FrostedSheetSurface)
-                .border(1.dp, RangefinderColors.HairlineBorder, RoundedCornerShape(18.dp))
-                .padding(12.dp),
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(Color(0xFF101010))
+                .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Lighting Studio", if (virtualLightingEnabled) "ON" else "Open", virtualLightingEnabled, accentColor, onVirtualLightingClick, Modifier.weight(1f))
+                BentoCell("Focus Peaking", if (focusPeakingEnabled) "ON" else "OFF", focusPeakingEnabled, accentColor, onFocusPeakingClick, Modifier.weight(1f))
+                BentoCell("Priority", "$exposurePriorityLabel • $hyperfocalLabel", exposurePriorityLabel != "M", accentColor, onExposurePriorityClick, Modifier.weight(1f))
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Macro", if (macroEnabled) "ON" else "OFF", macroEnabled, accentColor, onMacroClick, Modifier.weight(1f))
                 BentoCell("Night / Astro", nightLabel, false, accentColor, onNightClick, Modifier.weight(1f))

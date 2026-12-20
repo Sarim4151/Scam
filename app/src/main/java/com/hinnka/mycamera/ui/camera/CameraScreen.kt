@@ -419,7 +419,7 @@ fun CameraScreen(
         !filterPanelVisible
     val glassPanelVisible = activePanel != ActivePanel.NONE || filterPanelVisible ||
         settingsPanelVisibility.currentState || !settingsPanelVisibility.isIdle
-    val isM3Ui = LocalCameraUiStyle.current == CameraUiStyle.MATERIAL3
+    val isM3Ui = true
     val classicViewfinderRoundedCorners by preferenceValue { it.classicViewfinderRoundedCorners }
     val panelBackdrop = rememberCameraPanelBackdrop(
         surfaceView = previewSurfaceView,
