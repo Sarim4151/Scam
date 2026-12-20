@@ -814,6 +814,40 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _proExposurePriority = MutableStateFlow(com.hinnka.mycamera.camera.ProExposurePriority.MANUAL)
     val proExposurePriority = _proExposurePriority.asStateFlow()
 
+    val subjectAwareLightingEngine = com.hinnka.mycamera.ml.SubjectAwareLightingEngine()
+
+    private val _colorBalanceParams = MutableStateFlow(com.hinnka.mycamera.lut.ColorBalanceRgbParams())
+    val colorBalanceParams = _colorBalanceParams.asStateFlow()
+
+    private val _waveletParams = MutableStateFlow(com.hinnka.mycamera.lut.WaveletContrastParams())
+    val waveletParams = _waveletParams.asStateFlow()
+
+    private val _filmEmulationParams = MutableStateFlow(com.hinnka.mycamera.lut.FilmEmulationParams())
+    val filmEmulationParams = _filmEmulationParams.asStateFlow()
+
+    private val _opticalFilterParams = MutableStateFlow(com.hinnka.mycamera.lut.OpticalFilterParams())
+    val opticalFilterParams = _opticalFilterParams.asStateFlow()
+
+    private val _vintageBokehProfile = MutableStateFlow(com.hinnka.mycamera.lut.OpticalBokehProfile.OFF)
+    val vintageBokehProfile = _vintageBokehProfile.asStateFlow()
+
+    private val _smartExifFrameStyle = MutableStateFlow(com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF)
+    val smartExifFrameStyle = _smartExifFrameStyle.asStateFlow()
+
+    private val _autoHorizonUprightEnabled = MutableStateFlow(false)
+    val autoHorizonUprightEnabled = _autoHorizonUprightEnabled.asStateFlow()
+
+    fun setAutoSubjectLightEnabled(enabled: Boolean) {
+        subjectAwareLightingEngine.setAutoSubjectLightEnabled(enabled)
+    }
+
+    fun exportActiveRecipeCubeLut(): java.io.File? =
+        com.hinnka.mycamera.lut.RecipeLutExporter.exportCubeLut(
+            context = getApplication(),
+            engine = userPreferencesRepository.current.rawRenderingEngine,
+            cb = _colorBalanceParams.value,
+        )
+
     fun setFocusPeakingEnabled(enabled: Boolean, accentColor: androidx.compose.ui.graphics.Color) {
         _focusPeakingEnabled.value = enabled
         glSurfaceView?.setFocusPeaking(enabled, accentColor)
@@ -6799,6 +6833,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
         horizonLockStabilizer.release()
+        subjectAwareLightingEngine.close()
         nightSightPipeline.stopGyroMonitoring()
         liveCompositeCapture.reset()
         multiExposureCapture.reset()

@@ -123,6 +123,8 @@ dependencies {
     
     // Material Icons Core
     implementation(libs.androidx.material.icons.core)
+    // ML Kit Subject Segmentation (foreground confidence mask for subject-aware lighting & bokeh)
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     
     // Coil for image loading
     implementation(libs.coil.compose)

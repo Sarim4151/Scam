@@ -1,0 +1,202 @@
+package com.hinnka.mycamera.ml
+
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.hardware.camera2.params.Face
+import android.opengl.GLES30
+import android.os.SystemClock
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
+import com.hinnka.mycamera.utils.PLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Dual-stage Subject Detector & Subject-Aware Auto-Lighting engine:
+ * 1) Zero-cost hardware `CaptureResult.STATISTICS_FACES` every frame for instant bounds/centroid.
+ * 2) Asynchronous Google ML Kit Subject Segmentation (`enableForegroundConfidenceMask()`)
+ *    throttled to ~5 Hz on preview and full-res on final capture, uploaded as `GL_R8` (`uSubjectMask`).
+ * 3) Clean fallback to face/center radial mask if Play Services is unavailable.
+ */
+class SubjectAwareLightingEngine {
+    data class SubjectState(
+        val hasSubject: Boolean = false,
+        val centroidX: Float = 0.5f,
+        val centroidY: Float = 0.45f,
+        val bounds: RectF? = null,
+        val autoSubjectLightEnabled: Boolean = false,
+        val backgroundFalloff: Float = 0.35f,
+        val usingMlKitMask: Boolean = false,
+        val maskWidth: Int = 0,
+        val maskHeight: Int = 0,
+    )
+
+    private val _state = MutableStateFlow(SubjectState())
+    val state: StateFlow<SubjectState> = _state.asStateFlow()
+
+    private val segmenter by lazy {
+        runCatching {
+            val opts = SubjectSegmenterOptions.Builder()
+                .enableForegroundConfidenceMask()
+                .build()
+            SubjectSegmentation.getClient(opts)
+        }.onFailure { err ->
+            PLog.w(TAG, "ML Kit SubjectSegmentation unavailable, using fallback: ${err.message}")
+        }.getOrNull()
+    }
+
+    private val busy = AtomicBoolean(false)
+    private var lastRunMs = 0L
+    @Volatile
+    private var latestMaskBytes: ByteBuffer? = null
+    @Volatile
+    private var latestMaskW = 0
+    @Volatile
+    private var latestMaskH = 0
+    @Volatile
+    private var maskDirty = false
+
+    fun setAutoSubjectLightEnabled(enabled: Boolean) {
+        _state.value = _state.value.copy(autoSubjectLightEnabled = enabled)
+    }
+
+    fun setBackgroundFalloff(falloff: Float) {
+        _state.value = _state.value.copy(backgroundFalloff = falloff.coerceIn(0f, 1f))
+    }
+
+    /** Zero-cost per-frame hardware face update for instant AE bias & Light Orb anchoring. */
+    fun updateFromHardwareFaces(faces: Array<Face>?, activeArrayWidth: Int, activeArrayHeight: Int) {
+        val primary = faces?.maxByOrNull { it.bounds.width() * it.bounds.height() }
+        if (primary == null || activeArrayWidth <= 0 || activeArrayHeight <= 0) return
+        val rect = RectF(
+            (primary.bounds.left.toFloat() / activeArrayWidth).coerceIn(0f, 1f),
+            (primary.bounds.top.toFloat() / activeArrayHeight).coerceIn(0f, 1f),
+            (primary.bounds.right.toFloat() / activeArrayWidth).coerceIn(0f, 1f),
+            (primary.bounds.bottom.toFloat() / activeArrayHeight).coerceIn(0f, 1f),
+        )
+        _state.value = _state.value.copy(
+            hasSubject = true,
+            centroidX = rect.centerX(),
+            centroidY = rect.centerY(),
+            bounds = rect,
+        )
+    }
+
+    /**
+     * Runs ML Kit foreground confidence mask asynchronously (throttled to ~5 Hz for preview,
+     * unthrottled when [forceFullCapture] is true).
+     */
+    fun processPreviewBitmapAsync(bitmap: Bitmap, forceFullCapture: Boolean = false) {
+        val client = segmenter ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (!forceFullCapture && now - lastRunMs < PREVIEW_THROTTLE_MS) return
+        if (!busy.compareAndSet(false, true)) return
+        lastRunMs = now
+
+        val inputImage = InputImage.fromBitmap(bitmap, 0)
+        client.process(inputImage)
+            .addOnSuccessListener { result ->
+                val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
+                val w = bitmap.width
+                val h = bitmap.height
+                val total = w * h
+                val r8 = ByteBuffer.allocateDirect(total)
+                var sumX = 0.0
+                var sumY = 0.0
+                var sumW = 0.0
+                confBuffer.rewind()
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        val c = if (confBuffer.hasRemaining()) confBuffer.float.coerceIn(0f, 1f) else 0f
+                        r8.put((c * 255f).toInt().toByte())
+                        if (c > 0.35f) {
+                            sumX += x * c
+                            sumY += y * c
+                            sumW += c
+                        }
+                    }
+                }
+                r8.flip()
+                latestMaskBytes = r8
+                latestMaskW = w
+                latestMaskH = h
+                maskDirty = true
+                if (sumW > 10.0) {
+                    _state.value = _state.value.copy(
+                        hasSubject = true,
+                        centroidX = (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f),
+                        centroidY = (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f),
+                        usingMlKitMask = true,
+                        maskWidth = w,
+                        maskHeight = h,
+                    )
+                }
+            }
+            .addOnFailureListener { err ->
+                PLog.w(TAG, "SubjectSegmentation inference failed: ${err.message}")
+            }
+            .addOnCompleteListener {
+                busy.set(false)
+            }
+    }
+
+    /** Uploads latest foreground confidence mask into a `GL_R8` texture (`uSubjectMask`) on GL thread. */
+    fun uploadMaskTextureIfDirty(textureId: Int): Boolean {
+        if (!maskDirty) return false
+        val bytes = latestMaskBytes ?: return false
+        val w = latestMaskW
+        val h = latestMaskH
+        if (w <= 0 || h <= 0 || textureId == 0) return false
+        bytes.rewind()
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, bytes,
+        )
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        maskDirty = false
+        return true
+    }
+
+    fun close() {
+        runCatching { segmenter?.close() }
+    }
+
+    companion object {
+        private const val TAG = "SubjectAwareLighting"
+        private const val PREVIEW_THROTTLE_MS = 200L // ~5 Hz live preview
+
+        val GLSL_UNIFORMS = """
+            uniform sampler2D uSubjectMask;
+            uniform float uSubjectMaskEnabled;
+            uniform vec2 uSubjectCentroid;
+            uniform float uSubjectBgFalloff;
+        """.trimIndent()
+
+        val GLSL_FUNCTIONS = """
+            float sampleSubjectConfidence(vec2 uv) {
+                if (uSubjectMaskEnabled > 0.5) {
+                    return texture(uSubjectMask, uv).r;
+                }
+                // Clean radial fallback around centroid / portrait center
+                vec2 d = (uv - uSubjectCentroid) * vec2(1.15, 0.90);
+                return clamp(1.0 - smoothstep(0.18, 0.55, length(d)), 0.0, 1.0);
+            }
+
+            vec3 applySubjectAwareSeparation(vec3 linearRgb, vec2 uv, float keyLift, float rimBoost) {
+                float mask = sampleSubjectConfidence(uv);
+                float bgGain = 1.0 - clamp(uSubjectBgFalloff, 0.0, 0.85) * (1.0 - mask);
+                float fgGain = 1.0 + keyLift * mask;
+                return max(linearRgb * (bgGain * fgGain), vec3(0.0));
+            }
+        """.trimIndent()
+    }
+}

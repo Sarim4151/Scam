@@ -84,6 +84,10 @@ internal object PreviewColorShader {
             ${CinemaMonitoringTools.GLSL_UNIFORMS}
             ${VirtualLightingShader.GLSL_UNIFORMS}
             ${FocusPeakingShader.GLSL_UNIFORMS}
+            ${ColorBalanceRgbShader.GLSL_UNIFORMS}
+            ${WaveletMicroContrastShader.GLSL_UNIFORMS}
+            ${FilmEmulationShader.GLSL_UNIFORMS}
+            ${OpticalFilterShader.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -117,6 +121,10 @@ internal object PreviewColorShader {
             ${CinemaMonitoringTools.GLSL_FUNCTIONS}
             ${VirtualLightingShader.GLSL_FUNCTIONS}
             ${FocusPeakingShader.GLSL_FUNCTIONS}
+            ${ColorBalanceRgbShader.GLSL_FUNCTIONS}
+            ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
+            ${FilmEmulationShader.GLSL_FUNCTIONS}
+            ${OpticalFilterShader.GLSL_FUNCTIONS}
 
             ${if (needsOklab) PreviewColorShaderModules.OKLAB else ""}
             ${if (needsClassifiers) PreviewColorShaderModules.LCH_CLASSIFIERS else ""}
@@ -233,6 +241,20 @@ internal object PreviewColorShader {
                             vec3(rY - cY, dY - cY, cY)
                         );
                         color.rgb = sanitizeColor(linearToSrgb(vLit));
+                    }
+
+                    if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
+                        uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
+                        dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
+                        vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
+                        vec3 nFine = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(uTexelSize.x, 0.0)).rgb, vec3(0.0)));
+                        vec3 nMed = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0, uTexelSize.y * 3.0)).rgb, vec3(0.0)));
+                        vec3 nCoarse = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(uTexelSize.x * 6.0, uTexelSize.y * 6.0)).rgb, vec3(0.0)));
+                        lin = applyColorBalanceRgbLinear(lin);
+                        lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
+                        lin = applyOpticalFiltersLinear(lin, nMed, nFine);
+                        lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
+                        color.rgb = sanitizeColor(linearToSrgb(lin));
                     }
 
                     float luma = getLuma(color.rgb);

@@ -1048,9 +1048,30 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var focusPeakingColor = androidx.compose.ui.graphics.Color(0xFFFF4D36)
 
+    @Volatile
+    private var colorBalanceParams = ColorBalanceRgbParams()
+    @Volatile
+    private var waveletParams = WaveletContrastParams()
+    @Volatile
+    private var filmEmulationParams = FilmEmulationParams()
+    @Volatile
+    private var opticalFilterParams = OpticalFilterParams()
+
     fun setFocusPeaking(enabled: Boolean, color: androidx.compose.ui.graphics.Color) {
         focusPeakingEnabled = enabled
         focusPeakingColor = color
+    }
+
+    fun setCreativeGradingParams(
+        cb: ColorBalanceRgbParams,
+        wavelet: WaveletContrastParams,
+        film: FilmEmulationParams,
+        optical: OpticalFilterParams,
+    ) {
+        colorBalanceParams = cb
+        waveletParams = wavelet
+        filmEmulationParams = film
+        opticalFilterParams = optical
     }
 
     fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
@@ -1245,6 +1266,10 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             bindCinemaMonitoringUniforms(locations.program)
             VirtualLightingShader.bind(locations.program, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
             com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.program, focusPeakingEnabled, focusPeakingColor)
+            ColorBalanceRgbShader.bind(locations.program, colorBalanceParams)
+            WaveletMicroContrastShader.bind(locations.program, waveletParams)
+            FilmEmulationShader.bind(locations.program, filmEmulationParams)
+            OpticalFilterShader.bind(locations.program, opticalFilterParams)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,
