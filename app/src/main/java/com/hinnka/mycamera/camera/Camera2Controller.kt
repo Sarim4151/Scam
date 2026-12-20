@@ -5163,7 +5163,8 @@ class Camera2Controller(private val context: Context) {
             applyStillPostProcessingSettings(builder, currentState, isCapture)
         }
 
-        // 10. 统计信息设置
+        // 10. 统计信息设置 & neutral preview/capture effect mode
+        builder.set(CaptureRequest.CONTROL_EFFECT_MODE, CaptureRequest.CONTROL_EFFECT_MODE_OFF)
         if (availableLensShadingMapModes.contains(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON)) {
             builder.set(
                 CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE,

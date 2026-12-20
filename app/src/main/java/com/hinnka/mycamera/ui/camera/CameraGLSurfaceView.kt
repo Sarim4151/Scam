@@ -93,6 +93,36 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         // 设置 OpenGL ES 3.0
         setEGLContextClientVersion(3)
 
+        // Request Display P3 EGL window surface when display supports wide color gamut
+        if (com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder?.isWideColorGamut == true) {
+            setEGLWindowSurfaceFactory(object : EGLWindowSurfaceFactory {
+                override fun createWindowSurface(
+                    egl: javax.microedition.khronos.egl.EGL10,
+                    display: javax.microedition.khronos.egl.EGLDisplay,
+                    config: javax.microedition.khronos.egl.EGLConfig,
+                    nativeWindow: Any,
+                ): javax.microedition.khronos.egl.EGLSurface? {
+                    val p3Attribs = intArrayOf(
+                        0x309D, // EGL_GL_COLORSPACE_KHR
+                        0x3363, // EGL_GL_COLORSPACE_DISPLAY_P3_EXT
+                        javax.microedition.khronos.egl.EGL10.EGL_NONE,
+                    )
+                    return runCatching {
+                        egl.eglCreateWindowSurface(display, config, nativeWindow, p3Attribs)
+                    }.getOrNull()?.takeIf { it != javax.microedition.khronos.egl.EGL10.EGL_NO_SURFACE }
+                        ?: egl.eglCreateWindowSurface(display, config, nativeWindow, null)
+                }
+
+                override fun destroySurface(
+                    egl: javax.microedition.khronos.egl.EGL10,
+                    display: javax.microedition.khronos.egl.EGLDisplay,
+                    surface: javax.microedition.khronos.egl.EGLSurface,
+                ) {
+                    egl.eglDestroySurface(display, surface)
+                }
+            })
+        }
+
         // 设置渲染器
         setRenderer(renderer)
 
@@ -103,6 +133,15 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         renderer.onSurfaceTextureAvailable = { surfaceTexture ->
             // 在 GL 线程中创建 Surface
             currentSurface = Surface(surfaceTexture)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                runCatching {
+                    val maxHz = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
+                    holder.surface?.setFrameRate(
+                        maxHz,
+                        Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    )
+                }
+            }
 
             // 通知 SurfaceProvider 已准备好
             post {

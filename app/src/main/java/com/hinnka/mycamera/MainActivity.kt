@@ -261,6 +261,7 @@ open class MainActivity : AppCompatActivity() {
             )
         }
         hideSystemUI()
+        applyMaxDisplayRefreshRate()
         StartupTrace.mark("MainActivity.hideSystemUI applied")
         
         lifecycleScope.launch {
@@ -592,6 +593,30 @@ open class MainActivity : AppCompatActivity() {
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        }
+    }
+
+    private fun applyMaxDisplayRefreshRate() {
+        runCatching {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            val lp = window.attributes
+            if (lp.preferredDisplayModeId != bestMode.modeId) {
+                lp.preferredDisplayModeId = bestMode.modeId
+                window.attributes = lp
+            }
         }
     }
 

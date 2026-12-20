@@ -1243,7 +1243,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
             bindHorizonLockUniforms(locations.program, width, height)
             bindCinemaMonitoringUniforms(locations.program)
-            VirtualLightingShader.bind(locations.program, virtualLightingConfig)
+            VirtualLightingShader.bind(locations.program, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
             com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.program, focusPeakingEnabled, focusPeakingColor)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,

@@ -77,14 +77,20 @@ internal object VirtualLightingShader {
         }
     """.trimIndent()
 
-    fun bind(program: Int, config: VirtualLightingConfig) {
+    // Pre-allocated scratch buffers to eliminate per-frame allocations at 120Hz
+    private val primaryTintBuf = FloatArray(3)
+    private val secondaryTintBuf = FloatArray(3)
+
+    fun bind(program: Int, config: VirtualLightingConfig, mirrorHorizontal: Boolean = false) {
         GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program, "uVLightEnabled"),
             if (config.enabled) 1f else 0f,
         )
         if (!config.enabled) return
 
-        val azRad = Math.toRadians(config.effectiveAzimuthDeg.toDouble())
+        val effectiveMirror = config.mirrorLeftRight xor mirrorHorizontal
+        val effectiveAz = if (effectiveMirror) (360f - config.azimuthDeg) % 360f else config.azimuthDeg
+        val azRad = Math.toRadians(effectiveAz.toDouble())
         val elRad = Math.toRadians(config.elevationDeg.toDouble())
         val cosEl = cos(elRad).toFloat()
         val lx = (sin(azRad) * cosEl).toFloat()
@@ -105,23 +111,24 @@ internal object VirtualLightingShader {
 
         val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
         val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
-        val primaryTint = floatArrayOf(
-            kelvinTint[0] * gelTint[0],
-            kelvinTint[1] * gelTint[1],
-            kelvinTint[2] * gelTint[2],
-        )
-        val secondaryTint = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
+        primaryTintBuf[0] = kelvinTint[0] * gelTint[0]
+        primaryTintBuf[1] = kelvinTint[1] * gelTint[1]
+        primaryTintBuf[2] = kelvinTint[2] * gelTint[2]
+        val sec = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
+        secondaryTintBuf[0] = sec[0]
+        secondaryTintBuf[1] = sec[1]
+        secondaryTintBuf[2] = sec[2]
         GLES30.glUniform3f(
             GLES30.glGetUniformLocation(program, "uVLightPrimaryTint"),
-            primaryTint[0],
-            primaryTint[1],
-            primaryTint[2],
+            primaryTintBuf[0],
+            primaryTintBuf[1],
+            primaryTintBuf[2],
         )
         GLES30.glUniform3f(
             GLES30.glGetUniformLocation(program, "uVLightSecondaryTint"),
-            secondaryTint[0],
-            secondaryTint[1],
-            secondaryTint[2],
+            secondaryTintBuf[0],
+            secondaryTintBuf[1],
+            secondaryTintBuf[2],
         )
         GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program, "uVLightDualGel"),

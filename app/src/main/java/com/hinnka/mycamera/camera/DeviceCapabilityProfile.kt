@@ -226,6 +226,32 @@ object DeviceCapabilityProfile {
 
     fun current(): Snapshot? = _profileFlow.value
 
+    /** Returns the primary front-facing lens capability probed with full rear-lens parity. */
+    fun frontLens(snapshot: Snapshot? = current()): LensCapability? =
+        snapshot?.lenses?.firstOrNull { it.lensFacing == CameraCharacteristics.LENS_FACING_FRONT }
+
+    /**
+     * Picks the smoothest preview FPS range for [cameraId]:
+     * prefers [60, 60] / [30, 60] in good light, relaxing to [15, 30] in low light / Night mode.
+     */
+    fun preferredPreviewFpsRange(
+        cameraId: String?,
+        isLowLight: Boolean,
+        snapshot: Snapshot? = current(),
+    ): Range<Int>? {
+        val lens = snapshot?.lenses?.firstOrNull { it.cameraId == cameraId } ?: return null
+        val ranges = lens.fpsRanges
+        if (ranges.isEmpty()) return null
+        return if (isLowLight) {
+            ranges.firstOrNull { it.lower <= 15 && it.upper == 30 }
+                ?: ranges.minByOrNull { it.lower }
+        } else {
+            ranges.firstOrNull { it.lower == 60 && it.upper == 60 }
+                ?: ranges.firstOrNull { it.lower >= 30 && it.upper == 60 }
+                ?: ranges.maxByOrNull { it.upper }
+        }
+    }
+
     fun probeAsync(context: Context) {
         val appContext = context.applicationContext
         scope.launch {
