@@ -3499,6 +3499,31 @@ class RawDemosaicProcessor {
                     "profileGainTableMapActive=$hasProfileGainTableMap " +
                     "dcpBaselineExposureOffsetApplied=$applyDcpBaselineExposureOffset"
             )
+            val engineAssetLoaded = when (colorEngine) {
+                RawRenderingEngine.Standard -> activeDcpRenderPlan != null
+                RawRenderingEngine.Hncs -> hncsRenderPlan != null
+                RawRenderingEngine.Lumix -> lumixRenderPlan != null
+                RawRenderingEngine.Canon -> canonRenderPlan != null
+                RawRenderingEngine.Leica -> leicaRenderPlan != null
+                RawRenderingEngine.OppoMaster -> oppoFrame != null
+                RawRenderingEngine.Spektrafilm -> spektrafilmLut != null
+                RawRenderingEngine.Fotufilm -> fotufilmRequest != null
+                RawRenderingEngine.AgX,
+                RawRenderingEngine.DarktableSigmoid,
+                RawRenderingEngine.DarktableFilmic,
+                RawRenderingEngine.NeutralTone,
+                RawRenderingEngine.SoftPortrait,
+                RawRenderingEngine.SilverMonochrome,
+                RawRenderingEngine.SonyInspiredNatural -> true
+            }
+            val outputTargetSpace = resolveTargetColorSpace(useP3ColorSpace)
+            android.util.Log.d(
+                "RawEngine",
+                "engine=${colorEngine.name} inputSpace=$engineWorkingColorSpace " +
+                    "outputSpace=$outputTargetSpace assetLoaded=$engineAssetLoaded " +
+                    "displayP3=$useP3ColorSpace " +
+                    "tetrahedralLut=${com.hinnka.mycamera.camera.DeviceCapabilityProfile.shouldUseTetrahedralLut()}"
+            )
 
             if (rawRenderTiles.isNotEmpty()) {
                 val tiledResult = renderRawTiles(
@@ -6890,7 +6915,7 @@ class RawDemosaicProcessor {
         targetTextureId = engineToneTextureId,
         colorEngine = config.colorEngine,
         profileToEngineTransform = config.profileToEngineTransform,
-        outputTransform = computeWorkingToOutputTransform(config.engineWorkingColorSpace, ColorSpace.SRGB),
+        outputTransform = computeWorkingToOutputTransform(config.engineWorkingColorSpace, config.outputTargetColorSpace),
         globalOriginX = working.left,
         globalOriginY = working.top,
         fullImageWidth = config.fullWidth,

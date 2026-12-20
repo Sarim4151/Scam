@@ -8,6 +8,7 @@ import java.nio.ByteOrder
 internal object LeicaToneShader {
     val DEFINITION = RawEngineToneShaderDefinition(
         engineUniforms = """
+            uniform mat3 uOutputTransform;
             uniform highp sampler2D uLeicaTables;
             uniform highp ivec3 uLeicaRedAtLeastGreenMatrix[3];
             uniform highp ivec3 uLeicaRedBelowGreenMatrix[3];
@@ -45,7 +46,7 @@ internal object LeicaToneShader {
                 bvec3 high = greaterThan(encodedSrgb, vec3(0.04045));
                 vec3 low = encodedSrgb / 12.92;
                 vec3 upper = pow((encodedSrgb + 0.055) / 1.055, vec3(2.4));
-                return vec3(high.r ? upper.r : low.r, high.g ? upper.g : low.g,
+                return uOutputTransform * vec3(high.r ? upper.r : low.r, high.g ? upper.g : low.g,
                             high.b ? upper.b : low.b);
             }
         """.trimIndent(),

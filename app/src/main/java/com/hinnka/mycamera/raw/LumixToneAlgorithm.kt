@@ -17,6 +17,7 @@ internal object LumixToneShader {
 
     val DEFINITION = RawEngineToneShaderDefinition(
         engineUniforms = """
+            uniform mat3 uOutputTransform;
             uniform highp sampler2D uLumixCurve;
             uniform highp sampler3D uLumixLow;
             uniform highp sampler3D uLumixHigh;
@@ -59,7 +60,7 @@ internal object LumixToneShader {
                 // PhotoStyle already produces output code values. The shared pipeline expects
                 // linear sRGB and encodes once in RawSrgbPass. Decode here so neutral editing
                 // preserves those code values, including a deliberately flat V-Log preview.
-                return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
+                return uOutputTransform * mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
                            step(vec3(0.04045), encoded));
             }
         """.trimIndent(),

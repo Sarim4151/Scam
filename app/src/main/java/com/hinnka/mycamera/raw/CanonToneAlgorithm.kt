@@ -7,6 +7,7 @@ import java.nio.ByteOrder
 internal object CanonToneShader {
     val DEFINITION = RawEngineToneShaderDefinition(
         engineUniforms = """
+            uniform mat3 uOutputTransform;
             uniform highp sampler2D uCanonRecipeTables;
             uniform ivec4 uCanonWords[90];
             ${CanonIccShader.UNIFORMS}
@@ -171,10 +172,10 @@ internal object CanonToneShader {
                 ivec3 inputCode = ivec3(clamp(color * 16383.0, 0.0, 65535.0));
                 vec3 encoded = vec3(canonYuvToRgb(canonRecipe(inputCode))) / 65535.0;
                 if (canonWord(0xf) == 1) {
-                    return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
+                    return uOutputTransform * mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
                                step(vec3(0.04045), encoded));
                 }
-                return canonIccToLinearSrgb(encoded);
+                return uOutputTransform * canonIccToLinearSrgb(encoded);
             }
         """.trimIndent(),
     )

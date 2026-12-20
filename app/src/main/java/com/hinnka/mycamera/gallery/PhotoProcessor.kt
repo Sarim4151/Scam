@@ -488,7 +488,10 @@ class PhotoProcessor(
             forDetailTiles = forDetailTiles,
         )
         val luminanceGain = rendered.luminanceGainMap
-        if (luminanceGain == null || rendered.bitmap.colorSpace?.isSrgb != true) {
+        val renderedCs = rendered.bitmap.colorSpace
+        val isSupportedGainmapBase = renderedCs?.isSrgb == true ||
+            renderedCs?.id == android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3).id
+        if (luminanceGain == null || !isSupportedGainmapBase) {
             luminanceGain?.recycle()
             if (rendered.bitmap !== sdrBitmap) rendered.bitmap.recycle()
             return null

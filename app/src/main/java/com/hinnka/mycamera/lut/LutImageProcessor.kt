@@ -991,7 +991,8 @@ class LutImageProcessor(context: Context? = null) {
     private fun ColorSpace?.isEncodedSrgbFamily(): Boolean {
         val colorSpaceId = this?.id ?: return false
         return colorSpaceId == ColorSpace.get(ColorSpace.Named.SRGB).id ||
-            colorSpaceId == ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB).id
+            colorSpaceId == ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB).id ||
+            colorSpaceId == ColorSpace.get(ColorSpace.Named.DISPLAY_P3).id
     }
 
     private fun createLutLuminanceGainMap(
