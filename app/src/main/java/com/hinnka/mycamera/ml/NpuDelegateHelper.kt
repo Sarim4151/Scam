@@ -1,18 +1,24 @@
 package com.hinnka.mycamera.ml
 
 import android.os.Build
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
 import com.hinnka.mycamera.utils.PLog
 import org.tensorflow.lite.Interpreter
+import java.io.File
 
 /**
  * Hardware accelerator selector for LiteRT / TensorFlow Lite models:
- * probes Android NNAPI / NPU (when supported and stable) and falls back cleanly
- * to multi-threaded XNNPACK CPU execution without crashing on OEM drivers.
+ * - Tries LiteRT GPU (`CompiledModel` with `Accelerator.GPU` FP16) for Float models
+ *   (fast on MediaTek Mali GPUs & Snapdragon Adreno GPUs)
+ * - Probes Android NNAPI / NPU / MediaTek NeuroPilot APU (API 28..34)
+ * - Falls back cleanly to multi-threaded XNNPACK ARM64 CPU execution.
  */
 object NpuDelegateHelper {
     private const val TAG = "NpuDelegateHelper"
 
     enum class Backend(val label: String) {
+        LITERT_GPU("LiteRT GPU (Mali/Adreno)"),
         NNAPI_NPU("NNAPI / NPU"),
         XNNPACK_CPU("XNNPACK CPU"),
     }
@@ -21,6 +27,19 @@ object NpuDelegateHelper {
         val options: Interpreter.Options,
         val backend: Backend,
     )
+
+    fun tryCreateLiteRtGpuModel(file: File): CompiledModel? {
+        return runCatching {
+            val opts = CompiledModel.Options(Accelerator.GPU).apply {
+                gpuOptions = CompiledModel.GpuOptions(
+                    precision = CompiledModel.GpuOptions.Precision.FP16,
+                )
+            }
+            CompiledModel.create(file.absolutePath, opts, null)
+        }.onFailure {
+            PLog.w(TAG, "LiteRT GPU unavailable for ${file.name}, using NNAPI/XNNPACK: ${it.message}")
+        }.getOrNull()
+    }
 
     fun buildOptimizedOptions(
         preferNpu: Boolean = true,

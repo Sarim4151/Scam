@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
+import com.google.ai.edge.litert.CompiledModel
 import com.hinnka.mycamera.utils.PLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +26,7 @@ import java.nio.channels.FileChannel
  */
 class TiledRestorationModelRunner(private val context: Context) {
     private var interpreter: Interpreter? = null
+    private var gpuModel: CompiledModel? = null
     private var activeBackend: NpuDelegateHelper.Backend = NpuDelegateHelper.Backend.XNNPACK_CPU
     private var activeModelName: String? = null
 
@@ -84,11 +86,15 @@ class TiledRestorationModelRunner(private val context: Context) {
         val mapped = FileInputStream(file).channel.use { ch ->
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
         }
-        val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = true)
+        val isQuantized = name.contains("w8a8", ignoreCase = true) || name.contains("int8", ignoreCase = true)
+        if (!isQuantized) {
+            gpuModel = NpuDelegateHelper.tryCreateLiteRtGpuModel(file)
+        }
+        val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = isQuantized)
         interpreter = Interpreter(mapped, opt.options)
-        activeBackend = opt.backend
+        activeBackend = if (gpuModel != null) NpuDelegateHelper.Backend.LITERT_GPU else opt.backend
         activeModelName = name
-        PLog.d(TAG, "Loaded tiled restoration model=$name backend=${opt.backend.label}")
+        PLog.d(TAG, "Loaded tiled restoration model=$name backend=${activeBackend.label}")
     }
 
     /**
@@ -160,6 +166,8 @@ class TiledRestorationModelRunner(private val context: Context) {
     }
 
     fun close() {
+        runCatching { gpuModel?.close() }
+        gpuModel = null
         runCatching { interpreter?.close() }
         interpreter = null
     }
