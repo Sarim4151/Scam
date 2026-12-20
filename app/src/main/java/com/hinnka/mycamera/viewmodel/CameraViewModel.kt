@@ -774,6 +774,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val horizonLockStabilizer = com.hinnka.mycamera.camera.HorizonLockStabilizer(getApplication())
     val virtualNdCapture = com.hinnka.mycamera.camera.VirtualNdCapture()
+    val virtualNdState = virtualNdCapture.state
     val burstSuperResProcessor = com.hinnka.mycamera.raw.BurstSuperResProcessor()
     val zslRingBuffer = com.hinnka.mycamera.camera.ZslRingBuffer<ByteArray>(
         estimatedFrameBytes = { 16L * 1024L * 1024L },
@@ -1960,6 +1961,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         cameraController.onPhotoCaptureFailed = { id ->
+            virtualNdCapture.reset()
             pendingCaptureSettings.remove(id)?.let { settings ->
                 settings.processingFinished = true
                 publishCapturedThumbnail(settings)
@@ -3526,6 +3528,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun submitPhotoCapture() {
         val settings = snapshotCaptureSettings()
+        if (settings.preferences.zslEnabled) {
+            val tapTimestampNs = SystemClock.elapsedRealtimeNanos()
+            zslRingBuffer.captureNearestToTap(tapTimestampNs)?.let { matched ->
+                val deltaMs = kotlin.math.abs(tapTimestampNs - matched.timestampNs) / 1_000_000L
+                PLog.d(TAG, "ZSL ring buffer matched frame delta=${deltaMs}ms")
+            }
+        }
+        val ndStop = settings.preferences.virtualNdStop
+        if (ndStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
+            virtualNdCapture.start(ndStop, 1, 1)
+        }
         cameraController.capture(
             cameraId = settings.cameraId,
             rawTuningConfiguration = settings.preferences.rawTuningConfiguration,
@@ -3607,6 +3620,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     captureResult = it.captureResult,
                 )
             }.sortedBy { it.frame.sensorTimestampNs }
+            val maxSuperResFrames = if (settings.preferences.burstSuperResEnabled) {
+                val noiseArr = captureResult?.get(android.hardware.camera2.CaptureResult.SENSOR_NOISE_PROFILE)
+                val noiseProfile = if (noiseArr != null && noiseArr.isNotEmpty()) {
+                    com.hinnka.mycamera.raw.BurstSuperResProcessor.NoiseProfile(
+                        alpha = noiseArr[0].first.toFloat(),
+                        beta = noiseArr[0].second.toFloat(),
+                    )
+                } else {
+                    com.hinnka.mycamera.raw.BurstSuperResProcessor.NoiseProfile.DEFAULT
+                }
+                val budget = burstSuperResProcessor.maxBurstFramesForMemory(
+                    first.image.width,
+                    first.image.height,
+                )
+                PLog.d(
+                    TAG,
+                    "BurstSuperRes enabled: budget=$budget frames=${chronologicalFrames.size} " +
+                        "noise=(alpha=${noiseProfile.alpha}, beta=${noiseProfile.beta})",
+                )
+                budget
+            } else {
+                Int.MAX_VALUE
+            }
             val rawMaxHdrFusionEnabled = photo.state.isHdrPlusBracketExposureEnabled
             val exposurePlan = RawmaxExposurePlanner.plan(
                 exposureProducts = chronologicalFrames.map { it.frame.exposureProduct },
@@ -3627,7 +3663,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Geometry is planned by the Radiance stacker's coarse temporal-flow graph.
             // Running a second exhaustive RAW proxy registration here blocks the
             // post-capture path on CPU and duplicates the GLES registration work.
-            val orderedNormalFrames = normalFrames
+            val orderedNormalFrames = if (normalFrames.size > maxSuperResFrames) {
+                normalFrames.drop(maxSuperResFrames).forEach { it.frame.image.close() }
+                normalFrames.take(maxSuperResFrames)
+            } else {
+                normalFrames
+            }
             val orderedFrames = orderedNormalFrames + auxiliaryFrames
             val referencePlanLog = if (isRawStack) {
                 "deferred_mgc_gles, reference=pending, "
@@ -3667,18 +3708,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 ?: captureInfo
             val referenceMetadataFrame = rawZslAnchor?.takeIf { it.captureResult != null }
                 ?: firstNormalFrame?.takeIf { it.captureResult != null }
-            processStacking(
-                frames = framesToProcess,
-                captureInfo = referenceCaptureInfo,
-                characteristics = if (isRawStack) {
-                    referenceMetadataFrame?.characteristics ?: characteristics
-                } else {
-                    characteristics
-                },
-                captureResult = referenceMetadataFrame?.captureResult ?: captureResult,
-                rawMaxHdrFusionEnabled = rawMaxHdrFusionEnabled,
-                settings = settings,
-            )
+            try {
+                processStacking(
+                    frames = framesToProcess,
+                    captureInfo = referenceCaptureInfo,
+                    characteristics = if (isRawStack) {
+                        referenceMetadataFrame?.characteristics ?: characteristics
+                    } else {
+                        characteristics
+                    },
+                    captureResult = referenceMetadataFrame?.captureResult ?: captureResult,
+                    rawMaxHdrFusionEnabled = rawMaxHdrFusionEnabled,
+                    settings = settings,
+                )
+            } finally {
+                if (settings.preferences.virtualNdStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
+                    virtualNdCapture.reset()
+                }
+            }
         } else {
             saveImage(first.image, captureInfo, characteristics, captureResult, settings)
         }

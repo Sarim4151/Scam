@@ -521,7 +521,9 @@ class Camera2Controller(private val context: Context) {
         val bufferBytes = image.rawBufferByteCount() ?: return
         val timestampSource = frame.characteristics.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE)
             ?: CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_UNKNOWN
-        val requestedFrames = state.activeMultiFrameCount
+        val dynamicCap = DeviceCapabilityProfile.current()?.dynamicMaxRawBurstFrames
+            ?: state.activeMultiFrameCount
+        val requestedFrames = state.activeMultiFrameCount.coerceAtMost(dynamicCap)
         val frameDurationNs = frame.result.get(CaptureResult.SENSOR_FRAME_DURATION)
             ?.takeIf { it > 0L } ?: RAW_ZSL_FALLBACK_FRAME_DURATION_NS
         val historyNs = (rawZslCache.maxAgeNs +
