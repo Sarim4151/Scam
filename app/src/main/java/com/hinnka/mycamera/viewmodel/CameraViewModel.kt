@@ -937,16 +937,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _teleprompterState.value = transform(_teleprompterState.value)
     }
 
-    init {
-        com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(zslTrimListener)
-        nightSightPipeline.startGyroMonitoring()
-        viewModelScope.launch {
-            horizonLockStabilizer.state.collect { hlState ->
-                glSurfaceView?.setHorizonLockState(hlState)
-            }
-        }
-    }
-
     fun setHorizonLockEnabled(enabled: Boolean) {
         horizonLockStabilizer.setEnabled(enabled)
         viewModelScope.launch {
@@ -1940,6 +1930,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         private set
 
     init {
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(zslTrimListener)
+        nightSightPipeline.startGyroMonitoring()
+        viewModelScope.launch(Dispatchers.Main) {
+            horizonLockStabilizer.state.collect { hlState ->
+                glSurfaceView?.setHorizonLockState(hlState)
+            }
+        }
         viewModelScope.launch {
             userPreferencesRepository.flow { it.saveLocation }.collect { applyLocationTracking(it) }
         }
