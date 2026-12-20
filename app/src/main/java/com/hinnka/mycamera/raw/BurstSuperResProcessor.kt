@@ -144,6 +144,38 @@ class BurstSuperResProcessor {
             return MergeResult(base.copyOf(), width, height, 1, noiseProfile)
         }
 
+        // Fast C++ OpenMP / NEON-vectorized path for planar per-channel alignment & merge
+        if (allowedFrames.all { it.size == expectedSize }) {
+            val nativeOut = FloatArray(expectedSize)
+            val pixelCount = width * height
+            var allPlanesOk = true
+            for (ch in 0 until 3) {
+                val refPlane = FloatArray(pixelCount) { i -> base[i * 3 + ch] }
+                val altPlanes = Array(allowedFrames.size - 1) { f ->
+                    val alt = allowedFrames[f + 1]
+                    FloatArray(pixelCount) { i -> alt[i * 3 + ch] }
+                }
+                val mergedPlane = NativeBurstSuperRes.mergeSafe(
+                    refFrame = refPlane,
+                    altFrames = altPlanes,
+                    width = width,
+                    height = height,
+                    noiseAlpha = noiseProfile.alpha,
+                    noiseBeta = noiseProfile.beta,
+                )
+                if (mergedPlane == null) {
+                    allPlanesOk = false
+                    break
+                }
+                for (i in 0 until pixelCount) {
+                    nativeOut[i * 3 + ch] = mergedPlane[i]
+                }
+            }
+            if (allPlanesOk) {
+                return MergeResult(nativeOut, width, height, allowedFrames.size, noiseProfile)
+            }
+        }
+
         // Extract luma of base for alignment
         val baseLuma = FloatArray(width * height) { idx ->
             val p = idx * 3

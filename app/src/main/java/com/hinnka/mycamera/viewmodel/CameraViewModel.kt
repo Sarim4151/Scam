@@ -860,6 +860,66 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         height: Int,
     ): Boolean = com.hinnka.mycamera.raw.LinearDngWriter.write(outFile, linearRgb, width, height)
 
+    private val _liveHistogramBins = MutableStateFlow<FloatArray?>(null)
+    val liveHistogramBins = _liveHistogramBins.asStateFlow()
+
+    private val _externalMicSummary = MutableStateFlow(
+        com.hinnka.mycamera.video.ExternalMicProfileManager.detectActiveMic(getApplication())
+    )
+    val externalMicSummary = _externalMicSummary.asStateFlow()
+
+    fun refreshExternalMic(): com.hinnka.mycamera.video.ExternalMicProfileManager.MicDeviceSummary {
+        val detected = com.hinnka.mycamera.video.ExternalMicProfileManager.detectActiveMic(getApplication())
+        _externalMicSummary.value = detected
+        if (detected.isExternal) {
+            audioConsoleController.setGainDb(detected.savedGainDb)
+            audioConsoleController.setSafetyLimiter(detected.savedLimiter)
+        }
+        return detected
+    }
+
+    fun saveShootingBank(slot: com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot): com.hinnka.mycamera.camera.CustomShootingBanks.ShootingBankSnapshot {
+        val prefs = userPreferencesRepository.current
+        return com.hinnka.mycamera.camera.CustomShootingBanks.save(
+            context = getApplication(),
+            slot = slot,
+            engine = prefs.rawRenderingEngine,
+            lutId = prefs.lutId,
+            aspectRatio = state.value.aspectRatio,
+            cb = _colorBalanceParams.value,
+            film = _filmEmulationParams.value,
+            optical = _opticalFilterParams.value,
+            bokeh = _vintageBokehProfile.value,
+            frame = _smartExifFrameStyle.value,
+        )
+    }
+
+    fun loadShootingBank(slot: com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot): Boolean {
+        val snap = com.hinnka.mycamera.camera.CustomShootingBanks.load(getApplication(), slot) ?: return false
+        runCatching { RawRenderingEngine.valueOf(snap.engineName) }.getOrNull()?.let { setRawColorEngine(it) }
+        runCatching { AspectRatio.valueOf(snap.aspectRatioName) }.getOrNull()?.let { setAspectRatio(it) }
+        _colorBalanceParams.value = com.hinnka.mycamera.lut.ColorBalanceRgbParams(
+            enabled = snap.cbEnabled,
+            saturation = snap.cbSaturation,
+            brilliance = snap.cbBrilliance,
+        )
+        _filmEmulationParams.value = _filmEmulationParams.value.copy(
+            grainAmount = snap.grainAmount,
+            halationAmount = snap.halationAmount,
+        )
+        runCatching { com.hinnka.mycamera.lut.ProMistStrength.valueOf(snap.proMistName) }.getOrNull()?.let { pm ->
+            _opticalFilterParams.value = _opticalFilterParams.value.copy(proMist = pm)
+        }
+        runCatching { com.hinnka.mycamera.lut.OpticalBokehProfile.valueOf(snap.bokehName) }.getOrNull()?.let {
+            _vintageBokehProfile.value = it
+        }
+        runCatching { com.hinnka.mycamera.frame.SmartExifFrameStyle.valueOf(snap.frameName) }.getOrNull()?.let {
+            _smartExifFrameStyle.value = it
+        }
+        syncCreativeShadersToRenderers()
+        return true
+    }
+
     private val _proScopeMode = MutableStateFlow(com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
     val proScopeMode = _proScopeMode.asStateFlow()
 
@@ -3739,6 +3799,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun capture() {
+        if (state.value.captureMode != CaptureMode.VIDEO) {
+            gyroMotionPsfEstimator.startWindow()
+        }
         if (state.value.captureMode == CaptureMode.VIDEO) {
             if (state.value.videoRecordingState.isProcessing) {
                 return
@@ -5070,6 +5133,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun handleHistogramUpdate(histogram: IntArray) {
         cameraController.updateHistogram(histogram)
+        if (histogram.isNotEmpty()) {
+            val down = FloatArray(32)
+            val step = (histogram.size / 32).coerceAtLeast(1)
+            for (i in 0 until 32) {
+                var sum = 0f
+                val start = i * step
+                val end = ((i + 1) * step).coerceAtMost(histogram.size)
+                for (j in start until end) sum += histogram[j].toFloat()
+                down[i] = sum / (end - start).coerceAtLeast(1)
+            }
+            _liveHistogramBins.value = down
+        }
     }
 
     fun handleMeteringUpdate(totalWeight: Double, weightedSumLuminance: Double) {

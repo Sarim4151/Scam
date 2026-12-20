@@ -542,6 +542,8 @@ internal fun M3CameraLayout(
 
         val proScopeMode by viewModel.proScopeMode.collectAsState()
         val hdrDualState by viewModel.hdrDualExposureController.state.collectAsState()
+        val liveHistBins by viewModel.liveHistogramBins.collectAsState()
+        val micSummary by viewModel.externalMicSummary.collectAsState()
 
         // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
         Column(
@@ -607,9 +609,9 @@ internal fun M3CameraLayout(
             )
             com.hinnka.mycamera.ui.camera.ProWaveformOverlay(
                 mode = proScopeMode,
-                lumaBins = null,
-                highlightClipping = false,
-                shadowClipping = false,
+                lumaBins = liveHistBins,
+                highlightClipping = (liveHistBins?.lastOrNull() ?: 0f) > 0.15f,
+                shadowClipping = (liveHistBins?.firstOrNull() ?: 0f) > 0.15f,
                 accentColor = adaptiveAccent,
                 onCycleMode = viewModel::cycleProScopeMode,
                 modifier = Modifier
@@ -1128,6 +1130,32 @@ internal fun M3CameraLayout(
                         android.widget.Toast.makeText(
                             contextForToast,
                             "Calibrated lens ${cal.cameraId}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    micLabel = micSummary.label,
+                    micExternal = micSummary.isExternal,
+                    onMicRefreshClick = {
+                        val mic = viewModel.refreshExternalMic()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Mic: ${mic.label}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onBankLoadClick = { slot ->
+                        val ok = viewModel.loadShootingBank(slot)
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (ok) "Loaded ${slot.label}" else "${slot.label} is empty",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onBankSaveClick = { slot ->
+                        viewModel.saveShootingBank(slot)
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Saved ${slot.label}",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },

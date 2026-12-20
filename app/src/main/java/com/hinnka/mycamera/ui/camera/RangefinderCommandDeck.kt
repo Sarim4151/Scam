@@ -418,6 +418,11 @@ fun RangefinderMoreBentoSheet(
     hdrBracketEnabled: Boolean = false,
     onHdrBracketClick: () -> Unit = {},
     onLensCalibrateClick: () -> Unit = {},
+    micLabel: String = "Internal",
+    micExternal: Boolean = false,
+    onMicRefreshClick: () -> Unit = {},
+    onBankLoadClick: (com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot) -> Unit = {},
+    onBankSaveClick: (com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -467,6 +472,13 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
+                BentoCell("Mic Input", micLabel, micExternal, accentColor, onMicRefreshClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->
+                    BentoCell("Load ${slot.label}", "Tap", false, accentColor, { onBankLoadClick(slot) }, Modifier.weight(1f))
+                    BentoCell("Save ${slot.label}", "Store", false, accentColor, { onBankSaveClick(slot) }, Modifier.weight(1f))
+                }
             }
         }
     }
