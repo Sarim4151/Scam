@@ -1036,8 +1036,23 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var horizonLockState = com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState()
 
+    @Volatile
+    private var cinemaMonitoringState = com.hinnka.mycamera.video.CinemaMonitoringState()
+
     fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
         horizonLockState = state
+    }
+
+    fun setCinemaMonitoringState(state: com.hinnka.mycamera.video.CinemaMonitoringState) {
+        cinemaMonitoringState = state
+    }
+
+    private fun bindCinemaMonitoringUniforms(program: Int) {
+        val cm = cinemaMonitoringState
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaAnamorphicFactor"), cm.anamorphic.factor)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaFalseColor"), if (cm.falseColorEnabled) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaZebras"), if (cm.zebrasEnabled) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaZebraIre"), cm.zebraThresholdIre)
     }
 
     private fun bindHorizonLockUniforms(program: Int, width: Int, height: Int) {
@@ -1209,6 +1224,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uLowResLocation, params.lowRes)
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
             bindHorizonLockUniforms(locations.program, width, height)
+            bindCinemaMonitoringUniforms(locations.program)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

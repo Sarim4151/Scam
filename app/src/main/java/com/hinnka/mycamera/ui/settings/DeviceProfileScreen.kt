@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,6 +146,99 @@ internal fun DeviceProfileDiagnosticsPage(
                     if (lens.supportsDisplayP3) add("P3")
                 }.joinToString(" · ")
                 DiagnosticsRow("  Features", extras)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        SessionDiagnosticsSection()
+    }
+}
+
+@Composable
+private fun SessionDiagnosticsSection() {
+    val context = LocalContext.current
+    var minLevel by remember { mutableStateOf(com.hinnka.mycamera.utils.PLog.LogLevel.VERBOSE) }
+    var tagFilter by remember { mutableStateOf("") }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var refreshTick by remember { mutableStateOf(0) }
+    val logs = remember(minLevel, tagFilter, refreshTick) {
+        com.hinnka.mycamera.utils.PLog.getFilteredLogs(minLevel, tagFilter).take(120)
+    }
+
+    DiagnosticsGroup(title = "Crash & Session Diagnostics (2000-line buffer)") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                com.hinnka.mycamera.utils.PLog.LogLevel.VERBOSE to "All",
+                com.hinnka.mycamera.utils.PLog.LogLevel.WARNING to "Warn+",
+                com.hinnka.mycamera.utils.PLog.LogLevel.ERROR to "Error",
+            ).forEach { (lvl, label) ->
+                val selected = minLevel == lvl
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) AccentColor.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f))
+                        .clickable { minLevel = lvl }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "Export Log",
+                color = AccentColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(AccentColor.copy(alpha = 0.16f))
+                    .clickable {
+                        val exported = com.hinnka.mycamera.utils.PLog.exportDiagnosticsFile(context)
+                        exportMessage = exported?.let { "Saved: ${it.absolutePath}" } ?: "Export failed"
+                        refreshTick++
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = tagFilter,
+            onValueChange = { tagFilter = it },
+            placeholder = { Text("Filter by tag or message", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        exportMessage?.let { msg ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = msg, color = AccentColor, fontSize = 11.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (logs.isEmpty()) {
+            Text(
+                text = "No matching retained log entries.",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 11.sp,
+            )
+        } else {
+            logs.forEach { entry ->
+                Text(
+                    text = entry.getFormattedLog(),
+                    color = if (entry.level == com.hinnka.mycamera.utils.PLog.LogLevel.ERROR) {
+                        Color(0xFFFF7A7A)
+                    } else if (entry.level == com.hinnka.mycamera.utils.PLog.LogLevel.WARNING) {
+                        Color(0xFFFFD166)
+                    } else {
+                        Color.White.copy(alpha = 0.78f)
+                    },
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
             }
         }
     }

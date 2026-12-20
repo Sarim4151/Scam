@@ -810,9 +810,50 @@ internal fun M3CameraLayout(
             onDismiss = { showControlsSheet = false },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+
+        val cinemaMonitorState by viewModel.cinemaMonitoringState.collectAsState()
+        val teleprompterState by viewModel.teleprompterState.collectAsState()
+        val audioState by viewModel.audioConsoleController.state.collectAsState()
+        if (cinemaMonitorState.vectorscopeEnabled) {
+            com.hinnka.mycamera.video.VideoVectorscopeOverlay(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 84.dp, end = 16.dp),
+            )
+        }
+        com.hinnka.mycamera.video.TeleprompterOverlay(
+            state = teleprompterState,
+            onTogglePlay = { viewModel.updateTeleprompter { it.copy(isPlaying = !it.isPlaying) } },
+            onSpeedChange = { spd -> viewModel.updateTeleprompter { it.copy(scrollSpeed = spd) } },
+            onFontSizeChange = { sp -> viewModel.updateTeleprompter { it.copy(fontSizeSp = sp) } },
+            onScriptChange = { txt -> viewModel.updateTeleprompter { it.copy(script = txt) } },
+            onClose = { viewModel.updateTeleprompter { it.copy(visible = false, isPlaying = false) } },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 88.dp),
+        )
+        if (audioState.isMonitoring) {
+            com.hinnka.mycamera.video.AudioConsolePanel(
+                state = audioState,
+                onGainChange = viewModel.audioConsoleController::setGainDb,
+                onSafetyLimiterChange = viewModel.audioConsoleController::setSafetyLimiter,
+                onIsolationChange = viewModel.audioConsoleController::setIsolationMode,
+                onHeadphoneMonitorChange = viewModel.audioConsoleController::setHeadphoneMonitor,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 140.dp),
+            )
+        }
     }
 
     val horizonLockState by viewModel.horizonLockStabilizer.state.collectAsState()
+    val quickShotState by viewModel.quickShotState.collectAsState()
+    val macroModeState by viewModel.macroModeState.collectAsState()
+    val scenePresetState by viewModel.scenePreset.collectAsState()
+    val portraitLightingState by viewModel.portraitLightingState.collectAsState()
+    val cinemaState by viewModel.cinemaMonitoringState.collectAsState()
+    val teleprompterState by viewModel.teleprompterState.collectAsState()
+    val audioState by viewModel.audioConsoleController.state.collectAsState()
     val prefsState by viewModel.userPreferencesRepository.userPreferences.collectAsState(
         initial = viewModel.userPreferencesRepository.current,
     )
@@ -845,6 +886,13 @@ internal fun M3CameraLayout(
         zslEnabled = prefsState.zslEnabled,
         burstSuperResEnabled = prefsState.burstSuperResEnabled,
         virtualNdStop = prefsState.virtualNdStop,
+        quickShotEnabled = quickShotState.enabled,
+        macroModeEnabled = macroModeState.enabled,
+        scenePreset = scenePresetState,
+        portraitPreset = portraitLightingState.preset,
+        cinemaState = cinemaState,
+        audioConsoleOpen = audioState.isMonitoring,
+        teleprompterVisible = teleprompterState.visible,
     )
     val quickSettingsRawState = M3QuickSettingsRawState(
         rawDcpId = rawDcpId,
@@ -913,6 +961,40 @@ internal fun M3CameraLayout(
             onVirtualNdCycle = {
                 val next = viewModel.userPreferencesRepository.current.virtualNdStop.next()
                 viewModel.setVirtualNdStop(next)
+            },
+            onQuickShotToggle = { viewModel.setQuickShotEnabled(it) },
+            onMacroModeToggle = { viewModel.setMacroModeEnabled(it) },
+            onScenePresetCycle = {
+                val all = com.hinnka.mycamera.camera.ScenePreset.entries
+                val cur = viewModel.scenePreset.value
+                viewModel.setScenePreset(all[(cur.ordinal + 1) % all.size])
+            },
+            onPortraitPresetCycle = {
+                val all = com.hinnka.mycamera.camera.PortraitLightingPreset.entries
+                val cur = viewModel.portraitLightingState.value.preset
+                viewModel.setPortraitLightingPreset(all[(cur.ordinal + 1) % all.size])
+            },
+            onCinemaFalseColorToggle = { enabled ->
+                viewModel.updateCinemaMonitoring { it.copy(falseColorEnabled = enabled) }
+            },
+            onCinemaZebrasToggle = { enabled ->
+                viewModel.updateCinemaMonitoring { it.copy(zebrasEnabled = enabled) }
+            },
+            onCinemaVectorscopeToggle = { enabled ->
+                viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = enabled) }
+            },
+            onCinemaShutter180Toggle = { enabled ->
+                viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }
+            },
+            onCinemaAnamorphicCycle = {
+                viewModel.updateCinemaMonitoring { it.copy(anamorphic = it.anamorphic.next()) }
+            },
+            onAudioConsoleToggle = { enabled ->
+                if (enabled) viewModel.audioConsoleController.startMetering()
+                else viewModel.audioConsoleController.stopMetering()
+            },
+            onTeleprompterToggle = { enabled ->
+                viewModel.updateTeleprompter { it.copy(visible = enabled) }
             },
         )
     }

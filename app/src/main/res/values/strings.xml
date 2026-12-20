@@ -1481,6 +1481,17 @@
     <string name="settings_zsl_ring_buffer">ZSL Buffer</string>
     <string name="settings_burst_super_res">Burst Super-Res</string>
     <string name="settings_virtual_nd">Digital ND</string>
+    <string name="settings_quick_shot_street">Quick Shot</string>
+    <string name="settings_macro_mode">Macro Mode</string>
+    <string name="settings_scene_preset">Scene</string>
+    <string name="settings_portrait_lighting">Portrait Light</string>
+    <string name="settings_cinema_false_color">False Color</string>
+    <string name="settings_cinema_zebras">IRE Zebras</string>
+    <string name="settings_cinema_vectorscope">Vectorscope</string>
+    <string name="settings_cinema_shutter_180">180° Shutter</string>
+    <string name="settings_cinema_anamorphic">Anamorphic</string>
+    <string name="settings_audio_console">Audio Console</string>
+    <string name="settings_teleprompter">Teleprompter</string>
     <string name="settings_raw_oppo_master_vignette">Master Vignette</string>
     <string name="settings_raw_oppo_master_vignette_description">Apply OPPO Master mode vignette falloff (enabled by default).</string>
     <string name="settings_raw_canon_color_matrix">Color matrix</string>

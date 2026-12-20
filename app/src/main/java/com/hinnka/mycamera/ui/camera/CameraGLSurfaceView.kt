@@ -318,6 +318,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setCinemaMonitoringState(state: com.hinnka.mycamera.video.CinemaMonitoringState) {
+        queueEvent {
+            renderer.setCinemaMonitoringState(state)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

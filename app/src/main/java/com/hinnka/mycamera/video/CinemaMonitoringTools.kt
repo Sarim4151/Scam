@@ -1,0 +1,143 @@
+package com.hinnka.mycamera.video
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+enum class AnamorphicFactor(
+    val label: String,
+    val factor: Float,
+) {
+    OFF("Off", 1.0f),
+    X1_33("1.33x", 1.33f),
+    X1_55("1.55x", 1.55f),
+    X1_60("1.6x", 1.60f),
+    X2_00("2.0x", 2.00f),
+    ;
+
+    fun next(): AnamorphicFactor {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+data class CinemaMonitoringState(
+    val shutter180Lock: Boolean = false,
+    val falseColorEnabled: Boolean = false,
+    val zebrasEnabled: Boolean = false,
+    val zebraThresholdIre: Float = 95f,
+    val vectorscopeEnabled: Boolean = false,
+    val anamorphic: AnamorphicFactor = AnamorphicFactor.OFF,
+)
+
+object CinemaMonitoringTools {
+    /** Exact 180-degree shutter duration in nanoseconds for [fps]. */
+    fun recommended180ShutterNs(fps: Int): Long =
+        (1_000_000_000.0 / (2.0 * fps.coerceAtLeast(1))).toLong()
+
+    val GLSL_UNIFORMS = """
+        uniform float uCinemaAnamorphicFactor;
+        uniform float uCinemaFalseColor;
+        uniform float uCinemaZebras;
+        uniform float uCinemaZebraIre;
+    """.trimIndent()
+
+    /**
+     * Preview-only UV anamorphic desqueeze and False Color / IRE Zebra overlays.
+     * Never alters final saved/recorded color science.
+     */
+    val GLSL_FUNCTIONS = """
+        vec2 applyAnamorphicDesqueezeUv(vec2 uv) {
+            if (uCinemaAnamorphicFactor <= 1.01) return uv;
+            // Squeeze vertically so 1.33x-2.0x anamorphic optics display in proper wide aspect
+            float invFactor = 1.0 / uCinemaAnamorphicFactor;
+            vec2 centered = uv - vec2(0.5);
+            centered.y = (centered.y * uCinemaAnamorphicFactor);
+            if (abs(centered.y) > 0.5) {
+                return clamp(uv, 0.0, 1.0);
+            }
+            return clamp(centered + vec2(0.5), 0.0, 1.0);
+        }
+
+        vec3 applyCinemaMonitoringOverlay(vec3 displayRgb, vec2 fragPx) {
+            float ire = dot(displayRgb, vec3(0.2126, 0.7152, 0.0722)) * 100.0;
+            vec3 outRgb = displayRgb;
+            if (uCinemaFalseColor > 0.5) {
+                if (ire < 5.0) outRgb = vec3(0.35, 0.0, 0.65);         // Purple: crushed shadows
+                else if (ire < 20.0) outRgb = vec3(0.0, 0.25, 0.90);   // Blue: deep shadows
+                else if (ire < 45.0) outRgb = vec3(0.35, 0.35, 0.35);  // Dark grey
+                else if (ire < 58.0) outRgb = vec3(0.10, 0.78, 0.25);  // Green: 18% middle grey / skin
+                else if (ire < 72.0) outRgb = vec3(0.95, 0.55, 0.70);  // Pink: +1 stop skin key
+                else if (ire < 90.0) outRgb = vec3(0.75, 0.75, 0.75);  // Light grey
+                else if (ire < 98.0) outRgb = vec3(0.95, 0.85, 0.10);  // Yellow: near clip
+                else outRgb = vec3(0.95, 0.08, 0.08);                  // Red: clipping
+            }
+            if (uCinemaZebras > 0.5 && ire >= uCinemaZebraIre) {
+                float stripe = step(0.5, fract((fragPx.x + fragPx.y) * 0.08));
+                outRgb = mix(outRgb, vec3(0.98, 0.20, 0.15), stripe * 0.75);
+            }
+            return outRgb;
+        }
+    """.trimIndent()
+}
+
+@Composable
+fun VideoVectorscopeOverlay(
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(96.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.65f))
+            .padding(6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(84.dp)) {
+            val r = size.minDimension / 2f
+            val c = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(color = Color.White.copy(alpha = 0.28f), radius = r, style = Stroke(width = 1.5f))
+            drawCircle(color = Color.White.copy(alpha = 0.16f), radius = r * 0.5f, style = Stroke(width = 1f))
+            drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, c.y), Offset(size.width, c.y), 1f)
+            drawLine(Color.White.copy(alpha = 0.22f), Offset(c.x, 0f), Offset(c.x, size.height), 1f)
+            // Skin-tone I-line (approx 123 deg in Cb/Cr vectorscope)
+            drawLine(
+                color = Color(0xFFFFB74D).copy(alpha = 0.75f),
+                start = c,
+                end = Offset(c.x - r * 0.52f, c.y - r * 0.78f),
+                strokeWidth = 2f,
+            )
+            // Rec.709 target boxes (R, Mg, B, Cy, G, Yl)
+            val targets = listOf(
+                Color.Red to Offset(c.x - r * 0.25f, c.y - r * 0.62f),
+                Color.Magenta to Offset(c.x + r * 0.45f, c.y - r * 0.50f),
+                Color.Blue to Offset(c.x + r * 0.62f, c.y + r * 0.20f),
+                Color.Cyan to Offset(c.x + r * 0.25f, c.y + r * 0.62f),
+                Color.Green to Offset(c.x - r * 0.45f, c.y + r * 0.50f),
+                Color.Yellow to Offset(c.x - r * 0.62f, c.y - r * 0.20f),
+            )
+            targets.forEach { (col, pos) ->
+                drawCircle(color = col.copy(alpha = 0.8f), radius = 3f, center = pos)
+            }
+        }
+        Text(
+            text = "VEC",
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 8.sp,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}

@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  */
 object PLog {
     private const val TAG = "LogManager"
-    private const val MAX_LOG_SIZE = 500 // 最多保存500条日志
+    private const val MAX_LOG_SIZE = 2000 // Retain up to 2000 log lines
 
     // 使用线程安全的队列存储日志
     private val logQueue = ConcurrentLinkedQueue<LogEntry>()
@@ -136,6 +136,27 @@ object PLog {
     fun getAllLogs(): List<LogEntry> {
         return logQueue.reversed()
     }
+
+    fun getFilteredLogs(
+        minLevel: LogLevel = LogLevel.VERBOSE,
+        tagFilter: String = "",
+    ): List<LogEntry> {
+        val needle = tagFilter.trim()
+        return logQueue.reversed().filter { entry ->
+            entry.level.ordinal >= minLevel.ordinal &&
+                (needle.isEmpty() ||
+                    entry.tag.contains(needle, ignoreCase = true) ||
+                    entry.message.contains(needle, ignoreCase = true))
+        }
+    }
+
+    fun exportDiagnosticsFile(context: Context): File? = runCatching {
+        val dir = File(context.cacheDir, "diagnostics").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val out = File(dir, "scam_diagnostics_$stamp.txt")
+        out.writeText(getFormattedLogs(context))
+        out
+    }.getOrNull()
 
     /**
      * 获取格式化的所有日志文本

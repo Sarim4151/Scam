@@ -146,6 +146,13 @@ internal data class M3QuickSettingsUiState(
     val zslEnabled: Boolean = false,
     val burstSuperResEnabled: Boolean = true,
     val virtualNdStop: com.hinnka.mycamera.camera.VirtualNdStop = com.hinnka.mycamera.camera.VirtualNdStop.OFF,
+    val quickShotEnabled: Boolean = false,
+    val macroModeEnabled: Boolean = false,
+    val scenePreset: com.hinnka.mycamera.camera.ScenePreset = com.hinnka.mycamera.camera.ScenePreset.NONE,
+    val portraitPreset: com.hinnka.mycamera.camera.PortraitLightingPreset = com.hinnka.mycamera.camera.PortraitLightingPreset.NATURAL,
+    val cinemaState: com.hinnka.mycamera.video.CinemaMonitoringState = com.hinnka.mycamera.video.CinemaMonitoringState(),
+    val audioConsoleOpen: Boolean = false,
+    val teleprompterVisible: Boolean = false,
 )
 
 @Immutable
@@ -200,6 +207,17 @@ internal class M3QuickSettingsActions(
     var onZslToggle: (Boolean) -> Unit = {},
     var onBurstSuperResToggle: (Boolean) -> Unit = {},
     var onVirtualNdCycle: () -> Unit = {},
+    var onQuickShotToggle: (Boolean) -> Unit = {},
+    var onMacroModeToggle: (Boolean) -> Unit = {},
+    var onScenePresetCycle: () -> Unit = {},
+    var onPortraitPresetCycle: () -> Unit = {},
+    var onCinemaFalseColorToggle: (Boolean) -> Unit = {},
+    var onCinemaZebrasToggle: (Boolean) -> Unit = {},
+    var onCinemaVectorscopeToggle: (Boolean) -> Unit = {},
+    var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
+    var onCinemaAnamorphicCycle: () -> Unit = {},
+    var onAudioConsoleToggle: (Boolean) -> Unit = {},
+    var onTeleprompterToggle: (Boolean) -> Unit = {},
 )
 
 /**
@@ -522,6 +540,90 @@ private fun M3QuickSettingsSheetContent(
                         onCheckedChange = { actions.onVirtualNdCycle() },
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_quick_shot_street),
+                        checked = uiState.quickShotEnabled,
+                        onCheckedChange = actions.onQuickShotToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_macro_mode),
+                        checked = uiState.macroModeEnabled,
+                        onCheckedChange = actions.onMacroModeToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = "${stringResource(R.string.settings_scene_preset)}: ${uiState.scenePreset.label}",
+                        checked = uiState.scenePreset != com.hinnka.mycamera.camera.ScenePreset.NONE,
+                        onCheckedChange = { actions.onScenePresetCycle() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = "${stringResource(R.string.settings_portrait_lighting)}: ${uiState.portraitPreset.label}",
+                        checked = uiState.portraitPreset != com.hinnka.mycamera.camera.PortraitLightingPreset.NATURAL,
+                        onCheckedChange = { actions.onPortraitPresetCycle() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (uiState.captureMode == CaptureMode.VIDEO) {
+                    M3QuickTileRow {
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_cinema_false_color),
+                            checked = uiState.cinemaState.falseColorEnabled,
+                            onCheckedChange = actions.onCinemaFalseColorToggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_cinema_zebras),
+                            checked = uiState.cinemaState.zebrasEnabled,
+                            onCheckedChange = actions.onCinemaZebrasToggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    M3QuickTileRow {
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_cinema_vectorscope),
+                            checked = uiState.cinemaState.vectorscopeEnabled,
+                            onCheckedChange = actions.onCinemaVectorscopeToggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_cinema_shutter_180),
+                            checked = uiState.cinemaState.shutter180Lock,
+                            onCheckedChange = actions.onCinemaShutter180Toggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    M3QuickTileRow {
+                        M3ExpressiveToggleCard(
+                            title = "${stringResource(R.string.settings_cinema_anamorphic)}: ${uiState.cinemaState.anamorphic.label}",
+                            checked = uiState.cinemaState.anamorphic != com.hinnka.mycamera.video.AnamorphicFactor.OFF,
+                            onCheckedChange = { actions.onCinemaAnamorphicCycle() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_audio_console),
+                            checked = uiState.audioConsoleOpen,
+                            onCheckedChange = actions.onAudioConsoleToggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    M3QuickTileRow {
+                        M3ExpressiveToggleCard(
+                            title = stringResource(R.string.settings_teleprompter),
+                            checked = uiState.teleprompterVisible,
+                            onCheckedChange = actions.onTeleprompterToggle,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             } else {
                 M3ExpressiveDropdownRow(

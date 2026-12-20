@@ -781,6 +781,89 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     )
     private val zslTrimListener: (Int) -> Unit = { level -> zslRingBuffer.onTrimMemory(level) }
 
+    private val _quickShotState = MutableStateFlow(com.hinnka.mycamera.camera.QuickShotState())
+    val quickShotState = _quickShotState.asStateFlow()
+
+    private val _macroModeState = MutableStateFlow(com.hinnka.mycamera.camera.MacroModeState())
+    val macroModeState = _macroModeState.asStateFlow()
+
+    private val _scenePreset = MutableStateFlow(com.hinnka.mycamera.camera.ScenePreset.NONE)
+    val scenePreset = _scenePreset.asStateFlow()
+
+    private val _sceneAdvisorHint = MutableStateFlow(com.hinnka.mycamera.camera.SceneAdvisorHint.BALANCED)
+    val sceneAdvisorHint = _sceneAdvisorHint.asStateFlow()
+
+    private val _portraitLightingState = MutableStateFlow(com.hinnka.mycamera.camera.PortraitLightingState())
+    val portraitLightingState = _portraitLightingState.asStateFlow()
+
+    private val _cinemaMonitoringState = MutableStateFlow(com.hinnka.mycamera.video.CinemaMonitoringState())
+    val cinemaMonitoringState = _cinemaMonitoringState.asStateFlow()
+
+    private val _teleprompterState = MutableStateFlow(com.hinnka.mycamera.video.TeleprompterState())
+    val teleprompterState = _teleprompterState.asStateFlow()
+
+    val audioConsoleController = com.hinnka.mycamera.video.AudioConsoleController(getApplication())
+
+    fun setQuickShotEnabled(enabled: Boolean) {
+        _quickShotState.value = _quickShotState.value.copy(enabled = enabled)
+    }
+
+    fun setStreetFocalPreset(preset: com.hinnka.mycamera.camera.StreetFocalPreset) {
+        _quickShotState.value = _quickShotState.value.copy(focalPreset = preset)
+    }
+
+    fun setStreetSnapDistance(distance: com.hinnka.mycamera.camera.SnapFocusDistance) {
+        _quickShotState.value = _quickShotState.value.copy(snapDistance = distance)
+    }
+
+    fun setMacroModeEnabled(enabled: Boolean) {
+        val closest = if (enabled) com.hinnka.mycamera.camera.MacroModeController.selectClosestFocusLens() else null
+        _macroModeState.value = _macroModeState.value.copy(
+            enabled = enabled,
+            selectedCameraId = closest?.cameraId,
+        )
+        if (enabled && closest != null) {
+            PLog.d(TAG, "Macro mode selected closest-focus lens=${closest.cameraId}")
+        }
+    }
+
+    fun setMacroPreset(preset: com.hinnka.mycamera.camera.MacroPreset) {
+        _macroModeState.value = _macroModeState.value.copy(preset = preset)
+    }
+
+    fun setScenePreset(preset: com.hinnka.mycamera.camera.ScenePreset) {
+        _scenePreset.value = preset
+    }
+
+    fun updateSceneAdvisorHint(avgLuma: Float, highlightRatio: Float, shadowRatio: Float) {
+        _sceneAdvisorHint.value = com.hinnka.mycamera.camera.SceneAdvisorHint.evaluateOfflineHint(
+            avgLuma = avgLuma,
+            highlightRatio = highlightRatio,
+            shadowRatio = shadowRatio,
+        )
+    }
+
+    fun setPortraitLightingPreset(preset: com.hinnka.mycamera.camera.PortraitLightingPreset) {
+        _portraitLightingState.value = _portraitLightingState.value.copy(
+            preset = preset,
+            virtualAperture = preset.defaultAperture,
+        )
+    }
+
+    fun setPortraitFrontFill(enabled: Boolean) {
+        _portraitLightingState.value = _portraitLightingState.value.copy(frontFillEnabled = enabled)
+    }
+
+    fun updateCinemaMonitoring(transform: (com.hinnka.mycamera.video.CinemaMonitoringState) -> com.hinnka.mycamera.video.CinemaMonitoringState) {
+        val next = transform(_cinemaMonitoringState.value)
+        _cinemaMonitoringState.value = next
+        glSurfaceView?.setCinemaMonitoringState(next)
+    }
+
+    fun updateTeleprompter(transform: (com.hinnka.mycamera.video.TeleprompterState) -> com.hinnka.mycamera.video.TeleprompterState) {
+        _teleprompterState.value = transform(_teleprompterState.value)
+    }
+
     init {
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(zslTrimListener)
         viewModelScope.launch {
@@ -3065,6 +3148,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             )
             view.setVideoLogProfile(state.value.videoConfig.logProfile)
             view.setHorizonLockState(horizonLockStabilizer.state.value)
+            view.setCinemaMonitoringState(_cinemaMonitoringState.value)
             view.restoreRenderStateAfterResume()
         }
     }
@@ -6670,6 +6754,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         horizonLockStabilizer.release()
         zslRingBuffer.clear()
         virtualNdCapture.reset()
+        audioConsoleController.stopMetering()
         cameraController.onEnhancedStabilizationUnavailable = null
         cameraController.onRawPreviewFallback = null
         cameraReopenJob?.cancel()
