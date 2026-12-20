@@ -1648,4 +1648,88 @@
     <string name="raw_calibration_use_unified">使用统一标定（%1$s）</string>
     <string name="raw_profile_takes_over_calibration_badge">包含相机色彩标定</string>
     <string name="raw_profile_takes_over_calibration_hint">此配置包含相机色彩标定，已自动接管色彩标定</string>
+    <string name="camera_recipe_cinematic">Cinematic</string>
+    <string name="camera_recipe_leica_vivid">Leica Vivid inspired</string>
+    <string name="photographic_colour">Colour</string>
+    <string name="photographic_detail">Detail strength</string>
+    <string name="photographic_fineness">Detail radius</string>
+    <string name="photographic_reset">Reset style</string>
+    <string name="photographic_style">Photographic style</string>
+    <string name="photographic_style_description">Tone, warmth and colour protect skin hues. Exposure is adjusted separately.</string>
+    <string name="photographic_threshold">Detail threshold</string>
+    <string name="photographic_tone">Tone</string>
+    <string name="photographic_warmth">Warmth</string>
+    <string name="photographic_white_balance">White balance intent</string>
+    <string name="photographic_white_balance_description">Keep atmosphere retains warm light using sensor white balance. Neutral whites uses full automatic correction. Manual white balance takes priority.</string>
+    <string name="white_balance_atmosphere">Keep atmosphere</string>
+    <string name="white_balance_auto">Auto</string>
+    <string name="white_balance_neutral">Neutral whites</string>
+    <string name="camera_parameter_exposure" translatable="false">EV</string>
+    <string name="camera_parameter_shutter" translatable="false">Tv</string>
+    <string name="camera_parameter_iso" translatable="false">ISO</string>
+    <string name="camera_parameter_focus" translatable="false">AF</string>
+    <string name="camera_parameter_white_balance" translatable="false">AWB</string>
+    <string name="camera_parameter_auto" translatable="false">A</string>
+    <string name="dng_format">DNG</string>
+    <string name="export_video_resolution_dimensions">%1$d × %2$d</string>
+    <string name="raw_noise_profile_agc26" translatable="false">26 · GC02M1 - LMIPRO</string>
+    <string name="raw_noise_profile_lgv50" translatable="false">48 · LG V50 IMX363</string>
+    <string name="raw_noise_profile_galaxy_m51" translatable="false">70 · Galaxy M51 SLSI - GC5035 54</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_german" translatable="false">Deutsch</string>
+    <string name="settings_language_french" translatable="false">Français</string>
+    <string name="settings_language_indonesian" translatable="false">Bahasa Indonesia</string>
+    <string name="settings_language_japanese" translatable="false">日本語</string>
+    <string name="settings_language_korean" translatable="false">한국어</string>
+    <string name="settings_language_portuguese_brazil" translatable="false">Português (Brasil)</string>
+    <string name="settings_language_thai" translatable="false">ไทย</string>
+    <string name="settings_language_chinese_simplified" translatable="false">简体中文</string>
+    <string name="settings_language_chinese_hong_kong" translatable="false">繁體中文（香港）</string>
+    <string name="settings_language_chinese_traditional" translatable="false">繁體中文（台灣）</string>
+    <string name="camera_recipe_canon_portrait">Canon-inspired · Portrait</string>
+    <string name="camera_recipe_galaxy">Galaxy-inspired · Vivid</string>
+    <string name="camera_recipe_iphone">iPhone-inspired · Balanced</string>
+    <string name="camera_recipe_leica_monochrome">Leica-inspired · Monochrome</string>
+    <string name="camera_recipe_leica_natural">Leica-inspired · Natural</string>
+    <string name="camera_recipe_natural">Natural</string>
+    <string name="cc_add">Add corresponding patch pair</string>
+    <string name="cc_close">Close</string>
+    <string name="cc_confirm">I verified these are corresponding patches in the same scene, lighting and exposure.</string>
+    <string name="cc_domain">Use rendered sRGB photographs, not RAW, log or HDR. Images are converted to sRGB for measurement. The exported 33³ LUT takes encoded sRGB and returns encoded sRGB; the matrix is fitted internally in linear sRGB.</string>
+    <string name="cc_error_count">Add at least 12 corresponding patches.</string>
+    <string name="cc_error_io">Could not read the photograph or write the LUT. Check the selected file and storage access.</string>
+    <string name="cc_error_patch">Choose a flat, unclipped patch away from image edges, texture, reflections and boundaries.</string>
+    <string name="cc_error_range">The patches do not provide enough independent colour information, repeat a colour, or require an unstable correction. Choose a broader mix of colours and brightness levels.</string>
+    <string name="cc_error_residual">Validation failed: measured RMSE %1$s and worst patch %2$s (limits: 0.045 and 0.12 in linear RGB). Check correspondence, lighting and exposure; unrelated or mismatched photographs cannot form a reliable calibration.</string>
+    <string name="cc_export">Export .cube</string>
+    <string name="cc_exported">Measured LUT exported.</string>
+    <string name="cc_fit">Measure and preview</string>
+    <string name="cc_instructions">Choose two photographs of the same scene under the same lighting and exposure. Tap the centre of one flat patch in each photo, then add the pair. Repeat with at least 12 distinct patches: neutral greys, shadows, highlights and mixed saturated colours. A colour chart works best. Match the physical patch manually even if the framing differs.</string>
+    <string name="cc_limits">This measures a scene-specific 3×3 matrix plus offset, not a manufacturer camera profile. It cannot reproduce every colour, tone curve or lighting condition. Preview and LUT clip out-of-range output. Low prediction error does not establish camera equivalence or prove scene alignment. Source photographs are never changed. Export the cube, then import it using the existing LUT import control and verify its appearance.</string>
+    <string name="cc_pairs">Measured pairs: %1$d / 12 minimum</string>
+    <string name="cc_preview">Source with measured correction</string>
+    <string name="cc_report">Leave-one-out prediction error (linear RGB): RMSE %1$s; worst patch %2$s. Each held-out patch was excluded from its prediction fit.</string>
+    <string name="cc_source">Choose source photo</string>
+    <string name="cc_target">Choose target photo</string>
+    <string name="cc_title">Measured colour calibration</string>
+    <string name="cc_undo">Undo last pair</string>
+    <string name="photo_grading_blue">蓝</string>
+    <string name="photo_grading_gain">增益</string>
+    <string name="photo_grading_gamma">伽马</string>
+    <string name="photo_grading_green">绿</string>
+    <string name="photo_grading_lggo">LGGO</string>
+    <string name="photo_grading_lift">提升</string>
+    <string name="photo_grading_master">总量</string>
+    <string name="photo_grading_offset">偏移</string>
+    <string name="photo_grading_pipeline">照片 · 显示 RGB · Rec.709 亮度示波器（0–100%）</string>
+    <string name="photo_grading_red">红</string>
+    <string name="photo_grading_scope_pending">示波器根据已渲染的照片预览更新。</string>
+    <string name="photo_grading_scope_unavailable">Scopes unavailable for this preview</string>
+    <string name="photo_grading_vectorscope">矢量示波器 · Cb / Cr</string>
+    <string name="photo_grading_waveform">波形 · Y′</string>
+    <string name="photo_grading_wheel_help">拖动调整色偏 · 双击色轮重置当前控制</string>
+    <string name="photo_grading_wheels">分离色调</string>
+    <string name="universal_style_landscape">风光</string>
+    <string name="universal_style_neutral">中性</string>
+    <string name="universal_style_portrait">人像</string>
 </resources>

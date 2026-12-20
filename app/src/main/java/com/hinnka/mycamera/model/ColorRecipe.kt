@@ -89,6 +89,23 @@ data class ColorRecipeParams(
     val redCurvePoints: FloatArray? = null,
     val greenCurvePoints: FloatArray? = null,
     val blueCurvePoints: FloatArray? = null,
+    val styleTone: Float = 0f,
+    val styleWarmth: Float = 0f,
+    val styleColour: Float = 0f,
+    val sharpnessRadius: Float = 1f,
+    val sharpnessThreshold: Float = 0.005f,
+    val gradeLiftRed: Float = 0f,
+    val gradeLiftGreen: Float = 0f,
+    val gradeLiftBlue: Float = 0f,
+    val gradeGammaRed: Float = 0f,
+    val gradeGammaGreen: Float = 0f,
+    val gradeGammaBlue: Float = 0f,
+    val gradeGainRed: Float = 0f,
+    val gradeGainGreen: Float = 0f,
+    val gradeGainBlue: Float = 0f,
+    val gradeOffsetRed: Float = 0f,
+    val gradeOffsetGreen: Float = 0f,
+    val gradeOffsetBlue: Float = 0f,
 ) {
     /**
      * 检查参数是否为默认值（无任何调整）

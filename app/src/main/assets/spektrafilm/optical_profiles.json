@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "description": "SpektraFilm physical optical profile registry. Defaults are estimated engineering values, not measured stock/lens/scanner calibration. Per-stock entries may override any default field; use calibrationStatus=measured only when supported by documented measurements.",
+  "default": {
+    "calibrationStatus": "estimated",
+    "filmBaseThicknessMm": 0.13,
+    "filmBaseRefractiveIndex": 1.48,
+    "imageScalePixelsPerMm": 30.0,
+    "halationOpticalDepth": 0.72,
+    "halationAngularExponent": 1.6,
+    "halationDiffuseShare": 0.18,
+    "halationDiffuseSigmaMm": 0.025,
+    "halationBounceRetention": 0.24,
+    "diffusionParticleRadiusUm": 12.0,
+    "diffusionParticleSpread": 0.45,
+    "diffusionInteractedFraction": 0.19,
+    "diffusionAlbedo": 0.92,
+    "cameraPsfSigmaPixels": 0.42,
+    "enlargerPsfSigmaPixels": 0.35,
+    "scannerPsfSigmaPixels": 0.55
+  },
+  "stocks": {}
+}
