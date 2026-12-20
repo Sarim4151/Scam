@@ -471,6 +471,10 @@ fun PresetEditorScreen(
                         RawRenderingEngine.Hncs -> stringResource(
                             R.string.settings_raw_color_engine_hncs
                         )
+                        RawRenderingEngine.NeutralTone -> stringResource(R.string.settings_raw_color_engine_neutral_tone)
+                        RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
+                        RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
+                        RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
                     }
                 }
                 DropdownSettingItem(

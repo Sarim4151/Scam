@@ -83,6 +83,10 @@ internal class RawEngineTonePass(
     private val spektrafilmGraph = SpektrafilmGraphToneStage(quad)
     private val darktableSigmoidAlgorithm = DarktableSigmoidToneAlgorithm(quad)
     private val darktableFilmicAlgorithm = DarktableFilmicToneAlgorithm(quad)
+    private val neutralToneAlgorithm = NeutralToneAlgorithm(quad)
+    private val softPortraitAlgorithm = SoftPortraitToneAlgorithm(quad)
+    private val silverMonochromeAlgorithm = SilverMonochromeToneAlgorithm(quad)
+    private val sonyInspiredNaturalAlgorithm = SonyInspiredNaturalToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
     private val lumixAlgorithm = LumixToneAlgorithm(quad)
     private val canonAlgorithm = CanonToneAlgorithm(quad)
@@ -178,6 +182,10 @@ internal class RawEngineTonePass(
         spektrafilmGraph.release()
         darktableSigmoidAlgorithm.release()
         darktableFilmicAlgorithm.release()
+        neutralToneAlgorithm.release()
+        softPortraitAlgorithm.release()
+        silverMonochromeAlgorithm.release()
+        sonyInspiredNaturalAlgorithm.release()
         hncsAlgorithm.release()
         lumixAlgorithm.release()
         canonAlgorithm.release()
@@ -195,6 +203,10 @@ internal class RawEngineTonePass(
             RawRenderingEngine.Spektrafilm -> spektrafilmAlgorithm
             RawRenderingEngine.DarktableSigmoid -> darktableSigmoidAlgorithm
             RawRenderingEngine.DarktableFilmic -> darktableFilmicAlgorithm
+            RawRenderingEngine.NeutralTone -> neutralToneAlgorithm
+            RawRenderingEngine.SoftPortrait -> softPortraitAlgorithm
+            RawRenderingEngine.SilverMonochrome -> silverMonochromeAlgorithm
+            RawRenderingEngine.SonyInspiredNatural -> sonyInspiredNaturalAlgorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
             RawRenderingEngine.Lumix -> lumixAlgorithm
             RawRenderingEngine.Canon -> canonAlgorithm
@@ -542,6 +554,10 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.Spektrafilm -> SpektrafilmToneShader.DEFINITION
                 RawRenderingEngine.DarktableSigmoid -> DarktableSigmoidToneShader.DEFINITION
                 RawRenderingEngine.DarktableFilmic -> DarktableFilmicToneShader.DEFINITION
+                RawRenderingEngine.NeutralTone -> OriginalToneShaders.NEUTRAL_TONE_DEFINITION
+                RawRenderingEngine.SoftPortrait -> OriginalToneShaders.SOFT_PORTRAIT_DEFINITION
+                RawRenderingEngine.SilverMonochrome -> OriginalToneShaders.SILVER_MONOCHROME_DEFINITION
+                RawRenderingEngine.SonyInspiredNatural -> OriginalToneShaders.SONY_INSPIRED_NATURAL_DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION
                 RawRenderingEngine.Lumix -> LumixToneShader.DEFINITION
                 RawRenderingEngine.Canon -> CanonToneShader.DEFINITION

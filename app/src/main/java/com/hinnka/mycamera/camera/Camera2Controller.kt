@@ -5876,11 +5876,32 @@ class Camera2Controller(private val context: Context) {
         val availableRanges =
             characteristics.readMetadataOrNull(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return
 
-        // 寻找完全匹配的固定帧率区间，例如 [60, 60]
         val exactRange = availableRanges.firstOrNull { it.lower == targetFps && it.upper == targetFps }
 
         val resolvedRange = if (exactRange != null) {
             exactRange
+        } else if (targetFps > 60) {
+            val coveringRange = availableRanges.firstOrNull {
+                it.lower <= targetFps && it.upper >= targetFps
+            }
+            val highSpeedRange = if (coveringRange == null) {
+                findSupportedHighSpeedFpsRange(characteristics, targetFps)
+            } else {
+                null
+            }
+            val fallbackRange = availableRanges.maxWithOrNull(
+                compareBy<android.util.Range<Int>> { it.upper }.thenBy { it.lower }
+            )
+            val safeRange = coveringRange ?: highSpeedRange ?: fallbackRange
+            if (safeRange == null) return
+            if (coveringRange == null && highSpeedRange == null) {
+                PLog.w(
+                    TAG,
+                    "Target high-speed fps=$targetFps is unsupported by active camera; falling back to $safeRange. " +
+                        "Advertised ranges=${availableRanges.joinToString()}"
+                )
+            }
+            safeRange
         } else {
             // 如果设备未宣传 [60, 60]，但为了稳定吐出 60fps，我们强行构造并锁定固定区间 [targetFps, targetFps]
             val forced = android.util.Range(targetFps, targetFps)
@@ -5892,6 +5913,27 @@ class Camera2Controller(private val context: Context) {
             forced
         }
         builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, resolvedRange)
+    }
+
+    private fun findSupportedHighSpeedFpsRange(
+        characteristics: CameraCharacteristics,
+        targetFps: Int,
+    ): android.util.Range<Int>? {
+        val capabilities = characteristics.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            ?: return null
+        if (!capabilities.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO)) {
+            return null
+        }
+        val streamConfigMap = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?: return null
+        val highSpeedSizes = runCatching { streamConfigMap.highSpeedVideoSizes?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+        val ranges = highSpeedSizes.flatMap { size ->
+            runCatching { streamConfigMap.getHighSpeedVideoFpsRangesFor(size)?.toList().orEmpty() }
+                .getOrDefault(emptyList())
+        }
+        return ranges.firstOrNull { it.lower == targetFps && it.upper == targetFps }
+            ?: ranges.firstOrNull { it.lower <= targetFps && it.upper >= targetFps }
     }
 
     /**

@@ -1457,6 +1457,14 @@
     <string name="settings_raw_color_engine_leica">Leica M9</string>
     <string name="settings_raw_color_engine_leica_description">Leica M9 color and tone.</string>
     <string name="settings_raw_color_engine_oppo_master_description">Scene-adaptive color and tone inspired by OPPO Master mode.</string>
+    <string name="settings_raw_color_engine_neutral_tone">Neutral Tone</string>
+    <string name="settings_raw_color_engine_neutral_tone_description">Original luminance shoulder with hue-direction gamut fitting and neutral greys. Keeps camera calibration and white balance.</string>
+    <string name="settings_raw_color_engine_soft_portrait">Soft Portrait</string>
+    <string name="settings_raw_color_engine_soft_portrait_description">Softer luminance contrast and restrained chroma. No face reshaping or skin smoothing.</string>
+    <string name="settings_raw_color_engine_silver_monochrome">Silver Monochrome</string>
+    <string name="settings_raw_color_engine_silver_monochrome_description">Linear-light monochrome, deeper shadows and a smooth highlight shoulder.</string>
+    <string name="settings_raw_color_engine_sony_inspired">Sony-inspired Natural</string>
+    <string name="settings_raw_color_engine_sony_inspired_description">Original restrained colour curve and gradual highlight desaturation. Independently implemented; not Sony proprietary processing.</string>
     <string name="settings_raw_oppo_master_vignette">Master Vignette</string>
     <string name="settings_raw_oppo_master_vignette_description">Apply OPPO Master mode vignette falloff (enabled by default).</string>
     <string name="settings_raw_canon_color_matrix">Color matrix</string>

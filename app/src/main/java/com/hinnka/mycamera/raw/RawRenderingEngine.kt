@@ -87,6 +87,30 @@ enum class RawRenderingEngine(
         defaultExposureCompensationEv = RAW_RENDERING_ENGINE_DEFAULT_EXPOSURE_EV,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
+    NeutralTone(
+        shaderId = 13,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    SoftPortrait(
+        shaderId = 14,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    SilverMonochrome(
+        shaderId = 15,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    SonyInspiredNatural(
+        shaderId = 16,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
     ;
 
     val isFotufilm: Boolean

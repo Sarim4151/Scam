@@ -1416,6 +1416,14 @@
     <string name="settings_raw_color_engine_leica">徕卡 M9</string>
     <string name="settings_raw_color_engine_leica_description">徕卡 M9 色彩与调性。</string>
     <string name="settings_raw_color_engine_oppo_master_description">参考 OPPO 大师模式，根据场景亮度和明暗比呈现色彩与影调。</string>
+    <string name="settings_raw_color_engine_neutral_tone">中性影调</string>
+    <string name="settings_raw_color_engine_neutral_tone_description">原生长亮度肩部过渡，沿色相方向贴合色域并保持中性灰，保留相机校准与白平衡。</string>
+    <string name="settings_raw_color_engine_soft_portrait">柔和人像</string>
+    <string name="settings_raw_color_engine_soft_portrait_description">更柔和的亮度反差与克制的色度表现，不进行面部重塑或磨皮。</string>
+    <string name="settings_raw_color_engine_silver_monochrome">银盐黑白</string>
+    <string name="settings_raw_color_engine_silver_monochrome_description">线性光黑白渲染，深沉暗部与平滑高光肩部过渡。</string>
+    <string name="settings_raw_color_engine_sony_inspired">自然直出风格</string>
+    <string name="settings_raw_color_engine_sony_inspired_description">原创克制色彩曲线与高光渐进褪饱和，独立实现，非索尼专有处理算法。</string>
     <string name="settings_raw_oppo_master_vignette">大师暗角</string>
     <string name="settings_raw_oppo_master_vignette_description">应用 OPPO 大师模式暗角压暗效果（默认开启）。</string>
     <string name="settings_raw_canon_color_matrix">色彩矩阵</string>

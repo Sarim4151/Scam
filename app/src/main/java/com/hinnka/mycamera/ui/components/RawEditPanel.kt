@@ -1438,6 +1438,10 @@ private fun rawRenderingEngineName(engine: RawRenderingEngine): String {
         RawRenderingEngine.Leica -> stringResource(R.string.settings_raw_color_engine_leica)
         RawRenderingEngine.OppoMaster -> stringResource(R.string.settings_raw_profile_tone_map_oppo_master)
         RawRenderingEngine.Fotufilm -> stringResource(R.string.settings_raw_color_engine_fotufilm)
+        RawRenderingEngine.NeutralTone -> stringResource(R.string.settings_raw_color_engine_neutral_tone)
+        RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
+        RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
+        RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
     }
 }
 
@@ -1455,6 +1459,10 @@ private fun rawColorEngineDescription(engine: RawRenderingEngine): String {
         RawRenderingEngine.Leica -> stringResource(R.string.settings_raw_color_engine_leica_description)
         RawRenderingEngine.OppoMaster -> stringResource(R.string.settings_raw_color_engine_oppo_master_description)
         RawRenderingEngine.Fotufilm -> stringResource(R.string.settings_raw_color_engine_fotufilm_description)
+        RawRenderingEngine.NeutralTone -> stringResource(R.string.settings_raw_color_engine_neutral_tone_description)
+        RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait_description)
+        RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome_description)
+        RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired_description)
     }
 }
 

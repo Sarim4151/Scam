@@ -3,6 +3,7 @@ package com.hinnka.mycamera.video
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.os.Build
 import android.util.Range
@@ -18,6 +19,7 @@ object VideoCapabilitiesResolver {
     private const val EIGHT_MP_SOURCE_MIN_PIXELS = 7_500_000L
     private const val EIGHT_MP_SOURCE_MAX_PIXELS = 12_000_000L
     private const val EIGHT_MP_SOURCE_ASPECT_TOLERANCE = 0.04f
+    private const val STANDARD_OPTIMISTIC_MAX_FPS = 60
 
     fun resolve(
         characteristics: CameraCharacteristics,
@@ -280,32 +282,67 @@ object VideoCapabilitiesResolver {
             Int.MAX_VALUE
         }
 
-        val strictAvailableFps = VideoFpsPreset.entries.filter { preset ->
-            preset.fps <= maxFpsByDuration && outputRanges.any { range ->
-                supportsFps(range, preset.fps)
-            }
+        val highSpeedRanges = resolveHighSpeedFpsRanges(characteristics, cameraInputSize)
+
+        val strictNormalFps = VideoFpsPreset.entries.filter { preset ->
+            preset.fps <= STANDARD_OPTIMISTIC_MAX_FPS &&
+                preset.fps <= maxFpsByDuration &&
+                outputRanges.any { range -> supportsFps(range, preset.fps) }
         }
 
-        if (strictAvailableFps.isNotEmpty()) {
-            val advertisedMaxFps = strictAvailableFps.maxOf { it.fps }
+        val normalFps = if (strictNormalFps.isNotEmpty()) {
+            val advertisedMaxFps = strictNormalFps.maxOf { it.fps }
             if (advertisedMaxFps >= 50) {
-                return strictAvailableFps
+                strictNormalFps
+            } else {
+                // Never optimistically unlock >60fps options on lenses that do not advertise high-speed support.
+                val optimisticFps = VideoFpsPreset.entries.filter {
+                    it.fps > advertisedMaxFps && it.fps <= STANDARD_OPTIMISTIC_MAX_FPS
+                }
+                if (optimisticFps.isNotEmpty()) {
+                    (strictNormalFps + optimisticFps).distinctBy { it.fps }
+                } else {
+                    strictNormalFps
+                }
             }
-
-            val optimisticFps = VideoFpsPreset.entries.filter { it.fps > advertisedMaxFps }
-            if (optimisticFps.isNotEmpty()) {
-                /*PLog.w(
-                    TAG,
-                    "Camera reports max $advertisedMaxFps fps only, keeping optimistic presets=${optimisticFps.map { it.fps }} " +
-                        "for cameraInput=${cameraInputSize.width}x${cameraInputSize.height}"
-                )*/
-                return (strictAvailableFps + optimisticFps).distinctBy { it.fps }
-            }
+        } else {
+            emptyList()
         }
 
-        return strictAvailableFps.ifEmpty {
+        val highSpeedFps = VideoFpsPreset.entries.filter { preset ->
+            preset.fps > STANDARD_OPTIMISTIC_MAX_FPS && (
+                (preset.fps <= maxFpsByDuration && outputRanges.any { supportsFps(it, preset.fps) }) ||
+                    highSpeedRanges.any { supportsFps(it, preset.fps) }
+                )
+        }
+
+        val resolved = (normalFps + highSpeedFps).distinctBy { it.fps }
+        return resolved.ifEmpty {
             listOf(VideoFpsPreset.FPS_30)
         }
+    }
+
+    private fun resolveHighSpeedFpsRanges(
+        characteristics: CameraCharacteristics,
+        cameraInputSize: Size,
+    ): List<Range<Int>> {
+        val capabilities = characteristics.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            ?: return emptyList()
+        if (!capabilities.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO)) {
+            return emptyList()
+        }
+        val streamConfigMap = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?: return emptyList()
+        val highSpeedSizes = runCatching { streamConfigMap.highSpeedVideoSizes?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+        if (cameraInputSize !in highSpeedSizes) {
+            return emptyList()
+        }
+        return runCatching { streamConfigMap.getHighSpeedVideoFpsRangesFor(cameraInputSize)?.toList().orEmpty() }
+            .getOrElse { error ->
+                PLog.w(TAG, "Failed to query high-speed FPS ranges for $cameraInputSize: ${error.message}")
+                emptyList()
+            }
     }
 
     private fun supportsFps(range: Range<Int>, fps: Int): Boolean {
