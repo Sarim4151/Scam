@@ -348,6 +348,9 @@ fun RangefinderMoreBentoSheet(
     nightLabel: String,
     virtualNdLabel: String,
     teleprompterEnabled: Boolean,
+    liveCompositeActive: Boolean = false,
+    multiExposureLabel: String = "OFF",
+    redNightUiEnabled: Boolean = false,
     accentColor: Color,
     onMacroClick: () -> Unit,
     onNightClick: () -> Unit,
@@ -355,6 +358,9 @@ fun RangefinderMoreBentoSheet(
     onFocusBracketClick: () -> Unit,
     onIntervalClick: () -> Unit,
     onTeleprompterClick: () -> Unit,
+    onLiveCompositeClick: () -> Unit = {},
+    onMultiExposureClick: () -> Unit = {},
+    onRedNightUiClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -377,6 +383,11 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Macro", if (macroEnabled) "ON" else "OFF", macroEnabled, accentColor, onMacroClick, Modifier.weight(1f))
                 BentoCell("Night / Astro", nightLabel, false, accentColor, onNightClick, Modifier.weight(1f))
                 BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", accentColor, onVirtualNdClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Live Comp.", if (liveCompositeActive) "REC" else "Start", liveCompositeActive, accentColor, onLiveCompositeClick, Modifier.weight(1f))
+                BentoCell("Multi-Exp.", multiExposureLabel, multiExposureLabel != "OFF", accentColor, onMultiExposureClick, Modifier.weight(1f))
+                BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Focus Bracket", "Setup", false, accentColor, onFocusBracketClick, Modifier.weight(1f))

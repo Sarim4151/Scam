@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.ui.theme.rangefinderPillSurface
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -943,12 +944,69 @@ internal fun M3CameraLayout(
         )
         val macroHudState by viewModel.macroModeState.collectAsState()
         val teleprompterHudState by viewModel.teleprompterState.collectAsState()
+        val liveCompState by viewModel.liveCompositeCapture.state.collectAsState()
+        val multiExpState by viewModel.multiExposureCapture.state.collectAsState()
+        val astroConfig by viewModel.nightSightPipeline.astroConfig.collectAsState()
+        val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
+        val expPriority by viewModel.proExposurePriority.collectAsState()
+
+        // Optional Astro Red Night dark-adaptation filter overlay
+        if (astroConfig.redNightUi) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x38FF0000)),
+            )
+        }
+
+        // Compact Focus Peaking, Tv/ISO-P & Hyperfocal Readout pills (left edge)
+        val focalMmNum = state.getCurrentCameraInfo()?.focalLengths?.firstOrNull()?.times(4.5f) ?: 24f
+        val apNum = state.physicalAperture.takeIf { it > 0f } ?: 1.8f
+        val hfMeters = com.hinnka.mycamera.camera.ExposurePrioritySolver.computeHyperfocalMeters(focalMmNum, apNum)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 10.dp)
+                .graphicsLayer { alpha = hudAlpha },
+        ) {
+            Text(
+                text = if (focusPeakingOn) "PEAK ●" else "PEAK",
+                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                color = if (focusPeakingOn) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentActive = focusPeakingOn, accentColor = adaptiveAccent)
+                    .clickable { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Text(
+                text = expPriority.label,
+                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                color = if (expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentActive = expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL, accentColor = adaptiveAccent)
+                    .clickable { viewModel.cycleProExposurePriority() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Text(
+                text = String.format("H %.1fm", hfMeters),
+                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                fontSize = 9.sp,
+                modifier = Modifier
+                    .rangefinderPillSurface(accentColor = adaptiveAccent)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+
         com.hinnka.mycamera.ui.camera.RangefinderMoreBentoSheet(
             visible = moreBentoOpen && !stealthPureGlass,
             macroEnabled = macroHudState.enabled,
             nightLabel = if (rawToneMappingParameters.usePhotonHdr) "HDR+" else "Auto",
             virtualNdLabel = prefsSnapshot.virtualNdStop.label,
             teleprompterEnabled = teleprompterHudState.visible,
+            liveCompositeActive = liveCompState.isActive,
+            multiExposureLabel = if (multiExpState.enabled) multiExpState.blendMode.label else "OFF",
+            redNightUiEnabled = astroConfig.redNightUi,
             accentColor = adaptiveAccent,
             onMacroClick = { viewModel.setMacroModeEnabled(!macroHudState.enabled) },
             onNightClick = {
@@ -960,6 +1018,20 @@ internal fun M3CameraLayout(
             onFocusBracketClick = { moreBentoOpen = false },
             onIntervalClick = { moreBentoOpen = false },
             onTeleprompterClick = { viewModel.updateTeleprompter { it.copy(visible = !it.visible) } },
+            onLiveCompositeClick = {
+                if (liveCompState.isActive) viewModel.liveCompositeCapture.stop()
+                else viewModel.liveCompositeCapture.start(FloatArray(0), 0, 0)
+            },
+            onMultiExposureClick = {
+                if (!multiExpState.enabled) {
+                    viewModel.multiExposureCapture.setEnabled(true)
+                } else {
+                    viewModel.multiExposureCapture.setBlendMode(multiExpState.blendMode.next())
+                }
+            },
+            onRedNightUiClick = {
+                viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = !it.redNightUi) }
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 80.dp)

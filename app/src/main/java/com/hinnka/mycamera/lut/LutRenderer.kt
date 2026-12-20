@@ -1042,6 +1042,17 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
 
+    @Volatile
+    private var focusPeakingEnabled = false
+
+    @Volatile
+    private var focusPeakingColor = androidx.compose.ui.graphics.Color(0xFFFF4D36)
+
+    fun setFocusPeaking(enabled: Boolean, color: androidx.compose.ui.graphics.Color) {
+        focusPeakingEnabled = enabled
+        focusPeakingColor = color
+    }
+
     fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
         horizonLockState = state
     }
@@ -1233,6 +1244,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             bindHorizonLockUniforms(locations.program, width, height)
             bindCinemaMonitoringUniforms(locations.program)
             VirtualLightingShader.bind(locations.program, virtualLightingConfig)
+            com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.program, focusPeakingEnabled, focusPeakingColor)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

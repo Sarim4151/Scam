@@ -804,6 +804,25 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val audioConsoleController = com.hinnka.mycamera.video.AudioConsoleController(getApplication())
 
+    val nightSightPipeline = com.hinnka.mycamera.camera.NightSightPipeline(getApplication())
+    val liveCompositeCapture = com.hinnka.mycamera.camera.LiveCompositeCapture()
+    val multiExposureCapture = com.hinnka.mycamera.camera.MultiExposureCapture()
+
+    private val _focusPeakingEnabled = MutableStateFlow(false)
+    val focusPeakingEnabled = _focusPeakingEnabled.asStateFlow()
+
+    private val _proExposurePriority = MutableStateFlow(com.hinnka.mycamera.camera.ProExposurePriority.MANUAL)
+    val proExposurePriority = _proExposurePriority.asStateFlow()
+
+    fun setFocusPeakingEnabled(enabled: Boolean, accentColor: androidx.compose.ui.graphics.Color) {
+        _focusPeakingEnabled.value = enabled
+        glSurfaceView?.setFocusPeaking(enabled, accentColor)
+    }
+
+    fun cycleProExposurePriority() {
+        _proExposurePriority.value = _proExposurePriority.value.next()
+    }
+
     private val _virtualLightingConfig = MutableStateFlow(com.hinnka.mycamera.camera.VirtualLightingConfig())
     val virtualLightingConfig = _virtualLightingConfig.asStateFlow()
 
@@ -886,6 +905,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(zslTrimListener)
+        nightSightPipeline.startGyroMonitoring()
         viewModelScope.launch {
             horizonLockStabilizer.state.collect { hlState ->
                 glSurfaceView?.setHorizonLockState(hlState)
@@ -6779,6 +6799,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
         horizonLockStabilizer.release()
+        nightSightPipeline.stopGyroMonitoring()
+        liveCompositeCapture.reset()
+        multiExposureCapture.reset()
         zslRingBuffer.clear()
         virtualNdCapture.reset()
         audioConsoleController.stopMetering()

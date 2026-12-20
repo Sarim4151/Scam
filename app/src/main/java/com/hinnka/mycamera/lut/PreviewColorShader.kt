@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.lut
 
 import com.hinnka.mycamera.camera.DeviceCapabilityProfile
+import com.hinnka.mycamera.camera.FocusPeakingShader
 import com.hinnka.mycamera.camera.HorizonLockStabilizer
 import com.hinnka.mycamera.video.CinemaMonitoringTools
 
@@ -82,6 +83,7 @@ internal object PreviewColorShader {
             ${HorizonLockStabilizer.GLSL_UNIFORMS}
             ${CinemaMonitoringTools.GLSL_UNIFORMS}
             ${VirtualLightingShader.GLSL_UNIFORMS}
+            ${FocusPeakingShader.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -114,6 +116,7 @@ internal object PreviewColorShader {
             ${HorizonLockStabilizer.GLSL_FUNCTIONS}
             ${CinemaMonitoringTools.GLSL_FUNCTIONS}
             ${VirtualLightingShader.GLSL_FUNCTIONS}
+            ${FocusPeakingShader.GLSL_FUNCTIONS}
 
             ${if (needsOklab) PreviewColorShaderModules.OKLAB else ""}
             ${if (needsClassifiers) PreviewColorShaderModules.LCH_CLASSIFIERS else ""}
@@ -463,6 +466,15 @@ internal object PreviewColorShader {
                 }
                 """ else ""}
 
+                if (uFocusPeakingEnabled > 0.5) {
+                    vec4 fpEdges = vec4(
+                        getLuma(samplePreviewSource(uvCoord + vec2(-uTexelSize.x, 0.0)).rgb),
+                        getLuma(samplePreviewSource(uvCoord + vec2( uTexelSize.x, 0.0)).rgb),
+                        getLuma(samplePreviewSource(uvCoord + vec2(0.0, -uTexelSize.y)).rgb),
+                        getLuma(samplePreviewSource(uvCoord + vec2(0.0,  uTexelSize.y)).rgb)
+                    );
+                    color.rgb = applyFocusPeakingOverlay(color.rgb, fpEdges);
+                }
                 color.rgb = applyCinemaMonitoringOverlay(clamp(sanitizeColor(color.rgb), 0.0, 1.0), gl_FragCoord.xy);
                 fragColor = vec4(clamp(color.rgb, 0.0, 1.0), color.a);
             }

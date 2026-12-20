@@ -332,6 +332,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setFocusPeaking(enabled: Boolean, color: androidx.compose.ui.graphics.Color) {
+        queueEvent {
+            renderer.setFocusPeaking(enabled, color)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan
