@@ -263,6 +263,8 @@ add_library(my-native-lib SHARED
     gles_gpu_timer_query_jni.cpp
     gles_hardware_buffer_jni.cpp
     raw_signal_stats_jni.cpp
+    raw10_unpack.cpp
+    raw10_unpack_jni.cpp
     raw_packed_unpack.cpp
     raw_packed_unpack_jni.cpp
     mgc_strength_map_scaler.cpp
@@ -273,6 +275,7 @@ add_library(my-native-lib SHARED
     "${MGC_EIS_RECONSTRUCTION_DIR}/mgc_type18_lookahead.cpp"
     "${MGC_EIS_RECONSTRUCTION_DIR}/mgc_type18_projection.cpp"
     jpeg_export_jni.cpp
+    streaming_jpeg_jni.cpp
     jpeg_r_encoder.cpp
     yuv_utils.cpp
     lut_processor.cpp

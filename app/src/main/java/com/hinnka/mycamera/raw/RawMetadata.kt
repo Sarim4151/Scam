@@ -200,6 +200,8 @@ data class RawMetadata(
     val mgcSharpenTuningSnr: Float? = null,
     /** MGC-derived attenuation applied to the final sharpen kernel. */
     val mgcSharpenAttenuationScale: Float? = null,
+    val denoiseSignal: Float? = null,
+    val denoiseHistory: RawDenoiseHistory? = null,
     val rotation: Int? = null,
     val profileGainTableMap: DngProfileGainTableMap? = null,
     /** Whether the exact CaptureResult paired with this RAW reported at least one face. */
