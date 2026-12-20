@@ -26,7 +26,7 @@ jobs:
         run: |
           SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platforms;android-36" "ndk;29.0.14206865" "cmake;3.22.1"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -37,11 +37,21 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --build-cache --console=plain
 
+      - name: Verify debug APK signature and manifest
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BUILD_TOOLS_DIR="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          APK_PATH="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*-debug.apk' ! -name '*-unsigned.apk' | head -n 1)"
+          test -n "$APK_PATH"
+          echo "Verifying APK: $APK_PATH"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK_PATH"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | head -n 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Scam-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*-debug.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

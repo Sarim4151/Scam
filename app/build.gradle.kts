@@ -11,7 +11,7 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.hinnka.mycamera"
+        applicationId = "com.sarim.scam"
         minSdk = 30
         targetSdk = 36
         versionCode = 179
@@ -39,6 +39,9 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
         create("release") {
             val storeFileProp = project.findProperty("RELEASE_STORE_FILE") as? String
@@ -53,7 +56,6 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
@@ -85,6 +87,12 @@ android {
 
     androidResources {
         noCompress += "tflite"
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     externalNativeBuild {
