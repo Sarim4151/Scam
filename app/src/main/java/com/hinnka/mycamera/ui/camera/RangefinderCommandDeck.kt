@@ -432,6 +432,11 @@ fun RangefinderMoreBentoSheet(
     onModelCatalogClick: () -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
+    lensCorrectionEnabled: Boolean = false,
+    onLensCorrectionClick: () -> Unit = {},
+    astroStackLabel: String = "Astro Sigma-Clip",
+    onAstroStackClick: () -> Unit = {},
+    onMatchLookClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -486,6 +491,11 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
+                BentoCell("Lens Corr.", if (lensCorrectionEnabled) "ON" else "OFF", lensCorrectionEnabled, accentColor, onLensCorrectionClick, Modifier.weight(1f))
+                BentoCell("Astro Mode", astroStackLabel, false, accentColor, onAstroStackClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Match Look", "Photo → .cube", false, accentColor, onMatchLookClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))

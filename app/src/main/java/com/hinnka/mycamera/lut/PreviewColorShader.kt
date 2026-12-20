@@ -93,6 +93,7 @@ internal object PreviewColorShader {
             ${VintageBokehShader.GLSL_UNIFORMS}
             ${ZeroDceNightCurveShader.GLSL_UNIFORMS}
             ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_UNIFORMS}
+            ${LensOpticalCorrectionShader.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -134,6 +135,7 @@ internal object PreviewColorShader {
             ${VintageBokehShader.GLSL_FUNCTIONS}
             ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_FUNCTIONS}
+            ${LensOpticalCorrectionShader.GLSL_FUNCTIONS}
 
             vec3 applyVintageBokehPreview(vec3 colorRgb, vec2 uv, vec2 texelSize) {
                 if (uVintageBokehProfile == 0 || uVintageBokehStrength <= 0.001) return colorRgb;
@@ -206,6 +208,9 @@ internal object PreviewColorShader {
                 // The vertex stage already applies crop and the SurfaceTexture transform.
                 // Only effects that change raw coordinates need a fragment-stage transform.
                 vec2 uvCoord = applyAnamorphicDesqueezeUv(applyHorizonLockUv(vTexCoord));
+                if (uLensCorrEnabled > 0.5) {
+                    uvCoord = lensCorrectedUv(uvCoord, 1.0);
+                }
                 if (${if (variant.recipeOps and RecipeOps.LOW_RES != 0) "uLowRes > 0.005" else "false"}) {
                     float blocksX = mix(512.0, 32.0, uLowRes);
                     vec2 gridSize = vec2(1.0 / blocksX, 1.0 / (blocksX / uAspectRatio));
@@ -231,7 +236,16 @@ internal object PreviewColorShader {
                     float a = centerSample.a;
                     color = vec4(r, g, b, a);
                 }
-                """ else "vec4 color = samplePreviewSource(uvCoord);"}
+                """ else """
+                vec4 color = samplePreviewSource(uvCoord);
+                if (uLensCorrEnabled > 0.5) {
+                    vec2 uvR = lensCorrectedUv(uvCoord, uLensTcaRed);
+                    vec2 uvB = lensCorrectedUv(uvCoord, uLensTcaBlue);
+                    color.r = samplePreviewSource(uvR).r;
+                    color.b = samplePreviewSource(uvB).b;
+                    color.rgb *= lensVignetteGain(uvCoord);
+                }
+                """}
 
                 ${if (variant.includeLiteClarity) "float previewSourceLuma = getLuma(color.rgb);" else ""}
 

@@ -419,6 +419,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setLensOpticalConfig(config: com.hinnka.mycamera.lut.LensOpticalConfig) {
+        queueEvent {
+            renderer.setLensOpticalConfig(config)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

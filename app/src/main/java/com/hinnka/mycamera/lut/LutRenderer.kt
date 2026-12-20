@@ -1063,12 +1063,18 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var neuralWbEnabled = false
     @Volatile
+    private var lensOpticalConfig = LensOpticalConfig()
+    @Volatile
     private var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
     private var subjectMaskTextureId = 0
 
     fun setAiEnhancements(zeroDce: Boolean, neuralWb: Boolean) {
         zeroDceEnabled = zeroDce
         neuralWbEnabled = neuralWb
+    }
+
+    fun setLensOpticalConfig(config: LensOpticalConfig) {
+        lensOpticalConfig = config
     }
 
     fun setSubjectAwareLightingEngine(engine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine?) {
@@ -1295,6 +1301,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
             ZeroDceNightCurveShader.bind(locations.programId, zeroDceEnabled)
             com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(locations.programId, neuralWbEnabled)
+            LensOpticalCorrectionShader.bind(locations.programId, lensOpticalConfig)
             val sEngine = subjectAwareLightingEngine
             if (sEngine != null) {
                 if (subjectMaskTextureId == 0) {

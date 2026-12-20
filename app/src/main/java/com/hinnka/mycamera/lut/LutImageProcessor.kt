@@ -1971,6 +1971,7 @@ void main() {
         VintageBokehShader.bind(program, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
         ZeroDceNightCurveShader.bind(program, zeroDceEnabled)
         com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(program, neuralWbEnabled)
+        LensOpticalCorrectionShader.bind(program, lensOpticalConfig)
         val sEngine = subjectAwareLightingEngine
         if (sEngine != null) {
             if (subjectMaskTexId[0] == 0) {
@@ -3271,6 +3272,8 @@ void main() {
         @Volatile
         var neuralWbEnabled = false
         @Volatile
+        var lensOpticalConfig = LensOpticalConfig()
+        @Volatile
         var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
         private val subjectMaskTexId = IntArray(1)
         private const val TAG = "LutImageProcessor"
@@ -3430,6 +3433,7 @@ void main() {
             ${VintageBokehShader.GLSL_UNIFORMS}
             ${ZeroDceNightCurveShader.GLSL_UNIFORMS}
             ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_UNIFORMS}
+            ${LensOpticalCorrectionShader.GLSL_UNIFORMS}
             
             // 辅助函数：亮度计算
             const float PI = 3.14159265359;
@@ -3447,6 +3451,7 @@ void main() {
             ${VintageBokehShader.GLSL_FUNCTIONS}
             ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_FUNCTIONS}
+            ${LensOpticalCorrectionShader.GLSL_FUNCTIONS}
 
             vec3 applyVintageBokehExport(vec3 colorRgb, vec2 uv, vec2 texelSize) {
                 if (uVintageBokehProfile == 0 || uVintageBokehStrength <= 0.001) return colorRgb;
@@ -3567,6 +3572,16 @@ void main() {
                         vTexCoord
                     ));
                     color.rgb = sanitizeColor(color.rgb);
+
+                    if (uLensCorrEnabled > 0.5) {
+                        vec2 uvG = lensCorrectedUv(vTexCoord, 1.0);
+                        vec2 uvR = lensCorrectedUv(vTexCoord, uLensTcaRed);
+                        vec2 uvB = lensCorrectedUv(vTexCoord, uLensTcaBlue);
+                        color.r = sampleImage(uvR).r;
+                        color.g = sampleImage(uvG).g;
+                        color.b = sampleImage(uvB).b;
+                        color.rgb *= lensVignetteGain(uvG);
+                    }
 
                     if (uVLightEnabled > 0.5) {
                         float cY = getLuma(color.rgb);

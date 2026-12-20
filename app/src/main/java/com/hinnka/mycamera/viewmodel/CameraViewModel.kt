@@ -872,6 +872,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _liveDepthBokehEnabled = MutableStateFlow(false)
     val liveDepthBokehEnabled = _liveDepthBokehEnabled.asStateFlow()
 
+    private val _lensOpticalConfig = MutableStateFlow(com.hinnka.mycamera.lut.LensOpticalConfig())
+    val lensOpticalConfig = _lensOpticalConfig.asStateFlow()
+
+    private val _astroStackMode = MutableStateFlow(com.hinnka.mycamera.raw.AstroStackAndMtfProcessor.StackMode.STAR_MEAN_CLIP)
+    val astroStackMode = _astroStackMode.asStateFlow()
+
+    fun toggleLensOpticalCorrection() {
+        val cur = _lensOpticalConfig.value
+        _lensOpticalConfig.value = if (!cur.enabled) {
+            cur.copy(enabled = true, distK1 = -0.045f, tcaRed = 1.002f, tcaBlue = 0.998f, vignetteK1 = 0.16f)
+        } else {
+            cur.copy(enabled = false)
+        }
+        syncCreativeShadersToRenderers()
+    }
+
+    fun cycleAstroStackMode() {
+        _astroStackMode.value = _astroStackMode.value.next()
+    }
+
+    fun matchReferencePhotoToCube(uri: android.net.Uri): java.io.File? =
+        com.hinnka.mycamera.lut.ReferenceColorMatcherLut.matchAndExportCube(getApplication(), uri)
+
     fun toggleLiveDepthBokeh() {
         val next = !_liveDepthBokehEnabled.value
         _liveDepthBokehEnabled.value = next
@@ -1097,11 +1120,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.lut.LutImageProcessor.subjectAwareLightingEngine = subjectAwareLightingEngine
         com.hinnka.mycamera.lut.LutImageProcessor.zeroDceEnabled = _zeroDceNightEnabled.value
         com.hinnka.mycamera.lut.LutImageProcessor.neuralWbEnabled = _neuralWbEnabled.value
+        com.hinnka.mycamera.lut.LutImageProcessor.lensOpticalConfig = _lensOpticalConfig.value
         glSurfaceView?.let { view ->
             view.setCreativeGradingParams(cb, wv, fm, op)
             view.setVintageBokehProfile(vb)
             view.setSubjectAwareLightingEngine(subjectAwareLightingEngine)
             view.setAiEnhancements(_zeroDceNightEnabled.value, _neuralWbEnabled.value)
+            view.setLensOpticalConfig(_lensOpticalConfig.value)
         }
     }
 

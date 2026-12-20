@@ -549,6 +549,24 @@ internal fun M3CameraLayout(
         val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
         val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
+        val lensCorrCfg by viewModel.lensOpticalConfig.collectAsState()
+        val astroStackMode by viewModel.astroStackMode.collectAsState()
+        val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        ) { uri ->
+            if (uri != null) {
+                aiRestoreScope.launch {
+                    val out = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        viewModel.matchReferencePhotoToCube(uri)
+                    }
+                    android.widget.Toast.makeText(
+                        restoreToastContext,
+                        if (out != null) "Saved ${out.name}" else "Color match failed",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val aiRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1218,6 +1236,14 @@ internal fun M3CameraLayout(
                     },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = { viewModel.toggleLiveDepthBokeh() },
+                    lensCorrectionEnabled = lensCorrCfg.enabled,
+                    onLensCorrectionClick = { viewModel.toggleLensOpticalCorrection() },
+                    astroStackLabel = astroStackMode.label,
+                    onAstroStackClick = { viewModel.cycleAstroStackMode() },
+                    onMatchLookClick = {
+                        moreBentoOpen = false
+                        matchLookLauncher.launch("image/*")
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
