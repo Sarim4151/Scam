@@ -551,6 +551,8 @@ internal fun M3CameraLayout(
         val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
         val lensCorrCfg by viewModel.lensOpticalConfig.collectAsState()
         val astroStackMode by viewModel.astroStackMode.collectAsState()
+        val aiRestoreScope = rememberCoroutineScope()
+        val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.GetContent()
         ) { uri ->
@@ -567,8 +569,6 @@ internal fun M3CameraLayout(
                 }
             }
         }
-        val aiRestoreScope = rememberCoroutineScope()
-        val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val aiRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
         ) { uri ->
