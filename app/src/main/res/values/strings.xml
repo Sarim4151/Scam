@@ -1627,6 +1627,8 @@
     <string name="aesthetic_model_title">Aesthetic Score Model</string>
     <string name="aesthetic_model_description">Aesthetic scoring needs the CLIP aesthetic model (about 176 MB). Download it now? It is stored privately by the app, and photos are scored on this device without being uploaded.</string>
     <string name="aesthetic_sheet_subtitle">On-device model · photos never leave this device</string>
+    <string name="settings_device_profile">Device Profile</string>
+    <string name="settings_device_profile_description">Inspect detected Camera2 lenses, GPU precision, encoder limits, and memory/thermal state.</string>
     <string name="aesthetic_score_out_of">/ 10</string>
     <string name="aesthetic_scoring">Scoring…</string>
     <string name="aesthetic_failed">This photo could not be scored.</string>

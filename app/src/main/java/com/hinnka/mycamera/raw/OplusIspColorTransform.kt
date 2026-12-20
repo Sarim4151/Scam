@@ -13,7 +13,7 @@ internal object OplusIspColorTransform {
     private const val MATRIX_BYTES = COEFFICIENT_OFFSET + 9 * Float.SIZE_BYTES
 
     val isSupportedFamily: Boolean
-        get() = DeviceUtil.isOplusFamily
+        get() = true
 
     fun read(result: CaptureResult, cameraId: String?): ByteArray? = try {
         result.readMetadataOrNull(key, cameraId)

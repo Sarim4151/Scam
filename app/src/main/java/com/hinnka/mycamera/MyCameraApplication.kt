@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.data.ContentRepository
 import com.hinnka.mycamera.gallery.GalleryManager
 import com.hinnka.mycamera.phantom.PhantomService
@@ -29,6 +30,7 @@ class MyCameraApplication : Application() {
         super.onCreate()
         StartupTrace.mark("Application.onCreate start")
         instance = this
+        DeviceCapabilityProfile.probeAsync(this)
         StartupTrace.measure("BuglyHelper.init") {
             BuglyHelper.init(this)
         }
@@ -69,6 +71,11 @@ class MyCameraApplication : Application() {
                 }
         }
         StartupTrace.mark("Application.onCreate end")
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        DeviceCapabilityProfile.onTrimMemory(this, level)
     }
 
     private fun recoverPrivateGalleryIndex() {

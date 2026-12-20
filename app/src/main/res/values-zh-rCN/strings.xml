@@ -1585,6 +1585,8 @@
     <string name="aesthetic_model_title">美学评分模型</string>
     <string name="aesthetic_model_description">美学评分需要下载 CLIP 美学模型（约 176 MB），是否现在下载？模型仅保存在应用私有目录中，照片在本机评分，不会上传。</string>
     <string name="aesthetic_sheet_subtitle">端侧模型 · 照片不离开本机</string>
+    <string name="settings_device_profile">设备硬件配置</string>
+    <string name="settings_device_profile_description">查看检测到的 Camera2 镜头、GPU 精度、编码器上限及内存/温控状态。</string>
     <string name="aesthetic_score_out_of">/ 10</string>
     <string name="aesthetic_scoring">正在评分…</string>
     <string name="aesthetic_failed">无法为这张照片评分。</string>

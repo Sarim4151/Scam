@@ -1,5 +1,7 @@
 package com.hinnka.mycamera.lut
 
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
+
 
 internal object PreviewColorShader {
     fun source(variant: PreviewColorShaderVariant): String {
@@ -122,6 +124,7 @@ internal object PreviewColorShader {
             ${HdrLutRenderPass.TETRAHEDRAL_SAMPLING}
 
             vec4 sampleLutTetrahedral(vec3 lutInColor) {
+                ${if (DeviceCapabilityProfile.shouldUseTetrahedralLut()) """
                 int size = int(uLutSize + 0.5);
                 if (size < 2) {
                     return texelFetch(uLutTexture, ivec3(0), 0);
@@ -136,6 +139,11 @@ internal object PreviewColorShader {
                     texelFetch(uLutTexture, cell.base + ivec3(1), 0).rgb
                 );
                 return vec4(rgb, 1.0);
+                """ else """
+                float scale = (uLutSize - 1.0) / uLutSize;
+                float offset = 1.0 / (2.0 * uLutSize);
+                return texture(uLutTexture, lutInColor * scale + offset);
+                """}
             }
 
             ${if (variant.includeEnginePreview) RawEnginePreviewGl.SAMPLING_GLSL else ""}

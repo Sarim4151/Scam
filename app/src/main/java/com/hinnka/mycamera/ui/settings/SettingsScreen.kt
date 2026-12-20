@@ -212,7 +212,8 @@ private enum class SettingsPage {
     CONTENT_MANAGEMENT,
     SYSTEM_CONTROL,
     DATA_MAINTENANCE,
-    HELP_ABOUT
+    HELP_ABOUT,
+    DEVICE_PROFILE
 }
 
 private enum class BackupOperation {
@@ -1046,6 +1047,7 @@ fun SettingsScreen(
         SettingsPage.SYSTEM_CONTROL -> stringResource(R.string.settings_section_system_control)
         SettingsPage.DATA_MAINTENANCE -> stringResource(R.string.settings_section_data_maintenance)
         SettingsPage.HELP_ABOUT -> stringResource(R.string.settings_section_help_about)
+        SettingsPage.DEVICE_PROFILE -> stringResource(R.string.settings_device_profile)
     }
 
     BackHandler(enabled = selectedPage != null) {
@@ -3328,6 +3330,12 @@ fun SettingsScreen(
                         }
                     }
                 }
+                SettingsPage.DEVICE_PROFILE -> {
+                    DeviceProfileDiagnosticsPage(
+                        useP3ColorSpace = useP3ColorSpace,
+                        applyUltraHDR = applyUltraHDR,
+                    )
+                }
             }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -3604,6 +3612,14 @@ private fun SettingsCategoryOverview(
                 stringResource(R.string.settings_community_group)
             ).joinToString(" · "),
             onClick = { onPageSelected(SettingsPage.HELP_ABOUT) }
+        )
+
+        SettingsCategoryDivider()
+
+        NavigationSettingItem(
+            title = stringResource(R.string.settings_device_profile),
+            description = stringResource(R.string.settings_device_profile_description),
+            onClick = { onPageSelected(SettingsPage.DEVICE_PROFILE) }
         )
     }
 }

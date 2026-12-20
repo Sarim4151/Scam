@@ -2267,7 +2267,10 @@ void main() {
 
     private fun initShaderProgram() {
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, IMAGE_VERTEX_SHADER)
-        val fragmentShader = compileShader(GLES30.GL_FRAGMENT_SHADER, IMAGE_FRAGMENT_SHADER_COLOR_RECIPE)
+        val fragmentShader = compileShader(
+            GLES30.GL_FRAGMENT_SHADER,
+            buildColorRecipeFragmentShader(),
+        )
 
         shaderProgram = GLES30.glCreateProgram()
         GLES30.glAttachShader(shaderProgram, vertexShader)
@@ -3683,6 +3686,20 @@ void main() {
                 fragColor = clamp(color, 0.0, 1.0);
             }
         """.trimIndent()
+
+        private fun buildColorRecipeFragmentShader(): String {
+            if (com.hinnka.mycamera.camera.DeviceCapabilityProfile.shouldUseTetrahedralLut()) {
+                return IMAGE_FRAGMENT_SHADER_COLOR_RECIPE
+            }
+            return IMAGE_FRAGMENT_SHADER_COLOR_RECIPE.replace(
+                "vec4 lutColor = sampleLutTetrahedral(lutInColor);",
+                """
+                    float lutScale = (uLutSize - 1.0) / uLutSize;
+                    float lutOffset = 1.0 / (2.0 * uLutSize);
+                    vec4 lutColor = texture(uLutTexture, lutInColor * lutScale + lutOffset);
+                """.trimIndent(),
+            )
+        }
 
         private val IMAGE_FRAGMENT_SHADER_COLOR_RECIPE = "#version 300 es\n" +
                 "precision highp float;\n" +

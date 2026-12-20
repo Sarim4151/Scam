@@ -60,6 +60,14 @@ object MultiFrameConfig {
         return frameCount.coerceIn(minimumFrameCount, MAX_FRAME_COUNT)
     }
 
+    /**
+     * Computes dynamic max multi-frame RAW burst capacity from live available RAM
+     * and active thermal/memory backoff state without any hardcoded low-end cap.
+     */
+    fun dynamicMaxFrameCount(rawWidth: Int, rawHeight: Int): Int {
+        return DeviceCapabilityProfile.computeMaxRawBurstFrames(rawWidth, rawHeight)
+    }
+
     fun normalizeOutputScale(
         outputScale: Float,
         fallback: Float = MIN_OUTPUT_SCALE,

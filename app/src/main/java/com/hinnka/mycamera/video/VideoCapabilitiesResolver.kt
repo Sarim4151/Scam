@@ -8,6 +8,7 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Build
 import android.util.Range
 import android.util.Size
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.camera.readMetadataOrNull
 import com.hinnka.mycamera.utils.PLog
 import kotlin.math.abs
@@ -129,12 +130,22 @@ object VideoCapabilitiesResolver {
             return resolve(characteristics, requestedConfig.copy(stabilizationMode = resolvedStabilizationMode),
                 algorithmicStabilizationSupported = false)
         }
+        val maxHevcMbps = DeviceCapabilityProfile.current()?.displayAndEncoder?.maxHevcBitrateMbps
+        val availableBitrates = if (maxHevcMbps != null) {
+            VideoBitratePreset.entries.filter { it.bitrateMbps <= maxHevcMbps }
+                .ifEmpty { listOf(VideoBitratePreset.P1) }
+        } else {
+            VideoBitratePreset.entries.toList()
+        }
+        val resolvedBitrate = requestedConfig.bitrate.takeIf { availableBitrates.contains(it) }
+            ?: availableBitrates.lastOrNull()
+            ?: requestedConfig.bitrate
         return VideoCapabilitySnapshot(
             config = requestedConfig.copy(
                 resolution = resolvedResolution,
                 fps = resolvedFps,
                 logProfile = requestedConfig.logProfile,
-                bitrate = requestedConfig.bitrate,
+                bitrate = resolvedBitrate,
                 stabilizationMode = resolvedStabilizationMode,
                 torchEnabled = requestedConfig.torchEnabled && isFlashSupported
             ),
@@ -143,7 +154,7 @@ object VideoCapabilitiesResolver {
                 availableFps = availableFps,
                 availableAspectRatios = VideoAspectRatio.entries.toList(),
                 availableLogProfiles = availableLogProfiles,
-                availableBitrates = VideoBitratePreset.entries.toList(),
+                availableBitrates = availableBitrates,
                 cameraInputSizesByResolution = cameraInputSizesByResolution,
                 enhancedStabilizationInputSizesByResolution =
                     enhancedStabilizationInputSizesByResolution,
