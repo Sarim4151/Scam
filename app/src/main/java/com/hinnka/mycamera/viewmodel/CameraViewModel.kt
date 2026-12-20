@@ -804,6 +804,26 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val audioConsoleController = com.hinnka.mycamera.video.AudioConsoleController(getApplication())
 
+    private val _virtualLightingConfig = MutableStateFlow(com.hinnka.mycamera.camera.VirtualLightingConfig())
+    val virtualLightingConfig = _virtualLightingConfig.asStateFlow()
+
+    private val _virtualLightingStudioOpen = MutableStateFlow(false)
+    val virtualLightingStudioOpen = _virtualLightingStudioOpen.asStateFlow()
+
+    fun setVirtualLightingStudioOpen(open: Boolean) {
+        _virtualLightingStudioOpen.value = open
+    }
+
+    fun updateVirtualLighting(config: com.hinnka.mycamera.camera.VirtualLightingConfig) {
+        _virtualLightingConfig.value = config
+        com.hinnka.mycamera.lut.LutImageProcessor.virtualLightingConfig = config
+        glSurfaceView?.setVirtualLightingConfig(config)
+    }
+
+    fun selectVirtualLightingPreset(preset: com.hinnka.mycamera.camera.VirtualLightingPreset) {
+        updateVirtualLighting(preset.config.copy(enabled = true))
+    }
+
     fun setQuickShotEnabled(enabled: Boolean) {
         _quickShotState.value = _quickShotState.value.copy(enabled = enabled)
     }
@@ -3149,6 +3169,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             view.setVideoLogProfile(state.value.videoConfig.logProfile)
             view.setHorizonLockState(horizonLockStabilizer.state.value)
             view.setCinemaMonitoringState(_cinemaMonitoringState.value)
+            view.setVirtualLightingConfig(_virtualLightingConfig.value)
             view.restoreRenderStateAfterResume()
         }
     }

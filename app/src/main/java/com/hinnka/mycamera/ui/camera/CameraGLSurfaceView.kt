@@ -325,6 +325,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setVirtualLightingConfig(config: com.hinnka.mycamera.camera.VirtualLightingConfig) {
+        queueEvent {
+            renderer.setVirtualLightingConfig(config)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

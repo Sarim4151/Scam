@@ -81,6 +81,7 @@ internal object PreviewColorShader {
             uniform float uAspectRatio;
             ${HorizonLockStabilizer.GLSL_UNIFORMS}
             ${CinemaMonitoringTools.GLSL_UNIFORMS}
+            ${VirtualLightingShader.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -112,6 +113,7 @@ internal object PreviewColorShader {
             }
             ${HorizonLockStabilizer.GLSL_FUNCTIONS}
             ${CinemaMonitoringTools.GLSL_FUNCTIONS}
+            ${VirtualLightingShader.GLSL_FUNCTIONS}
 
             ${if (needsOklab) PreviewColorShaderModules.OKLAB else ""}
             ${if (needsClassifiers) PreviewColorShaderModules.LCH_CLASSIFIERS else ""}
@@ -217,6 +219,18 @@ internal object PreviewColorShader {
                     ));
                     color.rgb = sanitizeColor(color.rgb);
                     """ else ""}
+
+                    if (uVLightEnabled > 0.5) {
+                        float cY = getLuma(color.rgb);
+                        float rY = getLuma(samplePreviewSource(uvCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);
+                        float dY = getLuma(samplePreviewSource(uvCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
+                        vec3 vLit = applyVirtualLightingLinear(
+                            srgbToLinear(max(color.rgb, vec3(0.0))),
+                            uvCoord,
+                            vec3(rY - cY, dY - cY, cY)
+                        );
+                        color.rgb = sanitizeColor(linearToSrgb(vLit));
+                    }
 
                     float luma = getLuma(color.rgb);
 

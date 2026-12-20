@@ -1039,12 +1039,19 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     @Volatile
     private var cinemaMonitoringState = com.hinnka.mycamera.video.CinemaMonitoringState()
 
+    @Volatile
+    private var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
+
     fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
         horizonLockState = state
     }
 
     fun setCinemaMonitoringState(state: com.hinnka.mycamera.video.CinemaMonitoringState) {
         cinemaMonitoringState = state
+    }
+
+    fun setVirtualLightingConfig(config: com.hinnka.mycamera.camera.VirtualLightingConfig) {
+        virtualLightingConfig = config
     }
 
     private fun bindCinemaMonitoringUniforms(program: Int) {
@@ -1225,6 +1232,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
             bindHorizonLockUniforms(locations.program, width, height)
             bindCinemaMonitoringUniforms(locations.program)
+            VirtualLightingShader.bind(locations.program, virtualLightingConfig)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

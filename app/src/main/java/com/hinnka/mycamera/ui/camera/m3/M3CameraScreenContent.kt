@@ -551,19 +551,51 @@ internal fun M3CameraLayout(
             )
         }
 
-        // Right-Edge Knurled Thumb Wheel for one-handed EV nudging
-        com.hinnka.mycamera.ui.camera.RangefinderKnurledThumbWheel(
-            label = "EV",
-            valueText = String.format("%+d", state.exposureCompensation),
-            accentColor = adaptiveAccent,
-            onStep = { step ->
-                viewModel.setExposureCompensation(state.exposureCompensation + step)
-            },
+        // Right-Edge Knurled Thumb Wheel + 1-Tap Virtual Lighting Orb Pill
+        val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
+        val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp)
                 .graphicsLayer { alpha = hudAlpha },
-        )
+        ) {
+            Text(
+                text = if (vLightConfig.enabled) "ORB" else "LIT",
+                style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                color = if (vLightConfig.enabled || vLightStudioOpen) adaptiveAccent else com.hinnka.mycamera.ui.theme.RangefinderColors.PrimaryText,
+                modifier = Modifier
+                    .com.hinnka.mycamera.ui.theme.rangefinderPillSurface(
+                        accentActive = vLightConfig.enabled || vLightStudioOpen,
+                        accentColor = adaptiveAccent,
+                    )
+                    .clickable { viewModel.setVirtualLightingStudioOpen(!vLightStudioOpen) }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+            com.hinnka.mycamera.ui.camera.RangefinderKnurledThumbWheel(
+                label = "EV",
+                valueText = String.format("%+d", state.exposureCompensation),
+                accentColor = adaptiveAccent,
+                onStep = { step ->
+                    viewModel.setExposureCompensation(state.exposureCompensation + step)
+                },
+            )
+        }
+
+        if (vLightStudioOpen && !stealthPureGlass) {
+            com.hinnka.mycamera.ui.camera.VirtualLightingStudioPanel(
+                config = vLightConfig,
+                accentColor = adaptiveAccent,
+                onConfigChange = viewModel::updateVirtualLighting,
+                onSelectPreset = viewModel::selectVirtualLightingPreset,
+                onClose = { viewModel.setVirtualLightingStudioOpen(false) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 86.dp),
+            )
+        }
 
         // Layer 4: Coordinated Bottom M3 Control Deck
         val filterSelector: @Composable (Boolean) -> Unit = { showOptions ->

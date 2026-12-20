@@ -1963,6 +1963,7 @@ void main() {
         // 设置色散参数
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uChromaticAberration"), chromaticAberration)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uTexelSize"), 1.0f / width, 1.0f / height)
+        VirtualLightingShader.bind(program, virtualLightingConfig)
 
         // 设置 MVP 矩阵
         val mvpMatrix = FloatArray(16)
@@ -3235,6 +3236,9 @@ void main() {
 
     private fun isOnGlThread(): Boolean = Thread.currentThread() === glThread
 
+    @Volatile
+    var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
+
     companion object {
         private const val TAG = "LutImageProcessor"
         private const val LUT_LUMINANCE_OFFSET = 1e-4f
@@ -3384,6 +3388,7 @@ void main() {
             // 色散效果
             uniform float uChromaticAberration; // 0.0 ~ 1.0 (色散强度)
             uniform vec2 uTexelSize;
+            ${VirtualLightingShader.GLSL_UNIFORMS}
             
             // 辅助函数：亮度计算
             const float PI = 3.14159265359;
@@ -3392,6 +3397,7 @@ void main() {
                 vec3 weights = (uInputColorSpace == 1) ? vec3(0.2290, 0.6917, 0.0793) : vec3(0.2126, 0.7152, 0.0722);
                 return dot(color, weights);
             }
+            ${VirtualLightingShader.GLSL_FUNCTIONS}
 
             ${PreviewColorShaderModules.COLOR_TRANSFER_CORE}
             ${LogInputGl.GLSL}
@@ -3492,6 +3498,18 @@ void main() {
                         vTexCoord
                     ));
                     color.rgb = sanitizeColor(color.rgb);
+
+                    if (uVLightEnabled > 0.5) {
+                        float cY = getLuma(color.rgb);
+                        float rY = getLuma(sampleImage(vTexCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);
+                        float dY = getLuma(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
+                        vec3 vLit = applyVirtualLightingLinear(
+                            srgbToLinear(max(color.rgb, vec3(0.0))),
+                            vTexCoord,
+                            vec3(rY - cY, dY - cY, cY)
+                        );
+                        color.rgb = sanitizeColor(linearToSrgb(vLit));
+                    }
 
                     // 3. 对比度（固定 0.5 中点的 S 曲线）
                     color.rgb = applyContrastSCurve(color.rgb, uContrast);
