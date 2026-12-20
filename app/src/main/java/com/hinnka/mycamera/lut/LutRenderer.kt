@@ -1033,6 +1033,24 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         )
     }
 
+    @Volatile
+    private var horizonLockState = com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState()
+
+    fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
+        horizonLockState = state
+    }
+
+    private fun bindHorizonLockUniforms(program: Int, width: Int, height: Int) {
+        val hl = horizonLockState
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockEnabled"), if (hl.enabled) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockRoll"), hl.rollRadians)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockScale"), hl.cropScale)
+        GLES30.glUniform1f(
+            GLES30.glGetUniformLocation(program, "uHorizonLockAspect"),
+            width.toFloat() / maxOf(1, height).toFloat(),
+        )
+    }
+
     private fun drawColorPass(
         locations: ColorPassLocations,
         targetFboId: Int,
@@ -1190,6 +1208,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uNoiseSeedLocation, (System.currentTimeMillis() % 10000) / 1000f)
             GLES30.glUniform1f(locations.uLowResLocation, params.lowRes)
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
+            bindHorizonLockUniforms(locations.program, width, height)
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

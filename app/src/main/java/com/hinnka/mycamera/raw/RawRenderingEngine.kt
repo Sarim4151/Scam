@@ -111,6 +111,30 @@ enum class RawRenderingEngine(
         defaultExposureCompensationEv = 0f,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
+    OpenDRT(
+        shaderId = 17,
+        workingColorSpace = ColorSpace.BT2020,
+        defaultExposureCompensationEv = RAW_RENDERING_ENGINE_DEFAULT_EXPOSURE_EV,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    ApplePhotonic(
+        shaderId = 18,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    OppoLumoHasselblad(
+        shaderId = 19,
+        workingColorSpace = ColorSpace.DisplayP3,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    GalaxyS26(
+        shaderId = 20,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
     ;
 
     val isFotufilm: Boolean

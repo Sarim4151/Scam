@@ -16,4 +16,7 @@ internal data class RawEngineColorResources(
     val oppoScene: OppoMasterScene? = null,
     val oppoVignetteRect: OppoMasterVignetteRect? = null,
     val fotufilm: FotufilmRenderRequest? = null,
+    val appleDcpMatrix: FloatArray? = null,
+    val oppoLumoDcpMatrix: FloatArray? = null,
+    val galaxyS26DcpMatrix: FloatArray? = null,
 )

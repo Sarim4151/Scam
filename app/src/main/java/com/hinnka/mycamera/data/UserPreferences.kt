@@ -240,6 +240,18 @@ class UserPreferences internal constructor(
     var deleteExported by bool("delete_exported", true)
     var showAestheticScores by bool("show_aesthetic_scores", false)
     var enableLogicalMultiCameraDiscovery by bool("enable_logical_multi_camera_discovery", false)  // 是否自动探测逻辑多摄物理镜头绑定
+    var horizonLockEnabled by bool("horizon_lock_enabled", false)
+    var zslEnabled by bool("zsl_enabled", false)
+    var burstSuperResEnabled by bool("burst_super_res_enabled", true)
+    var virtualNdStop by KeyField(
+        stringPreferencesKey("virtual_nd_stop"),
+        com.hinnka.mycamera.camera.VirtualNdStop.OFF,
+        decode = { raw ->
+            com.hinnka.mycamera.camera.VirtualNdStop.entries.firstOrNull { it.name == raw }
+                ?: com.hinnka.mycamera.camera.VirtualNdStop.OFF
+        },
+        encode = { it.name },
+    )
 
     // ---------------------------------------------------------------------------------------
     // 以下字段涉及多个 key、旧版本 key、解析或写入归一化，用 stored(read, write) 声明读写逻辑。

@@ -142,6 +142,10 @@ internal data class M3QuickSettingsUiState(
     val useJpgMax: Boolean,
     val ultraHighResolutionEnabled: Boolean,
     val useMultipleExposure: Boolean,
+    val horizonLockEnabled: Boolean = false,
+    val zslEnabled: Boolean = false,
+    val burstSuperResEnabled: Boolean = true,
+    val virtualNdStop: com.hinnka.mycamera.camera.VirtualNdStop = com.hinnka.mycamera.camera.VirtualNdStop.OFF,
 )
 
 @Immutable
@@ -192,6 +196,10 @@ internal class M3QuickSettingsActions(
     var onMoreSettingsClick: () -> Unit,
     var onJpgMaxToggle: (Boolean) -> Unit,
     var onMultipleExposureToggle: (Boolean) -> Unit,
+    var onHorizonLockToggle: (Boolean) -> Unit = {},
+    var onZslToggle: (Boolean) -> Unit = {},
+    var onBurstSuperResToggle: (Boolean) -> Unit = {},
+    var onVirtualNdCycle: () -> Unit = {},
 )
 
 /**
@@ -482,6 +490,36 @@ private fun M3QuickSettingsSheetContent(
                         checked = uiState.photoPreviewStabilizationEnabled,
                         onCheckedChange = actions.onPhotoPreviewStabilizationChange,
                         enabled = uiState.photoPreviewStabilizationAvailable,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_horizon_lock),
+                        checked = uiState.horizonLockEnabled,
+                        onCheckedChange = actions.onHorizonLockToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_zsl_ring_buffer),
+                        checked = uiState.zslEnabled,
+                        onCheckedChange = actions.onZslToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_burst_super_res),
+                        checked = uiState.burstSuperResEnabled,
+                        onCheckedChange = actions.onBurstSuperResToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = "${stringResource(R.string.settings_virtual_nd)}: ${uiState.virtualNdStop.label}",
+                        checked = uiState.virtualNdStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF,
+                        onCheckedChange = { actions.onVirtualNdCycle() },
                         modifier = Modifier.weight(1f)
                     )
                 }

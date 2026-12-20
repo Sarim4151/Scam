@@ -260,8 +260,19 @@ object DeviceCapabilityProfile {
         ).also { _profileFlow.value = it }
     }
 
+    private val trimMemoryListeners = java.util.concurrent.CopyOnWriteArrayList<(Int) -> Unit>()
+
+    fun registerTrimMemoryListener(listener: (Int) -> Unit) {
+        trimMemoryListeners.addIfAbsent(listener)
+    }
+
+    fun unregisterTrimMemoryListener(listener: (Int) -> Unit) {
+        trimMemoryListeners.remove(listener)
+    }
+
     fun onTrimMemory(context: Context, level: Int) {
         currentTrimMemoryLevel = if (level == 0) 0 else max(currentTrimMemoryLevel, level)
+        trimMemoryListeners.forEach { it(level) }
         if (_profileFlow.value != null) {
             refresh(context.applicationContext, probeGpuIfNeeded = false)
         }

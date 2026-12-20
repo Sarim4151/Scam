@@ -98,6 +98,9 @@ internal class RawEnginePreviewAssets(private val context: Context, val settings
         RawRenderingEngine.Leica -> EquivalentCameraTarget.LeicaM9
         else -> null
     }
+    private val appleDcp = if (engine == RawRenderingEngine.ApplePhotonic) ApplePhotonicToneShader.loadDcp(context) else null
+    private val oppoLumoDcp = if (engine == RawRenderingEngine.OppoLumoHasselblad) OppoLumoToneShader.loadDcp(context) else null
+    private val galaxyS26Dcp = if (engine == RawRenderingEngine.GalaxyS26) GalaxyS26ToneShader.loadDcp(context) else null
     private val outputTransform = RawToneMappingGl.computeWorkingToOutputTransform(engine.workingColorSpace, ColorSpace.SRGB)
 
     /** Populate the engine asset caches before the first exact-frame color calculation. */
@@ -127,6 +130,9 @@ internal class RawEnginePreviewAssets(private val context: Context, val settings
             dcpRenderPlan = profile, applyDcpHueSatMap = applyDcpHueSatMap, spectralFilmLut = spectral,
             hncsRenderPlan = hncs, lumixRenderPlan = lumix, canonRenderPlan = canon, leicaRenderPlan = leica,
             fotufilm = fotufilm,
+            appleDcpMatrix = appleDcp?.srgbMatrix,
+            oppoLumoDcpMatrix = oppoLumoDcp?.srgbMatrix,
+            galaxyS26DcpMatrix = galaxyS26Dcp?.srgbMatrix,
         )
     }
 }

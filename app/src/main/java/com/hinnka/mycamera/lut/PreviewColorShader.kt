@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.lut
 
 import com.hinnka.mycamera.camera.DeviceCapabilityProfile
+import com.hinnka.mycamera.camera.HorizonLockStabilizer
 
 
 internal object PreviewColorShader {
@@ -77,6 +78,7 @@ internal object PreviewColorShader {
             uniform float uNoiseSeed;
             uniform float uLowRes;
             uniform float uAspectRatio;
+            ${HorizonLockStabilizer.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -106,6 +108,7 @@ internal object PreviewColorShader {
             float getLuma(vec3 color) {
                 return dot(color, W);
             }
+            ${HorizonLockStabilizer.GLSL_FUNCTIONS}
 
             ${if (needsOklab) PreviewColorShaderModules.OKLAB else ""}
             ${if (needsClassifiers) PreviewColorShaderModules.LCH_CLASSIFIERS else ""}
@@ -157,7 +160,7 @@ internal object PreviewColorShader {
                 vec2 rcCoord = vRawCoord;
                 // The vertex stage already applies crop and the SurfaceTexture transform.
                 // Only effects that change raw coordinates need a fragment-stage transform.
-                vec2 uvCoord = vTexCoord;
+                vec2 uvCoord = applyHorizonLockUv(vTexCoord);
                 if (${if (variant.recipeOps and RecipeOps.LOW_RES != 0) "uLowRes > 0.005" else "false"}) {
                     float blocksX = mix(512.0, 32.0, uLowRes);
                     vec2 gridSize = vec2(1.0 / blocksX, 1.0 / (blocksX / uAspectRatio));

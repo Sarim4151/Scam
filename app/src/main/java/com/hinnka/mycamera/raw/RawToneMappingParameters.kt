@@ -23,6 +23,9 @@ data class RawToneMappingParameters(
     /** Apply OPPO Master BasicTone VigTab_Main vignette (Str=2.0) in HLG domain. */
     val oppoMasterVignetteEnabled: Boolean = true,
     val useGoogleLtm: Boolean = RawAdaptiveExposureMode.DEFAULT.usesGoogleLtm && !usePhotonHdr && !useQualcommAdrc,
+    val applePhotonicStyle: ApplePhotonicStyle = ApplePhotonicStyle.Standard,
+    val oppoLumoXpanCrop: Boolean = false,
+    val galaxyS26Vivid: Boolean = false,
 ) {
     val adaptiveExposureMode: RawAdaptiveExposureMode
         get() = RawAdaptiveExposureMode.resolve(usePhotonHdr, useQualcommAdrc, useGoogleLtm)

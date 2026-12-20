@@ -529,6 +529,72 @@ fun RawRenderingEngineSettingsPanel(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        if (rawRenderingEngine == RawRenderingEngine.ApplePhotonic) {
+            Text(
+                text = "Photographic Style",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                com.hinnka.mycamera.raw.ApplePhotonicStyle.entries.forEach { style ->
+                    val selected = rawToneMappingParameters.applePhotonicStyle == style
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) AccentColor.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f))
+                            .clickable {
+                                onAdjustmentStart()
+                                onRawToneMappingParametersChange(
+                                    rawToneMappingParameters.copy(applePhotonicStyle = style)
+                                )
+                                onAdjustmentEnd()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(text = style.name, color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (rawRenderingEngine == RawRenderingEngine.OppoLumoHasselblad) {
+            RawSwitchSettingItem(
+                title = stringResource(R.string.settings_raw_oppo_lumo_xpan),
+                description = stringResource(R.string.settings_raw_oppo_lumo_xpan_description),
+                checked = rawToneMappingParameters.oppoLumoXpanCrop,
+                onCheckedChange = { enabled ->
+                    onAdjustmentStart()
+                    onRawToneMappingParametersChange(
+                        rawToneMappingParameters.copy(oppoLumoXpanCrop = enabled)
+                    )
+                    onAdjustmentEnd()
+                },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (rawRenderingEngine == RawRenderingEngine.GalaxyS26) {
+            RawSwitchSettingItem(
+                title = stringResource(R.string.settings_raw_galaxy_s26_vivid),
+                description = stringResource(R.string.settings_raw_galaxy_s26_vivid_description),
+                checked = rawToneMappingParameters.galaxyS26Vivid,
+                onCheckedChange = { enabled ->
+                    onAdjustmentStart()
+                    onRawToneMappingParametersChange(
+                        rawToneMappingParameters.copy(galaxyS26Vivid = enabled)
+                    )
+                    onAdjustmentEnd()
+                },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         if (rawRenderingEngine.isOppoMaster) {
             RawSwitchSettingItem(
                 title = stringResource(R.string.settings_raw_oppo_master_vignette),
@@ -1442,6 +1508,10 @@ private fun rawRenderingEngineName(engine: RawRenderingEngine): String {
         RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
         RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
         RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
+        RawRenderingEngine.OpenDRT -> stringResource(R.string.settings_raw_color_engine_open_drt)
+        RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic)
+        RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
+        RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
     }
 }
 
@@ -1463,6 +1533,10 @@ private fun rawColorEngineDescription(engine: RawRenderingEngine): String {
         RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait_description)
         RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome_description)
         RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired_description)
+        RawRenderingEngine.OpenDRT -> stringResource(R.string.settings_raw_color_engine_open_drt_description)
+        RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic_description)
+        RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo_description)
+        RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26_description)
     }
 }
 

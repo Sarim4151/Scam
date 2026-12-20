@@ -311,6 +311,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setHorizonLockState(state: com.hinnka.mycamera.camera.HorizonLockStabilizer.HorizonState) {
+        queueEvent {
+            renderer.setHorizonLockState(state)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

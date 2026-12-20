@@ -1,0 +1,103 @@
+package com.hinnka.mycamera.raw
+
+import android.content.Context
+import android.opengl.GLES30
+
+enum class ApplePhotonicStyle(
+    val tone: Float,
+    val warmth: Float,
+    val colour: Float,
+) {
+    Standard(0.0f, 0.0f, 0.0f),
+    Bright(0.28f, 0.05f, 0.06f),
+    Amber(-0.08f, 0.34f, 0.08f),
+    Gold(0.12f, 0.28f, 0.14f),
+    CoolRose(-0.06f, -0.24f, 0.08f),
+}
+
+/**
+ * Apple Photonic engine: loads `Apple iPhone18,2 back camera Adobe Standard.dcp` (with
+ * clean matrix fallback), applies neutral-warm skin protection, conservative saturation,
+ * smooth highlight rolloff, and Photographic Style presets in linear working space.
+ */
+internal object ApplePhotonicToneShader {
+    const val DCP_ASSET_PATH = "dcp/Apple iPhone18,2 back camera Adobe Standard.dcp"
+
+    private val FALLBACK_MATRIX = floatArrayOf(
+        1.02f, -0.02f, 0.00f,
+        -0.01f, 1.01f, 0.00f,
+        0.00f, -0.01f, 1.01f,
+    )
+
+    fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp =
+        EngineDcpLoader.load(
+            context = context,
+            assetPath = DCP_ASSET_PATH,
+            id = "apple_iphone18_2_adobe_standard",
+            fallbackMatrix = FALLBACK_MATRIX,
+        )
+
+    val DEFINITION = RawEngineToneShaderDefinition(
+        engineUniforms = """
+            uniform mat3 uOutputTransform;
+            uniform mat3 uAppleDcpMatrix;
+            uniform vec3 uApplePhotographicStyle;
+        """.trimIndent(),
+        engineFunctions = """
+            vec3 applyApplePhotonic(vec3 linearSrgb) {
+                vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
+
+                // Smooth highlight rolloff preserving neutral whites
+                float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+                float rolloff = 1.0 / (1.0 + 0.38 * max(luma - 0.55, 0.0));
+                rgb = mix(rgb, rgb * rolloff + vec3(luma * (1.0 - rolloff) * 0.25), smoothstep(0.45, 1.6, luma));
+
+                // Subtle Photonic Engine shadow lift & midtone clarity
+                float y = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+                float shadowLift = 1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.28, y));
+                rgb *= shadowLift;
+
+                // Skin-protected Photographic Style grading in linear light
+                float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
+                float skin = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
+                    (1.0 - smoothstep(0.08, 0.26, abs((rgb.r - rgb.g) - (rgb.g - rgb.b)))) *
+                    smoothstep(0.015, 0.14, chroma) * (1.0 - smoothstep(0.55, 0.90, chroma));
+                float protect = 1.0 - 0.65 * skin;
+
+                // Conservative saturation with gentle skin warmth protection
+                float newLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+                rgb = mix(vec3(newLuma), rgb, 0.96 + uApplePhotographicStyle.z * 0.35 * protect);
+                rgb += vec3(0.035, 0.005, -0.035) * uApplePhotographicStyle.y * protect * (0.35 + 0.65 * (1.0 - abs(2.0 * y - 1.0)));
+                rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin));
+
+                return max(rgb, vec3(0.0));
+            }
+
+            vec3 applyEngineTone(vec3 color) {
+                return uOutputTransform * applyApplePhotonic(color);
+            }
+        """.trimIndent(),
+    )
+}
+
+internal class ApplePhotonicToneAlgorithm(quad: RawFullscreenQuad) :
+    RawRenderingEngineToneAlgorithm(quad, ApplePhotonicToneShader.DEFINITION) {
+    override fun bindEngineResources(program: Int, input: RawEngineColorResources) {
+        super.bindEngineResources(program, input)
+        val matrix = input.appleDcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
+        GLES30.glUniformMatrix3fv(
+            GLES30.glGetUniformLocation(program, "uAppleDcpMatrix"),
+            1,
+            false,
+            RawToneMappingGl.transposeMatrix3x3(matrix),
+            0,
+        )
+        val style = input.toneMappingParameters.applePhotonicStyle
+        GLES30.glUniform3f(
+            GLES30.glGetUniformLocation(program, "uApplePhotographicStyle"),
+            style.tone,
+            style.warmth,
+            style.colour,
+        )
+    }
+}

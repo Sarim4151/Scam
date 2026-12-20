@@ -772,6 +772,49 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val currentEnginePreviewSettings = _currentEnginePreviewSettings.asStateFlow()
     private var yuvEnginePreviewPlan: RawEnginePreviewPlan? = null
 
+    val horizonLockStabilizer = com.hinnka.mycamera.camera.HorizonLockStabilizer(getApplication())
+    val virtualNdCapture = com.hinnka.mycamera.camera.VirtualNdCapture()
+    val burstSuperResProcessor = com.hinnka.mycamera.raw.BurstSuperResProcessor()
+    val zslRingBuffer = com.hinnka.mycamera.camera.ZslRingBuffer<ByteArray>(
+        estimatedFrameBytes = { 16L * 1024L * 1024L },
+    )
+    private val zslTrimListener: (Int) -> Unit = { level -> zslRingBuffer.onTrimMemory(level) }
+
+    init {
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(zslTrimListener)
+        viewModelScope.launch {
+            horizonLockStabilizer.state.collect { hlState ->
+                glSurfaceView?.setHorizonLockState(hlState)
+            }
+        }
+    }
+
+    fun setHorizonLockEnabled(enabled: Boolean) {
+        horizonLockStabilizer.setEnabled(enabled)
+        viewModelScope.launch {
+            userPreferencesRepository.update { horizonLockEnabled = enabled }
+        }
+    }
+
+    fun setVirtualNdStop(stop: com.hinnka.mycamera.camera.VirtualNdStop) {
+        viewModelScope.launch {
+            userPreferencesRepository.update { virtualNdStop = stop }
+        }
+    }
+
+    fun setZslEnabled(enabled: Boolean) {
+        zslRingBuffer.setEnabled(enabled)
+        viewModelScope.launch {
+            userPreferencesRepository.update { zslEnabled = enabled }
+        }
+    }
+
+    fun setBurstSuperResEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.update { burstSuperResEnabled = enabled }
+        }
+    }
+
     private val _lutLookSelection = MutableStateFlow(CameraLookSelection("standard"))
     internal val lutLookSelection = _lutLookSelection.asStateFlow()
 
@@ -3019,6 +3062,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 currentBaselineLutConfig, currentBaselineRecipeParams.value, look.config, look.recipe,
             )
             view.setVideoLogProfile(state.value.videoConfig.logProfile)
+            view.setHorizonLockState(horizonLockStabilizer.state.value)
             view.restoreRenderStateAfterResume()
         }
     }
@@ -6575,6 +6619,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
+        horizonLockStabilizer.release()
+        zslRingBuffer.clear()
+        virtualNdCapture.reset()
         cameraController.onEnhancedStabilizationUnavailable = null
         cameraController.onRawPreviewFallback = null
         cameraReopenJob?.cancel()

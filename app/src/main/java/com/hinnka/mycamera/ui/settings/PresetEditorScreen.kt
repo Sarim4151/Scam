@@ -475,6 +475,10 @@ fun PresetEditorScreen(
                         RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
                         RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
                         RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
+                        RawRenderingEngine.OpenDRT -> stringResource(R.string.settings_raw_color_engine_open_drt)
+                        RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic)
+                        RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
+                        RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
                     }
                 }
                 DropdownSettingItem(

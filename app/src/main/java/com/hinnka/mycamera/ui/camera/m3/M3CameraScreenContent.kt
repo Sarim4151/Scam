@@ -812,6 +812,10 @@ internal fun M3CameraLayout(
         )
     }
 
+    val horizonLockState by viewModel.horizonLockStabilizer.state.collectAsState()
+    val prefsState by viewModel.userPreferencesRepository.userPreferences.collectAsState(
+        initial = viewModel.userPreferencesRepository.current,
+    )
     // Layer 5: Material 3 Quick Settings Top Sheet (recomposition-isolated via @Immutable state + @Stable actions)
     val quickSettingsUiState = M3QuickSettingsUiState(
         captureMode = state.captureMode,
@@ -837,6 +841,10 @@ internal fun M3CameraLayout(
         useJpgMax = useJpgMax,
         ultraHighResolutionEnabled = state.ultraHighResolutionEnabled,
         useMultipleExposure = useMultipleExposure,
+        horizonLockEnabled = horizonLockState.enabled,
+        zslEnabled = prefsState.zslEnabled,
+        burstSuperResEnabled = prefsState.burstSuperResEnabled,
+        virtualNdStop = prefsState.virtualNdStop,
     )
     val quickSettingsRawState = M3QuickSettingsRawState(
         rawDcpId = rawDcpId,
@@ -899,6 +907,13 @@ internal fun M3CameraLayout(
             },
             onJpgMaxToggle = { viewModel.setUseJpgMax(it) },
             onMultipleExposureToggle = { viewModel.setUseMultipleExposure(it) },
+            onHorizonLockToggle = { viewModel.setHorizonLockEnabled(it) },
+            onZslToggle = { viewModel.setZslEnabled(it) },
+            onBurstSuperResToggle = { viewModel.setBurstSuperResEnabled(it) },
+            onVirtualNdCycle = {
+                val next = viewModel.userPreferencesRepository.current.virtualNdStop.next()
+                viewModel.setVirtualNdStop(next)
+            },
         )
     }
     SideEffect {

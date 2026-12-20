@@ -33,6 +33,9 @@ internal class RawEngineTonePass(
         val leicaRenderPlan: LeicaRenderPlan? = null,
         val oppoFrame: OppoMasterFrame? = null,
         val fotufilm: FotufilmRenderRequest? = null,
+        val appleDcpMatrix: FloatArray? = null,
+        val oppoLumoDcpMatrix: FloatArray? = null,
+        val galaxyS26DcpMatrix: FloatArray? = null,
         val bindProfileGainTable: (program: Int) -> Unit,
     ) {
         fun toColorResources(includeSpatialEffects: Boolean = true) = RawEngineColorResources(
@@ -64,6 +67,9 @@ internal class RawEngineTonePass(
                 null
             },
             fotufilm = fotufilm,
+            appleDcpMatrix = appleDcpMatrix,
+            oppoLumoDcpMatrix = oppoLumoDcpMatrix,
+            galaxyS26DcpMatrix = galaxyS26DcpMatrix,
         )
     }
 
@@ -87,6 +93,10 @@ internal class RawEngineTonePass(
     private val softPortraitAlgorithm = SoftPortraitToneAlgorithm(quad)
     private val silverMonochromeAlgorithm = SilverMonochromeToneAlgorithm(quad)
     private val sonyInspiredNaturalAlgorithm = SonyInspiredNaturalToneAlgorithm(quad)
+    private val openDrtAlgorithm = OpenDrtToneAlgorithm(quad)
+    private val applePhotonicAlgorithm = ApplePhotonicToneAlgorithm(quad)
+    private val oppoLumoAlgorithm = OppoLumoToneAlgorithm(quad)
+    private val galaxyS26Algorithm = GalaxyS26ToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
     private val lumixAlgorithm = LumixToneAlgorithm(quad)
     private val canonAlgorithm = CanonToneAlgorithm(quad)
@@ -186,6 +196,10 @@ internal class RawEngineTonePass(
         softPortraitAlgorithm.release()
         silverMonochromeAlgorithm.release()
         sonyInspiredNaturalAlgorithm.release()
+        openDrtAlgorithm.release()
+        applePhotonicAlgorithm.release()
+        oppoLumoAlgorithm.release()
+        galaxyS26Algorithm.release()
         hncsAlgorithm.release()
         lumixAlgorithm.release()
         canonAlgorithm.release()
@@ -207,6 +221,10 @@ internal class RawEngineTonePass(
             RawRenderingEngine.SoftPortrait -> softPortraitAlgorithm
             RawRenderingEngine.SilverMonochrome -> silverMonochromeAlgorithm
             RawRenderingEngine.SonyInspiredNatural -> sonyInspiredNaturalAlgorithm
+            RawRenderingEngine.OpenDRT -> openDrtAlgorithm
+            RawRenderingEngine.ApplePhotonic -> applePhotonicAlgorithm
+            RawRenderingEngine.OppoLumoHasselblad -> oppoLumoAlgorithm
+            RawRenderingEngine.GalaxyS26 -> galaxyS26Algorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
             RawRenderingEngine.Lumix -> lumixAlgorithm
             RawRenderingEngine.Canon -> canonAlgorithm
@@ -558,6 +576,10 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.SoftPortrait -> OriginalToneShaders.SOFT_PORTRAIT_DEFINITION
                 RawRenderingEngine.SilverMonochrome -> OriginalToneShaders.SILVER_MONOCHROME_DEFINITION
                 RawRenderingEngine.SonyInspiredNatural -> OriginalToneShaders.SONY_INSPIRED_NATURAL_DEFINITION
+                RawRenderingEngine.OpenDRT -> OpenDrtToneShader.DEFINITION
+                RawRenderingEngine.ApplePhotonic -> ApplePhotonicToneShader.DEFINITION
+                RawRenderingEngine.OppoLumoHasselblad -> OppoLumoToneShader.DEFINITION
+                RawRenderingEngine.GalaxyS26 -> GalaxyS26ToneShader.DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION
                 RawRenderingEngine.Lumix -> LumixToneShader.DEFINITION
                 RawRenderingEngine.Canon -> CanonToneShader.DEFINITION

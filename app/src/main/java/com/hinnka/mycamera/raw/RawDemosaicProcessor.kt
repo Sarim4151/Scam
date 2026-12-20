@@ -1428,6 +1428,9 @@ class RawDemosaicProcessor {
         val canonRenderPlan: CanonRenderPlan?,
         val leicaRenderPlan: LeicaRenderPlan?,
         val oppoFrame: OppoMasterFrame?,
+        val appleDcpMatrix: FloatArray? = null,
+        val oppoLumoDcpMatrix: FloatArray? = null,
+        val galaxyS26DcpMatrix: FloatArray? = null,
         val engineWorkingColorSpace: ColorSpace,
         val outputTargetColorSpace: ColorSpace = ColorSpace.SRGB,
         val outputBitmapColorSpace: android.graphics.ColorSpace =
@@ -3499,6 +3502,16 @@ class RawDemosaicProcessor {
                     "profileGainTableMapActive=$hasProfileGainTableMap " +
                     "dcpBaselineExposureOffsetApplied=$applyDcpBaselineExposureOffset"
             )
+            val appleDcp = if (colorEngine == RawRenderingEngine.ApplePhotonic) {
+                ApplePhotonicToneShader.loadDcp(context)
+            } else null
+            val oppoLumoDcp = if (colorEngine == RawRenderingEngine.OppoLumoHasselblad) {
+                OppoLumoToneShader.loadDcp(context)
+            } else null
+            val galaxyS26Dcp = if (colorEngine == RawRenderingEngine.GalaxyS26) {
+                GalaxyS26ToneShader.loadDcp(context)
+            } else null
+
             val engineAssetLoaded = when (colorEngine) {
                 RawRenderingEngine.Standard -> activeDcpRenderPlan != null
                 RawRenderingEngine.Hncs -> hncsRenderPlan != null
@@ -3508,6 +3521,10 @@ class RawDemosaicProcessor {
                 RawRenderingEngine.OppoMaster -> oppoFrame != null
                 RawRenderingEngine.Spektrafilm -> spektrafilmLut != null
                 RawRenderingEngine.Fotufilm -> fotufilmRequest != null
+                RawRenderingEngine.ApplePhotonic -> appleDcp?.loaded == true
+                RawRenderingEngine.OppoLumoHasselblad -> oppoLumoDcp?.loaded == true
+                RawRenderingEngine.GalaxyS26 -> galaxyS26Dcp?.loaded == true
+                RawRenderingEngine.OpenDRT,
                 RawRenderingEngine.AgX,
                 RawRenderingEngine.DarktableSigmoid,
                 RawRenderingEngine.DarktableFilmic,
@@ -3565,6 +3582,9 @@ class RawDemosaicProcessor {
                         canonRenderPlan = canonRenderPlan,
                         leicaRenderPlan = leicaRenderPlan,
                         oppoFrame = oppoFrame,
+                        appleDcpMatrix = appleDcp?.srgbMatrix,
+                        oppoLumoDcpMatrix = oppoLumoDcp?.srgbMatrix,
+                        galaxyS26DcpMatrix = galaxyS26Dcp?.srgbMatrix,
                         engineWorkingColorSpace = engineWorkingColorSpace,
                         outputTargetColorSpace = resolveTargetColorSpace(useP3ColorSpace),
                         outputBitmapColorSpace = resolveWorkingColorSpace(useP3ColorSpace),
@@ -3737,6 +3757,9 @@ class RawDemosaicProcessor {
                     canonRenderPlan = canonRenderPlan,
                     leicaRenderPlan = leicaRenderPlan,
                     oppoFrame = oppoFrame,
+                    appleDcpMatrix = appleDcp?.srgbMatrix,
+                    oppoLumoDcpMatrix = oppoLumoDcp?.srgbMatrix,
+                    galaxyS26DcpMatrix = galaxyS26Dcp?.srgbMatrix,
                     colorEngine = colorEngine,
                     outputWorkingColorSpace = engineWorkingColorSpace,
                     outputTargetColorSpace = outputTargetColorSpace,
@@ -4476,6 +4499,9 @@ class RawDemosaicProcessor {
                     canonRenderPlan = config.canonRenderPlan,
                     leicaRenderPlan = config.leicaRenderPlan,
                     oppoFrame = config.oppoFrame,
+                    appleDcpMatrix = config.appleDcpMatrix,
+                    oppoLumoDcpMatrix = config.oppoLumoDcpMatrix,
+                    galaxyS26DcpMatrix = config.galaxyS26DcpMatrix,
                     colorEngine = config.colorEngine,
                     outputWorkingColorSpace = config.engineWorkingColorSpace,
                     outputTargetColorSpace = config.outputTargetColorSpace,
@@ -6687,6 +6713,9 @@ class RawDemosaicProcessor {
         canonRenderPlan: CanonRenderPlan? = null,
         leicaRenderPlan: LeicaRenderPlan? = null,
         oppoFrame: OppoMasterFrame? = null,
+        appleDcpMatrix: FloatArray? = null,
+        oppoLumoDcpMatrix: FloatArray? = null,
+        galaxyS26DcpMatrix: FloatArray? = null,
         colorEngine: RawRenderingEngine = RawRenderingEngine.Standard,
         outputWorkingColorSpace: ColorSpace = ColorSpace.ProPhoto,
         outputTargetColorSpace: ColorSpace = ColorSpace.SRGB,
@@ -6719,6 +6748,9 @@ class RawDemosaicProcessor {
                 canonRenderPlan = canonRenderPlan,
                 leicaRenderPlan = leicaRenderPlan,
                 oppoFrame = oppoFrame,
+                appleDcpMatrix = appleDcpMatrix,
+                oppoLumoDcpMatrix = oppoLumoDcpMatrix,
+                galaxyS26DcpMatrix = galaxyS26DcpMatrix,
                 colorEngine = colorEngine,
                 profileToEngineTransform = profileToEngineTransform,
                 profileExposureUniforms = profileExposureUniforms,
@@ -6841,6 +6873,9 @@ class RawDemosaicProcessor {
         canonRenderPlan: CanonRenderPlan?,
         leicaRenderPlan: LeicaRenderPlan?,
         oppoFrame: OppoMasterFrame?,
+        appleDcpMatrix: FloatArray? = null,
+        oppoLumoDcpMatrix: FloatArray? = null,
+        galaxyS26DcpMatrix: FloatArray? = null,
         colorEngine: RawRenderingEngine,
         profileToEngineTransform: FloatArray,
         profileExposureUniforms: ProfileExposureUniforms,
@@ -6885,6 +6920,9 @@ class RawDemosaicProcessor {
                 leicaRenderPlan = leicaRenderPlan,
                 oppoFrame = oppoFrame,
                 fotufilm = fotufilm,
+                appleDcpMatrix = appleDcpMatrix,
+                oppoLumoDcpMatrix = oppoLumoDcpMatrix,
+                galaxyS26DcpMatrix = galaxyS26DcpMatrix,
                 bindProfileGainTable = { program ->
                     if (metadata != null) {
                         bindProfileGainTableMap(
@@ -6933,6 +6971,9 @@ class RawDemosaicProcessor {
         leicaRenderPlan = config.leicaRenderPlan,
         oppoFrame = config.oppoFrame,
         fotufilm = config.fotufilm,
+        appleDcpMatrix = config.appleDcpMatrix,
+        oppoLumoDcpMatrix = config.oppoLumoDcpMatrix,
+        galaxyS26DcpMatrix = config.galaxyS26DcpMatrix,
         bindProfileGainTable = { program ->
             bindProfileGainTableMap(
                 program = program,
@@ -7335,6 +7376,9 @@ class RawDemosaicProcessor {
         canonRenderPlan: CanonRenderPlan?,
         leicaRenderPlan: LeicaRenderPlan?,
         oppoFrame: OppoMasterFrame?,
+        appleDcpMatrix: FloatArray? = null,
+        oppoLumoDcpMatrix: FloatArray? = null,
+        galaxyS26DcpMatrix: FloatArray? = null,
         colorEngine: RawRenderingEngine,
         outputWorkingColorSpace: ColorSpace,
         profileToEngineTransform: FloatArray,
