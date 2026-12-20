@@ -20,6 +20,7 @@ import android.os.Build
 import android.util.Size
 import androidx.core.graphics.createBitmap
 import com.hinnka.mycamera.camera.AspectRatio
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.camera.RawBlackBorderCrop
 import com.hinnka.mycamera.data.ContentRepository
 import com.hinnka.mycamera.data.RawTuningImagingCodec
@@ -5075,19 +5076,17 @@ class RawDemosaicProcessor {
                 return false
             }
 
-            run {
-                val glVersion = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
-                val exts = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
-                val max3d = IntArray(1)
-                GLES30.glGetIntegerv(GLES30.GL_MAX_3D_TEXTURE_SIZE, max3d, 0)
-                DeviceCapabilityProfile.recordGpuCapabilities(
-                    glVersion = glVersion,
-                    supportsHalfFloatFbo = exts.contains("GL_EXT_color_buffer_half_float") ||
-                        exts.contains("GL_EXT_color_buffer_float"),
-                    supportsFloat32Fbo = exts.contains("GL_EXT_color_buffer_float"),
-                    max3dTextureSize = max3d[0].coerceAtLeast(16),
-                )
-            }
+            val glVersion = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
+            val exts = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+            val max3d = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAX_3D_TEXTURE_SIZE, max3d, 0)
+            DeviceCapabilityProfile.recordGpuCapabilities(
+                glVersion = glVersion,
+                supportsHalfFloatFbo = exts.contains("GL_EXT_color_buffer_half_float") ||
+                    exts.contains("GL_EXT_color_buffer_float"),
+                supportsFloat32Fbo = exts.contains("GL_EXT_color_buffer_float"),
+                max3dTextureSize = max3d[0].coerceAtLeast(16),
+            )
 
             // 创建静默遮挡图
             dummyShadingTextureId = createDummyShadingTexture()

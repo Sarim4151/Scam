@@ -418,7 +418,7 @@ object DeviceCapabilityProfile {
             val supportsP3 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 runCatching {
                     chars.get(CameraCharacteristics.REQUEST_AVAILABLE_COLOR_SPACE_PROFILES)
-                        ?.supportedColorSpaces
+                        ?.getSupportedColorSpaces(ImageFormat.JPEG)
                         ?.contains(ColorSpace.Named.DISPLAY_P3) == true
                 }.getOrDefault(false)
             } else {
@@ -440,9 +440,10 @@ object DeviceCapabilityProfile {
                     hasForwardMatrix1 = forwardMatrices.first != null,
                     hasForwardMatrix2 = forwardMatrices.second != null,
                     forwardMatrixStatus = fmStatus,
-                    illuminant1 = chars.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1),
-                    illuminant2 = chars.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2),
-                    hasNoiseProfile = chars.get(CameraCharacteristics.SENSOR_NOISE_PROFILE) != null,
+                    illuminant1 = chars.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)?.toInt(),
+                    illuminant2 = chars.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.toInt(),
+                    hasNoiseProfile = chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
+                        ?.isNotEmpty() == true,
                     bestRawFormat = bestRawFormat,
                     maxRawSize = maxRawSize,
                     maxJpegSize = maxJpegSize,

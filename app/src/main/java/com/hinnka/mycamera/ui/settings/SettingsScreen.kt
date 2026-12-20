@@ -393,6 +393,7 @@ fun SettingsScreen(
     val useJpeg444Export by preferenceValue { it.useJpeg444Export }
     var useP010 by rememberPreference(UserPreferences::useP010)
     val useP3ColorSpace by preferenceValue { it.useP3ColorSpace }
+    val applyUltraHDR by preferenceValue { it.applyUltraHDR }
     val ultraHdrGainMapEnabled by preferenceValue { it.ultraHdrGainMapEnabled }
     var useHdrScreenMode by rememberPreference(UserPreferences::useHdrScreenMode)
     val isPurchased by viewModel.isPurchased.collectAsState()

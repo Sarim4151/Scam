@@ -12,8 +12,8 @@ internal object LutDomainShader {
         }
     """.trimIndent()
     fun bind(program: Int, config: LutConfig?) {
-        val low = config?.authoredCube?.domainMin ?: floatArrayOf(0f, 0f, 0f)
-        val high = config?.authoredCube?.domainMax ?: floatArrayOf(1f, 1f, 1f)
+        val low = config?.authoredCube?.minimum ?: floatArrayOf(0f, 0f, 0f)
+        val high = config?.authoredCube?.maximum ?: floatArrayOf(1f, 1f, 1f)
         GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uLutDomainMin"), low[0], low[1], low[2])
         GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uLutDomainMax"), high[0], high[1], high[2])
     }

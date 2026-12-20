@@ -1,19 +1,25 @@
 package com.hinnka.mycamera.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.R
@@ -93,5 +99,38 @@ internal fun LggoPanel(params: ColorRecipeParams, onChange: (ColorRecipeParams) 
         Text(stringResource(R.string.photo_grading_master), color = Color.White, fontSize = 10.sp)
         Slider(values.average().toFloat(), { v -> val delta = v - values.average().toFloat(); update(values.map { it + delta }) }, valueRange = -.5f.. .5f)
         Text(stringResource(R.string.photo_grading_wheel_help), color = Color.White.copy(alpha = .45f), fontSize = 10.sp)
+    }
+}
+
+@Composable
+internal fun <T> RecipeSectionTabs(
+    tabs: List<Pair<T, Int>>,
+    selectedTab: T,
+    onTabSelected: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(8.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        tabs.forEach { (tab, title) ->
+            val selected = tab == selectedTab
+            Text(
+                text = stringResource(title),
+                color = if (selected) Color.White else Color.White.copy(alpha = 0.5f),
+                fontSize = if (tabs.size > 3) 10.sp else 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { onTabSelected(tab) }
+                    .padding(vertical = 6.dp)
+            )
+        }
     }
 }
