@@ -21,7 +21,7 @@ class HdrDualExposureController {
 
     fun setEnabled(enabled: Boolean) {
         val profile = DeviceCapabilityProfile.current()
-        val maxFrames = profile?.maxBurstFrames?.coerceIn(2, 5) ?: 3
+        val maxFrames = profile?.dynamicMaxRawBurstFrames?.coerceIn(2, 5) ?: 3
         _state.value = _state.value.copy(
             enabled = enabled,
             frameCount = maxFrames,

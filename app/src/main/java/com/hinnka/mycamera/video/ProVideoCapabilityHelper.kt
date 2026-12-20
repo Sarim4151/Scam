@@ -15,14 +15,14 @@ object ProVideoCapabilityHelper {
 
     fun query(): VideoCapabilitySummary {
         val profile = DeviceCapabilityProfile.current()
-        val video = profile?.video
+        val video = profile?.displayAndEncoder
         val maxMbps = ((video?.maxHevcBitrateBps ?: 60_000_000) / 1_000_000).coerceIn(25, 200)
         val maxFps = profile?.lenses?.flatMap { it.highSpeedFpsRanges }?.maxOfOrNull { it.upper } ?: 60
         return VideoCapabilitySummary(
             supports10BitHlg = video?.supportsHevc10Bit == true,
             maxBitrateMbps = maxMbps,
             maxFps = maxFps,
-            supports4k60 = (video?.maxHevcWidth ?: 0) >= 3840 && (video?.maxHevcFrameRate ?: 0) >= 60,
+            supports4k60 = (video?.maxHevcWidth ?: 0) >= 3840 && (video?.maxHevcFps ?: 0) >= 60,
         )
     }
 }
