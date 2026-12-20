@@ -3,7 +3,11 @@ package com.hinnka.mycamera.raw
 import android.opengl.GLES30
 import com.hinnka.mycamera.utils.PLog
 
-/** Encodes a linear RGB texture to sRGB. */
+/**
+ * Encodes a linear RGB texture using the sRGB / Display P3 OETF transfer curve.
+ * Display P3 shares the same transfer function as sRGB, while gamut primaries are
+ * applied beforehand via the working-to-output transform.
+ */
 internal class RawSrgbPass(
     private val quad: RawFullscreenQuad,
 ) {

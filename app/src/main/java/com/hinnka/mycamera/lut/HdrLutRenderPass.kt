@@ -453,7 +453,7 @@ internal class HdrLutRenderPass {
             const vec3 SRGB_Y = vec3(0.2126, 0.7152, 0.0722);
         """.trimIndent()
 
-        private val TETRAHEDRAL_SAMPLING = """
+        internal val TETRAHEDRAL_SAMPLING = """
             struct LutTetrahedron {
                 ivec3 base;
                 ivec3 firstEdge;

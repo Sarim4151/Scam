@@ -119,6 +119,24 @@ internal object PreviewColorShader {
 
             ${PreviewColorShaderModules.PRIMARY_CALIBRATION}
             ${PreviewColorShaderModules.LUT_COLOR_SPACE}
+            ${HdrLutRenderPass.TETRAHEDRAL_SAMPLING}
+
+            vec4 sampleLutTetrahedral(vec3 lutInColor) {
+                int size = int(uLutSize + 0.5);
+                if (size < 2) {
+                    return texelFetch(uLutTexture, ivec3(0), 0);
+                }
+                vec3 position = clamp(lutInColor, 0.0, 1.0) * float(size - 1);
+                LutTetrahedron cell = lutTetrahedron(position, size);
+                vec3 rgb = interpolateTetrahedron(
+                    cell.fraction,
+                    texelFetch(uLutTexture, cell.base, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + cell.firstEdge, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + cell.secondEdge, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + ivec3(1), 0).rgb
+                );
+                return vec4(rgb, 1.0);
+            }
 
             ${if (variant.includeEnginePreview) RawEnginePreviewGl.SAMPLING_GLSL else ""}
             vec4 samplePreviewSource(vec2 uv) {
@@ -344,10 +362,7 @@ internal object PreviewColorShader {
                         vec3 colorSpaceRGB = applyLutColorSpace(linearRGB, uLutColorSpace);
                         lutInColor = applyLutCurve(colorSpaceRGB, uLutCurve);
                     }
-                    float scale = (uLutSize - 1.0) / uLutSize;
-                    float offset = 1.0 / (2.0 * uLutSize);
-                    vec3 lutCoord = lutInColor * scale + offset;
-                    vec4 lutColor = texture(uLutTexture, lutCoord);
+                    vec4 lutColor = sampleLutTetrahedral(lutInColor);
                     // 保留大于 1.0 的混合权重，沿 LUT 色差外推以支持最高 200% 强度。
                     color.rgb = mix(color.rgb, lutColor.rgb, effectiveLutIntensity);
                     color.rgb = sanitizeColor(color.rgb);

@@ -948,6 +948,7 @@ class PhotoProcessor(
         spectralFilmPrint = metadata.spectralFilmPrint,
         spectralFilmTuning = metadata.decodeSpectralFilmTuning(),
         fotufilmDocument = FotufilmDocumentStorage.decode(metadata.fotufilmDocument, "photo metadata"),
+        useP3ColorSpace = userPreferencesRepository.latest().useP3ColorSpace,
     )
 
     /** RAW development of [dngPath] to the base image (before bokeh, LUTs, geometry and frame). */
@@ -1004,6 +1005,7 @@ class PhotoProcessor(
             spectralFilmPrint = metadata.spectralFilmPrint,
             spectralFilmTuning = metadata.decodeSpectralFilmTuning(),
             fotufilmDocument = FotufilmDocumentStorage.decode(metadata.fotufilmDocument, "photo metadata"),
+            useP3ColorSpace = userPreferencesRepository.latest().useP3ColorSpace,
             onMetadata = onRawMetadata
         )
     }

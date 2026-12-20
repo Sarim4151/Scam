@@ -1428,6 +1428,9 @@ class RawDemosaicProcessor {
         val leicaRenderPlan: LeicaRenderPlan?,
         val oppoFrame: OppoMasterFrame?,
         val engineWorkingColorSpace: ColorSpace,
+        val outputTargetColorSpace: ColorSpace = ColorSpace.SRGB,
+        val outputBitmapColorSpace: android.graphics.ColorSpace =
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB),
         val profileToEngineTransform: FloatArray,
         val shadowsHighlightsParams: ShadowsHighlightsParams,
         val rawBlackPointCorrection: Float,
@@ -1452,8 +1455,14 @@ class RawDemosaicProcessor {
         )
     }
 
-    private fun resolveWorkingColorSpace(): android.graphics.ColorSpace =
-        android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)
+    private fun resolveWorkingColorSpace(useP3ColorSpace: Boolean = false): android.graphics.ColorSpace =
+        android.graphics.ColorSpace.get(
+            if (useP3ColorSpace) android.graphics.ColorSpace.Named.DISPLAY_P3
+            else android.graphics.ColorSpace.Named.SRGB
+        )
+
+    private fun resolveTargetColorSpace(useP3ColorSpace: Boolean = false): ColorSpace =
+        if (useP3ColorSpace) ColorSpace.DisplayP3 else ColorSpace.SRGB
 
 
     private var isInitialized = false
@@ -1610,6 +1619,7 @@ class RawDemosaicProcessor {
         rawOutputScale: Float = 1f,
         rawOutputUpscaleMode: RawOutputUpscaleMode = RawOutputUpscaleMode.DEFAULT,
         rawPhysicalOutputSize: Size? = null,
+        useP3ColorSpace: Boolean = false,
         onMetadata: ((RawMetadata) -> Unit)? = null
     ): Bitmap? = withContext(glDispatcher) {
         val dngFile = File(dngFilePath)
@@ -1662,6 +1672,7 @@ class RawDemosaicProcessor {
                 rawOutputScale = rawOutputScale,
                 rawOutputUpscaleMode = rawOutputUpscaleMode,
                 rawPhysicalOutputSize = rawPhysicalOutputSize,
+                useP3ColorSpace = useP3ColorSpace,
                 dngFile = dngFile,
                 onMetadata = onMetadata
             )?.sdrBitmap
@@ -1711,6 +1722,7 @@ class RawDemosaicProcessor {
         rawOutputScale: Float = 1f,
         rawOutputUpscaleMode: RawOutputUpscaleMode = RawOutputUpscaleMode.DEFAULT,
         rawPhysicalOutputSize: Size? = null,
+        useP3ColorSpace: Boolean = false,
     ): Bitmap? = withContext(glDispatcher) {
         try {
             if (!isInitialized) {
@@ -1757,6 +1769,7 @@ class RawDemosaicProcessor {
                 rawOutputScale = rawOutputScale,
                 rawOutputUpscaleMode = rawOutputUpscaleMode,
                 rawPhysicalOutputSize = rawPhysicalOutputSize,
+                useP3ColorSpace = useP3ColorSpace,
             )?.sdrBitmap
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to process RAW buffer", e)
@@ -1907,6 +1920,7 @@ class RawDemosaicProcessor {
         includeHdrSidecar: Boolean = false,
         forceRegeneratePhotonPgtm: Boolean = false,
         refreshLegacyExposure: Boolean = false,
+        useP3ColorSpace: Boolean = false,
         onMetadata: ((RawMetadata) -> Unit)? = null
     ): RawHdrRenderResult? = withRawHdrRenderResult {
         val dngFile = File(dngFilePath)
@@ -1956,6 +1970,7 @@ class RawDemosaicProcessor {
                 rawOutputScale = rawOutputScale,
                 rawOutputUpscaleMode = rawOutputUpscaleMode,
                 rawPhysicalOutputSize = rawPhysicalOutputSize,
+                useP3ColorSpace = useP3ColorSpace,
                 dngFile = dngFile,
                 onMetadata = onMetadata,
                 includeHdrReference = includeHdrReference,
@@ -1965,6 +1980,7 @@ class RawDemosaicProcessor {
                 photonHdrRatio = photonHdrRatio,
                 photonSourceToShortGain = photonSourceToShortGain,
                 mgcTuningSnr = mgcTuningSnr,
+                useP3ColorSpace = useP3ColorSpace,
             )
         } catch (e: CancellationException) {
             throw e
@@ -2032,6 +2048,7 @@ class RawDemosaicProcessor {
         /** Persisted tuning SNRs of a merged capture ([RawMgcTuningSnr]). */
         mgcTuningSnr: RawMgcTuningSnr? = null,
         includeHdrSidecar: Boolean = false,
+        useP3ColorSpace: Boolean = false,
         onMetadata: ((RawMetadata) -> Unit)? = null,
     ): RawHdrRenderResult? = withRawHdrRenderResult {
         if ((rawData == null && gpuLinearRgbSource == null) ||
@@ -2133,6 +2150,7 @@ class RawDemosaicProcessor {
                 photonHdrRatio = photonHdrRatio,
                 photonSourceToShortGain = photonSourceToShortGain,
                 mgcTuningSnr = mgcTuningSnr,
+                useP3ColorSpace = useP3ColorSpace,
                 defaultCropIsAuthoritative = true,
             )
         } catch (e: CancellationException) {
@@ -2223,6 +2241,7 @@ class RawDemosaicProcessor {
         onCaptureProfilePrepared: ((RawDngCaptureProfileResult?) -> Unit)? = null,
         sourceDngRenderPlan: DcpRenderPlan? = null,
         defaultCropIsAuthoritative: Boolean = false,
+        useP3ColorSpace: Boolean = false,
     ): RawHdrRenderResult? = withContext(glDispatcher) {
         var actualRawData = rawData
         var actualWidth = width
@@ -3522,6 +3541,8 @@ class RawDemosaicProcessor {
                         leicaRenderPlan = leicaRenderPlan,
                         oppoFrame = oppoFrame,
                         engineWorkingColorSpace = engineWorkingColorSpace,
+                        outputTargetColorSpace = resolveTargetColorSpace(useP3ColorSpace),
+                        outputBitmapColorSpace = resolveWorkingColorSpace(useP3ColorSpace),
                         profileToEngineTransform = profileToEngineTransform,
                         shadowsHighlightsParams = shadowsHighlightsParams,
                         rawBlackPointCorrection = rawBlackPointCorrection,
@@ -3622,7 +3643,8 @@ class RawDemosaicProcessor {
                 }
                 rawTextureId = 0
             }
-            val workingColorSpace = resolveWorkingColorSpace()
+            val workingColorSpace = resolveWorkingColorSpace(useP3ColorSpace)
+            val outputTargetColorSpace = resolveTargetColorSpace(useP3ColorSpace)
             // 重点：不要在此处销毁常驻双缓冲的 framebuffer，由 setupFullResFramebuffer 或 release() 统一管理其生命周期
             // if (demosaicFramebufferId != 0) {
             //     GLES30.glDeleteFramebuffers(1, intArrayOf(demosaicFramebufferId), 0)
@@ -3692,6 +3714,7 @@ class RawDemosaicProcessor {
                     oppoFrame = oppoFrame,
                     colorEngine = colorEngine,
                     outputWorkingColorSpace = engineWorkingColorSpace,
+                    outputTargetColorSpace = outputTargetColorSpace,
                     profileToEngineTransform = combinedProfileToEngineTransform,
                     shadowsHighlightsParams = shadowsHighlightsParams,
                     rawBlacksAdjustment = rawBlackPointCorrection,
@@ -4057,7 +4080,7 @@ class RawDemosaicProcessor {
         }
         val outputWidth = config.outputGeometry.width
         val outputHeight = config.outputGeometry.height
-        val workingColorSpace = resolveWorkingColorSpace()
+        val workingColorSpace = config.outputBitmapColorSpace
         val hdrColorSpace = android.graphics.ColorSpace.get(
             android.graphics.ColorSpace.Named.LINEAR_EXTENDED_SRGB
         )
@@ -4430,6 +4453,7 @@ class RawDemosaicProcessor {
                     oppoFrame = config.oppoFrame,
                     colorEngine = config.colorEngine,
                     outputWorkingColorSpace = config.engineWorkingColorSpace,
+                    outputTargetColorSpace = config.outputTargetColorSpace,
                     profileToEngineTransform = config.profileToEngineTransform,
                     shadowsHighlightsParams = config.shadowsHighlightsParams,
                     rawBlacksAdjustment = config.rawBlackPointCorrection,
@@ -6628,6 +6652,7 @@ class RawDemosaicProcessor {
         oppoFrame: OppoMasterFrame? = null,
         colorEngine: RawRenderingEngine = RawRenderingEngine.Standard,
         outputWorkingColorSpace: ColorSpace = ColorSpace.ProPhoto,
+        outputTargetColorSpace: ColorSpace = ColorSpace.SRGB,
         profileToEngineTransform: FloatArray = identityMatrix3x3(),
         profileExposureUniforms: ProfileExposureUniforms = ProfileExposureUniforms.NEUTRAL,
         shadowsHighlightsParams: ShadowsHighlightsParams = ShadowsHighlightsParams.NEUTRAL,
@@ -6644,7 +6669,7 @@ class RawDemosaicProcessor {
         globalWidth: Int = viewportWidth,
         globalHeight: Int = viewportHeight,
     ): RawCombinedRenderOutput? {
-        val outputTransform = computeWorkingToOutputTransform(outputWorkingColorSpace, ColorSpace.SRGB)
+        val outputTransform = computeWorkingToOutputTransform(outputWorkingColorSpace, outputTargetColorSpace)
         setupEngineToneFramebuffer(viewportWidth, viewportHeight)
         if (!renderEngineTonePass(
                 inputTextureId = inputTextureId,

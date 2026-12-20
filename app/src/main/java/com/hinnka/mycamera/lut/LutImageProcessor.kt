@@ -3333,6 +3333,25 @@ void main() {
             uniform float uHighlights;    // -1.0 ~ +1.0 (高光调整)
             uniform float uShadows;       // -1.0 ~ +1.0 (阴影调整)
             uniform int uToneBaseOnly;
+
+            ${HdrLutRenderPass.TETRAHEDRAL_SAMPLING}
+
+            vec4 sampleLutTetrahedral(vec3 lutInColor) {
+                int size = int(uLutSize + 0.5);
+                if (size < 2) {
+                    return texelFetch(uLutTexture, ivec3(0), 0);
+                }
+                vec3 position = clamp(lutInColor, 0.0, 1.0) * float(size - 1);
+                LutTetrahedron cell = lutTetrahedron(position, size);
+                vec3 rgb = interpolateTetrahedron(
+                    cell.fraction,
+                    texelFetch(uLutTexture, cell.base, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + cell.firstEdge, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + cell.secondEdge, 0).rgb,
+                    texelFetch(uLutTexture, cell.base + ivec3(1), 0).rgb
+                );
+                return vec4(rgb, 1.0);
+            }
             uniform float uVignette;      // -1.0 ~ +1.0 (晕影)
             uniform float uFlash;         // 0.0 ~ 1.0 (镜头轴向直闪模拟)
             uniform float uBleachBypass;  // 0.0 ~ 1.0 (留银冲洗强度)
@@ -3638,10 +3657,7 @@ void main() {
                     vec3 colorSpaceRGB = applyLutColorSpace(lutLinearInput, uLutColorSpace);
                     vec3 lutInColor = applyLutCurve(colorSpaceRGB, uLutCurve);
                     
-                    float scale = (uLutSize - 1.0) / uLutSize;
-                    float offset = 1.0 / (2.0 * uLutSize);
-                    vec3 lutCoord = lutInColor * scale + offset;
-                    vec4 lutColor = texture(uLutTexture, lutCoord);
+                    vec4 lutColor = sampleLutTetrahedral(lutInColor);
 
                     // 在非线性 sRGB 空间混合；超过 1.0 时沿 LUT 色差外推，支持最高 200% 强度。
                     vec3 srgbColor = linearToSrgb(linearInput);
@@ -3670,6 +3686,8 @@ void main() {
 
         private val IMAGE_FRAGMENT_SHADER_COLOR_RECIPE = "#version 300 es\n" +
                 "precision highp float;\n" +
+                "precision highp int;\n" +
+                "precision highp sampler3D;\n" +
                 "uniform sampler2D uImageTexture;\n" +
                 "vec4 sampleImage(vec2 uv) { return texture(uImageTexture, uv); }\n" +
                 SHADER_BODY
