@@ -459,35 +459,62 @@ internal fun M3CameraLayout(
             )
         }
 
-        // Layer 3: Top Floating M3 Toolbar
-        M3CameraTopBar(
-            captureMode = state.captureMode,
-            isRecording = state.videoRecordingState.isRecording,
-            recordingElapsedMs = state.videoRecordingState.elapsedMs,
-            flashMode = state.flashMode,
-            onFlashToggle = { viewModel.toggleFlash() },
-            timerSeconds = state.timerSeconds,
-            onTimerToggle = { viewModel.toggleTimer() },
-            cameraSwitchEnabled = canSwitchCamera,
-            onSwitchCameraClick = onSwitchCamera,
-            useLivePhoto = state.isLivePhotoEnabled,
-            livePhotoToggleEnabled = !state.ultraHighResolutionEnabled,
-            onLivePhotoToggle = { viewModel.setUseLivePhoto(!state.useLivePhoto) },
-            isSettingsOpen = activePanel == ActivePanel.SETTINGS,
-            videoConfig = state.videoConfig,
-            videoCapabilities = state.videoCapabilities,
-            onVideoTorchToggle = onVideoTorchToggle,
-            onVideoStabilizationModeChange = viewModel::setVideoStabilizationMode,
-            onVideoResolutionClick = { cycleVideoResolution(state)?.let(viewModel::setVideoResolution) },
-            onVideoFpsClick = { cycleVideoFps(state)?.let(viewModel::setVideoFps) },
-            onSettingsClick = {
-                onActivePanelChange(
-                    if (activePanel == ActivePanel.SETTINGS) ActivePanel.NONE else ActivePanel.SETTINGS
-                )
-            },
+        val prefsSnapshot by viewModel.userPreferencesRepository.userPreferences.collectAsState(
+            initial = viewModel.userPreferencesRepository.current,
+        )
+        val ndAccumState by viewModel.virtualNdState.collectAsState()
+        val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
+        var engineFilmStripOpen by remember { mutableStateOf(false) }
+        var moreBentoOpen by remember { mutableStateOf(false) }
+        var activeRangefinderTab by remember { mutableStateOf(com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO) }
+
+        // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = topSafeInset)
+                .padding(top = topSafeInset),
+        ) {
+            com.hinnka.mycamera.ui.camera.RangefinderTopTelemetryRibbon(
+                isRaw = state.isRawCaptureEnabled,
+                isP3 = prefsSnapshot.useP3ColorSpace,
+                isHdr = prefsSnapshot.applyUltraHDR,
+                activeEngine = rawRenderingEngine,
+                filmStripOpen = engineFilmStripOpen,
+                histogramActive = showHistogram,
+                flashMode = state.flashMode,
+                onPipelineClick = onMoreSettingsClick,
+                onEnginePillClick = { engineFilmStripOpen = !engineFilmStripOpen },
+                onHistogramClick = { onHistogramChange(!showHistogram) },
+                onFlashClick = { viewModel.toggleFlash() },
+                onSettingsClick = {
+                    onActivePanelChange(
+                        if (activePanel == ActivePanel.SETTINGS) ActivePanel.NONE else ActivePanel.SETTINGS
+                    )
+                },
+            )
+            com.hinnka.mycamera.ui.camera.RangefinderEngineFilmStrip(
+                visible = engineFilmStripOpen,
+                activeEngine = rawRenderingEngine,
+                onSelectEngine = { engine ->
+                    viewModel.setRawColorEngine(engine)
+                    engineFilmStripOpen = false
+                },
+            )
+        }
+
+        // Viewfinder Corner Brackets & Horizon Level
+        com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
+            aspectBracket = when (state.aspectRatio) {
+                AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
+                AspectRatio.RATIO_3_2 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_3_2
+                AspectRatio.XPAN -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.XPAN
+                else -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_4_3
+            },
+            horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
+            showHorizonLevel = showLevelIndicator || horizonLockHudState.enabled,
+            focusNormalized = null,
+            evOffset = state.exposureCompensation.toFloat(),
+            onEvDragDelta = {},
         )
 
         // Layer 4: Coordinated Bottom M3 Control Deck
@@ -831,6 +858,61 @@ internal fun M3CameraLayout(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 88.dp),
+        )
+        val macroHudState by viewModel.macroModeState.collectAsState()
+        val teleprompterHudState by viewModel.teleprompterState.collectAsState()
+        com.hinnka.mycamera.ui.camera.RangefinderMoreBentoSheet(
+            visible = moreBentoOpen,
+            macroEnabled = macroHudState.enabled,
+            nightLabel = if (rawToneMappingParameters.usePhotonHdr) "HDR+" else "Auto",
+            virtualNdLabel = prefsSnapshot.virtualNdStop.label,
+            teleprompterEnabled = teleprompterHudState.visible,
+            onMacroClick = { viewModel.setMacroModeEnabled(!macroHudState.enabled) },
+            onNightClick = {
+                onRawToneMappingParametersChange(
+                    rawToneMappingParameters.copy(usePhotonHdr = !rawToneMappingParameters.usePhotonHdr)
+                )
+            },
+            onVirtualNdClick = { viewModel.setVirtualNdStop(prefsSnapshot.virtualNdStop.next()) },
+            onFocusBracketClick = { moreBentoOpen = false },
+            onIntervalClick = { moreBentoOpen = false },
+            onTeleprompterClick = { viewModel.updateTeleprompter { it.copy(visible = !it.visible) } },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 80.dp),
+        )
+        com.hinnka.mycamera.ui.camera.RangefinderModeRail(
+            activeTab = if (moreBentoOpen) com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE else activeRangefinderTab,
+            onSelectTab = { tab ->
+                if (tab == com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE) {
+                    moreBentoOpen = !moreBentoOpen
+                } else {
+                    moreBentoOpen = false
+                    activeRangefinderTab = tab
+                    when (tab) {
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.STREET -> {
+                            viewModel.setQuickShotEnabled(true)
+                            onCaptureModeChange(CaptureMode.PHOTO)
+                        }
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO -> {
+                            viewModel.setQuickShotEnabled(false)
+                            onCaptureModeChange(CaptureMode.PHOTO)
+                        }
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PRO -> {
+                            viewModel.setQuickShotEnabled(false)
+                            onCaptureModeChange(CaptureMode.PHOTO)
+                        }
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.PORTRAIT -> {
+                            onCaptureModeChange(CaptureMode.PORTRAIT)
+                        }
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.CINEMA -> {
+                            onCaptureModeChange(CaptureMode.VIDEO)
+                        }
+                        com.hinnka.mycamera.ui.camera.RangefinderModeTab.MORE -> Unit
+                    }
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
         if (audioState.isMonitoring) {
             com.hinnka.mycamera.video.AudioConsolePanel(
