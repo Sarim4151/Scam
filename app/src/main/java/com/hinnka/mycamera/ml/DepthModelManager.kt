@@ -153,6 +153,26 @@ object DepthModelManager {
         imported.firstOrNull { it != preferredModel && isVerifiedInstalled(appContext, it) }
     }
 
+    /**
+     * Resolves any installed depth estimator, preferring user-imported `.tflite` models
+     * first, then falling back to built-in estimators. Ensures any imported model works seamlessly.
+     */
+    suspend fun resolveBestEstimator(context: Context): DepthModel.Estimator? = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val imported = importMutex.withLock {
+            initializeImportedCatalog(appContext)
+            importedModels.value
+        }
+        imported.firstOrNull { isVerifiedInstalled(appContext, it) }
+            ?: findVerifiedInstalledEstimator(appContext, DepthModel.DEPTH_ANYTHING_V3)
+    }
+
+    fun isAnyDepthModelInstalled(context: Context): Boolean {
+        val appContext = context.applicationContext
+        if (DepthModel.builtIns.any { isInstalled(appContext, it) }) return true
+        return observeImported(appContext).value.isNotEmpty()
+    }
+
     private fun isVerifiedInstalled(context: Context, model: DepthModel.Estimator): Boolean {
         if (installedModelFileOrNull(context, model) == null) return false
         return try {

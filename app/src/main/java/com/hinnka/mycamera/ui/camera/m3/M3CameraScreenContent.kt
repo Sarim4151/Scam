@@ -548,6 +548,7 @@ internal fun M3CameraLayout(
         val micSummary by viewModel.externalMicSummary.collectAsState()
         val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
+        val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val aiRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -630,6 +631,24 @@ internal fun M3CameraLayout(
                     )
                 },
             )
+            val coachHint = com.hinnka.mycamera.camera.BestShotBurstPicker.framingHint(
+                rollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
+                highlightClip = (liveHistBins?.lastOrNull() ?: 0f) > 0.15f,
+                shadowClip = (liveHistBins?.firstOrNull() ?: 0f) > 0.15f,
+                hasFace = subjectState.hasSubject,
+            )
+            if (coachHint != null) {
+                Text(
+                    text = coachHint,
+                    style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
+                    color = adaptiveAccent,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 4.dp)
+                        .rangefinderPillSurface(accentActive = true, accentColor = adaptiveAccent)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             com.hinnka.mycamera.ui.camera.ProWaveformOverlay(
                 mode = proScopeMode,
                 lumaBins = liveHistBins,
@@ -1196,6 +1215,8 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         showAiModelCatalog = true
                     },
+                    liveDepthBokehEnabled = liveDepthBokehOn,
+                    onLiveDepthBokehClick = { viewModel.toggleLiveDepthBokeh() },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

@@ -869,6 +869,43 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _neuralWbEnabled = MutableStateFlow(false)
     val neuralWbEnabled = _neuralWbEnabled.asStateFlow()
 
+    private val _liveDepthBokehEnabled = MutableStateFlow(false)
+    val liveDepthBokehEnabled = _liveDepthBokehEnabled.asStateFlow()
+
+    fun toggleLiveDepthBokeh() {
+        val next = !_liveDepthBokehEnabled.value
+        _liveDepthBokehEnabled.value = next
+        if (next && _vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+            _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
+            syncCreativeShadersToRenderers()
+        }
+        if (next) {
+            viewModelScope.launch {
+                val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                if (model != null) {
+                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth Bokeh active with model=${model.persistedName}")
+                }
+            }
+        }
+    }
+
+    fun applyActiveSmartExifFrame(
+        bitmap: android.graphics.Bitmap,
+        lensLabel: String,
+        aperture: String,
+        shutter: String,
+        iso: String,
+    ): android.graphics.Bitmap {
+        val style = _smartExifFrameStyle.value
+        if (style == com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) return bitmap
+        val engine = userPreferencesRepository.current.rawRenderingEngine
+        return com.hinnka.mycamera.frame.SmartExifFrame.apply(
+            source = bitmap,
+            style = style,
+            exifSummary = "$lensLabel • $aperture • $shutter • $iso • ${engine.name}",
+        )
+    }
+
     val tiledRestorationRunner by lazy {
         com.hinnka.mycamera.ml.TiledRestorationModelRunner(getApplication())
     }

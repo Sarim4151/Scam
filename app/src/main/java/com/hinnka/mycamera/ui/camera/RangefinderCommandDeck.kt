@@ -430,6 +430,8 @@ fun RangefinderMoreBentoSheet(
     onNeuralWbClick: () -> Unit = {},
     onImportRestorationClick: () -> Unit = {},
     onModelCatalogClick: () -> Unit = {},
+    liveDepthBokehEnabled: Boolean = false,
+    onLiveDepthBokehClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -481,6 +483,9 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
                 BentoCell("Mic Input", micLabel, micExternal, accentColor, onMicRefreshClick, Modifier.weight(1f))
                 BentoCell("Model Links", "Download", false, accentColor, onModelCatalogClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))

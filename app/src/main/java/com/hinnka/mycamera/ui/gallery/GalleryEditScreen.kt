@@ -1755,6 +1755,23 @@ fun GalleryEditScreen(
                                     containerColor = if (isM3) colorScheme.surfaceContainerHigh else MenuDefaults.containerColor
                                 ) {
                                     DropdownMenuItem(
+                                        text = { Text("AI Restore / 4x Upscale") },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            Toast.makeText(
+                                                context,
+                                                "Select a Real-ESRGAN .tflite model in Camera > Model Links or Import AI Restore",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = AppIcons.AutoAwesome,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.copy_settings)) },
                                         onClick = {
                                             showMoreMenu = false
