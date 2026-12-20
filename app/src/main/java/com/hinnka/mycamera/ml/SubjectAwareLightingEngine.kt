@@ -166,6 +166,27 @@ class SubjectAwareLightingEngine {
         return true
     }
 
+    /** Binds the `uSubjectMask` texture unit and subject-aware lighting uniforms on the GL thread. */
+    fun bindMaskAndUniforms(program: Int, textureId: Int, textureUnit: Int = 7) {
+        val s = _state.value
+        val hasActiveMask = s.usingMlKitMask && textureId != 0 && latestMaskBytes != null
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + textureUnit)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (textureId != 0) textureId else 0)
+        if (hasActiveMask) {
+            uploadMaskTextureIfDirty(textureId)
+        }
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uSubjectMask"), textureUnit)
+        GLES30.glUniform1f(
+            GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"),
+            if (hasActiveMask) 1f else 0f,
+        )
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSubjectCentroid"), s.centroidX, s.centroidY)
+        GLES30.glUniform1f(
+            GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"),
+            if (s.autoSubjectLightEnabled) s.backgroundFalloff else 0f,
+        )
+    }
+
     fun close() {
         runCatching { segmenter?.close() }
     }

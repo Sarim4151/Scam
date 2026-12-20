@@ -394,6 +394,9 @@ fun RangefinderMoreBentoSheet(
     focusPeakingEnabled: Boolean = false,
     exposurePriorityLabel: String = "M",
     hyperfocalLabel: String = "H --",
+    vintageBokehLabel: String = "Off",
+    smartFrameLabel: String = "Off",
+    autoUprightEnabled: Boolean = false,
     accentColor: Color,
     onMacroClick: () -> Unit,
     onNightClick: () -> Unit,
@@ -407,6 +410,10 @@ fun RangefinderMoreBentoSheet(
     onVirtualLightingClick: () -> Unit = {},
     onFocusPeakingClick: () -> Unit = {},
     onExposurePriorityClick: () -> Unit = {},
+    onVintageBokehClick: () -> Unit = {},
+    onSmartFrameClick: () -> Unit = {},
+    onAutoUprightClick: () -> Unit = {},
+    onExportCubeLutClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -435,6 +442,11 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", accentColor, onVirtualNdClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Vintage Bokeh", vintageBokehLabel, vintageBokehLabel != "Off", accentColor, onVintageBokehClick, Modifier.weight(1f))
+                BentoCell("EXIF Frame", smartFrameLabel, smartFrameLabel != "Off", accentColor, onSmartFrameClick, Modifier.weight(1f))
+                BentoCell("Auto Upright", if (autoUprightEnabled) "ON" else "OFF", autoUprightEnabled, accentColor, onAutoUprightClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Live Comp.", if (liveCompositeActive) "REC" else "Start", liveCompositeActive, accentColor, onLiveCompositeClick, Modifier.weight(1f))
                 BentoCell("Multi-Exp.", multiExposureLabel, multiExposureLabel != "OFF", accentColor, onMultiExposureClick, Modifier.weight(1f))
                 BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
@@ -442,6 +454,9 @@ fun RangefinderMoreBentoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Focus Bracket", "Setup", false, accentColor, onFocusBracketClick, Modifier.weight(1f))
                 BentoCell("Interval", "Setup", false, accentColor, onIntervalClick, Modifier.weight(1f))
+                BentoCell("Export .cube", "33³ LUT", false, accentColor, onExportCubeLutClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
             }
         }

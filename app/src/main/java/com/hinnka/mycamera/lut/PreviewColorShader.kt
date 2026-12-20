@@ -3,6 +3,7 @@ package com.hinnka.mycamera.lut
 import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.camera.FocusPeakingShader
 import com.hinnka.mycamera.camera.HorizonLockStabilizer
+import com.hinnka.mycamera.ml.SubjectAwareLightingEngine
 import com.hinnka.mycamera.video.CinemaMonitoringTools
 
 
@@ -88,6 +89,8 @@ internal object PreviewColorShader {
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
+            ${SubjectAwareLightingEngine.GLSL_UNIFORMS}
+            ${VintageBokehShader.GLSL_UNIFORMS}
             uniform vec3 uGradingHues;
             uniform vec3 uGradingAmounts;
             uniform vec3 uGradingLuminances;
@@ -125,6 +128,28 @@ internal object PreviewColorShader {
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
+            ${SubjectAwareLightingEngine.GLSL_FUNCTIONS}
+            ${VintageBokehShader.GLSL_FUNCTIONS}
+
+            vec3 applyVintageBokehPreview(vec3 colorRgb, vec2 uv, vec2 texelSize) {
+                if (uVintageBokehProfile == 0 || uVintageBokehStrength <= 0.001) return colorRgb;
+                float fg = sampleSubjectConfidence(uv);
+                float bgWeight = (1.0 - fg) * clamp(uVintageBokehStrength, 0.0, 1.0);
+                if (bgWeight <= 0.01) return colorRgb;
+                vec3 acc = vec3(0.0);
+                float wSum = 0.0;
+                float rad = mix(1.5, 5.5, bgWeight);
+                for (int ix = -1; ix <= 1; ix++) {
+                    for (int iy = -1; iy <= 1; iy++) {
+                        vec2 p = vec2(float(ix), float(iy));
+                        float w = opticalApertureShape(p, uv, uVintageBokehProfile);
+                        acc += texture(uCameraTexture, uv + p * texelSize * rad).rgb * w;
+                        wSum += w;
+                    }
+                }
+                vec3 blurred = (wSum > 1e-4) ? (acc / wSum) : colorRgb;
+                return mix(colorRgb, blurred, bgWeight * 0.75);
+            }
 
             ${if (needsOklab) PreviewColorShaderModules.OKLAB else ""}
             ${if (needsClassifiers) PreviewColorShaderModules.LCH_CLASSIFIERS else ""}
@@ -240,7 +265,14 @@ internal object PreviewColorShader {
                             uvCoord,
                             vec3(rY - cY, dY - cY, cY)
                         );
+                        if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                            vLit = applySubjectAwareSeparation(vLit, uvCoord, 0.14, 0.18);
+                        }
                         color.rgb = sanitizeColor(linearToSrgb(vLit));
+                    }
+
+                    if (uVintageBokehProfile != 0 && uVintageBokehStrength > 0.001) {
+                        color.rgb = sanitizeColor(applyVintageBokehPreview(color.rgb, uvCoord, uTexelSize));
                     }
 
                     if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||

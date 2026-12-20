@@ -589,6 +589,16 @@ internal fun M3CameraLayout(
             )
         }
 
+        val subjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
+        val vintageBokehProfile by viewModel.vintageBokehProfile.collectAsState()
+        val smartFrameStyle by viewModel.smartExifFrameStyle.collectAsState()
+        val autoUprightOn by viewModel.autoHorizonUprightEnabled.collectAsState()
+        val focusBracketState by viewModel.focusBracketState.collectAsState()
+        val intervalCaptureState by viewModel.intervalCaptureState.collectAsState()
+        var showFocusBracketDialog by remember { mutableStateOf(false) }
+        var showIntervalDialog by remember { mutableStateOf(false) }
+        val contextForToast = androidx.compose.ui.platform.LocalContext.current
+
         if (vLightStudioOpen && !stealthPureGlass) {
             // Opaque click-blocking scrim + full-opaque dark bottom sheet covering bottom deck
             Box(
@@ -605,6 +615,8 @@ internal fun M3CameraLayout(
                 com.hinnka.mycamera.ui.camera.VirtualLightingStudioPanel(
                     config = vLightConfig,
                     accentColor = adaptiveAccent,
+                    autoSubjectLightEnabled = subjectState.autoSubjectLightEnabled,
+                    onAutoSubjectLightToggle = viewModel::setAutoSubjectLightEnabled,
                     onConfigChange = viewModel::updateVirtualLighting,
                     onSelectPreset = viewModel::selectVirtualLightingPreset,
                     onClose = { viewModel.setVirtualLightingStudioOpen(false) },
@@ -1010,6 +1022,9 @@ internal fun M3CameraLayout(
                     focusPeakingEnabled = focusPeakingOn,
                     exposurePriorityLabel = expPriority.label,
                     hyperfocalLabel = hfLabel,
+                    vintageBokehLabel = vintageBokehProfile.label,
+                    smartFrameLabel = smartFrameStyle.label,
+                    autoUprightEnabled = autoUprightOn,
                     accentColor = adaptiveAccent,
                     onMacroClick = { viewModel.setMacroModeEnabled(!macroHudState.enabled) },
                     onNightClick = {
@@ -1018,8 +1033,14 @@ internal fun M3CameraLayout(
                         )
                     },
                     onVirtualNdClick = { viewModel.setVirtualNdStop(prefsSnapshot.virtualNdStop.next()) },
-                    onFocusBracketClick = { moreBentoOpen = false },
-                    onIntervalClick = { moreBentoOpen = false },
+                    onFocusBracketClick = {
+                        moreBentoOpen = false
+                        showFocusBracketDialog = true
+                    },
+                    onIntervalClick = {
+                        moreBentoOpen = false
+                        showIntervalDialog = true
+                    },
                     onTeleprompterClick = { viewModel.updateTeleprompter { it.copy(visible = !it.visible) } },
                     onLiveCompositeClick = {
                         if (liveCompState.isActive) viewModel.liveCompositeCapture.stop()
@@ -1041,6 +1062,17 @@ internal fun M3CameraLayout(
                     },
                     onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) },
                     onExposurePriorityClick = { viewModel.cycleProExposurePriority() },
+                    onVintageBokehClick = { viewModel.cycleVintageBokehProfile() },
+                    onSmartFrameClick = { viewModel.cycleSmartExifFrameStyle() },
+                    onAutoUprightClick = { viewModel.toggleAutoHorizonUpright() },
+                    onExportCubeLutClick = {
+                        val exported = viewModel.exportActiveRecipeCubeLut()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (exported != null) "Exported ${exported.name}" else "LUT export failed",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -1093,6 +1125,29 @@ internal fun M3CameraLayout(
                 .navigationBarsPadding()
                 .graphicsLayer { alpha = hudAlpha },
         )
+        if (showFocusBracketDialog) {
+            com.hinnka.mycamera.ui.camera.FocusBracketDialog(
+                state = focusBracketState,
+                minimumFocusDistance = state.minimumFocusDistance.takeIf { it > 0f } ?: 10f,
+                canStart = state.isPreviewActive,
+                onStart = viewModel::startFocusBracket,
+                onStop = viewModel::stopFocusBracket,
+                onDismiss = { showFocusBracketDialog = false },
+            )
+        }
+        if (showIntervalDialog) {
+            com.hinnka.mycamera.ui.camera.IntervalCaptureDialog(
+                state = intervalCaptureState,
+                canStart = state.isPreviewActive,
+                onStart = viewModel::startIntervalCapture,
+                onStop = viewModel::stopIntervalCapture,
+                onDismiss = { showIntervalDialog = false },
+                onFocusBracket = {
+                    showIntervalDialog = false
+                    showFocusBracketDialog = true
+                },
+            )
+        }
         if (audioState.isMonitoring) {
             com.hinnka.mycamera.video.AudioConsolePanel(
                 state = audioState,

@@ -60,6 +60,8 @@ import kotlin.math.sin
 fun VirtualLightingStudioPanel(
     config: VirtualLightingConfig,
     accentColor: Color,
+    autoSubjectLightEnabled: Boolean = false,
+    onAutoSubjectLightToggle: (Boolean) -> Unit = {},
     onConfigChange: (VirtualLightingConfig) -> Unit,
     onSelectPreset: (VirtualLightingPreset) -> Unit,
     onClose: () -> Unit,
@@ -135,6 +137,15 @@ fun VirtualLightingStudioPanel(
                     color = RangefinderColors.MutedSecondary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (autoSubjectLightEnabled) "Auto Subject: ON" else "Auto Subject",
+                        style = RangefinderTypography.TabularTelemetry,
+                        color = if (autoSubjectLightEnabled) accentColor else RangefinderColors.PrimaryText,
+                        modifier = Modifier
+                            .rangefinderPillSurface(accentActive = autoSubjectLightEnabled, accentColor = accentColor)
+                            .clickable { onAutoSubjectLightToggle(!autoSubjectLightEnabled) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
                     Text(
                         text = if (config.mirrorLeftRight) "Flip L/R: ON" else "Flip L/R",
                         style = RangefinderTypography.TabularTelemetry,

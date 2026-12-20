@@ -386,6 +386,32 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setCreativeGradingParams(
+        cb: com.hinnka.mycamera.lut.ColorBalanceRgbParams,
+        wavelet: com.hinnka.mycamera.lut.WaveletContrastParams,
+        film: com.hinnka.mycamera.lut.FilmEmulationParams,
+        optical: com.hinnka.mycamera.lut.OpticalFilterParams,
+    ) {
+        queueEvent {
+            renderer.setCreativeGradingParams(cb, wavelet, film, optical)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
+    fun setSubjectAwareLightingEngine(engine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine?) {
+        queueEvent {
+            renderer.setSubjectAwareLightingEngine(engine)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
+    fun setVintageBokehProfile(profile: com.hinnka.mycamera.lut.OpticalBokehProfile) {
+        queueEvent {
+            renderer.setVintageBokehProfile(profile)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     internal fun setYuvEnginePreview(plan: RawEnginePreviewPlan?) {
         if (currentYuvEnginePreviewPlan === plan) return
         currentYuvEnginePreviewPlan = plan

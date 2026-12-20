@@ -1964,6 +1964,21 @@ void main() {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uChromaticAberration"), chromaticAberration)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uTexelSize"), 1.0f / width, 1.0f / height)
         VirtualLightingShader.bind(program, virtualLightingConfig)
+        ColorBalanceRgbShader.bind(program, colorBalanceParams)
+        WaveletMicroContrastShader.bind(program, waveletParams)
+        FilmEmulationShader.bind(program, filmEmulationParams)
+        OpticalFilterShader.bind(program, opticalFilterParams)
+        VintageBokehShader.bind(program, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
+        val sEngine = subjectAwareLightingEngine
+        if (sEngine != null) {
+            if (subjectMaskTexId[0] == 0) {
+                GLES30.glGenTextures(1, subjectMaskTexId, 0)
+            }
+            sEngine.bindMaskAndUniforms(program, subjectMaskTexId[0], textureUnit = 7)
+        } else {
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"), 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"), 0f)
+        }
 
         // 设置 MVP 矩阵
         val mvpMatrix = FloatArray(16)
@@ -3239,6 +3254,19 @@ void main() {
     companion object {
         @Volatile
         var virtualLightingConfig = com.hinnka.mycamera.camera.VirtualLightingConfig()
+        @Volatile
+        var colorBalanceParams = ColorBalanceRgbParams()
+        @Volatile
+        var waveletParams = WaveletContrastParams()
+        @Volatile
+        var filmEmulationParams = FilmEmulationParams()
+        @Volatile
+        var opticalFilterParams = OpticalFilterParams()
+        @Volatile
+        var vintageBokehProfile = OpticalBokehProfile.OFF
+        @Volatile
+        var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
+        private val subjectMaskTexId = IntArray(1)
         private const val TAG = "LutImageProcessor"
         private const val LUT_LUMINANCE_OFFSET = 1e-4f
         private const val CLARITY_PYRAMID_LEVELS = 3
@@ -3388,6 +3416,12 @@ void main() {
             uniform float uChromaticAberration; // 0.0 ~ 1.0 (色散强度)
             uniform vec2 uTexelSize;
             ${VirtualLightingShader.GLSL_UNIFORMS}
+            ${ColorBalanceRgbShader.GLSL_UNIFORMS}
+            ${WaveletMicroContrastShader.GLSL_UNIFORMS}
+            ${FilmEmulationShader.GLSL_UNIFORMS}
+            ${OpticalFilterShader.GLSL_UNIFORMS}
+            ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_UNIFORMS}
+            ${VintageBokehShader.GLSL_UNIFORMS}
             
             // 辅助函数：亮度计算
             const float PI = 3.14159265359;
@@ -3397,6 +3431,32 @@ void main() {
                 return dot(color, weights);
             }
             ${VirtualLightingShader.GLSL_FUNCTIONS}
+            ${ColorBalanceRgbShader.GLSL_FUNCTIONS}
+            ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
+            ${FilmEmulationShader.GLSL_FUNCTIONS}
+            ${OpticalFilterShader.GLSL_FUNCTIONS}
+            ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_FUNCTIONS}
+            ${VintageBokehShader.GLSL_FUNCTIONS}
+
+            vec3 applyVintageBokehExport(vec3 colorRgb, vec2 uv, vec2 texelSize) {
+                if (uVintageBokehProfile == 0 || uVintageBokehStrength <= 0.001) return colorRgb;
+                float fg = sampleSubjectConfidence(uv);
+                float bgWeight = (1.0 - fg) * clamp(uVintageBokehStrength, 0.0, 1.0);
+                if (bgWeight <= 0.01) return colorRgb;
+                vec3 acc = vec3(0.0);
+                float wSum = 0.0;
+                float rad = mix(1.5, 5.5, bgWeight);
+                for (int ix = -1; ix <= 1; ix++) {
+                    for (int iy = -1; iy <= 1; iy++) {
+                        vec2 p = vec2(float(ix), float(iy));
+                        float w = opticalApertureShape(p, uv, uVintageBokehProfile);
+                        acc += sampleImage(uv + p * texelSize * rad).rgb * w;
+                        wSum += w;
+                    }
+                }
+                vec3 blurred = (wSum > 1e-4) ? (acc / wSum) : colorRgb;
+                return mix(colorRgb, blurred, bgWeight * 0.75);
+            }
 
             ${PreviewColorShaderModules.COLOR_TRANSFER_CORE}
             ${LogInputGl.GLSL}
@@ -3507,7 +3567,28 @@ void main() {
                             vTexCoord,
                             vec3(rY - cY, dY - cY, cY)
                         );
+                        if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                            vLit = applySubjectAwareSeparation(vLit, vTexCoord, 0.14, 0.18);
+                        }
                         color.rgb = sanitizeColor(linearToSrgb(vLit));
+                    }
+
+                    if (uVintageBokehProfile != 0 && uVintageBokehStrength > 0.001) {
+                        color.rgb = sanitizeColor(applyVintageBokehExport(color.rgb, vTexCoord, uTexelSize));
+                    }
+
+                    if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
+                        uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
+                        dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
+                        vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
+                        vec3 nFine = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x, 0.0)).rgb, vec3(0.0)));
+                        vec3 nMed = srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 3.0)).rgb, vec3(0.0)));
+                        vec3 nCoarse = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x * 6.0, uTexelSize.y * 6.0)).rgb, vec3(0.0)));
+                        lin = applyColorBalanceRgbLinear(lin);
+                        lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
+                        lin = applyOpticalFiltersLinear(lin, nMed, nFine);
+                        lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
+                        color.rgb = sanitizeColor(linearToSrgb(lin));
                     }
 
                     // 3. 对比度（固定 0.5 中点的 S 曲线）

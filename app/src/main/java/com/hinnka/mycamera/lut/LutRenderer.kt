@@ -1056,6 +1056,19 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     private var filmEmulationParams = FilmEmulationParams()
     @Volatile
     private var opticalFilterParams = OpticalFilterParams()
+    @Volatile
+    private var vintageBokehProfile = OpticalBokehProfile.OFF
+    @Volatile
+    private var subjectAwareLightingEngine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine? = null
+    private var subjectMaskTextureId = 0
+
+    fun setSubjectAwareLightingEngine(engine: com.hinnka.mycamera.ml.SubjectAwareLightingEngine?) {
+        subjectAwareLightingEngine = engine
+    }
+
+    fun setVintageBokehProfile(profile: OpticalBokehProfile) {
+        vintageBokehProfile = profile
+    }
 
     fun setFocusPeaking(enabled: Boolean, color: androidx.compose.ui.graphics.Color) {
         rangefinderFocusPeakingEnabled = enabled
@@ -1270,6 +1283,19 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             WaveletMicroContrastShader.bind(locations.programId, waveletParams)
             FilmEmulationShader.bind(locations.programId, filmEmulationParams)
             OpticalFilterShader.bind(locations.programId, opticalFilterParams)
+            VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
+            val sEngine = subjectAwareLightingEngine
+            if (sEngine != null) {
+                if (subjectMaskTextureId == 0) {
+                    val tex = IntArray(1)
+                    GLES30.glGenTextures(1, tex, 0)
+                    subjectMaskTextureId = tex[0]
+                }
+                sEngine.bindMaskAndUniforms(locations.programId, subjectMaskTextureId, textureUnit = 7)
+            } else {
+                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectMaskEnabled"), 0f)
+                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectBgFalloff"), 0f)
+            }
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,

@@ -618,7 +618,18 @@ internal abstract class RawRenderingEngineToneAlgorithm(
             location(program, "uGuidedLtmStrength"),
             input.toneMappingParameters.guidedLtmStrength.coerceIn(0f, 1f),
         )
-        PolyblurPass.bind(program, input.toneMappingParameters.polyblurMode)
+        val ispProfile = EngineIspProfile.forEngine(input.colorEngine)
+        val polyblurMode = if (input.toneMappingParameters.polyblurMode != PolyblurMode.OFF) {
+            input.toneMappingParameters.polyblurMode
+        } else {
+            ispProfile.polyblurMode
+        }
+        val polyblurStrength = if (input.toneMappingParameters.polyblurMode != PolyblurMode.OFF) {
+            1.0f
+        } else {
+            ispProfile.polyblurStrength
+        }
+        PolyblurPass.bind(program, polyblurMode, polyblurStrength)
         GLES30.glUniform2f(
             location(program, "uGlobalUvOrigin"),
             input.globalOriginX.toFloat() / input.fullImageWidth.coerceAtLeast(1),

@@ -281,12 +281,14 @@ internal fun resolveCaptureDenoiseStrengths(
     isMergedCapture: Boolean,
     tuning: RawTuningSettings,
     isUltraHighResolution: Boolean = false,
+    engine: RawRenderingEngine = RawRenderingEngine.Standard,
 ): CaptureDenoiseStrengths {
     if (!isRawCapture) return CaptureDenoiseStrengths(0f, 0f, null, null)
+    val isp = com.hinnka.mycamera.raw.EngineIspProfile.forEngine(engine)
     if (!isMergedCapture) {
         return CaptureDenoiseStrengths(
-            editableLuma = SingleImageDenoiseTuning.DEFAULT_LUMA_STRENGTH,
-            editableChroma = SingleImageDenoiseTuning.DEFAULT_CHROMA_STRENGTH,
+            editableLuma = RawDenoiseDefaults.normalize(SingleImageDenoiseTuning.DEFAULT_LUMA_STRENGTH * isp.lumaDenoiseMultiplier),
+            editableChroma = RawDenoiseDefaults.normalize(SingleImageDenoiseTuning.DEFAULT_CHROMA_STRENGTH * isp.chromaDenoiseMultiplier),
             bakedLuma = null,
             bakedChroma = null,
         )
@@ -304,8 +306,8 @@ internal fun resolveCaptureDenoiseStrengths(
     return CaptureDenoiseStrengths(
         editableLuma = 0f,
         editableChroma = 0f,
-        bakedLuma = RawDenoiseDefaults.normalize(configuredLuma),
-        bakedChroma = RawDenoiseDefaults.normalize(configuredChroma),
+        bakedLuma = RawDenoiseDefaults.normalize(configuredLuma * isp.lumaDenoiseMultiplier),
+        bakedChroma = RawDenoiseDefaults.normalize(configuredChroma * isp.chromaDenoiseMultiplier),
     )
 }
 
@@ -837,8 +839,107 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _autoHorizonUprightEnabled = MutableStateFlow(false)
     val autoHorizonUprightEnabled = _autoHorizonUprightEnabled.asStateFlow()
 
+    private val _focusBracketState = MutableStateFlow(com.hinnka.mycamera.camera.FocusBracketState())
+    val focusBracketState = _focusBracketState.asStateFlow()
+
+    private val _intervalCaptureState = MutableStateFlow(com.hinnka.mycamera.camera.IntervalCaptureState())
+    val intervalCaptureState = _intervalCaptureState.asStateFlow()
+    private var intervalCaptureJob: kotlinx.coroutines.Job? = null
+    private var focusBracketJob: kotlinx.coroutines.Job? = null
+
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
         subjectAwareLightingEngine.setAutoSubjectLightEnabled(enabled)
+        syncCreativeShadersToRenderers()
+    }
+
+    fun cycleVintageBokehProfile() {
+        _vintageBokehProfile.value = _vintageBokehProfile.value.next()
+        syncCreativeShadersToRenderers()
+    }
+
+    fun cycleSmartExifFrameStyle() {
+        val entries = com.hinnka.mycamera.frame.SmartExifFrameStyle.entries
+        val cur = _smartExifFrameStyle.value
+        _smartExifFrameStyle.value = entries[(cur.ordinal + 1) % entries.size]
+    }
+
+    fun toggleAutoHorizonUpright() {
+        _autoHorizonUprightEnabled.value = !_autoHorizonUprightEnabled.value
+    }
+
+    fun startFocusBracket(near: Float, far: Float, count: Int, autoMerge: Boolean) {
+        focusBracketJob?.cancel()
+        focusBracketJob = viewModelScope.launch {
+            _focusBracketState.value = com.hinnka.mycamera.camera.FocusBracketState(
+                outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.RUNNING,
+                total = count,
+                accepted = 0,
+            )
+            for (i in 0 until count) {
+                val frac = if (count <= 1) 0f else i.toFloat() / (count - 1).toFloat()
+                val targetDist = near + (far - near) * frac
+                setFocusDistance(targetDist)
+                kotlinx.coroutines.delay(140L)
+                capture()
+                _focusBracketState.value = _focusBracketState.value.copy(accepted = i + 1)
+                kotlinx.coroutines.delay(450L)
+            }
+            _focusBracketState.value = _focusBracketState.value.copy(
+                outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.COMPLETE,
+            )
+        }
+    }
+
+    fun stopFocusBracket() {
+        focusBracketJob?.cancel()
+        _focusBracketState.value = _focusBracketState.value.copy(
+            outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.STOPPED,
+        )
+    }
+
+    fun startIntervalCapture(intervalSec: Int, totalSlots: Int) {
+        intervalCaptureJob?.cancel()
+        intervalCaptureJob = viewModelScope.launch {
+            _intervalCaptureState.value = com.hinnka.mycamera.camera.IntervalCaptureState(
+                isRunning = true,
+                plannedSlots = totalSlots,
+            )
+            for (slot in 1..totalSlots) {
+                capture()
+                _intervalCaptureState.value = _intervalCaptureState.value.copy(
+                    completedSlots = slot,
+                    acceptedCaptures = slot,
+                )
+                if (slot < totalSlots) {
+                    kotlinx.coroutines.delay(intervalSec * 1000L)
+                }
+            }
+            _intervalCaptureState.value = _intervalCaptureState.value.copy(isRunning = false)
+        }
+    }
+
+    fun stopIntervalCapture() {
+        intervalCaptureJob?.cancel()
+        _intervalCaptureState.value = _intervalCaptureState.value.copy(isRunning = false)
+    }
+
+    private fun syncCreativeShadersToRenderers() {
+        val cb = _colorBalanceParams.value
+        val wv = _waveletParams.value
+        val fm = _filmEmulationParams.value
+        val op = _opticalFilterParams.value
+        val vb = _vintageBokehProfile.value
+        com.hinnka.mycamera.lut.LutImageProcessor.colorBalanceParams = cb
+        com.hinnka.mycamera.lut.LutImageProcessor.waveletParams = wv
+        com.hinnka.mycamera.lut.LutImageProcessor.filmEmulationParams = fm
+        com.hinnka.mycamera.lut.LutImageProcessor.opticalFilterParams = op
+        com.hinnka.mycamera.lut.LutImageProcessor.vintageBokehProfile = vb
+        com.hinnka.mycamera.lut.LutImageProcessor.subjectAwareLightingEngine = subjectAwareLightingEngine
+        glSurfaceView?.let { view ->
+            view.setCreativeGradingParams(cb, wv, fm, op)
+            view.setVintageBokehProfile(vb)
+            view.setSubjectAwareLightingEngine(subjectAwareLightingEngine)
+        }
     }
 
     fun exportActiveRecipeCubeLut(): java.io.File? =
@@ -2637,6 +2738,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun setRawColorEngine(engine: RawRenderingEngine) {
+        val isp = com.hinnka.mycamera.raw.EngineIspProfile.forEngine(engine)
+        _waveletParams.value = com.hinnka.mycamera.lut.WaveletContrastParams(
+            fine = isp.waveletFineDefault,
+            medium = isp.waveletMediumDefault,
+        )
+        _filmEmulationParams.value = _filmEmulationParams.value.copy(
+            grainAmount = isp.filmGrainDefault,
+            halationAmount = isp.filmHalationDefault,
+        )
+        syncCreativeShadersToRenderers()
         viewModelScope.launch {
             val prefs = userPreferencesRepository.userPreferences.first()
             applyCameraFeatureUpdate(
@@ -3221,6 +3332,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             view.setHorizonLockState(horizonLockStabilizer.state.value)
             view.setCinemaMonitoringState(_cinemaMonitoringState.value)
             view.setVirtualLightingConfig(_virtualLightingConfig.value)
+            syncCreativeShadersToRenderers()
             view.restoreRenderStateAfterResume()
         }
     }
@@ -5827,6 +5939,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 isMergedCapture = false,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
+                engine = resolveCaptureRawRenderingEngine(userPrefs),
             )
             val noiseReductionValue = denoiseStrengths.editableLuma
             val chromaNoiseReductionValue = denoiseStrengths.editableChroma
@@ -6229,6 +6342,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 isMergedCapture = true,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
+                engine = resolveCaptureRawRenderingEngine(userPrefs),
             )
             val noiseReductionValue = denoiseStrengths.editableLuma
             val chromaNoiseReductionValue = denoiseStrengths.editableChroma
@@ -6592,6 +6706,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             isRawCapture = isRawCapture,
             isMergedCapture = true,
             tuning = settings.rawTuningSettings,
+            engine = resolveCaptureRawRenderingEngine(userPrefs),
         )
         val noiseReductionValue = denoiseStrengths.editableLuma
         val chromaNoiseReductionValue = denoiseStrengths.editableChroma
