@@ -1,4 +1,4 @@
-#include "raw10_unpack.h"
+#include "raw_packed_unpack.h"
 
 #include <android/hardware_buffer_jni.h>
 #include <android/log.h>
