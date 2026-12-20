@@ -414,6 +414,7 @@ fun RangefinderMoreBentoSheet(
     onSmartFrameClick: () -> Unit = {},
     onAutoUprightClick: () -> Unit = {},
     onExportCubeLutClick: () -> Unit = {},
+    onImportDepthModelClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -458,6 +459,7 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
+                BentoCell("Import Depth", ".tflite 2GB", false, accentColor, onImportDepthModelClick, Modifier.weight(1f))
             }
         }
     }

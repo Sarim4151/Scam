@@ -608,6 +608,14 @@ fun SettingsScreen(
     }.collectAsState()
     val isDepthModelInstalled = DepthModelManager.isInstalled(context)
     var showDepthModelDownloadDialog by remember { mutableStateOf(false) }
+    var depthModelImportUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    val depthModelImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            depthModelImportUri = uri
+        }
+    }
     var pendingDefaultVirtualAperture by remember { mutableStateOf<Float?>(null) }
 
     LaunchedEffect(depthModelState, pendingDefaultVirtualAperture) {
@@ -896,6 +904,21 @@ fun SettingsScreen(
                 }
                 viewModel.showPaymentDialog = false
             }
+        )
+    }
+
+    depthModelImportUri?.let { importUri ->
+        com.hinnka.mycamera.ui.components.DepthModelImportDialog(
+            uri = importUri,
+            onDismiss = { depthModelImportUri = null },
+            onImported = { imported ->
+                depthModelImportUri = null
+                android.widget.Toast.makeText(
+                    context,
+                    "Imported ${imported.displayName}",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            },
         )
     }
 
@@ -1349,6 +1372,19 @@ fun SettingsScreen(
                             onClick = {
                                 pendingDefaultVirtualAperture = null
                                 showDepthModelDownloadDialog = true
+                            }
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        NavigationSettingItem(
+                            title = "Import Depth Model (.tflite)",
+                            description = "Import local Depth Anything / MiDaS .tflite model (up to 2 GB via mmap)",
+                            onClick = {
+                                depthModelImportLauncher.launch(arrayOf("*/*"))
                             }
                         )
 

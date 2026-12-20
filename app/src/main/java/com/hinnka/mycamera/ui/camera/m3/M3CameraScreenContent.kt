@@ -597,6 +597,12 @@ internal fun M3CameraLayout(
         val intervalCaptureState by viewModel.intervalCaptureState.collectAsState()
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
+        var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
+        val depthImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) depthImportUri = uri
+        }
         val contextForToast = androidx.compose.ui.platform.LocalContext.current
 
         if (vLightStudioOpen && !stealthPureGlass) {
@@ -1073,6 +1079,10 @@ internal fun M3CameraLayout(
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
+                    onImportDepthModelClick = {
+                        moreBentoOpen = false
+                        depthImportLauncher.launch(arrayOf("*/*"))
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -1133,6 +1143,20 @@ internal fun M3CameraLayout(
                 onStart = viewModel::startFocusBracket,
                 onStop = viewModel::stopFocusBracket,
                 onDismiss = { showFocusBracketDialog = false },
+            )
+        }
+        depthImportUri?.let { uri ->
+            com.hinnka.mycamera.ui.components.DepthModelImportDialog(
+                uri = uri,
+                onDismiss = { depthImportUri = null },
+                onImported = { imported ->
+                    depthImportUri = null
+                    android.widget.Toast.makeText(
+                        contextForToast,
+                        "Imported ${imported.displayName}",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                },
             )
         }
         if (showIntervalDialog) {
