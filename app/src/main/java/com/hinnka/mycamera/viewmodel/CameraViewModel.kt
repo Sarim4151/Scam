@@ -1449,59 +1449,65 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val attemptedAutoDownloads = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val dismissedModelSuggestions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val _pendingModelSuggestion = MutableStateFlow<com.hinnka.mycamera.ml.CatalogModelEntry?>(null)
+    val pendingModelSuggestion = _pendingModelSuggestion.asStateFlow()
 
     /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
     fun applyModeAutoPreset(tabName: String) {
         val preset = com.hinnka.mycamera.camera.ModeAutoPreset.forTabName(tabName)
         applySoulProfile(preset)
-        autoEnsureBestModelsForMode(tabName)
+        suggestBestModelIfMissing(tabName)
     }
 
     /**
-     * Automatically downloads & installs the best missing LiteRT model in the background
-     * when a scene/mode needs it (never blocks UI, deduplicated per session).
+     * Checks if a mode benefits from a model that isn't installed or imported yet, and
+     * surfaces a confirmation prompt explaining what the model does (NEVER downloads silently).
      */
-    fun autoEnsureBestModelsForMode(tabName: String) {
+    fun suggestBestModelIfMissing(tabName: String) {
+        if (autoModelDownloadInFlight.get() || _pendingModelSuggestion.value != null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            val modeUpper = tabName.uppercase()
+            if (modeUpper == "PORTRAIT" || _virtualLightingConfig.value.enabled) {
+                if (com.hinnka.mycamera.ml.DepthModelManager.isAnyDepthModelInstalled(app)) return@launch
+                if (dismissedModelSuggestions.contains("depth_anything_v2_float")) return@launch
+                val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
+                    .firstOrNull { it.id == "depth_anything_v2_float" } ?: return@launch
+                _pendingModelSuggestion.value = entry
+            } else if ((modeUpper == "PRO" || modeUpper == "PHOTO") &&
+                userPreferencesRepository.current.autoAiZoomUpscaleEnabled &&
+                !tiledRestorationRunner.isReady
+            ) {
+                if (dismissedModelSuggestions.contains("sesr_m5_w8a8")) return@launch
+                val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
+                    .firstOrNull { it.id == "sesr_m5_w8a8" } ?: return@launch
+                _pendingModelSuggestion.value = entry
+            }
+        }
+    }
+
+    fun dismissSuggestedModelDownload() {
+        _pendingModelSuggestion.value?.let { dismissedModelSuggestions.add(it.id) }
+        _pendingModelSuggestion.value = null
+    }
+
+    fun confirmSuggestedModelDownload() {
+        val entry = _pendingModelSuggestion.value ?: return
+        dismissedModelSuggestions.add(entry.id)
+        _pendingModelSuggestion.value = null
         if (!autoModelDownloadInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val app = getApplication<android.app.Application>()
-                val modeUpper = tabName.uppercase()
-                if (modeUpper == "PORTRAIT" || _virtualLightingConfig.value.enabled) {
-                    val hasDepth = com.hinnka.mycamera.ml.DepthModelManager.isAnyDepthModelInstalled(app)
-                    if (!hasDepth && attemptedAutoDownloads.add("depth_anything_v2_float")) {
-                        val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
-                            .firstOrNull { it.id == "depth_anything_v2_float" }
-                        if (entry != null) {
-                            com.hinnka.mycamera.utils.PLog.d(TAG, "Auto-downloading ${entry.title} for $modeUpper mode")
-                            com.hinnka.mycamera.ml.ModelCatalog.installEntry(
-                                context = app,
-                                entry = entry,
-                                restorationRunner = tiledRestorationRunner,
-                                onProgress = {},
-                            )
-                        }
-                    }
-                } else if ((modeUpper == "PRO" || modeUpper == "PHOTO") &&
-                    userPreferencesRepository.current.autoAiZoomUpscaleEnabled &&
-                    !tiledRestorationRunner.isReady &&
-                    attemptedAutoDownloads.add("sesr_m5_w8a8")
-                ) {
-                    val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
-                        .firstOrNull { it.id == "sesr_m5_w8a8" }
-                    if (entry != null) {
-                        com.hinnka.mycamera.utils.PLog.d(TAG, "Auto-downloading ${entry.title} for Zoom SR")
-                        com.hinnka.mycamera.ml.ModelCatalog.installEntry(
-                            context = app,
-                            entry = entry,
-                            restorationRunner = tiledRestorationRunner,
-                            onProgress = {},
-                        )
-                    }
-                }
+                com.hinnka.mycamera.utils.PLog.d(TAG, "User confirmed download of ${entry.title}")
+                com.hinnka.mycamera.ml.ModelCatalog.installEntry(
+                    context = getApplication(),
+                    entry = entry,
+                    restorationRunner = tiledRestorationRunner,
+                    onProgress = {},
+                )
             } catch (e: Exception) {
-                com.hinnka.mycamera.utils.PLog.w(TAG, "Auto model check skipped: ${e.message}")
+                com.hinnka.mycamera.utils.PLog.w(TAG, "Model download failed: ${e.message}")
             } finally {
                 autoModelDownloadInFlight.set(false)
             }

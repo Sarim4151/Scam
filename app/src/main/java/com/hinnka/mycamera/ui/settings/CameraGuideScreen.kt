@@ -75,7 +75,7 @@ fun CameraGuideScreen(onBack: (() -> Unit)? = null) {
                 accent = accent,
                 items = listOf(
                     "Photo" to "Automatically selects HNCS natural color with clean optics and balanced dynamic range.",
-                    "Portrait" to "Switches to Canon skin tones, enables Natural Portrait Texture (frequency separation + melanin-safe skin harmonizer + fur/hair pop), Helios-44 swirl bokeh, and auto-downloads the Depth Anything model if missing.",
+                    "Portrait" to "Switches to Canon skin tones, enables Natural Portrait Texture (frequency separation + melanin-safe skin harmonizer + fur/hair pop), Helios-44 swirl bokeh, and prompts to download Depth Anything only if no depth model is installed or imported.",
                     "Night" to "Selects Oppo LUMO×H velvety shadows + Zero-DCE low-light lift. Gyro-aware bursts keep handheld shots sharp and skies dark.",
                     "Pro" to "Uses ACES 2.0 (JMh + RGC neon protection + OkLCh gamut mapping) with clean reference output and full manual SS/ISO/EV/WB/MF.",
                     "Video" to "Uses JP2499 DRT filmic cinema rolloff. Supports Histogram, Vectorscope, Audio Console (with ✕ close), Teleprompter, False Color, Zebras, Anamorphic desqueeze, and 180° shutter.",
@@ -86,7 +86,7 @@ fun CameraGuideScreen(onBack: (() -> Unit)? = null) {
                 title = "AI & Computational Models (What Each Does)",
                 accent = Color(0xFF60A5FA),
                 items = listOf(
-                    "Depth Anything V2 / V3" to "Estimates real 3D depth maps live in the viewfinder. Powers both Portrait Bokeh AND smoothed 3D surface normals for Virtual Lighting Studio. Auto-downloads when you switch to Portrait if missing.",
+                    "Depth Anything V2 / V3" to "Estimates real 3D depth maps live in the viewfinder. Powers both Portrait Bokeh AND smoothed 3D surface normals for Virtual Lighting Studio. Prompts for confirmation before downloading (skipped if you imported your own model).",
                     "ML Kit Subject Segmentation" to "Built-in via Play Services (zero extra download). Automatically detects ANY prominent foreground subject — people, pets, food, cars, plants, products — for object-aware lighting and texture pop.",
                     "Real-ESRGAN General x4v3 / x4plus" to "4× photo restoration & fine-texture recovery inside Gallery → Edit → 4× Upscale.",
                     "QuickSRNet Large (4×)" to "Fast mobile super-resolution tuned for zoomed crops (>3× digital zoom).",

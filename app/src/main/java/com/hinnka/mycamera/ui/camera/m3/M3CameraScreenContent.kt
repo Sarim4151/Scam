@@ -1812,6 +1812,33 @@ internal fun M3CameraLayout(
                     .padding(horizontal = 16.dp, vertical = 140.dp),
             )
         }
+
+        val suggestedModel by viewModel.pendingModelSuggestion.collectAsState()
+        suggestedModel?.let { entry ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = viewModel::dismissSuggestedModelDownload,
+                containerColor = Color(0xFF161616),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD0D0D0),
+                title = { Text("Download ${entry.title}?") },
+                text = {
+                    Text(
+                        "${entry.subtitle}.\n\nNo model of this type is installed yet. " +
+                            "Skip if you prefer to import your own .tflite model."
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = viewModel::confirmSuggestedModelDownload) {
+                        Text("Download", color = GlassAmber)
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = viewModel::dismissSuggestedModelDownload) {
+                        Text("Not Now", color = Color(0xFFAAAAAA))
+                    }
+                },
+            )
+        }
     }
 
     val horizonLockState by viewModel.horizonLockStabilizer.state.collectAsState()
