@@ -167,94 +167,14 @@ class SubjectAwareLightingEngine {
                     val total = w * h
                     if (total <= 0) return@addOnSuccessListener
                     confBuffer.rewind()
-                    var sumX = 0.0
-                    var sumY = 0.0
-                    var sumW = 0.0
-                    synchronized(maskLock) {
-                        val confValues = obtainFloatArray(reusableConfArray, total, isConf = true)
-                        for (i in 0 until total) {
-                            confValues[i] = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
-                        }
-                        for (y in 0 until h) {
-                            val row = y * w
-                            for (x in 0 until w) {
-                                val c = confValues[row + x]
-                                if (c > 0.35f) {
-                                    sumX += x * c
-                                    sumY += y * c
-                                    sumW += c
-                                }
+                    val confValues = synchronized(maskLock) {
+                        obtainFloatArray(reusableConfArray, total, isConf = true).also { arr ->
+                            for (i in 0 until total) {
+                                arr[i] = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
                             }
                         }
-                        // Reuse direct ByteBuffer (zero per-frame native/GC churn on 6 GB RAM phones).
-                        // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) UV space.
-                        val existing = latestMaskBytes
-                        val keepDepthNormals = latestMaskHasDepthNormals && existing != null && latestMaskW == w && latestMaskH == h
-                        val rgba = obtainMaskBuffer(total * 4)
-                        val relief = 4.5f
-                        fun sampleConf(sx: Int, sy: Int): Float =
-                            confValues[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
-
-                        if (keepDepthNormals && existing != null) {
-                            existing.rewind()
-                            for (glY in 0 until h) {
-                                val srcY = h - 1 - glY
-                                val srcRow = srcY * w
-                                for (x in 0 until w) {
-                                    val idx = (glY * w + x) * 4
-                                    val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
-                                    rgba.put(mlC)
-                                    rgba.put(existing.get(idx + 1))
-                                    rgba.put(existing.get(idx + 2))
-                                    rgba.put(existing.get(idx + 3))
-                                }
-                            }
-                        } else {
-                            // Compute smooth 3D bevel normals directly from the foreground silhouette so
-                            // Virtual Lighting Studio has real 3D lighting & Norm overlay even WITHOUT a depth model!
-                            for (glY in 0 until h) {
-                                val y = h - 1 - glY
-                                for (x in 0 until w) {
-                                    val c = confValues[y * w + x]
-                                    val gx = (
-                                        (sampleConf(x + 1, y - 1) + 2f * sampleConf(x + 1, y) + sampleConf(x + 1, y + 1)) -
-                                            (sampleConf(x - 1, y - 1) + 2f * sampleConf(x - 1, y) + sampleConf(x - 1, y + 1))
-                                        ) * 0.25f * relief
-                                    val gy = (
-                                        (sampleConf(x - 1, y + 1) + 2f * sampleConf(x, y + 1) + sampleConf(x + 1, y + 1)) -
-                                            (sampleConf(x - 1, y - 1) + 2f * sampleConf(x, y - 1) + sampleConf(x + 1, y - 1))
-                                        ) * 0.25f * relief
-                                    var nx = -gx
-                                    var ny = gy
-                                    var nz = 1.0f
-                                    val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
-                                    nx *= invLen; ny *= invLen; nz *= invLen
-                                    rgba.put((c * 255f).toInt().coerceIn(0, 255).toByte())
-                                    rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-                                    rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-                                    rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-                                }
-                            }
-                            latestMaskHasDepthNormals = false
-                        }
-                        rgba.flip()
-                        latestMaskBytes = rgba
-                        latestMaskW = w
-                        latestMaskH = h
-                        latestMaskHasNormals = true
-                        maskDirty = true
                     }
-                    lastMlKitTimeMs = SystemClock.elapsedRealtime()
-                    if (sumW > 10.0) {
-                        _state.value = _state.value.copy(
-                            hasSubject = true,
-                            centroidX = (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f),
-                            centroidY = (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f),
-                            usingMlKitMask = true,
-                            maskWidth = w,
-                            maskHeight = h,
-                        )
-                    }
+                    applyMaskValues(confValues, w, h)
                 } catch (oom: OutOfMemoryError) {
                     PLog.w(TAG, "OOM skipped during SubjectSegmentation mask update: ${oom.message}")
                 } catch (err: Exception) {
@@ -268,6 +188,130 @@ class SubjectAwareLightingEngine {
                 if (!safeCopy.isRecycled) safeCopy.recycle()
                 busy.set(false)
             }
+    }
+
+    /**
+     * Uploads a foreground mask produced by a downloaded TFLite segmentation model
+     * (`deeplab_v3_seg` or `selfie_multiclass_256`) using the exact same reusable
+     * RGBA8 buffer, Sobel 3D bevel normals, and depth-normal preservation.
+     */
+    fun updateFromExternalMask(mask: FloatArray, w: Int, h: Int) {
+        if (w <= 0 || h <= 0 || mask.size < w * h) return
+        try {
+            applyMaskValues(mask, w, h)
+        } catch (oom: OutOfMemoryError) {
+            PLog.w(TAG, "OOM skipped during external mask update: ${oom.message}")
+        } catch (err: Exception) {
+            PLog.w(TAG, "External mask update failed: ${err.message}")
+        }
+    }
+
+    /**
+     * Anchors the subject centroid onto the top detected object box (EfficientDet) when
+     * no segmentation mask is active yet (pets, food, cars, products, etc.).
+     */
+    fun updateFromDetectedObjects(objects: List<DetectedObjectBox>) {
+        val top = objects.maxByOrNull { it.score * (it.rect.width() * it.rect.height()).coerceAtLeast(0.05f) }
+            ?: return
+        val prev = _state.value
+        _state.value = if (prev.usingMlKitMask) {
+            prev.copy(hasSubject = true, bounds = top.rect)
+        } else {
+            prev.copy(
+                hasSubject = true,
+                centroidX = top.rect.centerX().coerceIn(0f, 1f),
+                centroidY = top.rect.centerY().coerceIn(0f, 1f),
+                bounds = top.rect,
+            )
+        }
+    }
+
+    private fun applyMaskValues(confValues: FloatArray, w: Int, h: Int) {
+        val total = w * h
+        var sumX = 0.0
+        var sumY = 0.0
+        var sumW = 0.0
+        synchronized(maskLock) {
+            for (y in 0 until h) {
+                val row = y * w
+                for (x in 0 until w) {
+                    val c = confValues[row + x]
+                    if (c > 0.35f) {
+                        sumX += x * c
+                        sumY += y * c
+                        sumW += c
+                    }
+                }
+            }
+            // Reuse direct ByteBuffer (zero per-frame native/GC churn on 6 GB RAM phones).
+            // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) UV space.
+            val existing = latestMaskBytes
+            val keepDepthNormals = latestMaskHasDepthNormals && existing != null && latestMaskW == w && latestMaskH == h
+            val rgba = obtainMaskBuffer(total * 4)
+            val relief = 4.5f
+            fun sampleConf(sx: Int, sy: Int): Float =
+                confValues[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
+
+            if (keepDepthNormals && existing != null) {
+                existing.rewind()
+                for (glY in 0 until h) {
+                    val srcY = h - 1 - glY
+                    val srcRow = srcY * w
+                    for (x in 0 until w) {
+                        val idx = (glY * w + x) * 4
+                        val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
+                        rgba.put(mlC)
+                        rgba.put(existing.get(idx + 1))
+                        rgba.put(existing.get(idx + 2))
+                        rgba.put(existing.get(idx + 3))
+                    }
+                }
+            } else {
+                // Compute smooth 3D bevel normals directly from the foreground silhouette so
+                // Virtual Lighting Studio has real 3D lighting & Norm overlay even WITHOUT a depth model!
+                for (glY in 0 until h) {
+                    val y = h - 1 - glY
+                    for (x in 0 until w) {
+                        val c = confValues[y * w + x]
+                        val gx = (
+                            (sampleConf(x + 1, y - 1) + 2f * sampleConf(x + 1, y) + sampleConf(x + 1, y + 1)) -
+                                (sampleConf(x - 1, y - 1) + 2f * sampleConf(x - 1, y) + sampleConf(x - 1, y + 1))
+                            ) * 0.25f * relief
+                        val gy = (
+                            (sampleConf(x - 1, y + 1) + 2f * sampleConf(x, y + 1) + sampleConf(x + 1, y + 1)) -
+                                (sampleConf(x - 1, y - 1) + 2f * sampleConf(x, y - 1) + sampleConf(x + 1, y - 1))
+                            ) * 0.25f * relief
+                        var nx = -gx
+                        var ny = gy
+                        var nz = 1.0f
+                        val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                        nx *= invLen; ny *= invLen; nz *= invLen
+                        rgba.put((c * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                    }
+                }
+                latestMaskHasDepthNormals = false
+            }
+            rgba.flip()
+            latestMaskBytes = rgba
+            latestMaskW = w
+            latestMaskH = h
+            latestMaskHasNormals = true
+            maskDirty = true
+        }
+        lastMlKitTimeMs = SystemClock.elapsedRealtime()
+        if (sumW > 10.0) {
+            _state.value = _state.value.copy(
+                hasSubject = true,
+                centroidX = (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f),
+                centroidY = (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f),
+                usingMlKitMask = true,
+                maskWidth = w,
+                maskHeight = h,
+            )
+        }
     }
 
     /**

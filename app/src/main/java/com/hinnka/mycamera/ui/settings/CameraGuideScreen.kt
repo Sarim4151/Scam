@@ -21,10 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.ml.SceneDetectorBackend
+import com.hinnka.mycamera.ml.SubjectMaskBackend
 
 /**
  * Complete in-app reference guide explaining every camera mode, all 21 RAW rendering engines,
@@ -36,11 +38,15 @@ fun CameraGuideScreen(
     onBack: (() -> Unit)? = null,
     autoSceneEnabled: Boolean = false,
     activeSceneBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
+    activeMaskBackend: SubjectMaskBackend = SubjectMaskBackend.AUTO_BEST,
     keepManualEngine: Boolean = false,
     onKeepManualEngineToggle: ((Boolean) -> Unit)? = null,
     onAutoSceneToggle: ((Boolean) -> Unit)? = null,
     onSceneBackendSelected: ((com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit)? = null,
+    onMaskBackendSelected: ((SubjectMaskBackend) -> Unit)? = null,
+    onOpenModelCatalog: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val accent = Color(0xFFFF4D36)
     Column(
         modifier = Modifier
@@ -138,19 +144,25 @@ fun CameraGuideScreen(
                         }
                     }
                     Text(
-                        text = "Scene Detection Model",
+                        text = "Scene Detection Model (Auto Scene)",
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Download optional object/segmentation/scene .tflite models via MORE → Model Links or Settings → Direct AI Model Downloads.",
+                        text = "Downloaded .tflite models run directly on the viewfinder. Options marked DOWNLOAD FIRST fall back to ML Kit until installed.",
                         color = Color(0xFF93C5FD),
                         fontSize = 10.sp,
                         lineHeight = 14.sp,
                     )
                     com.hinnka.mycamera.ml.SceneDetectorBackend.entries.forEach { backend ->
                         val selected = backend == activeSceneBackend
+                        val ready = backend.isReady(context)
+                        val badge = when {
+                            backend.isBundled -> "BUILT-IN"
+                            ready -> "READY ✓"
+                            else -> "DOWNLOAD FIRST (fallback: ML Kit)"
+                        }
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -169,8 +181,8 @@ fun CameraGuideScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = "${if (backend.isBundled) "BUILT-IN" else "FALLBACK: ML KIT"} · ${backend.description}",
-                                    color = if (backend.isBundled) Color(0xFF7BE495) else Color(0xFFFFB74D),
+                                    text = "$badge · ${backend.description}",
+                                    color = if (ready) Color(0xFF7BE495) else Color(0xFFFFB74D),
                                     fontSize = 10.sp,
                                     lineHeight = 14.sp,
                                 )
@@ -179,6 +191,66 @@ fun CameraGuideScreen(
                                 Text("●", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                    if (onMaskBackendSelected != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Live Segmentation Model (Lighting & Bokeh)",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        SubjectMaskBackend.entries.forEach { maskBackend ->
+                            val selected = maskBackend == activeMaskBackend
+                            val ready = maskBackend.isReady(context)
+                            val badge = when {
+                                maskBackend.isBundled -> "BUILT-IN"
+                                ready -> "READY ✓"
+                                else -> "DOWNLOAD FIRST (fallback: ML Kit)"
+                            }
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.22f) else Color(0xFF202020))
+                                    .clickable { onMaskBackendSelected(maskBackend) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = maskBackend.label,
+                                        color = if (selected) accent else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "$badge · ${maskBackend.description}",
+                                        color = if (ready) Color(0xFF7BE495) else Color(0xFFFFB74D),
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp,
+                                    )
+                                }
+                                if (selected) {
+                                    Text("●", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    if (onOpenModelCatalog != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Download / Manage AI Models →",
+                            color = accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accent.copy(alpha = 0.14f))
+                                .clickable { onOpenModelCatalog() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     }
                 }
             }

@@ -279,6 +279,7 @@ object ModelCatalog {
                     imported.displayName
                 }
                 CatalogModelCategory.DETECTION -> {
+                    TfliteVisionModelRunner.invalidate(entry.id)
                     entry.title
                 }
                 CatalogModelCategory.RESTORATION -> {

@@ -1,5 +1,6 @@
 package com.hinnka.mycamera.ml
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import com.google.mlkit.vision.common.InputImage
@@ -21,16 +22,87 @@ enum class SceneDetectorBackend(
     val label: String,
     val description: String,
     val isBundled: Boolean,
+    val catalogModelIds: List<String> = emptyList(),
 ) {
-    ML_KIT_FAST("ML Kit Fast", "Built-in offline 400+ scene & object classifier (~15ms)", true),
-    EFFICIENTNET_LITE0("EfficientNet-Lite0", "~5 MB LiteRT 1,000-class object classifier", false),
-    MOBILENET_V4_SMALL("MobileNetV4-Small", "~10 MB edge NPU/GPU backbone", false),
-    PLACES365("Places365", "~45 MB 365-environment recognizer: beach, cafe, forest, street", false),
-    MOBILECLIP2("MobileCLIP2", "~150 MB zero-shot any-prompt scene matcher", false),
-    HISTOGRAM_MATH("Pure Math", "Zero-ML histogram + subject fallback (instant, zero battery)", true),
+    ML_KIT_FAST(
+        label = "ML Kit Fast",
+        description = "Built-in offline 400+ scene & object classifier (~15ms)",
+        isBundled = true,
+    ),
+    EFFICIENTNET_LITE0(
+        label = "EfficientNet-Lite0",
+        description = "~5 MB TFLite INT8 1,000-class ImageNet scene recognizer",
+        isBundled = false,
+        catalogModelIds = listOf(TfliteVisionModelRunner.ID_EFFICIENTNET_LITE0),
+    ),
+    EFFICIENTNET_LITE2(
+        label = "EfficientNet-Lite2",
+        description = "~24 MB TFLite Float higher-accuracy 1,000-class recognizer",
+        isBundled = false,
+        catalogModelIds = listOf(TfliteVisionModelRunner.ID_EFFICIENTNET_LITE2),
+    ),
+    EFFICIENTDET_OBJECTS(
+        label = "EfficientDet Objects",
+        description = "Uses downloaded EfficientDet-Lite0/2 to detect pets, food, people & cars",
+        isBundled = false,
+        catalogModelIds = listOf(
+            TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
+            TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
+        ),
+    ),
+    HISTOGRAM_MATH(
+        label = "Pure Math",
+        description = "Zero-ML histogram + subject fallback (instant, zero battery)",
+        isBundled = true,
+    ),
     ;
 
+    fun isReady(context: Context): Boolean =
+        isBundled || catalogModelIds.any { TfliteVisionModelRunner.isModelAvailable(context, it) }
+
+    fun firstInstalledModelId(context: Context): String? =
+        catalogModelIds.firstOrNull { TfliteVisionModelRunner.isModelAvailable(context, it) }
+
     fun next(): SceneDetectorBackend {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+enum class SubjectMaskBackend(
+    val label: String,
+    val description: String,
+    val isBundled: Boolean,
+    val catalogModelId: String? = null,
+) {
+    AUTO_BEST(
+        label = "Auto Best",
+        description = "Uses Selfie Multiclass / DeepLab v3 if downloaded, else built-in ML Kit",
+        isBundled = true,
+    ),
+    ML_KIT_SUBJECT(
+        label = "ML Kit Subject",
+        description = "Built-in general foreground subject segmentation",
+        isBundled = true,
+    ),
+    DEEPLAB_V3(
+        label = "DeepLab v3 (21-Class)",
+        description = "~3 MB TFLite segments people, pets, cars, furniture & foreground objects",
+        isBundled = false,
+        catalogModelId = TfliteVisionModelRunner.ID_DEEPLAB_V3,
+    ),
+    SELFIE_MULTICLASS(
+        label = "Selfie Multiclass 256",
+        description = "~16 MB TFLite 6-class portrait, hair, face & body skin mask",
+        isBundled = false,
+        catalogModelId = TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
+    ),
+    ;
+
+    fun isReady(context: Context): Boolean =
+        isBundled || (catalogModelId != null && TfliteVisionModelRunner.isModelAvailable(context, catalogModelId))
+
+    fun next(): SubjectMaskBackend {
         val all = entries
         return all[(ordinal + 1) % all.size]
     }
@@ -169,6 +241,7 @@ class AutoSceneClassifier {
         bitmap: Bitmap,
         hasFaceOrSubject: Boolean,
         isNight: Boolean,
+        context: Context? = null,
         onSceneChanged: (DetectedScene) -> Unit,
     ) {
         if (bitmap.isRecycled) return
@@ -181,16 +254,63 @@ class AutoSceneClassifier {
             if (scene != prev) onSceneChanged(scene)
             return
         }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRunMs < CLASSIFY_THROTTLE_MS) return
+        if (!busy.compareAndSet(false, true)) return
+        lastRunMs = now
+
+        // Run real downloaded TFLite model when selected & installed.
+        if (context != null && !backend.isBundled) {
+            val modelId = backend.firstInstalledModelId(context)
+            if (modelId != null) {
+                try {
+                    val (labels, topLabel, topConf) = when (backend) {
+                        SceneDetectorBackend.EFFICIENTDET_OBJECTS -> {
+                            val dets = TfliteVisionModelRunner.detectObjects(context, modelId, bitmap)
+                            val top = dets.firstOrNull()
+                            Triple(dets.map { it.label.lowercase() }, top?.label ?: "", top?.score ?: 0f)
+                        }
+                        else -> {
+                            val res = TfliteVisionModelRunner.classifyScene(context, modelId, bitmap)
+                            if (res != null) Triple(res.labels, res.topLabel, res.topConfidence)
+                            else Triple(emptyList(), "", 0f)
+                        }
+                    }
+                    if (labels.isNotEmpty() || detectedNight) {
+                        val mapped = mapLabelsToScene(
+                            labels = labels,
+                            hasFaceOrSubject = hasFaceOrSubject,
+                            isNight = detectedNight,
+                        ).let { raw ->
+                            if (raw == DetectedScene.BALANCED && stats.highlightRatio > 0.14f) {
+                                DetectedScene.SUNSET_HDR
+                            } else raw
+                        }
+                        val prevScene = _state.value.scene
+                        _state.value = _state.value.copy(
+                            scene = mapped,
+                            rawLabel = topLabel.ifBlank { if (detectedNight) "Low Light" else "" },
+                            confidence = if (topConf > 0f) topConf else if (detectedNight) 0.9f else 0f,
+                        )
+                        if (mapped != prevScene) {
+                            onSceneChanged(mapped)
+                        }
+                        busy.set(false)
+                        return
+                    }
+                } catch (err: Exception) {
+                    PLog.w(TAG, "${backend.label} failed, falling back to ML Kit: ${err.message}")
+                }
+            }
+        }
+
         val client = labeler ?: run {
+            busy.set(false)
             val prev = _state.value.scene
             val scene = classifyWithMath(stats.highlightRatio, stats.shadowRatio, hasFaceOrSubject, detectedNight, false)
             if (scene != prev) onSceneChanged(scene)
             return
         }
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastRunMs < CLASSIFY_THROTTLE_MS) return
-        if (!busy.compareAndSet(false, true)) return
-        lastRunMs = now
         val safeCopy = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: run {
             busy.set(false)
             return

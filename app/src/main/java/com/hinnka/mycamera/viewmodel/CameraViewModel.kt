@@ -956,10 +956,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val subjectAwareLightingEngine = com.hinnka.mycamera.ml.SubjectAwareLightingEngine()
     val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier()
+    private val _subjectMaskBackend = MutableStateFlow(com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST)
+    val subjectMaskBackend = _subjectMaskBackend.asStateFlow()
     private val _autoSceneEnabled = MutableStateFlow(false)
     val autoSceneEnabled = _autoSceneEnabled.asStateFlow()
     private val _keepManualEngineOnModeSwitch = MutableStateFlow(false)
     val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
+
+    fun setSubjectMaskBackend(backend: com.hinnka.mycamera.ml.SubjectMaskBackend) {
+        _subjectMaskBackend.value = backend
+    }
+
+    fun cycleSubjectMaskBackend() {
+        _subjectMaskBackend.value = _subjectMaskBackend.value.next()
+    }
 
     fun setKeepManualEngineOnModeSwitch(enabled: Boolean) {
         _keepManualEngineOnModeSwitch.value = enabled
@@ -1110,14 +1120,71 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         if (frame != null && !frame.isRecycled) {
                             try {
-                                // Always run ML Kit Subject Segmentation so ANY foreground object gets detected & relit
+                                val appCtx = getApplication<android.app.Application>()
+                                // Run selected segmentation model (DeepLab v3 / Selfie Multiclass 256 / ML Kit)
+                                // so downloaded models genuinely replace ML Kit on the live viewfinder.
                                 if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value) {
-                                    subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
+                                    val chosenMask = _subjectMaskBackend.value
+                                    val targetSegId = when (chosenMask) {
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.SELFIE_MULTICLASS ->
+                                            com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_SELFIE_MULTICLASS
+                                                .takeIf { com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it) }
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.DEEPLAB_V3 ->
+                                            com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3
+                                                .takeIf { com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it) }
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST -> {
+                                            val preferSelfie = state.value.captureMode == CaptureMode.PORTRAIT ||
+                                                cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+                                            val ordered = if (preferSelfie) {
+                                                listOf(
+                                                    com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
+                                                    com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3,
+                                                )
+                                            } else {
+                                                listOf(
+                                                    com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3,
+                                                    com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
+                                                )
+                                            }
+                                            ordered.firstOrNull {
+                                                com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it)
+                                            }
+                                        }
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.ML_KIT_SUBJECT -> null
+                                    }
+                                    val segResult = if (targetSegId != null) {
+                                        com.hinnka.mycamera.ml.TfliteVisionModelRunner.segmentForeground(appCtx, targetSegId, frame)
+                                    } else null
+                                    if (segResult != null) {
+                                        subjectAwareLightingEngine.updateFromExternalMask(
+                                            segResult.mask,
+                                            segResult.width,
+                                            segResult.height,
+                                        )
+                                    } else {
+                                        subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
+                                    }
+
+                                    // Anchor Virtual Lighting centroid via EfficientDet if downloaded.
+                                    if (_virtualLightingConfig.value.enabled) {
+                                        val detId = listOf(
+                                            com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
+                                            com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
+                                        ).firstOrNull {
+                                            com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it)
+                                        }
+                                        if (detId != null) {
+                                            val boxes = com.hinnka.mycamera.ml.TfliteVisionModelRunner.detectObjects(appCtx, detId, frame)
+                                            if (boxes.isNotEmpty()) {
+                                                subjectAwareLightingEngine.updateFromDetectedObjects(boxes)
+                                            }
+                                        }
+                                    }
                                 }
                                 val activeModel = model
                                 if (activeModel != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                                     val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
-                                        getApplication(),
+                                        appCtx,
                                         frame,
                                         activeModel,
                                     )
@@ -1592,6 +1659,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 bitmap = frame,
                                 hasFaceOrSubject = subjectAwareLightingEngine.state.value.hasSubject,
                                 isNight = _zeroDceNightEnabled.value,
+                                context = getApplication(),
                             ) { scene ->
                                 val profile = com.hinnka.mycamera.ml.AutoSceneClassifier.profileForScene(scene)
                                 viewModelScope.launch(Dispatchers.Main) {
@@ -7681,6 +7749,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         horizonLockStabilizer.release()
         subjectAwareLightingEngine.close()
         autoSceneClassifier.close()
+        com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
         liveCompositeCapture.reset()
