@@ -10,8 +10,11 @@ internal object OpenDrtToneShader {
             uniform mat3 uOutputTransform;
         """.trimIndent(),
         engineFunctions = """
+            ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
+            ${OklabGamutMapGlsl.GLSL_FUNCTIONS}
+
             vec3 applyOpenDrt(vec3 rec2020) {
-                vec3 rgb = max(rec2020, vec3(0.0));
+                vec3 rgb = applyAcesGamutCompress(rec2020);
 
                 // 1. OpenDRT inset / purity compression in linear Rec.2020 (column-major, row-sum == 1.0)
                 const mat3 openDrtInset = mat3(
@@ -50,12 +53,8 @@ internal object OpenDrtToneShader {
                 );
                 vec3 outRec2020 = max(openDrtOutset * toned, vec3(0.0));
 
-                // 6. Soft asymptotic shoulder in linear Rec.2020 before uOutputTransform
-                float peak = max(outRec2020.r, max(outRec2020.g, outRec2020.b));
-                if (peak > 1.0) {
-                    outRec2020 /= peak;
-                }
-                return outRec2020;
+                // 6. Hue- and lightness-locked OkLCh gamut map before uOutputTransform
+                return gamutMapOklchRec2020(outRec2020);
             }
 
             vec3 applyEngineTone(vec3 color) {

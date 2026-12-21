@@ -1045,23 +1045,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private var liveDepthJob: Job? = null
 
-    fun toggleLiveDepthBokeh() {
-        val next = !_liveDepthBokehEnabled.value
-        _liveDepthBokehEnabled.value = next
-        if (next) {
-            if (_vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
-                _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
-                syncCreativeShadersToRenderers()
-            }
-            liveDepthJob?.cancel()
+    private fun syncLiveDepthLoop() {
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled
+        if (needed) {
+            if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
                 val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
                 if (model == null) {
-                    com.hinnka.mycamera.utils.PLog.w("DepthBokeh", "No depth model installed; using radial fallback")
+                    com.hinnka.mycamera.utils.PLog.w("DepthBokeh", "No depth model installed; using radial/gradient fallback")
                     return@launch
                 }
-                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth Bokeh running with model=${model.persistedName}")
-                while (isActive && _liveDepthBokehEnabled.value) {
+                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth + 3D normals running with model=${model.persistedName}")
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                     val view = glSurfaceView
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
@@ -1091,7 +1086,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     frame,
                                     model,
                                 )
-                                if (depth != null && _liveDepthBokehEnabled.value) {
+                                if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                                     subjectAwareLightingEngine.updateFromDepthMap(depth)
                                 }
                             } finally {
@@ -1107,6 +1102,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             liveDepthJob = null
             subjectAwareLightingEngine.clearMask()
         }
+    }
+
+    fun toggleLiveDepthBokeh() {
+        val next = !_liveDepthBokehEnabled.value
+        _liveDepthBokehEnabled.value = next
+        if (next && _vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+            _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
+            syncCreativeShadersToRenderers()
+        }
+        syncLiveDepthLoop()
     }
 
     fun applyActiveSmartExifFrame(
@@ -1361,6 +1366,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _virtualLightingConfig.value = config
         com.hinnka.mycamera.lut.LutImageProcessor.virtualLightingConfig = config
         glSurfaceView?.setVirtualLightingConfig(config)
+        syncLiveDepthLoop()
     }
 
     fun selectVirtualLightingPreset(preset: com.hinnka.mycamera.camera.VirtualLightingPreset) {
@@ -2810,6 +2816,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 vibrationHelper.vibrate()
             }
         }
+        cameraController.onFacesDetected = subjectAwareLightingEngine::updateFromHardwareFaces
 
         // 订阅 ContentRepository 的 StateFlow，结合用户自定义排序
         viewModelScope.launch {

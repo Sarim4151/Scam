@@ -1565,6 +1565,7 @@ class Camera2Controller(private val context: Context) {
 
     // 快门音效播放回调
     var onPlayShutterSound: (() -> Unit)? = null
+    var onFacesDetected: ((Array<android.hardware.camera2.params.Face>?, Int, Int) -> Unit)? = null
 
     // 相机错误回调（供上层处理错误恢复）
     // errorCode: CameraDevice 的错误代码或自定义错误码
@@ -1700,6 +1701,17 @@ class Camera2Controller(private val context: Context) {
             logVideoCaptureStats(result)
             if (session === captureSession && autoYuvPreviewCutover?.let { it.rawTimestampCutoffNs == null } != true) {
                 updateEnginePreviewSource(result)
+            }
+            val faceCallback = onFacesDetected
+            if (faceCallback != null) {
+                val faces = result.get(CaptureResult.STATISTICS_FACES)
+                if (!faces.isNullOrEmpty()) {
+                    val activeRect = getCameraCharacteristicsOrNull(getActiveOpenCameraId(), "Faces")
+                        ?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+                    if (activeRect != null && activeRect.width() > 0 && activeRect.height() > 0) {
+                        faceCallback(faces, activeRect.width(), activeRect.height())
+                    }
+                }
             }
 
             // 处理拍照状态机
