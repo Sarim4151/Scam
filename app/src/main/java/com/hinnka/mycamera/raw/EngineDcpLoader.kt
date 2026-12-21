@@ -41,31 +41,11 @@ internal object EngineDcpLoader {
         }.getOrNull()
 
         val loaded = profile != null
-        val matrix = profile?.let { dcp ->
-            // Derive a normalized XYZ/sRGB-safe 3x3 tint/matrix from ColorMatrix1 when available,
-            // falling back cleanly to the provided matrix if invalid.
-            val cm = dcp.colorMatrix2 ?: dcp.colorMatrix1
-            if (cm != null && cm.size == 9 && cm.all { it.isFinite() }) {
-                val inv = RawToneMappingGl.invertMatrix3x3(cm)
-                if (inv != null) {
-                    val xyzToSrgb = RawToneMappingGl.computeXyzD50ToGamut(ColorSpace.SRGB)
-                    if (xyzToSrgb != null) {
-                        val derived = RawToneMappingGl.multiplyMatrix3x3(xyzToSrgb, inv)
-                        // Normalize neutral white gain so D65/D50 stays balanced
-                        val row0 = derived[0] + derived[1] + derived[2]
-                        val row1 = derived[3] + derived[4] + derived[5]
-                        val row2 = derived[6] + derived[7] + derived[8]
-                        if (row0 > 0.1f && row1 > 0.1f && row2 > 0.1f) {
-                            floatArrayOf(
-                                derived[0] / row0, derived[1] / row0, derived[2] / row0,
-                                derived[3] / row1, derived[4] / row1, derived[5] / row1,
-                                derived[6] / row2, derived[7] / row2, derived[8] / row2,
-                            )
-                        } else fallbackMatrix
-                    } else fallbackMatrix
-                } else fallbackMatrix
-            } else fallbackMatrix
-        } ?: fallbackMatrix
+        // DCP ColorMatrix1/2 maps XYZ_D50 -> raw sensor CameraRGB. Multiplying linear sRGB/Display P3
+        // pixels by inv(ColorMatrix) -> sRGB treats already-calibrated display RGB as raw sensor RGB
+        // and severely skews hue/saturation in both Pro mode viewfinder and saved photos.
+        // Keep the loaded DCP profile cached (loaded = true) and apply the clean sRGB/P3-domain matrix.
+        val matrix = fallbackMatrix.copyOf()
 
         return LoadedDcp(
             assetPath = assetPath,

@@ -557,6 +557,16 @@ internal fun M3CameraLayout(
         val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
         val lensCorrCfg by viewModel.lensOpticalConfig.collectAsState()
         val astroStackMode by viewModel.astroStackMode.collectAsState()
+        val macroHudState by viewModel.macroModeState.collectAsState()
+        val teleprompterHudState by viewModel.teleprompterState.collectAsState()
+        val liveCompState by viewModel.liveCompositeCapture.state.collectAsState()
+        val multiExpState by viewModel.multiExposureCapture.state.collectAsState()
+        val astroConfig by viewModel.nightSightPipeline.astroConfig.collectAsState()
+        val expPriority by viewModel.proExposurePriority.collectAsState()
+        val vintageBokehProfile by viewModel.vintageBokehProfile.collectAsState()
+        val smartFrameStyle by viewModel.smartExifFrameStyle.collectAsState()
+        val autoUprightOn by viewModel.autoHorizonUprightEnabled.collectAsState()
+        val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -593,9 +603,7 @@ internal fun M3CameraLayout(
             }
         }
 
-        val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
-
-        // Layer 3: Frosted Glass Top Toolbar + Contextual Mode Pills + 19-Engine Picker
+        // Layer 3: Frosted Glass Top Toolbar + Contextual Mode Pills + Active Pinned Tools + 19-Engine Picker
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -700,6 +708,231 @@ internal fun M3CameraLayout(
                     engineFilmStripOpen = false
                 },
             )
+            val pinnedTools = buildList {
+                if (vLightConfig.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "lighting",
+                            label = "Lighting",
+                            valueText = "Studio",
+                            onCycle = { viewModel.setVirtualLightingStudioOpen(true) },
+                            onDismiss = { viewModel.updateVirtualLighting(vLightConfig.copy(enabled = false)) },
+                        )
+                    )
+                }
+                if (focusPeakingOn) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "peaking",
+                            label = "Peaking",
+                            valueText = "ON",
+                            onCycle = { viewModel.setFocusPeakingEnabled(false, GlassAmber) },
+                            onDismiss = { viewModel.setFocusPeakingEnabled(false, GlassAmber) },
+                        )
+                    )
+                }
+                if (expPriority != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "priority",
+                            label = "Priority",
+                            valueText = expPriority.label,
+                            onCycle = { viewModel.cycleProExposurePriority() },
+                            onDismiss = {
+                                while (viewModel.proExposurePriority.value != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) {
+                                    viewModel.cycleProExposurePriority()
+                                }
+                            },
+                        )
+                    )
+                }
+                if (macroHudState.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "macro",
+                            label = "Macro",
+                            valueText = macroHudState.preset.label,
+                            onCycle = {
+                                val all = com.hinnka.mycamera.camera.MacroPreset.entries
+                                viewModel.setMacroPreset(all[(macroHudState.preset.ordinal + 1) % all.size])
+                            },
+                            onDismiss = { viewModel.setMacroModeEnabled(false) },
+                        )
+                    )
+                }
+                if (prefsSnapshot.virtualNdStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "nd",
+                            label = "ND",
+                            valueText = prefsSnapshot.virtualNdStop.label,
+                            onCycle = { viewModel.setVirtualNdStop(prefsSnapshot.virtualNdStop.next()) },
+                            onDismiss = { viewModel.setVirtualNdStop(com.hinnka.mycamera.camera.VirtualNdStop.OFF) },
+                        )
+                    )
+                }
+                if (vintageBokehProfile != com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "bokeh",
+                            label = "Bokeh",
+                            valueText = vintageBokehProfile.label,
+                            onCycle = { viewModel.cycleVintageBokehProfile() },
+                            onDismiss = {
+                                while (viewModel.vintageBokehProfile.value != com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+                                    viewModel.cycleVintageBokehProfile()
+                                }
+                            },
+                        )
+                    )
+                }
+                if (smartFrameStyle != com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "frame",
+                            label = "Frame",
+                            valueText = smartFrameStyle.label,
+                            onCycle = { viewModel.cycleSmartExifFrameStyle() },
+                            onDismiss = {
+                                while (viewModel.smartExifFrameStyle.value != com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) {
+                                    viewModel.cycleSmartExifFrameStyle()
+                                }
+                            },
+                        )
+                    )
+                }
+                if (autoUprightOn) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "upright",
+                            label = "Upright",
+                            valueText = "ON",
+                            onCycle = { viewModel.toggleAutoHorizonUpright() },
+                            onDismiss = { viewModel.toggleAutoHorizonUpright() },
+                        )
+                    )
+                }
+                if (liveCompState.isActive) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "livecomp",
+                            label = "Live Comp",
+                            valueText = "REC",
+                            onCycle = { viewModel.liveCompositeCapture.stop() },
+                            onDismiss = { viewModel.liveCompositeCapture.stop() },
+                        )
+                    )
+                }
+                if (multiExpState.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "multiexp",
+                            label = "Multi-Exp",
+                            valueText = multiExpState.blendMode.label,
+                            onCycle = { viewModel.multiExposureCapture.setBlendMode(multiExpState.blendMode.next()) },
+                            onDismiss = { viewModel.multiExposureCapture.setEnabled(false) },
+                        )
+                    )
+                }
+                if (astroConfig.redNightUi) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "rednight",
+                            label = "Red Night",
+                            valueText = "ON",
+                            onCycle = { viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = false) } },
+                            onDismiss = { viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = false) } },
+                        )
+                    )
+                }
+                if (teleprompterHudState.visible) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "teleprompter",
+                            label = "Script",
+                            valueText = if (teleprompterHudState.isPlaying) "PLAY" else "PAUSE",
+                            onCycle = { viewModel.updateTeleprompter { it.copy(isPlaying = !it.isPlaying) } },
+                            onDismiss = { viewModel.updateTeleprompter { it.copy(visible = false, isPlaying = false) } },
+                        )
+                    )
+                }
+                if (hdrDualState.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "hdrbracket",
+                            label = "HDR+",
+                            valueText = "Bracket",
+                            onCycle = { viewModel.hdrDualExposureController.toggle() },
+                            onDismiss = { viewModel.hdrDualExposureController.toggle() },
+                        )
+                    )
+                }
+                if (liveDepthBokehOn) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "depthbokeh",
+                            label = "Depth Bokeh",
+                            valueText = "ON",
+                            onCycle = { viewModel.cycleVintageBokehProfile() },
+                            onDismiss = { viewModel.toggleLiveDepthBokeh() },
+                        )
+                    )
+                }
+                if (lensCorrCfg.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "lenscorr",
+                            label = "Lens Corr",
+                            valueText = "ON",
+                            onCycle = { viewModel.toggleLensOpticalCorrection() },
+                            onDismiss = { viewModel.toggleLensOpticalCorrection() },
+                        )
+                    )
+                }
+                if (zeroDceOn) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "zerodce",
+                            label = "Zero-DCE",
+                            valueText = "ON",
+                            onCycle = { viewModel.toggleZeroDceNight() },
+                            onDismiss = { viewModel.toggleZeroDceNight() },
+                        )
+                    )
+                }
+                if (neuralWbOn) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "neuralwb",
+                            label = "Neural AWB",
+                            valueText = "ON",
+                            onCycle = { viewModel.toggleNeuralWb() },
+                            onDismiss = { viewModel.toggleNeuralWb() },
+                        )
+                    )
+                }
+                if (astroStackMode != com.hinnka.mycamera.raw.AstroStackAndMtfProcessor.StackMode.STAR_MEAN_CLIP) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "astromode",
+                            label = "Astro",
+                            valueText = astroStackMode.label,
+                            onCycle = { viewModel.cycleAstroStackMode() },
+                            onDismiss = {
+                                while (viewModel.astroStackMode.value != com.hinnka.mycamera.raw.AstroStackAndMtfProcessor.StackMode.STAR_MEAN_CLIP) {
+                                    viewModel.cycleAstroStackMode()
+                                }
+                            },
+                        )
+                    )
+                }
+            }
+            if (!engineFilmStripOpen) {
+                com.hinnka.mycamera.ui.camera.RangefinderActiveToolsBar(
+                    tools = pinnedTools,
+                    accentColor = GlassAmber,
+                )
+            }
         }
 
         if (isProTabActive && !stealthPureGlass) {
@@ -724,9 +957,6 @@ internal fun M3CameraLayout(
         }
 
         val subjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
-        val vintageBokehProfile by viewModel.vintageBokehProfile.collectAsState()
-        val smartFrameStyle by viewModel.smartExifFrameStyle.collectAsState()
-        val autoUprightOn by viewModel.autoHorizonUprightEnabled.collectAsState()
         val focusBracketState by viewModel.focusBracketState.collectAsState()
         val intervalCaptureState by viewModel.intervalCaptureState.collectAsState()
         var showFocusBracketDialog by remember { mutableStateOf(false) }
@@ -1150,13 +1380,6 @@ internal fun M3CameraLayout(
                 .align(Alignment.TopCenter)
                 .padding(top = 88.dp),
         )
-        val macroHudState by viewModel.macroModeState.collectAsState()
-        val teleprompterHudState by viewModel.teleprompterState.collectAsState()
-        val liveCompState by viewModel.liveCompositeCapture.state.collectAsState()
-        val multiExpState by viewModel.multiExposureCapture.state.collectAsState()
-        val astroConfig by viewModel.nightSightPipeline.astroConfig.collectAsState()
-        val expPriority by viewModel.proExposurePriority.collectAsState()
-
         // Optional Astro Red Night dark-adaptation filter overlay
         if (astroConfig.redNightUi) {
             Box(
@@ -1201,13 +1424,21 @@ internal fun M3CameraLayout(
                     smartFrameLabel = smartFrameStyle.label,
                     autoUprightEnabled = autoUprightOn,
                     accentColor = adaptiveAccent,
-                    onMacroClick = { viewModel.setMacroModeEnabled(!macroHudState.enabled) },
+                    onMacroClick = {
+                        val next = !macroHudState.enabled
+                        viewModel.setMacroModeEnabled(next)
+                        if (next) moreBentoOpen = false
+                    },
                     onNightClick = {
                         onRawToneMappingParametersChange(
                             rawToneMappingParameters.copy(usePhotonHdr = !rawToneMappingParameters.usePhotonHdr)
                         )
                     },
-                    onVirtualNdClick = { viewModel.setVirtualNdStop(prefsSnapshot.virtualNdStop.next()) },
+                    onVirtualNdClick = {
+                        val next = prefsSnapshot.virtualNdStop.next()
+                        viewModel.setVirtualNdStop(next)
+                        if (next != com.hinnka.mycamera.camera.VirtualNdStop.OFF) moreBentoOpen = false
+                    },
                     onFocusBracketClick = {
                         moreBentoOpen = false
                         showFocusBracketDialog = true
@@ -1216,30 +1447,64 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         showIntervalDialog = true
                     },
-                    onTeleprompterClick = { viewModel.updateTeleprompter { it.copy(visible = !it.visible) } },
+                    onTeleprompterClick = {
+                        val next = !teleprompterHudState.visible
+                        viewModel.updateTeleprompter { it.copy(visible = next) }
+                        if (next) moreBentoOpen = false
+                    },
                     onLiveCompositeClick = {
-                        if (liveCompState.isActive) viewModel.liveCompositeCapture.stop()
-                        else viewModel.liveCompositeCapture.start(FloatArray(0), 0, 0)
+                        if (liveCompState.isActive) {
+                            viewModel.liveCompositeCapture.stop()
+                        } else {
+                            viewModel.liveCompositeCapture.start(FloatArray(0), 0, 0)
+                            moreBentoOpen = false
+                        }
                     },
                     onMultiExposureClick = {
                         if (!multiExpState.enabled) {
                             viewModel.multiExposureCapture.setEnabled(true)
+                            moreBentoOpen = false
                         } else {
                             viewModel.multiExposureCapture.setBlendMode(multiExpState.blendMode.next())
                         }
                     },
                     onRedNightUiClick = {
-                        viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = !it.redNightUi) }
+                        val next = !astroConfig.redNightUi
+                        viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = next) }
+                        if (next) moreBentoOpen = false
                     },
                     onVirtualLightingClick = {
                         moreBentoOpen = false
                         viewModel.setVirtualLightingStudioOpen(true)
                     },
-                    onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) },
-                    onExposurePriorityClick = { viewModel.cycleProExposurePriority() },
-                    onVintageBokehClick = { viewModel.cycleVintageBokehProfile() },
-                    onSmartFrameClick = { viewModel.cycleSmartExifFrameStyle() },
-                    onAutoUprightClick = { viewModel.toggleAutoHorizonUpright() },
+                    onFocusPeakingClick = {
+                        val next = !focusPeakingOn
+                        viewModel.setFocusPeakingEnabled(next, GlassAmber)
+                        if (next) moreBentoOpen = false
+                    },
+                    onExposurePriorityClick = {
+                        viewModel.cycleProExposurePriority()
+                        if (viewModel.proExposurePriority.value != com.hinnka.mycamera.camera.ProExposurePriority.MANUAL) {
+                            moreBentoOpen = false
+                        }
+                    },
+                    onVintageBokehClick = {
+                        viewModel.cycleVintageBokehProfile()
+                        if (viewModel.vintageBokehProfile.value != com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+                            moreBentoOpen = false
+                        }
+                    },
+                    onSmartFrameClick = {
+                        viewModel.cycleSmartExifFrameStyle()
+                        if (viewModel.smartExifFrameStyle.value != com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) {
+                            moreBentoOpen = false
+                        }
+                    },
+                    onAutoUprightClick = {
+                        val next = !autoUprightOn
+                        viewModel.toggleAutoHorizonUpright()
+                        if (next) moreBentoOpen = false
+                    },
                     onExportCubeLutClick = {
                         val exported = viewModel.exportActiveRecipeCubeLut()
                         android.widget.Toast.makeText(
@@ -1253,7 +1518,11 @@ internal fun M3CameraLayout(
                         depthImportLauncher.launch(arrayOf("*/*"))
                     },
                     hdrBracketEnabled = hdrDualState.enabled,
-                    onHdrBracketClick = { viewModel.hdrDualExposureController.toggle() },
+                    onHdrBracketClick = {
+                        val next = !hdrDualState.enabled
+                        viewModel.hdrDualExposureController.toggle()
+                        if (next) moreBentoOpen = false
+                    },
                     onLensCalibrateClick = {
                         val cal = viewModel.calibrateCurrentLensGrayCard()
                         android.widget.Toast.makeText(
@@ -1290,9 +1559,17 @@ internal fun M3CameraLayout(
                     },
                     zeroDceEnabled = zeroDceOn,
                     neuralWbEnabled = neuralWbOn,
-                    restorationBackendLabel = if (viewModel.tiledRestorationRunner.isReady) viewModel.tiledRestorationRunner.backendLabel else ".tflite 2GB",
-                    onZeroDceClick = { viewModel.toggleZeroDceNight() },
-                    onNeuralWbClick = { viewModel.toggleNeuralWb() },
+                    restorationBackendLabel = if (viewModel.tiledRestorationRunner.isReady) "Gallery→Edit→⋮" else "Import .tflite",
+                    onZeroDceClick = {
+                        val next = !zeroDceOn
+                        viewModel.toggleZeroDceNight()
+                        if (next) moreBentoOpen = false
+                    },
+                    onNeuralWbClick = {
+                        val next = !neuralWbOn
+                        viewModel.toggleNeuralWb()
+                        if (next) moreBentoOpen = false
+                    },
                     onImportRestorationClick = {
                         moreBentoOpen = false
                         aiRestoreLauncher.launch(arrayOf("*/*"))
@@ -1302,15 +1579,29 @@ internal fun M3CameraLayout(
                         showAiModelCatalog = true
                     },
                     liveDepthBokehEnabled = liveDepthBokehOn,
-                    onLiveDepthBokehClick = { viewModel.toggleLiveDepthBokeh() },
+                    onLiveDepthBokehClick = {
+                        val next = !liveDepthBokehOn
+                        viewModel.toggleLiveDepthBokeh()
+                        if (next) moreBentoOpen = false
+                    },
                     lensCorrectionEnabled = lensCorrCfg.enabled,
-                    onLensCorrectionClick = { viewModel.toggleLensOpticalCorrection() },
+                    onLensCorrectionClick = {
+                        val next = !lensCorrCfg.enabled
+                        viewModel.toggleLensOpticalCorrection()
+                        if (next) moreBentoOpen = false
+                    },
                     astroStackLabel = astroStackMode.label,
-                    onAstroStackClick = { viewModel.cycleAstroStackMode() },
+                    onAstroStackClick = {
+                        viewModel.cycleAstroStackMode()
+                        if (viewModel.astroStackMode.value != com.hinnka.mycamera.raw.AstroStackAndMtfProcessor.StackMode.STAR_MEAN_CLIP) {
+                            moreBentoOpen = false
+                        }
+                    },
                     onMatchLookClick = {
                         moreBentoOpen = false
                         matchLookLauncher.launch("image/*")
                     },
+                    onClose = { moreBentoOpen = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

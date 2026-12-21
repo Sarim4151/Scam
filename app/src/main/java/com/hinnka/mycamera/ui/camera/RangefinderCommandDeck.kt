@@ -12,17 +12,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -380,6 +390,93 @@ fun RangefinderModeRail(
     }
 }
 
+data class PinnedToolPill(
+    val id: String,
+    val label: String,
+    val valueText: String,
+    val onCycle: () -> Unit,
+    val onDismiss: () -> Unit,
+)
+
+/**
+ * Compact frosted-glass pill strip pinned directly on the viewfinder whenever any tool
+ * from the `•••` Bento menu is active. Tap a pill to cycle its options live while viewing
+ * the scene; tap `×` to turn it off and remove it from the strip.
+ */
+@Composable
+fun RangefinderActiveToolsBar(
+    tools: List<PinnedToolPill>,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (tools.isEmpty()) return
+    val haptic = LocalHapticFeedback.current
+
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(tools, key = { it.id }) { tool ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x99121212))
+                    .border(1.dp, accentColor.copy(alpha = 0.72f), RoundedCornerShape(50))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        tool.onCycle()
+                    }
+                    .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(accentColor),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "${tool.label}: ",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = RangefinderColors.PrimaryText.copy(alpha = 0.80f),
+                )
+                Text(
+                    text = tool.valueText,
+                    style = RangefinderTypography.TabularTelemetry,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            tool.onDismiss()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Turn off ${tool.label}",
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun RangefinderMoreBentoSheet(
     visible: Boolean,
@@ -437,6 +534,7 @@ fun RangefinderMoreBentoSheet(
     astroStackLabel: String = "Astro Sigma-Clip",
     onAstroStackClick: () -> Unit = {},
     onMatchLookClick: () -> Unit = {},
+    onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -445,15 +543,46 @@ fun RangefinderMoreBentoSheet(
         exit = slideOutVertically { it },
         modifier = modifier,
     ) {
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 520.dp)
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(Color(0xFF101010))
+                .background(Color(0xEB101010))
                 .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Handle + hint header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "TOOLS • Active items pin to viewfinder",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RangefinderColors.MutedSecondary,
+                )
+                Text(
+                    text = "Done",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Lighting Studio", if (virtualLightingEnabled) "ON" else "Open", virtualLightingEnabled, accentColor, onVirtualLightingClick, Modifier.weight(1f))
                 BentoCell("Focus Peaking", if (focusPeakingEnabled) "ON" else "OFF", focusPeakingEnabled, accentColor, onFocusPeakingClick, Modifier.weight(1f))
@@ -507,6 +636,7 @@ fun RangefinderMoreBentoSheet(
                     BentoCell("Load ${slot.label}", "Tap", false, accentColor, { onBankLoadClick(slot) }, Modifier.weight(1f))
                     BentoCell("Save ${slot.label}", "Store", false, accentColor, { onBankSaveClick(slot) }, Modifier.weight(1f))
                 }
+            }
             }
         }
     }
