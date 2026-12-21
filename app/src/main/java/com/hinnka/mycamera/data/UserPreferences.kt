@@ -243,6 +243,10 @@ class UserPreferences internal constructor(
     var horizonLockEnabled by bool("horizon_lock_enabled", false)
     var zslEnabled by bool("zsl_enabled", false)
     var burstSuperResEnabled by bool("burst_super_res_enabled", true)
+    var clippingBlinkiesEnabled by bool("clipping_blinkies_enabled", false)
+    var exifPrivacyScrubEnabled by bool("exif_privacy_scrub_enabled", false)
+    var startupModeName by string("startup_mode_name", "LAST_USED")
+    var startupFocalMm by float("startup_focal_mm", 0f)
     var virtualNdStop by KeyField(
         stringPreferencesKey("virtual_nd_stop"),
         com.hinnka.mycamera.camera.VirtualNdStop.OFF,

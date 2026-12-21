@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -263,6 +264,7 @@ fun RangefinderEngineFilmStrip(
     visible: Boolean,
     activeEngine: RawRenderingEngine,
     accentColor: Color,
+    previewThumbnail: android.graphics.Bitmap? = null,
     onSelectEngine: (RawRenderingEngine) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -272,6 +274,11 @@ fun RangefinderEngineFilmStrip(
         exit = fadeOut(),
         modifier = modifier,
     ) {
+        val thumbImage = androidx.compose.runtime.remember(previewThumbnail) {
+            previewThumbnail?.takeIf { !it.isRecycled }?.let {
+                android.graphics.Bitmap.createScaledBitmap(it, 96, 64, true).asImageBitmap()
+            }
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,6 +306,27 @@ fun RangefinderEngineFilmStrip(
                         .clickable { onSelectEngine(engine) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
+                    if (thumbImage != null) {
+                        Box(
+                            modifier = Modifier
+                                .width(54.dp)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(dna.first()),
+                        ) {
+                            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawRect(color = dna.getOrElse(1) { Color.Gray }.copy(alpha = 0.28f))
+                            }
+                            androidx.compose.foundation.Image(
+                                bitmap = thumbImage,
+                                contentDescription = engineShortLabel(engine),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                alpha = 0.88f,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Text(
                         text = engineShortLabel(engine),
                         style = RangefinderTypography.TabularTelemetry,

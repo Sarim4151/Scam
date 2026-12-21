@@ -567,6 +567,7 @@ internal fun M3CameraLayout(
         val smartFrameStyle by viewModel.smartExifFrameStyle.collectAsState()
         val autoUprightOn by viewModel.autoHorizonUprightEnabled.collectAsState()
         val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
+        val aebState by viewModel.aebCaptureController.state.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -703,6 +704,7 @@ internal fun M3CameraLayout(
                 visible = engineFilmStripOpen,
                 activeEngine = rawRenderingEngine,
                 accentColor = GlassAmber,
+                previewThumbnail = viewModel.previewThumbnail,
                 onSelectEngine = { engine ->
                     viewModel.setRawColorEngine(engine)
                     engineFilmStripOpen = false
@@ -908,6 +910,35 @@ internal fun M3CameraLayout(
                             valueText = "ON",
                             onCycle = { viewModel.toggleNeuralWb() },
                             onDismiss = { viewModel.toggleNeuralWb() },
+                        )
+                    )
+                }
+                if (aebState.mode != com.hinnka.mycamera.camera.AebMode.OFF) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "aeb",
+                            label = "AEB",
+                            valueText = if (aebState.isRunning) "${aebState.currentShot}/${aebState.totalShots}" else aebState.mode.label,
+                            onCycle = { viewModel.runAebBurst() },
+                            onDismiss = { viewModel.aebCaptureController.setMode(com.hinnka.mycamera.camera.AebMode.OFF) },
+                        )
+                    )
+                }
+                if (prefsSnapshot.clippingBlinkiesEnabled) {
+                    val hiClip = (liveHistBins?.lastOrNull() ?: 0f) > 0.12f
+                    val loClip = (liveHistBins?.firstOrNull() ?: 0f) > 0.12f
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "blinkies",
+                            label = "Clip",
+                            valueText = when {
+                                hiClip && loClip -> "HI+LO"
+                                hiClip -> "HIGH"
+                                loClip -> "LOW"
+                                else -> "SAFE"
+                            },
+                            onCycle = { viewModel.toggleClippingBlinkies() },
+                            onDismiss = { viewModel.toggleClippingBlinkies() },
                         )
                     )
                 }
@@ -1600,6 +1631,17 @@ internal fun M3CameraLayout(
                     onMatchLookClick = {
                         moreBentoOpen = false
                         matchLookLauncher.launch("image/*")
+                    },
+                    aebLabel = aebState.mode.label,
+                    onAebClick = {
+                        val next = viewModel.aebCaptureController.cycleMode()
+                        if (next != com.hinnka.mycamera.camera.AebMode.OFF) moreBentoOpen = false
+                    },
+                    blinkiesEnabled = prefsSnapshot.clippingBlinkiesEnabled,
+                    onBlinkiesClick = {
+                        val next = !prefsSnapshot.clippingBlinkiesEnabled
+                        viewModel.toggleClippingBlinkies()
+                        if (next) moreBentoOpen = false
                     },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier

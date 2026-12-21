@@ -781,6 +781,46 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var yuvEnginePreviewPlan: RawEnginePreviewPlan? = null
 
     val horizonLockStabilizer = com.hinnka.mycamera.camera.HorizonLockStabilizer(getApplication())
+    val aebCaptureController = com.hinnka.mycamera.camera.AebCaptureController()
+
+    fun toggleClippingBlinkies() {
+        val next = !userPreferencesRepository.current.clippingBlinkiesEnabled
+        userPreferencesRepository.updateAsync { clippingBlinkiesEnabled = next }
+    }
+
+    fun runAebBurst() {
+        val mode = aebCaptureController.state.value.mode
+        if (mode == com.hinnka.mycamera.camera.AebMode.OFF) {
+            capture()
+            return
+        }
+        val curState = state.value
+        val evRange = curState.getExposureCompensationRange()
+        val evStep = curState.getExposureCompensationStep()
+        val steps = aebCaptureController.computeStepIndices(
+            mode = mode,
+            baseEvIndex = curState.exposureCompensation,
+            evStepSize = evStep,
+            minEvIndex = evRange.lower,
+            maxEvIndex = evRange.upper,
+        )
+        val baseEv = curState.exposureCompensation
+        viewModelScope.launch {
+            aebCaptureController.begin(steps.size)
+            try {
+                steps.forEachIndexed { idx, evIdx ->
+                    setExposureCompensation(evIdx)
+                    kotlinx.coroutines.delay(140L)
+                    capture()
+                    aebCaptureController.markShot(idx + 1)
+                    kotlinx.coroutines.delay(450L)
+                }
+            } finally {
+                setExposureCompensation(baseEv)
+                aebCaptureController.finish()
+            }
+        }
+    }
     val virtualNdCapture = com.hinnka.mycamera.camera.VirtualNdCapture()
     val virtualNdState = virtualNdCapture.state
     val burstSuperResProcessor = com.hinnka.mycamera.raw.BurstSuperResProcessor()

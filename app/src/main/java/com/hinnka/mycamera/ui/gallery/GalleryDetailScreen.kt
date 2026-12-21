@@ -641,6 +641,26 @@ fun GalleryDetailScreen(
                         )
                     }
 
+                    if (currentPhoto?.isImage == true) {
+                        GalleryGroupedActionButton(
+                            icon = AppIcons.OpenInFull,
+                            contentDescription = "4x AI Upscale",
+                            enabled = !isCurrentPhotoProcessing,
+                            onClick = {
+                                viewModel.prepareCurrentPhotoForEdit(
+                                    index = pagerState.currentPage,
+                                    onReady = {
+                                        Toast.makeText(context, "Open ⋮ → AI Restore / 4x Upscale", Toast.LENGTH_SHORT).show()
+                                        onEdit()
+                                    },
+                                    onFailure = {
+                                        Toast.makeText(context, R.string.gallery_prepare_edit_failed, Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
+                        )
+                    }
+
                     if (currentPhoto?.isImage == true || currentPhoto?.isVideo == true) {
                         GalleryGroupedActionButton(
                             icon = Icons.Default.Edit,

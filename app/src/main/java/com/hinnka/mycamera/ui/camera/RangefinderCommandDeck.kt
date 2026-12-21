@@ -534,6 +534,10 @@ fun RangefinderMoreBentoSheet(
     astroStackLabel: String = "Astro Sigma-Clip",
     onAstroStackClick: () -> Unit = {},
     onMatchLookClick: () -> Unit = {},
+    aebLabel: String = "OFF",
+    onAebClick: () -> Unit = {},
+    blinkiesEnabled: Boolean = false,
+    onBlinkiesClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -625,6 +629,8 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Match Look", "Photo → .cube", false, accentColor, onMatchLookClick, Modifier.weight(1f))
+                BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
+                BentoCell("Blinkies", if (blinkiesEnabled) "R/B ON" else "OFF", blinkiesEnabled, accentColor, onBlinkiesClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))
