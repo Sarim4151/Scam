@@ -507,6 +507,7 @@ internal fun M3CameraLayout(
             }
         }
 
+        val cineGuide by viewModel.cinemaFramingGuide.collectAsState()
         // Purely visual cinema framing guide overlay (zero touch interception)
         com.hinnka.mycamera.ui.camera.CinemaFramingGuideOverlay(
             guide = cineGuide,
@@ -576,7 +577,6 @@ internal fun M3CameraLayout(
         val aebState by viewModel.aebCaptureController.state.collectAsState()
         val zoomRampState by viewModel.zoomRampController.state.collectAsState()
         val rackFocusState by viewModel.rackFocusController.state.collectAsState()
-        val cineGuide by viewModel.cinemaFramingGuide.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
