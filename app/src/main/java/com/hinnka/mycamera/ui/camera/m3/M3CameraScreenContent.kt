@@ -1690,7 +1690,11 @@ internal fun M3CameraLayout(
                     },
                     zeroDceEnabled = zeroDceOn,
                     neuralWbEnabled = neuralWbOn,
-                    restorationBackendLabel = run {
+                    restorationBackendLabel = remember(
+                        moreBentoOpen,
+                        showAiModelCatalog,
+                        viewModel.tiledRestorationRunner.modelName,
+                    ) {
                         val active = viewModel.tiledRestorationRunner.modelName
                             ?: com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(contextForToast)?.name
                         when {

@@ -186,6 +186,9 @@ class TiledRestorationModelRunner(private val context: Context) {
             val outBuf = ByteBuffer.allocateDirect(outTilePixels * 3 * outElemBytes).order(ByteOrder.nativeOrder())
             val pixels = IntArray(inTilePixels)
             val outPixels = IntArray(outTilePixels)
+            val rPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
+            val gPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
+            val bPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
 
             fun putChannel(ch: Int) {
                 when (inType) {
@@ -258,9 +261,6 @@ class TiledRestorationModelRunner(private val context: Context) {
                     outBuf.rewind()
 
                     if (outChannelsFirst) {
-                        val rPlane = IntArray(outTilePixels)
-                        val gPlane = IntArray(outTilePixels)
-                        val bPlane = IntArray(outTilePixels)
                         for (i in 0 until outTilePixels) rPlane[i] = readChannel()
                         for (i in 0 until outTilePixels) gPlane[i] = readChannel()
                         for (i in 0 until outTilePixels) bPlane[i] = readChannel()

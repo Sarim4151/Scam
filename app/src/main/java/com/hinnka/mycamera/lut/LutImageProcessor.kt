@@ -3740,32 +3740,46 @@ void main() {
                     uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
                     uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
                     dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
+                    bool needsPortrait = uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001;
+                    bool needsWavelet = dot(abs(uWaveletBands), vec3(1.0)) > 0.001;
+                    bool needsFine = needsPortrait || needsWavelet || uAnamorphicStreak > 0.001;
+                    bool needsMed = needsPortrait || needsWavelet || uProMistAmount > 0.001 || uAnamorphicStreak > 0.001;
+                    bool needsCoarse = needsWavelet || uFilmHalation > 0.001;
                     vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
-                    vec3 nFine = 0.25 * (
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
-                    );
-                    vec3 nMed = 0.25 * (
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
-                    );
-                    vec3 nCoarse = 0.25 * (
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
-                    );
+                    vec3 nFine = lin;
+                    if (needsFine) {
+                        nFine = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
+                        );
+                    }
+                    vec3 nMed = lin;
+                    if (needsMed) {
+                        nMed = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
+                        );
+                    }
+                    vec3 nCoarse = lin;
+                    if (needsCoarse) {
+                        nCoarse = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
+                        );
+                    }
                     lin = applyZeroDceNightCurve(lin);
                     lin = applyNeuralWhiteBalanceLinear(lin);
                     lin = applyColorBalanceRgbLinear(lin);
-                    lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, vTexCoord);
-                    lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
-                    lin = applyOpticalFiltersLinear(lin, nMed, nFine);
-                    lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
+                    if (needsPortrait) lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, vTexCoord);
+                    if (needsWavelet) lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
+                    if (uProMistAmount > 0.001 || uAnamorphicStreak > 0.001) lin = applyOpticalFiltersLinear(lin, nMed, nFine);
+                    if (uFilmPcgGrain > 0.001 || uFilmHalation > 0.001) lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
                     color.rgb = sanitizeColor(linearToSrgb(lin));
                 }
 

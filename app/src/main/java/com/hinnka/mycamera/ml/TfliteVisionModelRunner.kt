@@ -64,6 +64,13 @@ object TfliteVisionModelRunner {
         var inputBuffer: ByteBuffer? = null,
         var segOutputBuffer: ByteBuffer? = null,
         var pixelBuf: IntArray? = null,
+        var clsScores: FloatArray? = null,
+        var clsBytes: ByteArray? = null,
+        var clsFloats: Array<FloatArray>? = null,
+        var detLocations: Array<Array<FloatArray>>? = null,
+        var detClasses: Array<FloatArray>? = null,
+        var detScores: Array<FloatArray>? = null,
+        var detCount: FloatArray? = null,
     )
 
     private val loaded = ConcurrentHashMap<String, LoadedModel>()
@@ -329,11 +336,13 @@ object TfliteVisionModelRunner {
                 val outTensor = entry.interpreter.getOutputTensor(0)
                 val outShape = outTensor.shape()
                 val numClasses = outShape.lastOrNull() ?: return null
-                val scores = FloatArray(numClasses)
+                val scores = entry.clsScores?.takeIf { it.size == numClasses }
+                    ?: FloatArray(numClasses).also { entry.clsScores = it }
                 val outQp = outTensor.quantizationParams()
                 when (outTensor.dataType()) {
                     DataType.UINT8 -> {
-                        val outBytes = ByteArray(numClasses)
+                        val outBytes = entry.clsBytes?.takeIf { it.size == numClasses }
+                            ?: ByteArray(numClasses).also { entry.clsBytes = it }
                         entry.interpreter.run(input, arrayOf(outBytes))
                         val scale = if (outQp.scale > 0f) outQp.scale else (1f / 255f)
                         for (i in 0 until numClasses) {
@@ -341,7 +350,8 @@ object TfliteVisionModelRunner {
                         }
                     }
                     DataType.INT8 -> {
-                        val outBytes = ByteArray(numClasses)
+                        val outBytes = entry.clsBytes?.takeIf { it.size == numClasses }
+                            ?: ByteArray(numClasses).also { entry.clsBytes = it }
                         entry.interpreter.run(input, arrayOf(outBytes))
                         val scale = if (outQp.scale > 0f) outQp.scale else (1f / 128f)
                         for (i in 0 until numClasses) {
@@ -349,7 +359,8 @@ object TfliteVisionModelRunner {
                         }
                     }
                     else -> {
-                        val outFloats = Array(1) { FloatArray(numClasses) }
+                        val outFloats = entry.clsFloats?.takeIf { it[0].size == numClasses }
+                            ?: Array(1) { FloatArray(numClasses) }.also { entry.clsFloats = it }
                         entry.interpreter.run(input, outFloats)
                         System.arraycopy(outFloats[0], 0, scores, 0, numClasses)
                     }
@@ -438,11 +449,13 @@ object TfliteVisionModelRunner {
                 if (scoreIdx == -1 && remaining2d.size >= 2) scoreIdx = remaining2d[1]
                 if (clsIdx == -1 || scoreIdx == -1 || countIdx == -1) return emptyList()
                 val n = maxDet.coerceIn(1, 100)
-
-                val locations = Array(1) { Array(n) { FloatArray(4) } }
-                val classes = Array(1) { FloatArray(n) }
-                val scores = Array(1) { FloatArray(n) }
-                val count = FloatArray(1)
+                val locations = entry.detLocations?.takeIf { it[0].size == n }
+                    ?: Array(1) { Array(n) { FloatArray(4) } }.also { entry.detLocations = it }
+                val classes = entry.detClasses?.takeIf { it[0].size == n }
+                    ?: Array(1) { FloatArray(n) }.also { entry.detClasses = it }
+                val scores = entry.detScores?.takeIf { it[0].size == n }
+                    ?: Array(1) { FloatArray(n) }.also { entry.detScores = it }
+                val count = entry.detCount ?: FloatArray(1).also { entry.detCount = it }
                 val outputs = hashMapOf<Int, Any>(
                     locIdx to locations,
                     clsIdx to classes,
