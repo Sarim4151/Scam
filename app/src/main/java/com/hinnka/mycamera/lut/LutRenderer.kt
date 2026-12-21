@@ -1312,6 +1312,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
                 sEngine.bindMaskAndUniforms(locations.programId, subjectMaskTextureId, textureUnit = 7)
             } else {
                 GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectMaskEnabled"), 0f)
+                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uNormalMapEnabled"), 0f)
                 GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectBgFalloff"), 0f)
             }
             GLES30.glUniform3f(

@@ -1980,6 +1980,7 @@ void main() {
             sEngine.bindMaskAndUniforms(program, subjectMaskTexId[0], textureUnit = 7)
         } else {
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"), 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNormalMapEnabled"), 0f)
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"), 0f)
         }
 

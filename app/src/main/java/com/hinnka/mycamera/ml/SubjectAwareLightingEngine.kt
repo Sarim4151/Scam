@@ -58,6 +58,8 @@ class SubjectAwareLightingEngine {
     @Volatile
     private var latestMaskH = 0
     @Volatile
+    private var latestMaskHasNormals = false
+    @Volatile
     private var maskDirty = false
 
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
@@ -104,7 +106,7 @@ class SubjectAwareLightingEngine {
                 val w = bitmap.width
                 val h = bitmap.height
                 val total = w * h
-                val r8 = ByteBuffer.allocateDirect(total)
+                val rgba = ByteBuffer.allocateDirect(total * 4)
                 var sumX = 0.0
                 var sumY = 0.0
                 var sumW = 0.0
@@ -112,7 +114,10 @@ class SubjectAwareLightingEngine {
                 for (y in 0 until h) {
                     for (x in 0 until w) {
                         val c = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
-                        r8.put((c * 255f).toInt().toByte())
+                        rgba.put((c * 255f).toInt().toByte())
+                        rgba.put(128.toByte()) // neutral nx
+                        rgba.put(128.toByte()) // neutral ny
+                        rgba.put(255.toByte()) // neutral nz (+1)
                         if (c > 0.35f) {
                             sumX += x * c
                             sumY += y * c
@@ -120,10 +125,11 @@ class SubjectAwareLightingEngine {
                         }
                     }
                 }
-                r8.flip()
-                latestMaskBytes = r8
+                rgba.flip()
+                latestMaskBytes = rgba
                 latestMaskW = w
                 latestMaskH = h
+                latestMaskHasNormals = false
                 maskDirty = true
                 if (sumW > 10.0) {
                     _state.value = _state.value.copy(
@@ -162,7 +168,7 @@ class SubjectAwareLightingEngine {
             if (v > maxVal) maxVal = v
         }
         val span = (maxVal - minVal).takeIf { it.isFinite() && it > 1e-5f } ?: return
-        val r8 = ByteBuffer.allocateDirect(w * h)
+        val normGrid = FloatArray(w * h)
         var sumX = 0.0
         var sumY = 0.0
         var sumW = 0.0
@@ -171,9 +177,8 @@ class SubjectAwareLightingEngine {
             for (x in 0 until w) {
                 val raw = values[rowOffset + x]
                 val norm = if (raw.isFinite()) ((raw - minVal) / span).coerceIn(0f, 1f) else 0f
-                // Mild S-curve keeps foreground subject sharp and pushes background smoothly down.
+                normGrid[rowOffset + x] = norm
                 val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
-                r8.put((fg * 255f).toInt().toByte())
                 if (fg > 0.55f) {
                     sumX += x * fg
                     sumY += y * fg
@@ -181,10 +186,39 @@ class SubjectAwareLightingEngine {
                 }
             }
         }
-        r8.flip()
-        latestMaskBytes = r8
+        // Pack RGBA8: R = foreground confidence, G/B/A = smoothed 3D surface normal (Sobel dZ/dx, dZ/dy).
+        val rgba = ByteBuffer.allocateDirect(w * h * 4)
+        val relief = 6.0f
+        fun sample(sx: Int, sy: Int): Float =
+            normGrid[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val norm = normGrid[y * w + x]
+                val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
+                val gx = (
+                    (sample(x + 1, y - 1) + 2f * sample(x + 1, y) + sample(x + 1, y + 1)) -
+                        (sample(x - 1, y - 1) + 2f * sample(x - 1, y) + sample(x - 1, y + 1))
+                    ) * 0.25f * relief
+                val gy = (
+                    (sample(x - 1, y + 1) + 2f * sample(x, y + 1) + sample(x + 1, y + 1)) -
+                        (sample(x - 1, y - 1) + 2f * sample(x, y - 1) + sample(x + 1, y - 1))
+                    ) * 0.25f * relief
+                var nx = -gx
+                var ny = -gy
+                var nz = 1.0f
+                val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                nx *= invLen; ny *= invLen; nz *= invLen
+                rgba.put((fg * 255f).toInt().coerceIn(0, 255).toByte())
+                rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+            }
+        }
+        rgba.flip()
+        latestMaskBytes = rgba
         latestMaskW = w
         latestMaskH = h
+        latestMaskHasNormals = true
         maskDirty = true
         val prev = _state.value
         _state.value = prev.copy(
@@ -202,6 +236,7 @@ class SubjectAwareLightingEngine {
         latestMaskBytes = null
         latestMaskW = 0
         latestMaskH = 0
+        latestMaskHasNormals = false
         maskDirty = false
         _state.value = _state.value.copy(
             usingMlKitMask = false,
@@ -221,8 +256,8 @@ class SubjectAwareLightingEngine {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
-            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, bytes,
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes,
         )
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -246,6 +281,10 @@ class SubjectAwareLightingEngine {
             GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"),
             if (hasActiveMask) 1f else 0f,
         )
+        GLES30.glUniform1f(
+            GLES30.glGetUniformLocation(program, "uNormalMapEnabled"),
+            if (hasActiveMask && latestMaskHasNormals) 1f else 0f,
+        )
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSubjectCentroid"), s.centroidX, s.centroidY)
         GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"),
@@ -264,6 +303,7 @@ class SubjectAwareLightingEngine {
         val GLSL_UNIFORMS = """
             uniform sampler2D uSubjectMask;
             uniform float uSubjectMaskEnabled;
+            uniform float uNormalMapEnabled;
             uniform vec2 uSubjectCentroid;
             uniform float uSubjectBgFalloff;
         """.trimIndent()

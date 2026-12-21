@@ -49,11 +49,27 @@ internal object VirtualLightingShader {
         vec3 applyVirtualLightingLinear(vec3 linearRgb, vec2 uv, vec3 gradSampleLuma) {
             if (uVLightEnabled < 0.5) return linearRgb;
 
-            // Pseudo-normal from local luminance gradients
-            vec3 normal = normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45));
-            float nDotL = dot(normal, normalize(uVLightDir));
-            float wrap = mix(0.05, 0.65, clamp(uVLightSoftness, 0.0, 1.0));
+            // Use real depth-derived 3D surface normals when available; fallback to luminance gradients
+            vec3 normal;
+            if (uNormalMapEnabled > 0.5) {
+                vec3 depthNormal = texture(uSubjectMask, uv).gba * 2.0 - 1.0;
+                normal = normalize(depthNormal + vec3(-gradSampleLuma.x * 1.2, -gradSampleLuma.y * 1.2, 0.0));
+            } else {
+                normal = normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45));
+            }
+
+            vec3 lightDir = normalize(uVLightDir);
+            vec3 viewDir = vec3(0.0, 0.0, 1.0);
+            float nDotL = dot(normal, lightDir);
+
+            // Half-Lambert wrapped diffuse (studio softbox feel around faces/shoulders)
+            float wrap = mix(0.08, 0.68, clamp(uVLightSoftness, 0.0, 1.0));
             float diffuse = clamp((nDotL + wrap) / (1.0 + wrap), 0.0, 1.0);
+
+            // Blinn-Phong subtle specular catchlight lobe for skin/eyes/objects
+            vec3 halfVec = normalize(lightDir + viewDir);
+            float shininess = mix(36.0, 8.0, clamp(uVLightSoftness, 0.0, 1.0));
+            float spec = pow(max(dot(normal, halfVec), 0.0), shininess) * mix(0.28, 0.10, clamp(uVLightSoftness, 0.0, 1.0));
 
             // Radial distance & inverse-square falloff from orb position
             vec2 delta = uv - uVLightPos;
@@ -62,15 +78,17 @@ internal object VirtualLightingShader {
 
             float gobo = virtualLightGoboMask(uv, uVLightGobo);
             float keyGain = diffuse * atten * gobo * uVLightIntensity;
+            float specGain = spec * atten * gobo * uVLightIntensity;
 
-            // Shadow fill + edge rim kicker
+            // Shadow fill + Fresnel rim kicker
             float fillGain = uVLightFill * (1.0 - diffuse) * 0.45;
-            float rimFactor = pow(1.0 - abs(normal.z), 1.8) * smoothstep(0.15, 0.85, gradSampleLuma.z);
-            float rimGain = rimFactor * uVLightRim * 0.85;
+            float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.4);
+            float rimMask = (uNormalMapEnabled > 0.5) ? smoothstep(0.18, 0.72, fresnel) : (fresnel * smoothstep(0.15, 0.85, gradSampleLuma.z));
+            float rimGain = rimMask * uVLightRim * 0.90;
 
             vec3 keyColor = uVLightPrimaryTint * keyGain;
             vec3 oppColor = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel) * (fillGain + rimGain);
-            vec3 lit = linearRgb * (0.68 + 0.55 * uVLightFill + keyColor + oppColor);
+            vec3 lit = linearRgb * (0.68 + 0.55 * uVLightFill + keyColor + oppColor) + uVLightPrimaryTint * (specGain * 0.22);
 
             // Gentle highlight rolloff in linear working space
             return lit / (1.0 + 0.08 * max(lit - vec3(0.85), vec3(0.0)));
