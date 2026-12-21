@@ -3812,7 +3812,7 @@ void main() {
                     if (isP3) {
                         // Exact D65 sRGB -> Display P3 inverse of the P3 -> sRGB matrix above (zero red-channel gain drift)
                         vec3 linearSrgbOut = srgbToLinear(color.rgb);
-                        color.rgb = linearToSrgb(mat3(0.822493, 0.033198, 0.017085, 0.177507, 0.966802, 0.072400, 0.000000, -0.000114, 0.910515) * linearSrgbOut);
+                        color.rgb = linearToSrgb(mat3(0.822509, 0.033193, 0.017159, 0.177388, 0.966917, 0.072425, -0.000021, -0.000114, 0.910431) * linearSrgbOut);
                     }
 	                }
 

@@ -448,7 +448,8 @@ private class VideoLutShaderProgram(
             vec3 applyLutColorSpace(vec3 rgb, int colorSpace) {
                 if (colorSpace == 0) return rgb;
                 if (colorSpace == 1) {
-                    return mat3(0.875905, 0.035332, 0.016382, 0.122070, 0.964542, 0.063767, 0.002025, 0.000126, 0.919851) * rgb;
+                    // Exact D65 linear sRGB -> Display P3 inverse of P3 -> sRGB
+                    return mat3(0.822509, 0.033193, 0.017159, 0.177388, 0.966917, 0.072425, -0.000021, -0.000114, 0.910431) * rgb;
                 }
                 if (colorSpace == 2) {
                     return mat3(0.627404, 0.069097, 0.016391, 0.329283, 0.919540, 0.088013, 0.043313, 0.011362, 0.895595) * rgb;
@@ -649,7 +650,7 @@ private class VideoLutShaderProgram(
 
                     if (isP3) {
                         vec3 linearSrgbOut = srgbToLinear(color.rgb);
-                        color.rgb = linearToSrgb(mat3(0.875905, 0.035332, 0.016382, 0.122070, 0.964542, 0.063767, 0.002025, 0.000126, 0.919851) * linearSrgbOut);
+                        color.rgb = linearToSrgb(mat3(0.822509, 0.033193, 0.017159, 0.177388, 0.966917, 0.072425, -0.000021, -0.000114, 0.910431) * linearSrgbOut);
                     }
                 }
 

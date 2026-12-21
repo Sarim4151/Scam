@@ -51,7 +51,8 @@ internal object OriginalToneShaders {
             }
 
             vec3 applyEngineTone(vec3 color) {
-                vec3 rgb = uOutputTransform * color;
+                // Clamp negative out-of-gamut components before hue-ratio fitting to avoid chroma inversion.
+                vec3 rgb = max(uOutputTransform * color, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 if (y <= 0.000001) return vec3(0.0);
                 $shapeLine

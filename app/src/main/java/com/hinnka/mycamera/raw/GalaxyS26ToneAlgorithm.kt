@@ -37,29 +37,31 @@ internal object GalaxyS26ToneShader {
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 
                 // Lifted clean shadows (Samsung ProRAW / ExpertRAW style shadow recovery)
-                float lift = 1.0 + 0.18 * (1.0 - smoothstep(0.0, 0.25, y));
+                float lift = 1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.25, clamp(y, 0.0, 1.0)));
                 rgb *= lift;
 
                 // Tame hyper-saturated foliage greens & protect skin tones
                 float greenExcess = max(rgb.g - max(rgb.r, rgb.b), 0.0);
                 float greenMask = smoothstep(0.02, 0.20, greenExcess);
-                float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 float skinMask = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
                     (1.0 - smoothstep(0.08, 0.25, abs((rgb.r - rgb.g) - (rgb.g - rgb.b))));
 
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 float satNatural = 0.96 - 0.10 * greenMask;
-                float satVivid = 1.16 - 0.06 * skinMask;
+                float satVivid = 1.14 - 0.06 * skinMask;
                 float sat = mix(satNatural, satVivid, clamp(uGalaxyS26Vivid, 0.0, 1.0));
                 rgb = mix(vec3(yPost), rgb, sat);
 
-                // Smooth highlight rolloff
+                // Asymptotic highlight rolloff (never hard-clips HDR > 1.0)
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                if (luma > 0.65) {
-                    float roll = 0.65 + (luma - 0.65) / (1.0 + 0.55 * (luma - 0.65));
-                    rgb *= roll / max(luma, 1e-5);
+                const float knee = 0.60;
+                if (luma > knee) {
+                    float rolled = knee + (1.0 - knee) * (1.0 - exp(-(luma - knee) / (1.0 - knee)));
+                    float desat = smoothstep(0.72, 1.0, rolled) * 0.26;
+                    vec3 chromaDir = rgb / max(luma, 1e-5);
+                    rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
-                return max(rgb, vec3(0.0));
+                return clamp(rgb, vec3(0.0), vec3(1.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

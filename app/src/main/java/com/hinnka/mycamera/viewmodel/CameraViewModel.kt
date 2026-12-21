@@ -259,11 +259,17 @@ private fun resolveCaptureSharpening(
     isRawCapture: Boolean,
     tuning: RawTuningSettings,
     isUltraHighResolution: Boolean = false,
-): Float = when {
-    !isRawCapture -> 0f
-    isUltraHighResolution -> tuning.ultraHighResolutionSharpening
-    else -> tuning.rawMaxSharpening
-}.let(RawSharpeningDefaults::normalize)
+    engine: RawRenderingEngine = RawRenderingEngine.Standard,
+): Float {
+    if (!isRawCapture) return 0f
+    val base = if (isUltraHighResolution) {
+        tuning.ultraHighResolutionSharpening
+    } else {
+        tuning.rawMaxSharpening
+    }
+    val isp = com.hinnka.mycamera.raw.EngineIspProfile.forEngine(engine)
+    return RawSharpeningDefaults.normalize(base * isp.sharpeningMultiplier)
+}
 
 internal data class CaptureDenoiseStrengths(
     val editableLuma: Float,
@@ -6133,6 +6139,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 isRawCapture = isRawCapture,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
+                engine = resolveCaptureRawRenderingEngine(userPrefs),
             )
             val denoiseStrengths = resolveCaptureDenoiseStrengths(
                 isRawCapture = isRawCapture,
@@ -6536,6 +6543,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 isRawCapture = isRawStack,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
+                engine = resolveCaptureRawRenderingEngine(userPrefs),
             )
             val denoiseStrengths = resolveCaptureDenoiseStrengths(
                 isRawCapture = isRawStack,
@@ -6901,6 +6909,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val sharpeningValue = resolveCaptureSharpening(
             isRawCapture = isRawCapture,
             tuning = settings.rawTuningSettings,
+            engine = resolveCaptureRawRenderingEngine(userPrefs),
         )
         val denoiseStrengths = resolveCaptureDenoiseStrengths(
             isRawCapture = isRawCapture,

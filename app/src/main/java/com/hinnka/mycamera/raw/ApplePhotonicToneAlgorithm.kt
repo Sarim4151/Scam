@@ -47,17 +47,23 @@ internal object ApplePhotonicToneShader {
             vec3 applyApplePhotonic(vec3 linearSrgb) {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
 
-                // Smooth highlight rolloff preserving neutral whites
-                float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float rolloff = 1.0 / (1.0 + 0.38 * max(luma - 0.55, 0.0));
-                rgb = mix(rgb, rgb * rolloff + vec3(luma * (1.0 - rolloff) * 0.25), smoothstep(0.45, 1.6, luma));
-
-                // Subtle Photonic Engine shadow lift & midtone clarity
-                float y = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-                float shadowLift = 1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.28, y));
+                // Subtle Photonic Engine shadow lift preserving crisp true blacks
+                float y0 = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+                float shadowLift = 1.0 + 0.10 * (1.0 - smoothstep(0.0, 0.28, y0));
                 rgb *= shadowLift;
 
+                // Asymptotic hue-preserving highlight rolloff (never hard-clips HDR > 1.0)
+                float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+                const float knee = 0.62;
+                if (luma > knee) {
+                    float rolled = knee + (1.0 - knee) * (1.0 - exp(-(luma - knee) / (1.0 - knee)));
+                    float desat = smoothstep(0.70, 1.0, rolled) * 0.28;
+                    vec3 chromaDir = rgb / max(luma, 1e-5);
+                    rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
+                }
+
                 // Skin-protected Photographic Style grading in linear light
+                float y = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 float skin = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
                     (1.0 - smoothstep(0.08, 0.26, abs((rgb.r - rgb.g) - (rgb.g - rgb.b)))) *
@@ -70,7 +76,7 @@ internal object ApplePhotonicToneShader {
                 rgb += vec3(0.035, 0.005, -0.035) * uApplePhotographicStyle.y * protect * (0.35 + 0.65 * (1.0 - abs(2.0 * y - 1.0)));
                 rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin));
 
-                return max(rgb, vec3(0.0));
+                return clamp(rgb, vec3(0.0), vec3(1.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

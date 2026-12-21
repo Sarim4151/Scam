@@ -52,21 +52,22 @@ internal object OppoLumoToneShader {
                 vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
-                // Velvety Hasselblad shadow toe + natural midtone micro-contrast
-                float toe = y / (y + 0.022);
-                float midtoneCurve = pow(clamp(y, 0.0, 2.0), 0.94) * (1.0 - 0.06 * exp(-y * 4.5));
-                float scale = (y > 1e-5) ? (mix(toe * y, midtoneCurve, 0.85) / y) : 1.0;
-                rgb *= scale;
-
-                // Smooth shoulder highlight rolloff
-                float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                float highlightCompress = lumaPost / (1.0 + 0.45 * lumaPost);
-                if (lumaPost > 1e-5) {
-                    vec3 chromaDir = rgb / lumaPost;
-                    float desat = smoothstep(0.45, 1.35, lumaPost) * 0.35;
-                    rgb = mix(chromaDir, vec3(1.0), desat) * highlightCompress * 1.18;
+                // Velvety Hasselblad shadow toe + natural midtone micro-contrast anchored at 0.18
+                if (y > 1e-5) {
+                    float shaped = 0.18 * pow(y / 0.18, 0.96) * (1.0 - 0.04 * exp(-y * 6.0));
+                    rgb *= shaped / y;
                 }
-                return max(rgb, vec3(0.0));
+
+                // Asymptotic Hasselblad shoulder rolloff (never hard-clips HDR > 1.0)
+                float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
+                const float knee = 0.58;
+                if (lumaPost > knee) {
+                    float rolled = knee + (1.0 - knee) * (1.0 - exp(-(lumaPost - knee) / (1.0 - knee)));
+                    float desat = smoothstep(0.68, 1.0, rolled) * 0.30;
+                    vec3 chromaDir = rgb / max(lumaPost, 1e-5);
+                    rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
+                }
+                return clamp(rgb, vec3(0.0), vec3(1.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

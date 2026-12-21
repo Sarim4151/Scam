@@ -13,13 +13,13 @@ internal object OpenDrtToneShader {
             vec3 applyOpenDrt(vec3 rec2020) {
                 vec3 rgb = max(rec2020, vec3(0.0));
 
-                // 1. OpenDRT inset / purity compression in linear Rec.2020
+                // 1. OpenDRT inset / purity compression in linear Rec.2020 (column-major, row-sum == 1.0)
                 const mat3 openDrtInset = mat3(
-                    0.78, 0.14, 0.08,
-                    0.06, 0.84, 0.10,
-                    0.04, 0.10, 0.86
+                    0.78, 0.06, 0.04,
+                    0.14, 0.84, 0.10,
+                    0.08, 0.10, 0.86
                 );
-                vec3 insetRgb = max(rgb * openDrtInset, vec3(0.0));
+                vec3 insetRgb = max(openDrtInset * rgb, vec3(0.0));
 
                 // 2. Perceptual weighted norm (OpenDRT v1.1.0 style luminance norm)
                 float maxCh = max(insetRgb.r, max(insetRgb.g, insetRgb.b));
@@ -27,31 +27,35 @@ internal object OpenDrtToneShader {
                 float norm = mix(luma, maxCh, 0.42);
                 norm = max(norm, 1e-6);
 
-                // 3. Michaelis-Menten tone scale with smooth flare/shadow toe
-                const float contrast = 1.18;
-                const float flare = 0.012;
-                const float lp = 1.05;
+                // 3. Michaelis-Menten tone scale anchored cleanly at 18% middle gray with smooth shadow toe
+                const float contrast = 1.24;
+                const float flare = 0.008;
+                const float lp = 0.50;
                 float nPow = pow(norm, contrast);
-                float ts = nPow / (nPow + lp * 0.62);
+                float ts = nPow / (nPow + lp);
                 float toe = (ts * ts) / (ts + flare);
                 float tonedNorm = clamp(toe, 0.0, 1.0);
 
                 // 4. Hue-preserving highlight desaturation / smooth chromaticity rolloff
                 vec3 ratio = insetRgb / norm;
-                float dechroma = smoothstep(0.32, 0.96, tonedNorm);
+                float dechroma = smoothstep(0.38, 0.96, tonedNorm);
                 vec3 desatRatio = mix(ratio, vec3(1.0), dechroma * 0.72);
                 vec3 toned = desatRatio * tonedNorm;
 
-                // 5. Inverse inset to restore midtone saturation cleanly
+                // 5. Exact mathematical inverse of openDrtInset (zero neutral/skin hue cast)
                 const mat3 openDrtOutset = mat3(
-                     1.32, -0.22, -0.10,
-                    -0.08,  1.22, -0.14,
-                    -0.04, -0.14,  1.18
+                     1.302853, -0.087052, -0.050475,
+                    -0.205560,  1.220922, -0.132407,
+                    -0.097293, -0.133870,  1.182882
                 );
-                vec3 outRec2020 = max(toned * openDrtOutset, vec3(0.0));
+                vec3 outRec2020 = max(openDrtOutset * toned, vec3(0.0));
 
-                // 6. Soft shoulder clamp in linear Rec.2020 before uOutputTransform
-                return outRec2020 / (1.0 + 0.08 * outRec2020);
+                // 6. Soft asymptotic shoulder in linear Rec.2020 before uOutputTransform
+                float peak = max(outRec2020.r, max(outRec2020.g, outRec2020.b));
+                if (peak > 1.0) {
+                    outRec2020 /= peak;
+                }
+                return outRec2020;
             }
 
             vec3 applyEngineTone(vec3 color) {
