@@ -3401,7 +3401,12 @@ fun SettingsScreen(
                     )
                 }
                 SettingsPage.CAMERA_GUIDE -> {
-                    CameraGuideScreen()
+                    CameraGuideScreen(
+                        autoSceneEnabled = viewModel.autoSceneEnabled.collectAsState().value,
+                        activeSceneBackend = viewModel.autoSceneClassifier.state.collectAsState().value.backend,
+                        onAutoSceneToggle = { viewModel.setAutoSceneEnabled(it) },
+                        onSceneBackendSelected = { viewModel.setSceneDetectorBackend(it) },
+                    )
                 }
             }
 

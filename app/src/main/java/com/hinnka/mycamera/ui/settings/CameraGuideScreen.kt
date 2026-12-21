@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +33,13 @@ import com.hinnka.mycamera.ui.icons.AppIcons
  * and Pro video tools.
  */
 @Composable
-fun CameraGuideScreen(onBack: (() -> Unit)? = null) {
+fun CameraGuideScreen(
+    onBack: (() -> Unit)? = null,
+    autoSceneEnabled: Boolean = false,
+    activeSceneBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
+    onAutoSceneToggle: ((Boolean) -> Unit)? = null,
+    onSceneBackendSelected: ((com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit)? = null,
+) {
     val accent = Color(0xFFFF4D36)
     Column(
         modifier = Modifier
@@ -70,6 +77,77 @@ fun CameraGuideScreen(onBack: (() -> Unit)? = null) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (onAutoSceneToggle != null && onSceneBackendSelected != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF151515))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto Scene & Subject Detection",
+                                color = accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Automatically tunes engine, texture, lighting & bokeh per scene",
+                                color = Color(0xFFB5B5B5),
+                                fontSize = 11.sp,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = autoSceneEnabled,
+                            onCheckedChange = onAutoSceneToggle,
+                        )
+                    }
+                    Text(
+                        text = "Scene Detection Model",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    com.hinnka.mycamera.ml.SceneDetectorBackend.entries.forEach { backend ->
+                        val selected = backend == activeSceneBackend
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) accent.copy(alpha = 0.22f) else Color(0xFF202020))
+                                .clickable { onSceneBackendSelected(backend) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = backend.label,
+                                    color = if (selected) accent else Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = backend.description,
+                                    color = Color(0xFFB5B5B5),
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp,
+                                )
+                            }
+                            if (selected) {
+                                Text("●", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
             GuideCard(
                 title = "Camera Modes (Auto-Tuned)",
                 accent = accent,
