@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hinnka.mycamera.ml.CatalogModelEntry
+import com.hinnka.mycamera.ml.DepthModel
+import com.hinnka.mycamera.ml.DepthModelDownloadState
+import com.hinnka.mycamera.ml.DepthModelManager
+import com.hinnka.mycamera.ml.HfModelSource
 import com.hinnka.mycamera.ml.ModelCatalog
 import com.hinnka.mycamera.ml.TiledRestorationModelRunner
 import kotlinx.coroutines.launch
@@ -44,6 +49,22 @@ fun AiModelCatalogDialog(
     val scope = rememberCoroutineScope()
     var activeDownloadId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var selectedBuiltInDepthModel by remember { mutableStateOf<DepthModel.BuiltIn?>(null) }
+
+    selectedBuiltInDepthModel?.let { builtIn ->
+        var source by remember(builtIn) { mutableStateOf(HfModelSource.preferred(context)) }
+        val builtInState by remember(context.applicationContext, builtIn) {
+            DepthModelManager.observe(context, builtIn)
+        }.collectAsState()
+        DepthModelDownloadDialog(
+            model = builtIn,
+            state = builtInState,
+            source = source,
+            onSourceChange = { source = it },
+            onDownload = { DepthModelManager.download(context, source, builtIn) },
+            onDismiss = { selectedBuiltInDepthModel = null },
+        )
+    }
 
     AlertDialog(
         onDismissRequest = { if (activeDownloadId == null) onDismiss() },
@@ -61,7 +82,10 @@ fun AiModelCatalogDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 com.hinnka.mycamera.ml.CatalogModelCategory.entries.forEach { cat ->
-                    val items = ModelCatalog.entries.filter { it.category == cat }
+                    val items = ModelCatalog.entries.filter {
+                        it.category == cat &&
+                            (it.builtInDepthModel == null || DepthModelManager.isDownloadAvailable(it.builtInDepthModel))
+                    }
                     if (items.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -72,44 +96,65 @@ fun AiModelCatalogDialog(
                         )
                         items.forEachIndexed { idx, entry ->
                             if (idx > 0) HorizontalDivider()
-                            var installed by remember(entry.id) { mutableStateOf(ModelCatalog.isInstalled(context, entry)) }
-                            CatalogModelItem(
-                                entry = entry,
-                                isInstalled = installed,
-                                isDownloading = activeDownloadId == entry.id,
-                                anyDownloading = activeDownloadId != null,
-                                progress = progress,
-                                onDownload = {
-                                    activeDownloadId = entry.id
-                                    progress = 0f
-                                    scope.launch {
-                                        val res = ModelCatalog.installEntry(
-                                            context = context,
-                                            entry = entry,
-                                            restorationRunner = restorationRunner,
-                                            onProgress = { progress = it },
-                                        )
-                                        activeDownloadId = null
-                                        if (res.isSuccess) installed = true
-                                        Toast.makeText(
-                                            context,
-                                            res.fold(
-                                                onSuccess = { "Installed $it" },
-                                                onFailure = { "Download failed: ${it.message}" },
-                                            ),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    }
-                                },
-                                onOpenRepo = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(entry.repoUrl))
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                    }
-                                },
-                            )
+                            androidx.compose.runtime.key(entry.id) {
+                                val builtInModel = entry.builtInDepthModel
+                                val builtInInstalled = if (builtInModel != null) {
+                                    val st by remember(context.applicationContext, builtInModel) {
+                                        DepthModelManager.observe(context, builtInModel)
+                                    }.collectAsState()
+                                    st is DepthModelDownloadState.Ready
+                                } else {
+                                    false
+                                }
+                                var localInstalled by remember(entry.id) {
+                                    mutableStateOf(
+                                        if (builtInModel == null) ModelCatalog.isInstalled(context, entry) else false
+                                    )
+                                }
+                                val installed = if (builtInModel != null) builtInInstalled else localInstalled
+                                CatalogModelItem(
+                                    entry = entry,
+                                    isInstalled = installed,
+                                    isBuiltInDepth = builtInModel != null,
+                                    isDownloading = activeDownloadId == entry.id,
+                                    anyDownloading = activeDownloadId != null,
+                                    progress = progress,
+                                    onDownload = {
+                                        if (builtInModel != null) {
+                                            selectedBuiltInDepthModel = builtInModel
+                                            return@CatalogModelItem
+                                        }
+                                        activeDownloadId = entry.id
+                                        progress = 0f
+                                        scope.launch {
+                                            val res = ModelCatalog.installEntry(
+                                                context = context,
+                                                entry = entry,
+                                                restorationRunner = restorationRunner,
+                                                onProgress = { progress = it },
+                                            )
+                                            activeDownloadId = null
+                                            if (res.isSuccess) localInstalled = true
+                                            Toast.makeText(
+                                                context,
+                                                res.fold(
+                                                    onSuccess = { "Installed $it" },
+                                                    onFailure = { "Download failed: ${it.message}" },
+                                                ),
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        }
+                                    },
+                                    onOpenRepo = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(entry.repoUrl))
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -127,6 +172,7 @@ fun AiModelCatalogDialog(
 private fun CatalogModelItem(
     entry: CatalogModelEntry,
     isInstalled: Boolean,
+    isBuiltInDepth: Boolean,
     isDownloading: Boolean,
     anyDownloading: Boolean,
     progress: Float,
@@ -154,6 +200,7 @@ private fun CatalogModelItem(
                 Text(
                     when {
                         isDownloading -> "Downloading ${(progress * 100).toInt()}%"
+                        isInstalled && isBuiltInDepth -> "Installed"
                         isInstalled -> "Re-download"
                         else -> "Download & Install"
                     }

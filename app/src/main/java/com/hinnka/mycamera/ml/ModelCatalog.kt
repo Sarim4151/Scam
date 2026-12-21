@@ -23,13 +23,33 @@ data class CatalogModelEntry(
     val category: CatalogModelCategory,
     val downloadUrl: String,
     val repoUrl: String,
+    val builtInDepthModel: DepthModel.BuiltIn? = null,
 )
 
 /**
- * Verified direct download catalog for Qualcomm AI Hub LiteRT / TFLite models.
+ * Verified direct download catalog for LiteRT / TFLite models (built-in Hugging Face depth
+ * models, MediaPipe detection/segmentation/scene models, and Qualcomm AI Hub models).
  */
 object ModelCatalog {
     val entries = listOf(
+        CatalogModelEntry(
+            id = "depth_anything_v3_small_fp16",
+            title = "Depth Anything V3 Small (GPU FP16, ~52 MB)",
+            subtitle = "Best daily balance of sharp edges, 3D geometry & speed (SHA-256 verified)",
+            category = CatalogModelCategory.DEPTH,
+            downloadUrl = "https://huggingface.co/litert-community/Depth-Anything-3-Small/resolve/5cd25d936e3fde2edef68f53b4123401454ac9c8/da3_small_gpu_fp16.tflite",
+            repoUrl = "https://huggingface.co/litert-community/Depth-Anything-3-Small",
+            builtInDepthModel = DepthModel.DEPTH_ANYTHING_V3,
+        ),
+        CatalogModelEntry(
+            id = "apple_depth_pro_2_fp16",
+            title = "Apple Depth Pro 2 (504×896 FP16, ~185 MB)",
+            subtitle = "Highest still-photo edge detail (hair, foliage, glass). Research license; heavy on RAM",
+            category = CatalogModelCategory.DEPTH,
+            downloadUrl = "https://huggingface.co/Binjia/depth-pro-2-b-litert/resolve/e0b8153f70a8e5053fa39659abe8b868c347fb95/depth_pro_2_b_504x896_fp16_weights.tflite",
+            repoUrl = "https://huggingface.co/apple/DepthPro2-B",
+            builtInDepthModel = DepthModel.APPLE_DEPTH_PRO_2,
+        ),
         CatalogModelEntry(
             id = "depth_anything_v2_float",
             title = "Depth Anything V2 (Float TFLite)",
@@ -161,6 +181,9 @@ object ModelCatalog {
     )
 
     fun isInstalled(context: Context, entry: CatalogModelEntry): Boolean {
+        entry.builtInDepthModel?.let { builtIn ->
+            return DepthModelManager.isInstalled(context, builtIn)
+        }
         val dir = when (entry.category) {
             CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
             else -> File(context.filesDir, "ml_catalog_downloads")
@@ -238,6 +261,11 @@ object ModelCatalog {
         restorationRunner: TiledRestorationModelRunner?,
         onProgress: (Float) -> Unit,
     ): Result<String> {
+        if (entry.builtInDepthModel != null) {
+            return Result.failure(
+                IllegalStateException("Built-in depth models must be downloaded via DepthModelManager")
+            )
+        }
         val fileRes = downloadAndExtractTflite(context, entry, onProgress)
         val tfliteFile = fileRes.getOrElse { return Result.failure(it) }
         return runCatching {

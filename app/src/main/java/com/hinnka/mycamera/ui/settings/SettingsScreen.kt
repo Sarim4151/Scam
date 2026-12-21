@@ -607,6 +607,9 @@ fun SettingsScreen(
     val depthModelState by remember(context.applicationContext) {
         DepthModelManager.observe(context)
     }.collectAsState()
+    val depthPro2State by remember(context.applicationContext) {
+        DepthModelManager.observe(context, com.hinnka.mycamera.ml.DepthModel.APPLE_DEPTH_PRO_2)
+    }.collectAsState()
     val importedDepthModels by remember(context.applicationContext) {
         DepthModelManager.observeImported(context)
     }.collectAsState()
@@ -614,6 +617,7 @@ fun SettingsScreen(
         DepthModelManager.isAnyDepthModelInstalled(context)
     }
     var showDepthModelDownloadDialog by remember { mutableStateOf(false) }
+    var showDepthPro2DownloadDialog by remember { mutableStateOf(false) }
     var showAiModelCatalogDialog by remember { mutableStateOf(false) }
     var depthModelImportUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
     val depthModelImportLauncher = rememberLauncherForActivityResult(
@@ -946,6 +950,24 @@ fun SettingsScreen(
                 showDepthModelDownloadDialog = false
                 pendingDefaultVirtualAperture = null
             }
+        )
+    }
+
+    if (showDepthPro2DownloadDialog) {
+        var depthPro2Source by remember { mutableStateOf(HfModelSource.preferred(context)) }
+        DepthModelDownloadDialog(
+            model = com.hinnka.mycamera.ml.DepthModel.APPLE_DEPTH_PRO_2,
+            source = depthPro2Source,
+            onSourceChange = { depthPro2Source = it },
+            state = depthPro2State,
+            onDownload = {
+                DepthModelManager.download(
+                    context,
+                    depthPro2Source,
+                    com.hinnka.mycamera.ml.DepthModel.APPLE_DEPTH_PRO_2,
+                )
+            },
+            onDismiss = { showDepthPro2DownloadDialog = false }
         )
     }
 
@@ -1389,6 +1411,23 @@ fun SettingsScreen(
                             }
                         )
 
+                        if (DepthModelManager.isDownloadAvailable(com.hinnka.mycamera.ml.DepthModel.APPLE_DEPTH_PRO_2)) {
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.1f),
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+
+                            NavigationSettingItem(
+                                title = stringResource(R.string.depth_model_apple_name),
+                                description = if (depthPro2State is DepthModelDownloadState.Ready) {
+                                    stringResource(R.string.depth_model_download_ready)
+                                } else {
+                                    "504×896 FP16 (~185 MB) for sharp still-photo bokeh • Research license"
+                                },
+                                onClick = { showDepthPro2DownloadDialog = true }
+                            )
+                        }
+
                         HorizontalDivider(
                             color = Color.White.copy(alpha = 0.1f),
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -1409,7 +1448,7 @@ fun SettingsScreen(
 
                         NavigationSettingItem(
                             title = "Direct AI Model Downloads",
-                            description = "Download Depth Anything V2 & Real-ESRGAN .tflite models inside the app",
+                            description = "Download Depth Anything V3, Apple Depth Pro 2, V2, Object Detection & Super-Resolution models",
                             onClick = {
                                 showAiModelCatalogDialog = true
                             }
