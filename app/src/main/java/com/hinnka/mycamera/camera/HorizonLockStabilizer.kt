@@ -37,7 +37,7 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
     private var smoothedRoll: Float = 0f
 
     fun setEnabled(enabled: Boolean, viewportAspectRatio: Float = aspectRatio) {
-        aspectRatio = viewportAspectRatio.coerceAtLeast(0.5f)
+        aspectRatio = viewportAspectRatio.coerceAtLeast(0.25f)
         if (enabled == _state.value.enabled) return
         if (enabled && rotationSensor != null) {
             sensorManager?.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME)
@@ -50,7 +50,7 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
     }
 
     fun updateAspectRatio(viewportAspectRatio: Float) {
-        aspectRatio = viewportAspectRatio.coerceAtLeast(0.5f)
+        aspectRatio = viewportAspectRatio.coerceAtLeast(0.25f)
         if (_state.value.enabled) {
             _state.value = _state.value.copy(
                 cropScale = computeCropCompensationScale(aspectRatio, smoothedRoll),
@@ -95,7 +95,7 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
         fun computeCropCompensationScale(aspectRatio: Float, rollRadians: Float): Float {
             val c = abs(cos(rollRadians))
             val s = abs(sin(rollRadians))
-            val w = aspectRatio.coerceAtLeast(0.5f)
+            val w = aspectRatio.coerceAtLeast(0.25f)
             val h = 1f
             val scaleW = (w * c + h * s) / w
             val scaleH = (w * s + h * c) / h
@@ -113,7 +113,7 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
             vec2 applyHorizonLockUv(vec2 uv) {
                 if (uHorizonLockEnabled < 0.5) return uv;
                 vec2 centered = uv - vec2(0.5);
-                centered.x *= max(uHorizonLockAspect, 0.5);
+                centered.x *= max(uHorizonLockAspect, 0.25);
                 float c = cos(uHorizonLockRoll);
                 float s = sin(uHorizonLockRoll);
                 vec2 rotated = vec2(
@@ -121,7 +121,7 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
                     centered.x * s + centered.y * c
                 );
                 rotated /= max(uHorizonLockScale, 1.0);
-                rotated.x /= max(uHorizonLockAspect, 0.5);
+                rotated.x /= max(uHorizonLockAspect, 0.25);
                 return clamp(rotated + vec2(0.5), 0.0, 1.0);
             }
         """.trimIndent()

@@ -54,7 +54,9 @@ class NightSightPipeline(context: Context) : SensorEventListener {
 
     fun stopGyroMonitoring() {
         sensorManager?.unregisterListener(this)
-        samples.clear()
+        synchronized(samples) {
+            samples.clear()
+        }
     }
 
     fun updateAstroConfig(transform: (AstroConfig) -> AstroConfig) {
@@ -136,6 +138,8 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         val ref = cleanFrames[0]
         if (cleanFrames.size == 1) return ref.copyOf()
 
+        val safeVar = noiseVariance.coerceAtLeast(1e-7f)
+        val astroThreshold = ASTRO_OUTLIER_SIGMA * sqrt(safeVar)
         val out = FloatArray(size)
         for (i in 0 until size) {
             val baseVal = ref[i]
@@ -144,11 +148,11 @@ class NightSightPipeline(context: Context) : SensorEventListener {
             for (fIdx in 1 until cleanFrames.size) {
                 val cand = cleanFrames[fIdx][i]
                 val diff = cand - baseVal
-                if (isAstro && diff > ASTRO_OUTLIER_SIGMA * sqrt(noiseVariance)) {
+                if (isAstro && abs(diff) > astroThreshold) {
                     // Reject hot pixels & airplane streaks
                     continue
                 }
-                val w = exp(-(diff * diff) / (6f * noiseVariance)).coerceIn(0f, 1f)
+                val w = exp(-(diff * diff) / (6f * safeVar)).coerceIn(0f, 1f)
                 sum += cand * w
                 wSum += w
             }
