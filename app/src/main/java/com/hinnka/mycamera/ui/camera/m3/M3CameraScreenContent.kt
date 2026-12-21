@@ -1359,6 +1359,7 @@ internal fun M3CameraLayout(
                 onSelectTab = { nextTab ->
                     onCloseParameterRuler()
                     activeGlassTab = nextTab
+                    viewModel.applyModeAutoPreset(nextTab.name)
                     when (nextTab) {
                         GlassCameraTab.NIGHT -> {
                             onCaptureModeSelected(CameraShootingMode.PHOTO)

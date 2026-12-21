@@ -1424,6 +1424,40 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         syncCreativeShadersToRenderers()
     }
 
+    /** Applies a complete physical camera Soul Profile (engine, framing, grain, optics, texture, bokeh). */
+    fun applySoulProfile(profile: com.hinnka.mycamera.camera.CameraSoulProfile) {
+        setRawColorEngine(profile.engine)
+        profile.aspectRatio?.let { setAspectRatio(it) }
+        _filmEmulationParams.value = profile.film
+        _opticalFilterParams.value = profile.optical
+        _portraitTextureParams.value = profile.portraitTexture
+        _vintageBokehProfile.value = profile.bokehProfile
+        _zeroDceNightEnabled.value = profile.enableZeroDce
+        syncCreativeShadersToRenderers()
+    }
+
+    /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
+    fun applyModeAutoPreset(tabName: String) {
+        val preset = com.hinnka.mycamera.camera.ModeAutoPreset.forTabName(tabName)
+        applySoulProfile(preset)
+    }
+
+    /** Selects the best rendering engine dynamically from live histogram, subject detection, and mode. */
+    fun applySmartAutoEngine(): com.hinnka.mycamera.camera.SmartEngineSelector.Recommendation {
+        val bins = liveHistogramBins.value
+        val hi = bins?.lastOrNull() ?: 0f
+        val lo = bins?.firstOrNull() ?: 0f
+        val rec = com.hinnka.mycamera.camera.SmartEngineSelector.recommend(
+            highlightRatio = hi,
+            shadowRatio = lo,
+            hasFaceOrSubject = subjectAwareLightingEngine.state.value.hasSubject,
+            isNight = _zeroDceNightEnabled.value,
+            isVideo = state.value.captureMode == CaptureMode.VIDEO,
+        )
+        setRawColorEngine(rec.engine)
+        return rec
+    }
+
     private fun syncCreativeShadersToRenderers() {
         val cb = _colorBalanceParams.value
         val wv = _waveletParams.value
