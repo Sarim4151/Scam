@@ -2,6 +2,8 @@ package com.hinnka.mycamera.raw
 
 internal object DarktableSigmoidToneShader {
     val DARKTABLE_SIGMOID_COMBINED_FUNCTIONS = """
+        ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
+
         const float DT_SIGMOID_WHITE_TARGET = 1.0;
         const float DT_SIGMOID_PAPER_EXPOSURE = 0.354355423;
         const float DT_SIGMOID_FILM_FOG = 0.00142637086;
@@ -119,7 +121,7 @@ internal object DarktableSigmoidToneShader {
         }
 
         vec3 applyDarktableSigmoid(vec3 color) {
-            vec3 positiveColor = desaturateNegativeValues(color);
+            vec3 positiveColor = desaturateNegativeValues(applyAcesGamutCompress(color));
             vec3 perChannel = darktableSigmoidCurve(positiveColor);
             return preserveSigmoidHueAndEnergy(positiveColor, perChannel);
         }

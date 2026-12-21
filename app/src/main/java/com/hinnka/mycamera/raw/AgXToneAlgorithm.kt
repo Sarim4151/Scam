@@ -6,6 +6,8 @@ internal object AgXToneShader {
         ${RawEngineTonePass.RAW_TONE_MAPPING_COMBINED_UNIFORMS}
     """.trimIndent()
     val AGX_COMBINED_FUNCTIONS = """
+        ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
+
         const float DT_AGX_EPSILON = 0.000001;
         const float DT_AGX_DEFAULT_RANGE_EV = 16.5;
         const float DT_AGX_MIN_RANGE_EV = 0.2;
@@ -247,7 +249,7 @@ internal object AgXToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
-            vec3 baseRgb = agxCompressIntoGamut(agxSanitize(color));
+            vec3 baseRgb = agxCompressIntoGamut(applyAcesGamutCompress(agxSanitize(color)));
             vec3 renderingRgb = agxBaseToRendering(baseRgb);
             vec3 tonedRenderingRgb = agxToneMapping(renderingRgb);
             vec3 baseOut = agxRenderingToBase(tonedRenderingRgb);

@@ -1227,13 +1227,97 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun calibrateCurrentLensGrayCard(): com.hinnka.mycamera.camera.PerLensCalibrationStore.LensCalibration {
         val camId = state.value.currentCameraId
+        var tempOffset = 0f
+        var tintOffset = 0f
+        val view = glSurfaceView
+        if (view != null) {
+            view.capturePreviewFrame(96) { bmp ->
+                try {
+                    val cx = bmp.width / 2
+                    val cy = bmp.height / 2
+                    val half = minOf(10, cx, cy)
+                    var sumR = 0.0
+                    var sumG = 0.0
+                    var sumB = 0.0
+                    var count = 0
+                    for (y in (cy - half)..(cy + half)) {
+                        for (x in (cx - half)..(cx + half)) {
+                            val px = bmp.getPixel(x, y)
+                            sumR += ((px shr 16) and 0xFF) / 255.0
+                            sumG += ((px shr 8) and 0xFF) / 255.0
+                            sumB += (px and 0xFF) / 255.0
+                            count++
+                        }
+                    }
+                    if (count > 0) {
+                        val r = (sumR / count).coerceAtLeast(1e-3)
+                        val g = (sumG / count).coerceAtLeast(1e-3)
+                        val b = (sumB / count).coerceAtLeast(1e-3)
+                        val gray = (r + g + b) / 3.0
+                        // Blue-minus-Red imbalance maps to warm/cool temp offset; Green maps to tint.
+                        tempOffset = (((b - r) / gray) * 40f).toFloat().coerceIn(-40f, 40f)
+                        tintOffset = (((gray - g) / gray) * 40f).toFloat().coerceIn(-40f, 40f)
+                        com.hinnka.mycamera.camera.PerLensCalibrationStore.saveGrayCardCalibration(
+                            context = getApplication(),
+                            cameraId = camId,
+                            tempOffset = tempOffset,
+                            tintOffset = tintOffset,
+                            blackOffset = 0f,
+                        )
+                    }
+                } finally {
+                    if (!bmp.isRecycled) bmp.recycle()
+                }
+            }
+        }
         return com.hinnka.mycamera.camera.PerLensCalibrationStore.saveGrayCardCalibration(
             context = getApplication(),
             cameraId = camId,
-            tempOffset = 0f,
-            tintOffset = 0f,
+            tempOffset = tempOffset,
+            tintOffset = tintOffset,
             blackOffset = 0f,
         )
+    }
+
+    /** Refreshes full-frame 3D depth normals asynchronously for capture-time relighting/bokeh. */
+    fun refreshDepthNormalsForCapture() {
+        if (!_virtualLightingConfig.value.enabled && !_liveDepthBokehEnabled.value) return
+        val view = glSurfaceView ?: return
+        viewModelScope.launch(Dispatchers.Default) {
+            val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication()) ?: return@launch
+            val frame = withTimeoutOrNull(700L) {
+                suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
+                    var resumed = false
+                    runCatching {
+                        view.capturePreviewFrame(512) { bmp ->
+                            if (!resumed && cont.isActive) {
+                                resumed = true
+                                cont.resumeWith(Result.success(bmp))
+                            } else {
+                                bmp.recycle()
+                            }
+                        }
+                    }.onFailure {
+                        if (!resumed && cont.isActive) {
+                            resumed = true
+                            cont.resumeWith(Result.success(null))
+                        }
+                    }
+                }
+            } ?: return@launch
+            try {
+                val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
+                    getApplication(),
+                    frame,
+                    model,
+                )
+                if (depth != null) {
+                    subjectAwareLightingEngine.updateFromDepthMap(depth)
+                }
+            } finally {
+                if (!frame.isRecycled) frame.recycle()
+            }
+        }
     }
 
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
@@ -4221,6 +4305,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     "aiUpscale=${zoomPolicy.shouldRunAiUpscale}",
             )
         }
+        refreshDepthNormalsForCapture()
         cameraController.capture(
             cameraId = settings.cameraId,
             rawTuningConfiguration = settings.preferences.rawTuningConfiguration,

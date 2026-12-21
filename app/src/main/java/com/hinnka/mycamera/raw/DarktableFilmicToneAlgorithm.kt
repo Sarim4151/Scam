@@ -2,6 +2,8 @@ package com.hinnka.mycamera.raw
 
 internal object DarktableFilmicToneShader {
     val DARKTABLE_FILMIC_COMBINED_FUNCTIONS = """
+        ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
+
         const float DT_FILMIC_NORM_MIN = 0.0000152587890625;
         const float DT_FILMIC_GREY_SOURCE = 0.1845;
         const float DT_FILMIC_OUTPUT_POWER = 3.614815775;
@@ -381,8 +383,9 @@ internal object DarktableFilmicToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
-            vec3 toned = applyDarktableFilmic(color);
-            return uOutputTransform * darktableFilmicGamutMapV5(color, toned);
+            vec3 safeColor = applyAcesGamutCompress(color);
+            vec3 toned = applyDarktableFilmic(safeColor);
+            return uOutputTransform * darktableFilmicGamutMapV5(safeColor, toned);
         }
     """.trimIndent()
 

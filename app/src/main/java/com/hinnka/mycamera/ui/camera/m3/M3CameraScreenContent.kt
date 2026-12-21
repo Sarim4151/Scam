@@ -1039,7 +1039,7 @@ internal fun M3CameraLayout(
         val toggleHistogram: (Boolean) -> Unit = { enabled ->
             onHistogramChange(enabled)
             viewModel.setProScopeMode(
-                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HIST
                 else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
             )
         }
@@ -1916,7 +1916,7 @@ internal fun M3CameraLayout(
             onHistogramChange = { enabled ->
                 onHistogramChange(enabled)
                 viewModel.setProScopeMode(
-                    if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                    if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HIST
                     else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
                 )
             },
@@ -2000,7 +2000,7 @@ internal fun M3CameraLayout(
         quickSettingsActions.onHistogramChange = { enabled ->
             onHistogramChange(enabled)
             viewModel.setProScopeMode(
-                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HIST
                 else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
             )
         }
