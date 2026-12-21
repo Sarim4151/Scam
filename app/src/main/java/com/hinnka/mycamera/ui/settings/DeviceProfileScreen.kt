@@ -240,7 +240,10 @@ private fun Hal50MpProbeSection() {
 
 private fun buildHal50MpProbeReport(context: android.content.Context): String = buildString {
     val cm = context.getSystemService(android.content.Context.CAMERA_SERVICE) as? android.hardware.camera2.CameraManager
-        ?: return@buildString appendLine("CameraManager unavailable")
+    if (cm == null) {
+        appendLine("CameraManager unavailable")
+        return@buildString
+    }
     appendLine("=== SCAM 50MP / MAX-RES HAL PROBE ===")
     appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (${android.os.Build.DEVICE})")
     appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
