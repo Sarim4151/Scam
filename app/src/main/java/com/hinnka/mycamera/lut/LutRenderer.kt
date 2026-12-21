@@ -1122,19 +1122,19 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
 
     private fun bindCinemaMonitoringUniforms(program: Int) {
         val cm = cinemaMonitoringState
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaAnamorphicFactor"), cm.anamorphic.factor)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaFalseColor"), if (cm.falseColorEnabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaZebras"), if (cm.zebrasEnabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCinemaZebraIre"), cm.zebraThresholdIre)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCinemaAnamorphicFactor"), cm.anamorphic.factor)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCinemaFalseColor"), if (cm.falseColorEnabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCinemaZebras"), if (cm.zebrasEnabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uCinemaZebraIre"), cm.zebraThresholdIre)
     }
 
     private fun bindHorizonLockUniforms(program: Int, width: Int, height: Int) {
         val hl = horizonLockState
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockEnabled"), if (hl.enabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockRoll"), hl.rollRadians)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHorizonLockScale"), hl.cropScale)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uHorizonLockEnabled"), if (hl.enabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uHorizonLockRoll"), hl.rollRadians)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uHorizonLockScale"), hl.cropScale)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uHorizonLockAspect"),
+            GlUniformCache.loc(program, "uHorizonLockAspect"),
             width.toFloat() / maxOf(1, height).toFloat(),
         )
     }
@@ -3579,12 +3579,17 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         source: PreviewCaptureSource = PreviewCaptureSource.FinalDisplay,
         onCaptured: (Bitmap) -> Unit
     ) {
+        val prevMaxLongEdge = captureMaxLongEdge
         captureMaxLongEdge = maxLongEdge.coerceAtLeast(1)
+        updateCaptureSize()
+        val reqWidth = captureWidth
+        val reqHeight = captureHeight
+        captureMaxLongEdge = prevMaxLongEdge
         updateCaptureSize()
         pendingPreviewCaptureRequests.addLast(
             PreviewCaptureRequest(
-                width = captureWidth,
-                height = captureHeight,
+                width = reqWidth,
+                height = reqHeight,
                 source = source,
                 onCaptured = { bitmap, _ -> onCaptured(bitmap) },
             )

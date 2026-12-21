@@ -51,6 +51,11 @@ class SubjectAwareLightingEngine {
 
     private val busy = AtomicBoolean(false)
     private var lastRunMs = 0L
+    private val maskLock = Any()
+    private var reusableMaskBuffer: ByteBuffer? = null
+    private var reusableMaskCapacity = 0
+    private var reusableConfArray: FloatArray? = null
+    private var reusableNormGrid: FloatArray? = null
     @Volatile
     private var latestMaskBytes: ByteBuffer? = null
     @Volatile
@@ -60,9 +65,30 @@ class SubjectAwareLightingEngine {
     @Volatile
     private var latestMaskHasNormals = false
     @Volatile
+    private var latestMaskHasDepthNormals = false
+    @Volatile
     private var lastMlKitTimeMs = 0L
     @Volatile
     private var maskDirty = false
+
+    private fun obtainMaskBuffer(byteCount: Int): ByteBuffer {
+        val existing = reusableMaskBuffer
+        if (existing != null && reusableMaskCapacity == byteCount) {
+            existing.clear()
+            return existing
+        }
+        return ByteBuffer.allocateDirect(byteCount).also {
+            reusableMaskBuffer = it
+            reusableMaskCapacity = byteCount
+        }
+    }
+
+    private fun obtainFloatArray(current: FloatArray?, size: Int, isConf: Boolean): FloatArray {
+        if (current != null && current.size == size) return current
+        return FloatArray(size).also {
+            if (isConf) reusableConfArray = it else reusableNormGrid = it
+        }
+    }
 
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
         _state.value = _state.value.copy(autoSubjectLightEnabled = enabled)
@@ -136,77 +162,103 @@ class SubjectAwareLightingEngine {
         val inputImage = InputImage.fromBitmap(safeCopy, 0)
         client.process(inputImage)
             .addOnSuccessListener { result ->
-                val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
-                val total = w * h
-                if (total <= 0) return@addOnSuccessListener
-                confBuffer.rewind()
-                val confValues = FloatArray(total) {
-                    if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
-                }
-                var sumX = 0.0
-                var sumY = 0.0
-                var sumW = 0.0
-                for (y in 0 until h) {
-                    val row = y * w
-                    for (x in 0 until w) {
-                        val c = confValues[row + x]
-                        if (c > 0.35f) {
-                            sumX += x * c
-                            sumY += y * c
-                            sumW += c
+                try {
+                    val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
+                    val total = w * h
+                    if (total <= 0) return@addOnSuccessListener
+                    confBuffer.rewind()
+                    var sumX = 0.0
+                    var sumY = 0.0
+                    var sumW = 0.0
+                    synchronized(maskLock) {
+                        val confValues = obtainFloatArray(reusableConfArray, total, isConf = true)
+                        for (i in 0 until total) {
+                            confValues[i] = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
                         }
-                    }
-                }
-                // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) texture coordinates.
-                val existing = latestMaskBytes
-                if (latestMaskHasNormals && existing != null && latestMaskW == w && latestMaskH == h) {
-                    val merged = ByteBuffer.allocateDirect(total * 4)
-                    existing.rewind()
-                    for (glY in 0 until h) {
-                        val srcY = h - 1 - glY
-                        val srcRow = srcY * w
-                        for (x in 0 until w) {
-                            val idx = (glY * w + x) * 4
-                            val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
-                            merged.put(mlC)
-                            merged.put(existing.get(idx + 1))
-                            merged.put(existing.get(idx + 2))
-                            merged.put(existing.get(idx + 3))
+                        for (y in 0 until h) {
+                            val row = y * w
+                            for (x in 0 until w) {
+                                val c = confValues[row + x]
+                                if (c > 0.35f) {
+                                    sumX += x * c
+                                    sumY += y * c
+                                    sumW += c
+                                }
+                            }
                         }
-                    }
-                    merged.flip()
-                    latestMaskBytes = merged
-                    maskDirty = true
-                } else {
-                    val rgba = ByteBuffer.allocateDirect(total * 4)
-                    for (glY in 0 until h) {
-                        val srcY = h - 1 - glY
-                        val srcRow = srcY * w
-                        for (x in 0 until w) {
-                            val c = confValues[srcRow + x]
-                            rgba.put((c * 255f).toInt().coerceIn(0, 255).toByte())
-                            rgba.put(128.toByte()) // neutral nx
-                            rgba.put(128.toByte()) // neutral ny
-                            rgba.put(255.toByte()) // neutral nz (+1)
+                        // Reuse direct ByteBuffer (zero per-frame native/GC churn on 6 GB RAM phones).
+                        // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) UV space.
+                        val existing = latestMaskBytes
+                        val keepDepthNormals = latestMaskHasDepthNormals && existing != null && latestMaskW == w && latestMaskH == h
+                        val rgba = obtainMaskBuffer(total * 4)
+                        val relief = 4.5f
+                        fun sampleConf(sx: Int, sy: Int): Float =
+                            confValues[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
+
+                        if (keepDepthNormals && existing != null) {
+                            existing.rewind()
+                            for (glY in 0 until h) {
+                                val srcY = h - 1 - glY
+                                val srcRow = srcY * w
+                                for (x in 0 until w) {
+                                    val idx = (glY * w + x) * 4
+                                    val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
+                                    rgba.put(mlC)
+                                    rgba.put(existing.get(idx + 1))
+                                    rgba.put(existing.get(idx + 2))
+                                    rgba.put(existing.get(idx + 3))
+                                }
+                            }
+                        } else {
+                            // Compute smooth 3D bevel normals directly from the foreground silhouette so
+                            // Virtual Lighting Studio has real 3D lighting & Norm overlay even WITHOUT a depth model!
+                            for (glY in 0 until h) {
+                                val y = h - 1 - glY
+                                for (x in 0 until w) {
+                                    val c = confValues[y * w + x]
+                                    val gx = (
+                                        (sampleConf(x + 1, y - 1) + 2f * sampleConf(x + 1, y) + sampleConf(x + 1, y + 1)) -
+                                            (sampleConf(x - 1, y - 1) + 2f * sampleConf(x - 1, y) + sampleConf(x - 1, y + 1))
+                                        ) * 0.25f * relief
+                                    val gy = (
+                                        (sampleConf(x - 1, y + 1) + 2f * sampleConf(x, y + 1) + sampleConf(x + 1, y + 1)) -
+                                            (sampleConf(x - 1, y - 1) + 2f * sampleConf(x, y - 1) + sampleConf(x + 1, y - 1))
+                                        ) * 0.25f * relief
+                                    var nx = -gx
+                                    var ny = gy
+                                    var nz = 1.0f
+                                    val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                                    nx *= invLen; ny *= invLen; nz *= invLen
+                                    rgba.put((c * 255f).toInt().coerceIn(0, 255).toByte())
+                                    rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                                    rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                                    rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                                }
+                            }
+                            latestMaskHasDepthNormals = false
                         }
+                        rgba.flip()
+                        latestMaskBytes = rgba
+                        latestMaskW = w
+                        latestMaskH = h
+                        latestMaskHasNormals = true
+                        maskDirty = true
                     }
-                    rgba.flip()
-                    latestMaskBytes = rgba
-                    latestMaskW = w
-                    latestMaskH = h
-                    latestMaskHasNormals = false
-                    maskDirty = true
-                }
-                lastMlKitTimeMs = SystemClock.elapsedRealtime()
-                if (sumW > 10.0) {
-                    _state.value = _state.value.copy(
-                        hasSubject = true,
-                        centroidX = (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f),
-                        centroidY = (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f),
-                        usingMlKitMask = true,
-                        maskWidth = w,
-                        maskHeight = h,
-                    )
+                    lastMlKitTimeMs = SystemClock.elapsedRealtime()
+                    if (sumW > 10.0) {
+                        _state.value = _state.value.copy(
+                            hasSubject = true,
+                            centroidX = (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f),
+                            centroidY = (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f),
+                            usingMlKitMask = true,
+                            maskWidth = w,
+                            maskHeight = h,
+                        )
+                    }
+                } catch (oom: OutOfMemoryError) {
+                    PLog.w(TAG, "OOM skipped during SubjectSegmentation mask update: ${oom.message}")
+                } catch (err: Exception) {
+                    PLog.w(TAG, "SubjectSegmentation mask update failed: ${err.message}")
                 }
             }
             .addOnFailureListener { err ->
@@ -228,85 +280,95 @@ class SubjectAwareLightingEngine {
         val h = depthMap.height
         val values = depthMap.values
         if (w <= 0 || h <= 0 || values.isEmpty()) return
-        var minVal = Float.POSITIVE_INFINITY
-        var maxVal = Float.NEGATIVE_INFINITY
-        for (v in values) {
-            if (!v.isFinite()) continue
-            if (v < minVal) minVal = v
-            if (v > maxVal) maxVal = v
-        }
-        val span = (maxVal - minVal).takeIf { it.isFinite() && it > 1e-5f } ?: return
-        val normGrid = FloatArray(w * h)
-        var sumX = 0.0
-        var sumY = 0.0
-        var sumW = 0.0
-        for (y in 0 until h) {
-            val rowOffset = y * w
-            for (x in 0 until w) {
-                val raw = values[rowOffset + x]
-                val norm = if (raw.isFinite()) ((raw - minVal) / span).coerceIn(0f, 1f) else 0f
-                normGrid[rowOffset + x] = norm
-                val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
-                if (fg > 0.55f) {
-                    sumX += x * fg
-                    sumY += y * fg
-                    sumW += fg
+        try {
+            var minVal = Float.POSITIVE_INFINITY
+            var maxVal = Float.NEGATIVE_INFINITY
+            for (v in values) {
+                if (!v.isFinite()) continue
+                if (v < minVal) minVal = v
+                if (v > maxVal) maxVal = v
+            }
+            val span = (maxVal - minVal).takeIf { it.isFinite() && it > 1e-5f } ?: return
+            var sumX = 0.0
+            var sumY = 0.0
+            var sumW = 0.0
+            synchronized(maskLock) {
+                val normGrid = obtainFloatArray(reusableNormGrid, w * h, isConf = false)
+                for (y in 0 until h) {
+                    val rowOffset = y * w
+                    for (x in 0 until w) {
+                        val raw = values[rowOffset + x]
+                        val norm = if (raw.isFinite()) ((raw - minVal) / span).coerceIn(0f, 1f) else 0f
+                        normGrid[rowOffset + x] = norm
+                        val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
+                        if (fg > 0.55f) {
+                            sumX += x * fg
+                            sumY += y * fg
+                            sumW += fg
+                        }
+                    }
                 }
+                // Pack RGBA8 into reusable buffer: R = foreground confidence, G/B/A = Sobel 3D surface normals.
+                val rgba = obtainMaskBuffer(w * h * 4)
+                val relief = 6.0f
+                fun sample(sx: Int, sy: Int): Float =
+                    normGrid[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
+                for (glY in 0 until h) {
+                    val y = h - 1 - glY // Flip top-down Bitmap rows into bottom-up OpenGL texture coordinates
+                    for (x in 0 until w) {
+                        val norm = normGrid[y * w + x]
+                        val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
+                        val gx = (
+                            (sample(x + 1, y - 1) + 2f * sample(x + 1, y) + sample(x + 1, y + 1)) -
+                                (sample(x - 1, y - 1) + 2f * sample(x - 1, y) + sample(x - 1, y + 1))
+                            ) * 0.25f * relief
+                        val gy = (
+                            (sample(x - 1, y + 1) + 2f * sample(x, y + 1) + sample(x + 1, y + 1)) -
+                                (sample(x - 1, y - 1) + 2f * sample(x, y - 1) + sample(x + 1, y - 1))
+                            ) * 0.25f * relief
+                        var nx = -gx
+                        var ny = gy // Inverted because GL +v points up while Bitmap +y points down
+                        var nz = 1.0f
+                        val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                        nx *= invLen; ny *= invLen; nz *= invLen
+                        rgba.put((fg * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                        rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
+                    }
+                }
+                rgba.flip()
+                latestMaskBytes = rgba
+                latestMaskW = w
+                latestMaskH = h
+                latestMaskHasNormals = true
+                latestMaskHasDepthNormals = true
+                maskDirty = true
             }
+            val prev = _state.value
+            _state.value = prev.copy(
+                hasSubject = sumW > 8.0 || prev.hasSubject,
+                centroidX = if (sumW > 8.0) (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f) else prev.centroidX,
+                centroidY = if (sumW > 8.0) (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f) else prev.centroidY,
+                usingMlKitMask = true,
+                maskWidth = w,
+                maskHeight = h,
+            )
+        } catch (oom: OutOfMemoryError) {
+            PLog.w(TAG, "OOM skipped during depth normal pack: ${oom.message}")
         }
-        // Pack RGBA8: R = foreground confidence, G/B/A = smoothed 3D surface normal (Sobel dZ/dx, dZ/dy).
-        val rgba = ByteBuffer.allocateDirect(w * h * 4)
-        val relief = 6.0f
-        fun sample(sx: Int, sy: Int): Float =
-            normGrid[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
-        for (glY in 0 until h) {
-            val y = h - 1 - glY // Flip top-down Bitmap rows into bottom-up OpenGL texture coordinates
-            for (x in 0 until w) {
-                val norm = normGrid[y * w + x]
-                val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
-                val gx = (
-                    (sample(x + 1, y - 1) + 2f * sample(x + 1, y) + sample(x + 1, y + 1)) -
-                        (sample(x - 1, y - 1) + 2f * sample(x - 1, y) + sample(x - 1, y + 1))
-                    ) * 0.25f * relief
-                val gy = (
-                    (sample(x - 1, y + 1) + 2f * sample(x, y + 1) + sample(x + 1, y + 1)) -
-                        (sample(x - 1, y - 1) + 2f * sample(x, y - 1) + sample(x + 1, y - 1))
-                    ) * 0.25f * relief
-                var nx = -gx
-                var ny = gy // Inverted because GL +v points up while Bitmap +y points down
-                var nz = 1.0f
-                val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
-                nx *= invLen; ny *= invLen; nz *= invLen
-                rgba.put((fg * 255f).toInt().coerceIn(0, 255).toByte())
-                rgba.put(((nx * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-                rgba.put(((ny * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-                rgba.put(((nz * 0.5f + 0.5f) * 255f).toInt().coerceIn(0, 255).toByte())
-            }
-        }
-        rgba.flip()
-        latestMaskBytes = rgba
-        latestMaskW = w
-        latestMaskH = h
-        latestMaskHasNormals = true
-        maskDirty = true
-        val prev = _state.value
-        _state.value = prev.copy(
-            hasSubject = sumW > 8.0 || prev.hasSubject,
-            centroidX = if (sumW > 8.0) (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f) else prev.centroidX,
-            centroidY = if (sumW > 8.0) (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f) else prev.centroidY,
-            usingMlKitMask = true,
-            maskWidth = w,
-            maskHeight = h,
-        )
     }
 
     /** Clears the uploaded foreground/depth mask (e.g. when live depth bokeh is disabled). */
     fun clearMask() {
-        latestMaskBytes = null
-        latestMaskW = 0
-        latestMaskH = 0
-        latestMaskHasNormals = false
-        maskDirty = false
+        synchronized(maskLock) {
+            latestMaskBytes = null
+            latestMaskW = 0
+            latestMaskH = 0
+            latestMaskHasNormals = false
+            latestMaskHasDepthNormals = false
+            maskDirty = false
+        }
         _state.value = _state.value.copy(
             usingMlKitMask = false,
             maskWidth = 0,
@@ -314,26 +376,28 @@ class SubjectAwareLightingEngine {
         )
     }
 
-    /** Uploads latest foreground confidence mask into a `GL_R8` texture (`uSubjectMask`) on GL thread. */
+    /** Uploads latest foreground confidence mask into an `RGBA8` texture (`uSubjectMask`) on GL thread. */
     fun uploadMaskTextureIfDirty(textureId: Int): Boolean {
         if (!maskDirty) return false
-        val bytes = latestMaskBytes ?: return false
-        val w = latestMaskW
-        val h = latestMaskH
-        if (w <= 0 || h <= 0 || textureId == 0) return false
-        bytes.rewind()
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
-            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes,
-        )
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        maskDirty = false
-        return true
+        synchronized(maskLock) {
+            val bytes = latestMaskBytes ?: return false
+            val w = latestMaskW
+            val h = latestMaskH
+            if (w <= 0 || h <= 0 || textureId == 0) return false
+            bytes.rewind()
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes,
+            )
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            maskDirty = false
+            return true
+        }
     }
 
     /** Binds the `uSubjectMask` texture unit and subject-aware lighting uniforms on the GL thread. */
@@ -345,19 +409,14 @@ class SubjectAwareLightingEngine {
         if (hasActiveMask) {
             uploadMaskTextureIfDirty(textureId)
         }
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uSubjectMask"), textureUnit)
-        GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"),
-            if (hasActiveMask) 1f else 0f,
-        )
-        GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uNormalMapEnabled"),
-            if (hasActiveMask && latestMaskHasNormals) 1f else 0f,
-        )
+        val loc = com.hinnka.mycamera.lut.GlUniformCache::loc
+        GLES30.glUniform1i(loc(program, "uSubjectMask"), textureUnit)
+        GLES30.glUniform1f(loc(program, "uSubjectMaskEnabled"), if (hasActiveMask) 1f else 0f)
+        GLES30.glUniform1f(loc(program, "uNormalMapEnabled"), if (hasActiveMask && latestMaskHasNormals) 1f else 0f)
         // Convert screen-space top-down centroidY to OpenGL bottom-up UV coordinate.
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSubjectCentroid"), s.centroidX, 1f - s.centroidY)
+        GLES30.glUniform2f(loc(program, "uSubjectCentroid"), s.centroidX, 1f - s.centroidY)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"),
+            loc(program, "uSubjectBgFalloff"),
             if (s.autoSubjectLightEnabled) s.backgroundFalloff else 0f,
         )
     }

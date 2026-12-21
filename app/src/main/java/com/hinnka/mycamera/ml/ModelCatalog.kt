@@ -10,9 +10,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 
-enum class CatalogModelCategory {
-    DEPTH,
-    RESTORATION,
+enum class CatalogModelCategory(val label: String) {
+    DEPTH("Depth & 3D Normals"),
+    DETECTION("Object, Segmentation & Scene"),
+    RESTORATION("Super-Resolution & Restore"),
 }
 
 data class CatalogModelEntry(
@@ -36,6 +37,62 @@ object ModelCatalog {
             category = CatalogModelCategory.DEPTH,
             downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything_v2/releases/v0.70.0/depth_anything_v2-tflite-float.zip",
             repoUrl = "https://huggingface.co/qualcomm/Depth-Anything-V2",
+        ),
+        CatalogModelEntry(
+            id = "efficientdet_lite0_int8",
+            title = "EfficientDet-Lite0 (Object Detection, INT8)",
+            subtitle = "Fast multi-object detection (~4 MB) for people, pets, food, cars & objects",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector",
+        ),
+        CatalogModelEntry(
+            id = "efficientdet_lite2_float",
+            title = "EfficientDet-Lite2 (Object Detection, Float)",
+            subtitle = "Higher-accuracy object detector (~19 MB) for detailed framing & lighting",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float32/1/efficientdet_lite2.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector",
+        ),
+        CatalogModelEntry(
+            id = "yolox_w8a8",
+            title = "YOLOX (Object Detection, W8A8)",
+            subtitle = "Qualcomm AI Hub quantized fast object detector",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/yolox/releases/v0.70.0/yolox-tflite-w8a8.zip",
+            repoUrl = "https://huggingface.co/qualcomm/YOLOX",
+        ),
+        CatalogModelEntry(
+            id = "deeplab_v3_seg",
+            title = "DeepLab v3 (21-Class Object Segmentation)",
+            subtitle = "Segments people, pets, cars, furniture & foreground objects (~3 MB)",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter",
+        ),
+        CatalogModelEntry(
+            id = "selfie_multiclass_256",
+            title = "Selfie Multiclass 256 (Person / Hair / Skin)",
+            subtitle = "6-class portrait & skin segmentation mask (~16 MB)",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter",
+        ),
+        CatalogModelEntry(
+            id = "efficientnet_lite0_int8",
+            title = "EfficientNet-Lite0 (Scene Classifier, INT8)",
+            subtitle = "Fast 1,000-class object & scene recognizer (~5 MB)",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/image_classifier",
+        ),
+        CatalogModelEntry(
+            id = "efficientnet_lite2_float",
+            title = "EfficientNet-Lite2 (Scene Classifier, Float)",
+            subtitle = "Higher-accuracy 1,000-class object & scene recognizer (~24 MB)",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite2/float32/1/efficientnet_lite2.tflite",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/image_classifier",
         ),
         CatalogModelEntry(
             id = "realesrgan_general_x4v3_w8a8",
@@ -103,14 +160,27 @@ object ModelCatalog {
         ),
     )
 
+    fun isInstalled(context: Context, entry: CatalogModelEntry): Boolean {
+        val dir = when (entry.category) {
+            CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
+            else -> File(context.filesDir, "ml_catalog_downloads")
+        }
+        return File(dir, "${entry.id}.tflite").let { it.exists() && it.length() > 1024L }
+    }
+
     suspend fun downloadAndExtractTflite(
         context: Context,
         entry: CatalogModelEntry,
         onProgress: (Float) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val dir = File(context.filesDir, "ml_catalog_downloads").apply { mkdirs() }
-            val zipFile = File(dir, "${entry.id}.zip")
+            val dir = if (entry.category == CatalogModelCategory.DETECTION) {
+                File(context.filesDir, "ml_detection_models").apply { mkdirs() }
+            } else {
+                File(context.filesDir, "ml_catalog_downloads").apply { mkdirs() }
+            }
+            val isDirectTflite = entry.downloadUrl.substringBefore('?').endsWith(".tflite", ignoreCase = true)
+            val targetFile = if (isDirectTflite) File(dir, "${entry.id}.tflite") else File(dir, "${entry.id}.zip")
             val conn = (URL(entry.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
@@ -122,7 +192,7 @@ object ModelCatalog {
             }
             val totalBytes = conn.contentLengthLong
             conn.inputStream.use { input ->
-                FileOutputStream(zipFile).use { out ->
+                FileOutputStream(targetFile).use { out ->
                     val buf = ByteArray(64 * 1024)
                     var downloaded = 0L
                     while (true) {
@@ -131,14 +201,19 @@ object ModelCatalog {
                         out.write(buf, 0, n)
                         downloaded += n
                         if (totalBytes > 0) {
-                            onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, 0.95f))
+                            onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite) 0.99f else 0.95f))
                         }
                     }
                 }
             }
 
+            if (isDirectTflite) {
+                onProgress(1f)
+                return@runCatching targetFile
+            }
+
             var extractedTflite: File? = null
-            ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            ZipInputStream(targetFile.inputStream().buffered()).use { zis ->
                 while (true) {
                     val ze = zis.nextEntry ?: break
                     if (!ze.isDirectory && ze.name.endsWith(".tflite", ignoreCase = true)) {
@@ -151,7 +226,7 @@ object ModelCatalog {
                     }
                 }
             }
-            zipFile.delete()
+            targetFile.delete()
             onProgress(1f)
             extractedTflite ?: error("No .tflite file found in archive")
         }
@@ -174,6 +249,9 @@ object ModelCatalog {
                         outputType = DepthOutputType.INVERSE_DEPTH,
                     )
                     imported.displayName
+                }
+                CatalogModelCategory.DETECTION -> {
+                    entry.title
                 }
                 CatalogModelCategory.RESTORATION -> {
                     restorationRunner?.loadFromFile(tfliteFile, entry.title)

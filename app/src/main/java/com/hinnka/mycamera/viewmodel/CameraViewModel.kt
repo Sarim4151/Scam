@@ -1079,12 +1079,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                     val view = glSurfaceView
+                    val am = getApplication<android.app.Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    val lowMem = am?.let { m ->
+                        val mi = android.app.ActivityManager.MemoryInfo()
+                        m.getMemoryInfo(mi)
+                        mi.lowMemory || m.memoryClass <= 256
+                    } ?: false
+                    val sampleEdge = if (lowMem) 160 else 192
+                    val loopDelayMs = if (lowMem) 900L else 550L
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
                             suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
                                 var resumed = false
                                 runCatching {
-                                    view.capturePreviewFrame(256) { bmp ->
+                                    view.capturePreviewFrame(sampleEdge) { bmp ->
                                         if (!resumed && cont.isActive) {
                                             resumed = true
                                             cont.resumeWith(Result.success(bmp))
@@ -1122,7 +1130,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             }
                         }
                     }
-                    delay(280L)
+                    delay(loopDelayMs)
                 }
             }
         } else {
@@ -1562,7 +1570,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
                             var resumed = false
                             runCatching {
-                                view.capturePreviewFrame(224) { bmp ->
+                                view.capturePreviewFrame(160) { bmp ->
                                     if (!resumed && cont.isActive) {
                                         resumed = true
                                         cont.resumeWith(Result.success(bmp))
@@ -1597,7 +1605,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                delay(1000L)
+                delay(1500L)
             }
         }
     }

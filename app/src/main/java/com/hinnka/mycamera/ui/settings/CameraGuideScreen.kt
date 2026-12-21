@@ -143,6 +143,12 @@ fun CameraGuideScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    Text(
+                        text = "Download optional object/segmentation/scene .tflite models via MORE → Model Links or Settings → Direct AI Model Downloads.",
+                        color = Color(0xFF93C5FD),
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                    )
                     com.hinnka.mycamera.ml.SceneDetectorBackend.entries.forEach { backend ->
                         val selected = backend == activeSceneBackend
                         androidx.compose.foundation.layout.Row(

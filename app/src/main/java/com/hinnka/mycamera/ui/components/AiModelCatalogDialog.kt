@@ -56,47 +56,62 @@ fun AiModelCatalogDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Official Qualcomm AI Hub .tflite models (auto-extracted & loaded via mmap).",
+                    text = "Direct Depth, Object Detection, Segmentation, Scene & Super-Resolution .tflite models (streamed & loaded safely on 6 GB RAM phones).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ModelCatalog.entries.forEachIndexed { idx, entry ->
-                    if (idx > 0) HorizontalDivider()
-                    CatalogModelItem(
-                        entry = entry,
-                        isDownloading = activeDownloadId == entry.id,
-                        anyDownloading = activeDownloadId != null,
-                        progress = progress,
-                        onDownload = {
-                            activeDownloadId = entry.id
-                            progress = 0f
-                            scope.launch {
-                                val res = ModelCatalog.installEntry(
-                                    context = context,
-                                    entry = entry,
-                                    restorationRunner = restorationRunner,
-                                    onProgress = { progress = it },
-                                )
-                                activeDownloadId = null
-                                Toast.makeText(
-                                    context,
-                                    res.fold(
-                                        onSuccess = { "Installed $it" },
-                                        onFailure = { "Download failed: ${it.message}" },
-                                    ),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            }
-                        },
-                        onOpenRepo = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(entry.repoUrl))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        },
-                    )
+                com.hinnka.mycamera.ml.CatalogModelCategory.entries.forEach { cat ->
+                    val items = ModelCatalog.entries.filter { it.category == cat }
+                    if (items.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = cat.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        items.forEachIndexed { idx, entry ->
+                            if (idx > 0) HorizontalDivider()
+                            var installed by remember(entry.id) { mutableStateOf(ModelCatalog.isInstalled(context, entry)) }
+                            CatalogModelItem(
+                                entry = entry,
+                                isInstalled = installed,
+                                isDownloading = activeDownloadId == entry.id,
+                                anyDownloading = activeDownloadId != null,
+                                progress = progress,
+                                onDownload = {
+                                    activeDownloadId = entry.id
+                                    progress = 0f
+                                    scope.launch {
+                                        val res = ModelCatalog.installEntry(
+                                            context = context,
+                                            entry = entry,
+                                            restorationRunner = restorationRunner,
+                                            onProgress = { progress = it },
+                                        )
+                                        activeDownloadId = null
+                                        if (res.isSuccess) installed = true
+                                        Toast.makeText(
+                                            context,
+                                            res.fold(
+                                                onSuccess = { "Installed $it" },
+                                                onFailure = { "Download failed: ${it.message}" },
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                },
+                                onOpenRepo = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(entry.repoUrl))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -111,6 +126,7 @@ fun AiModelCatalogDialog(
 @Composable
 private fun CatalogModelItem(
     entry: CatalogModelEntry,
+    isInstalled: Boolean,
     isDownloading: Boolean,
     anyDownloading: Boolean,
     progress: Float,
@@ -118,7 +134,11 @@ private fun CatalogModelItem(
     onOpenRepo: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = if (isInstalled) "${entry.title}  ✓" else entry.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
         Text(
             entry.subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -131,7 +151,13 @@ private fun CatalogModelItem(
         Spacer(modifier = Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(enabled = !anyDownloading, onClick = onDownload) {
-                Text(if (isDownloading) "Downloading ${(progress * 100).toInt()}%" else "Download & Install")
+                Text(
+                    when {
+                        isDownloading -> "Downloading ${(progress * 100).toInt()}%"
+                        isInstalled -> "Re-download"
+                        else -> "Download & Install"
+                    }
+                )
             }
             OutlinedButton(enabled = !anyDownloading, onClick = onOpenRepo) {
                 Text("Open Link")
