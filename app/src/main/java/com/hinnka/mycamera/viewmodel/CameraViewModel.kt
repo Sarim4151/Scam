@@ -1115,7 +1115,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     val lowMem = am?.let { m ->
                         val mi = android.app.ActivityManager.MemoryInfo()
                         m.getMemoryInfo(mi)
-                        mi.lowMemory || m.memoryClass <= 256
+                        mi.lowMemory || mi.availMem < 600L * 1024L * 1024L
                     } ?: false
                     val sampleEdge = if (lowMem) 160 else 192
                     val loopDelayMs = when {
@@ -1705,7 +1705,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val lowMem = am?.let { m ->
                     val mi = android.app.ActivityManager.MemoryInfo()
                     m.getMemoryInfo(mi)
-                    mi.lowMemory || m.memoryClass <= 256
+                    mi.lowMemory || mi.availMem < 600L * 1024L * 1024L
                 } ?: false
                 delay(if (lowMem) 2500L else 1500L)
             }
@@ -4016,8 +4016,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private fun isStartupCapturePrewarmAllowed(context: Context): Boolean {
         val activityManager = context.getSystemService(ActivityManager::class.java)
         val powerManager = context.getSystemService(PowerManager::class.java)
+        val memInfo = ActivityManager.MemoryInfo()
+        activityManager?.getMemoryInfo(memInfo)
+        val effectiveHeapMb = activityManager?.largeMemoryClass ?: activityManager?.memoryClass ?: 0
         val constrainedMemory = activityManager?.let {
-            it.isLowRamDevice || it.memoryClass < MIN_PREWARM_MEMORY_CLASS_MB
+            it.isLowRamDevice ||
+                memInfo.lowMemory ||
+                memInfo.availMem < 700L * 1024L * 1024L ||
+                effectiveHeapMb < MIN_PREWARM_MEMORY_CLASS_MB
         } ?: true
         val powerSave = powerManager?.isPowerSaveMode ?: true
         val thermalStatus = powerManager?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
@@ -4027,8 +4033,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             PLog.d(
                 TAG,
                 "Skip startup capture prewarm: lowMemory=$constrainedMemory " +
-                    "memoryClass=${activityManager?.memoryClass}MB powerSave=$powerSave " +
-                    "thermalStatus=$thermalStatus",
+                    "largeHeap=${effectiveHeapMb}MB availMB=${memInfo.availMem / (1024L * 1024L)} " +
+                    "powerSave=$powerSave thermalStatus=$thermalStatus",
             )
         }
         return allowed
