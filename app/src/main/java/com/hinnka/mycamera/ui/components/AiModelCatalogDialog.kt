@@ -50,6 +50,47 @@ fun AiModelCatalogDialog(
     var activeDownloadId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var selectedBuiltInDepthModel by remember { mutableStateOf<DepthModel.BuiltIn?>(null) }
+    var pendingDeleteEntry by remember { mutableStateOf<Pair<CatalogModelEntry, () -> Unit>?>(null) }
+
+    pendingDeleteEntry?.let { (entry, onDeleted) ->
+        val sizeMb = remember(entry.id) { ModelCatalog.installedSizeBytes(context, entry) / (1024L * 1024L) }
+        AlertDialog(
+            onDismissRequest = { pendingDeleteEntry = null },
+            title = { Text("Delete Model?") },
+            text = {
+                Text(
+                    "Remove ${entry.title}${if (sizeMb > 0) " (~$sizeMb MB)" else ""} from device storage? You can re-download it anytime.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteEntry = null
+                        scope.launch {
+                            val res = ModelCatalog.deleteEntry(context, entry, restorationRunner)
+                            if (res.isSuccess) onDeleted()
+                            Toast.makeText(
+                                context,
+                                res.fold(
+                                    onSuccess = { "Deleted $it" },
+                                    onFailure = { "Delete failed: ${it.message}" },
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteEntry = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
 
     selectedBuiltInDepthModel?.let { builtIn ->
         var source by remember(builtIn) { mutableStateOf(HfModelSource.preferred(context)) }
@@ -112,13 +153,20 @@ fun AiModelCatalogDialog(
                                     )
                                 }
                                 val installed = if (builtInModel != null) builtInInstalled else localInstalled
+                                val sizeMb = remember(entry.id, installed) {
+                                    if (installed) ModelCatalog.installedSizeBytes(context, entry) / (1024L * 1024L) else 0L
+                                }
                                 CatalogModelItem(
                                     entry = entry,
                                     isInstalled = installed,
+                                    installedSizeMb = sizeMb,
                                     isBuiltInDepth = builtInModel != null,
                                     isDownloading = activeDownloadId == entry.id,
                                     anyDownloading = activeDownloadId != null,
                                     progress = progress,
+                                    onDelete = {
+                                        pendingDeleteEntry = entry to { localInstalled = false }
+                                    },
                                     onDownload = {
                                         if (builtInModel != null) {
                                             selectedBuiltInDepthModel = builtInModel
@@ -172,16 +220,22 @@ fun AiModelCatalogDialog(
 private fun CatalogModelItem(
     entry: CatalogModelEntry,
     isInstalled: Boolean,
+    installedSizeMb: Long,
     isBuiltInDepth: Boolean,
     isDownloading: Boolean,
     anyDownloading: Boolean,
     progress: Float,
+    onDelete: () -> Unit,
     onDownload: () -> Unit,
     onOpenRepo: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(
-            text = if (isInstalled) "${entry.title}  ✓" else entry.title,
+            text = when {
+                isInstalled && installedSizeMb > 0 -> "${entry.title}  ✓ ($installedSizeMb MB)"
+                isInstalled -> "${entry.title}  ✓"
+                else -> entry.title
+            },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -205,6 +259,11 @@ private fun CatalogModelItem(
                         else -> "Download & Install"
                     }
                 )
+            }
+            if (isInstalled && !isDownloading) {
+                TextButton(enabled = !anyDownloading, onClick = onDelete) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
             }
             OutlinedButton(enabled = !anyDownloading, onClick = onOpenRepo) {
                 Text("Open Link")

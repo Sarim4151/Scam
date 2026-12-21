@@ -313,25 +313,88 @@ fun CameraGuideScreen(
                 title = "Camera Modes (Auto-Tuned)",
                 accent = accent,
                 items = listOf(
-                    "Photo" to "Automatically selects HNCS natural color with clean optics and balanced dynamic range.",
-                    "Portrait" to "Switches to Canon skin tones, enables Natural Portrait Texture (frequency separation + melanin-safe skin harmonizer + fur/hair pop), Helios-44 swirl bokeh, and prompts to download Depth Anything only if no depth model is installed or imported.",
-                    "Night" to "Selects Oppo LUMO×H velvety shadows + Zero-DCE low-light lift. Gyro-aware bursts keep handheld shots sharp and skies dark.",
-                    "Pro" to "Uses ACES 2.0 (JMh + RGC neon protection + OkLCh gamut mapping) with clean reference output and full manual SS/ISO/EV/WB/MF.",
-                    "Video" to "Uses JP2499 DRT filmic cinema rolloff. Supports Histogram, Vectorscope, Audio Console (with ✕ close), Teleprompter, False Color, Zebras, Anamorphic desqueeze, and 180° shutter.",
+                    "Street" to "Fast candid shooting with punchy Leica-inspired contrast, quick tap-to-focus, and clean minimalist controls.",
+                    "Photo" to "Automatically selects HNCS natural color with clean optics, balanced dynamic range, and smart multi-frame noise reduction.",
+                    "Pro" to "Uses ACES 2.0 (JMh + RGC neon protection + OkLCh gamut mapping) with clean reference output and full manual Shutter Speed, ISO, EV, White Balance, and Manual Focus.",
+                    "Portrait" to "Switches to Canon skin tones, enables Natural Portrait Texture (frequency separation + melanin-safe skin harmonizer + fur/hair pop), Helios-44 swirl bokeh, and works with any installed depth/segmentation model.",
+                    "Cinema / Video" to "Uses JP2499 DRT filmic cinema rolloff with Histogram, Vectorscope, Audio Console (with ✕ close), Teleprompter, False Color, Zebras, Anamorphic desqueeze, and 180° shutter.",
+                    "Night / Astro" to "Selects Oppo LUMO×H velvety shadows + Zero-DCE low-light lift. Gyro-aware multi-frame bursts keep handheld shots sharp and skies clean; Astro Sigma-Clip removes hot pixels and star streaks.",
+                    "Selfie" to "Mirror-aware front-camera capture with Portrait skin protection and Selfie Multiclass 256 hair/skin mask priority when installed.",
                 ),
             )
 
             GuideCard(
-                title = "AI & Computational Models (What Each Does)",
+                title = "Viewfinder, Top HUD & Lens Controls",
+                accent = Color(0xFFF59E0B),
+                items = listOf(
+                    "RAW / P3 / HDR Badges" to "Shows active capture format (RAW/JPEG), Display P3 wide-gamut color, and UltraHDR gainmap status.",
+                    "Rendering Engine Picker" to "Switches between all 21 calibrated RAW rendering engines live in the viewfinder and on final saved photos.",
+                    "Aspect Ratio Pill" to "Cycles through 4:3, 16:9, 1:1, and 21:9 (XPan-style wide) across Photo modes.",
+                    "A/B Split Compare" to "Divides the viewfinder to compare your active engine/LUT against the clean baseline in real time.",
+                    "Histogram & Scopes" to "Tap Histogram (or Vectorscope in Video) to toggle live luminance/color exposure monitoring; tap again or ✕ to close.",
+                    "Lens Focal Pills (26 / 35 / 50 / 85 / 200)" to "Switches between physical lenses and optical/in-sensor crop focal lengths cleanly.",
+                    "Tap to Focus / Long-Press AE/AF Lock" to "Sets focus & metering directly on your subject; pinned tool pills let you tweak active tools right on the viewfinder.",
+                ),
+            )
+
+            GuideCard(
+                title = "Every MORE Menu (Bento) Option Explained",
+                accent = Color(0xFFA78BFA),
+                items = listOf(
+                    "Lighting Studio" to "Opens the 3D Virtual Lighting Studio (25 styles, draggable orb, View/Mask/Norm overlay, dual-gel & gobo effects).",
+                    "Focus Peaking" to "Highlights crisp in-focus edges live in the viewfinder for accurate manual focus.",
+                    "Priority + Hyperfocal" to "Cycles AE priority mode (Manual / Shutter / Aperture) alongside live hyperfocal distance readout.",
+                    "Macro" to "Enables close-focus optimization for flowers, food, and tabletop details.",
+                    "Night / Astro" to "Cycles handheld Night Sight and Astro stacking modes for dark scenes and night skies.",
+                    "Virtual ND" to "Simulates physical neutral-density filters (multi-frame averaging) for silky water and motion blur without clipping.",
+                    "Vintage Bokeh" to "Applies fast live optical aperture shaping (Helios-44 Swirl, Noctilux Cat's-Eye, 6/7/9-Blade, Spherical Glow) over the subject mask.",
+                    "EXIF Frame" to "Adds clean camera-brand borders stamped with focal length, aperture, shutter speed, and ISO.",
+                    "Auto Upright" to "Uses device tilt sensors to keep architectural verticals straight.",
+                    "Live Comp." to "Brighten-only multi-frame exposure stacking for light painting, fireworks, and star trails without blowing out the background.",
+                    "Multi-Exp." to "Combines multiple shots into one artistic double/multiple-exposure photograph.",
+                    "Red Night UI" to "Turns camera controls deep red to preserve dark-adapted night vision for astrophotography.",
+                    "Focus Bracket" to "Captures a sequence of images shifting focus slightly for later focus stacking.",
+                    "Interval" to "Automated intervalometer timer for timelapse sequences.",
+                    "Export .cube" to "Exports your active Rendering Engine + Color Balance RGB as a standard 33³ .cube LUT to Downloads/Scam_LUTs/.",
+                    "Teleprompter" to "Scrolling on-screen script overlay for talking-head video recording.",
+                    "Import Depth" to "Imports any local compatible .tflite depth model (up to 2 GB via mmap, zero heap spike).",
+                    "HDR+ Bracket" to "Captures multi-EV exposure brackets and merges highlights + shadows cleanly.",
+                    "Lens Cal. (Gray Card)" to "Samples the center viewfinder patch to save exact per-lens WB temperature & tint calibration.",
+                    "Mic Input" to "Detects and refreshes USB/Bluetooth/3.5mm external microphones for video.",
+                    "Model Links" to "Opens Direct AI Model Downloads to download, inspect size, or delete every Depth, Object, Segmentation, Scene & Super-Res model.",
+                    "Depth Bokeh" to "Turns on live subject/depth-separated background blur on the viewfinder.",
+                    "Lens Corr." to "Applies geometric distortion, chromatic aberration (TCA), and vignette correction.",
+                    "Astro Mode" to "Switches Astro stacking mode (e.g., Sigma-Clip outlier rejection for satellite/airplane trails).",
+                    "Match Look (Photo → .cube)" to "Pick any reference photo to extract its shadow/mid/highlight color mood into a usable 3D .cube LUT in Downloads/Scam_LUTs/.",
+                    "AEB Bracket" to "Auto Exposure Bracketing (±EV sequence) for tricky high-contrast scenes.",
+                    "Blinkies" to "Flashes red/blue clip warnings over blown highlights and crushed shadows.",
+                    "Zoom Ramp" to "Smooth motorized-style cinema zoom transitions during video recording.",
+                    "Rack Focus" to "Smooth automated focus pulls between two distances while filming.",
+                    "Cine Guide" to "Overlays framing guides (2.39:1 scope, 16:9, 4:3, XPAN, safe zones).",
+                    "Auto Zoom SR (>3×)" to "Automatically runs your installed SRNet/ESRGAN model after capture whenever zoom is 3× or higher.",
+                    "Auto ESRGAN" to "Automatically runs your best installed SESR-M5 / QuickSRNet / Real-ESRGAN model on every captured photo (losslessly copies enhanced JPEG to DCIM/Scam/*_SR.jpg, preserving EXIF).",
+                    "Zero-DCE" to "Lightweight neural-inspired curve enhancement that gently lifts dark shadows in low light.",
+                    "Neural AWB" to "Adaptive white-balance correction that tames mixed indoor LED/tungsten color casts.",
+                    "AI Restore" to "Imports a custom .tflite restoration/upscaling model (shows active model name when ready).",
+                    "Load / Save C1 & C2" to "Saves and recalls your complete custom shooting banks (engine, settings, mode setup) in 1 tap.",
+                ),
+            )
+
+            GuideCard(
+                title = "AI & Computational Models (Download & Delete)",
                 accent = Color(0xFF60A5FA),
                 items = listOf(
-                    "Depth Anything V2 / V3" to "Estimates real 3D depth maps live in the viewfinder. Powers both Portrait Bokeh AND smoothed 3D surface normals for Virtual Lighting Studio. Prompts for confirmation before downloading (skipped if you imported your own model).",
-                    "ML Kit Subject Segmentation" to "Built-in via Play Services (zero extra download). Automatically detects ANY prominent foreground subject — people, pets, food, cars, plants, products — for object-aware lighting and texture pop.",
-                    "ML Kit Image Labeling (Auto Scene)" to "Ultra-light offline 400+ scene/object classifier (~15ms) used when Auto Scene is ON. Automatically picks the best engine, texture, bokeh, and low-light profile for Portraits, Pets, Food, Sunsets, Night, Nature, and Street. Switch models anytime (ML Kit Fast / Pure Math / Custom).",
-                    "Real-ESRGAN General x4v3 / x4plus" to "4× photo restoration & fine-texture recovery inside Gallery → Edit → 4× Upscale.",
-                    "QuickSRNet Large (4×)" to "Fast mobile super-resolution tuned for zoomed crops (>3× digital zoom).",
-                    "SESR-M5 (Float / W8A8)" to "Ultra-fast sparse super-resolution for low-power crisp zoom detail. Auto-prepared when auto AI zoom upscale is enabled.",
-                    "Custom .tflite Import (Up to 2 GB)" to "Memory-mapped (mmap) loader safely imports large custom depth or restoration models even on 6 GB RAM phones.",
+                    "Manage & Delete Models" to "Open Settings → Direct AI Model Downloads (or MORE → Model Links). Installed models show ✓ and exact MB size — tap Delete anytime to free storage cleanly.",
+                    "Depth Anything V3 Small (~52 MB)" to "Best daily live depth model (SHA-256 verified GPU FP16). Fast enough for live lighting normals and bokeh.",
+                    "Apple Depth Pro 2 (~185 MB, Heavy)" to "504×896 still-photo model with finest hair/glass/foliage edges. Recommended for Gallery Edit bokeh — skipped by default on live preview (Auto Fast) so the GPU never stalls.",
+                    "Depth Anything V2 Float" to "Qualcomm AI Hub monocular depth option for bokeh and focus zones.",
+                    "EfficientNet-Lite0 (~5 MB) / Lite2 (~24 MB)" to "Real on-device TFLite 1,000-class ImageNet scene recognizers wired directly into Auto Scene.",
+                    "EfficientDet-Lite0 (~4 MB) / Lite2 (~19 MB)" to "Real multi-object detectors (people, pets, food, cars, plants) that feed Auto Scene and anchor Virtual Lighting.",
+                    "DeepLab v3 (~3 MB)" to "21-class semantic object segmentation mask for people, pets, cars, furniture, and foreground objects.",
+                    "Selfie Multiclass 256 (~16 MB)" to "6-class portrait, hair, face skin, body skin, and clothes mask — auto-preferred in Portrait / Selfie when installed.",
+                    "Built-in ML Kit (Zero Download)" to "Play Services Subject Segmentation & Image Labeling — instant offline fallback whenever no custom model is installed.",
+                    "Real-ESRGAN / QuickSRNet / SESR-M5" to "Tiled mmap super-resolution models (FLOAT32, UINT8 & INT8 W8A8 supported) used by Auto ESRGAN, Auto Zoom SR, and Gallery → Edit.",
+                    "Custom .tflite Import (Up to 2 GB)" to "Memory-mapped (mmap) loader safely handles large local depth or restoration models without overflowing Java heap.",
                 ),
             )
 
@@ -353,7 +416,7 @@ fun CameraGuideScreen(
                 items = listOf(
                     "Draggable 2D Light Orb" to "Move light 0–360° around your person, pet, or object in real time in linear space.",
                     "View / Mask / Norm Pill" to "Tap inside the Lighting Studio to inspect the live object cutout (Mask) or packed 3D surface normals (Norm).",
-                    "Auto Subject Detection" to "Uses hardware face tracking + ML Kit Subject Segmentation + depth-derived 3D normals (Half-Lambert diffuse + Blinn-Phong catchlight + Fresnel rim).",
+                    "Auto Subject Detection" to "Uses hardware face tracking + active segmentation mask (Selfie Multiclass / DeepLab v3 / ML Kit) + depth or fast silhouette 3D bevel normals.",
                     "Camera Soul Profiles" to "Bundles complete Leica M9, XPan Street, Cine 65mm, Night Noir, Portrait Studio, and True HDR setups in 1 tap.",
                 ),
             )
@@ -370,12 +433,26 @@ fun CameraGuideScreen(
             )
 
             GuideCard(
-                title = "Pro Video & Capture Tools",
+                title = "Pro Video & Cinema Tools",
                 accent = Color(0xFFE5E7EB),
                 items = listOf(
                     "Histogram / Vectorscope / Audio Console" to "Tap any scope pill or the ✕ button to open and close instantly in both Pro and Video modes.",
+                    "False Color / Zebras / Anamorphic Desqueeze" to "Exposure mapping in IRE, highlight stripes, and real-time squeezed-lens aspect correction.",
+                    "180° Shutter / Horizon Lock" to "Natural cinematic motion blur rule and gyro-stabilized level horizon.",
                     "Live Composite / Multi-Exposure / Virtual ND" to "Open from the MORE drawer for light trails, double exposures, and handheld silky water.",
                     "Focus Peaking / Rack Focus / Zoom Ramp" to "Smooth cinema focus pulls, smooth zoom ramps, and framing guides (2.39:1, 16:9, 4:3, XPAN).",
+                ),
+            )
+
+            GuideCard(
+                title = "Gallery, Public Exports & Diagnostics",
+                accent = Color(0xFF94A3B8),
+                items = listOf(
+                    "Gallery → Edit (Bokeh & AI Restore)" to "Change depth model (including Apple Depth Pro 2), aperture blur, LUTs, color grading, or run tiled ESRGAN/SRNet on any saved photo.",
+                    "Downloads/Scam_Logs/" to "Crash traces (auto-saved on crash), Diagnostics logs (Device Profile → Export Log), and 50MP HAL Probe reports save directly to public Downloads — no Android/data/ access needed.",
+                    "Downloads/Scam_LUTs/" to "All exported .cube 3D LUTs and photo-matched looks save straight to public Downloads/Scam_LUTs/.",
+                    "DCIM/Scam/SCAM_*_SR.jpg" to "When Auto ESRGAN or Auto Zoom SR (>3×) runs, the enhanced EXIF-preserved JPEG is copied losslessly to DCIM/Scam.",
+                    "50MP / Max-Resolution HAL Probe" to "Settings → Device Profile → Run 50MP HAL Probe checks every camera ID for Android 12+ MAXIMUM_RESOLUTION streams, high-res sizes, and vendor remosaic keys.",
                 ),
             )
 

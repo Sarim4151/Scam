@@ -325,6 +325,36 @@ object DepthModelManager {
             }
         }
 
+    suspend fun deleteBuiltInModel(context: Context, model: DepthModel.BuiltIn) {
+        withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            val directory = modelDirectory(appContext, model)
+            val cacheDir = File(
+                appContext.noBackupFilesDir,
+                when (model) {
+                    DepthModel.APPLE_DEPTH_PRO_2 -> "depth_pro_2_fp32_delegate_cache"
+                    DepthModel.DEPTH_ANYTHING_V3 -> "depth_estimator_delegate_cache"
+                },
+            )
+            SharedDepthEstimator.uninstall(model) {
+                val installation = installationFor(model)
+                synchronized(installation.lock) {
+                    installation.operationJob?.cancel()
+                    installation.operationJob = null
+                    synchronized(installation.verificationLock) {
+                        if (directory.exists()) directory.deleteRecursively()
+                        if (cacheDir.exists()) cacheDir.deleteRecursively()
+                        installation.verifiedStamp = null
+                        installation.revision++
+                        installation.initialized = true
+                        installation.mutableState.value = DepthModelDownloadState.Missing
+                    }
+                }
+            }
+            PLog.i(TAG, "Deleted built-in depth model $model")
+        }
+    }
+
     suspend fun deleteImportedModel(context: Context, model: DepthModel.Imported) {
         withContext(Dispatchers.IO) {
             val appContext = context.applicationContext

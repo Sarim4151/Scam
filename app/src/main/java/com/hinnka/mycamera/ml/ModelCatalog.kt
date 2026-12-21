@@ -191,6 +191,48 @@ object ModelCatalog {
         return File(dir, "${entry.id}.tflite").let { it.exists() && it.length() > 1024L }
     }
 
+    fun installedSizeBytes(context: Context, entry: CatalogModelEntry): Long {
+        entry.builtInDepthModel?.let { builtIn ->
+            return DepthModelManager.installedModelFileOrNull(context, builtIn)?.length() ?: 0L
+        }
+        val dir = when (entry.category) {
+            CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
+            else -> File(context.filesDir, "ml_catalog_downloads")
+        }
+        return File(dir, "${entry.id}.tflite").takeIf { it.exists() }?.length() ?: 0L
+    }
+
+    suspend fun deleteEntry(
+        context: Context,
+        entry: CatalogModelEntry,
+        restorationRunner: TiledRestorationModelRunner? = null,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            entry.builtInDepthModel?.let { builtIn ->
+                DepthModelManager.deleteBuiltInModel(context, builtIn)
+                return@runCatching entry.title
+            }
+            val dir = when (entry.category) {
+                CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
+                else -> File(context.filesDir, "ml_catalog_downloads")
+            }
+            val tflite = File(dir, "${entry.id}.tflite")
+            val zip = File(dir, "${entry.id}.zip")
+            if (entry.category == CatalogModelCategory.DETECTION) {
+                TfliteVisionModelRunner.invalidate(entry.id)
+            }
+            if (entry.category == CatalogModelCategory.RESTORATION) {
+                val active = restorationRunner?.modelName
+                if (active != null && (active == entry.title || active == tflite.name)) {
+                    restorationRunner.close()
+                }
+            }
+            if (tflite.exists()) tflite.delete()
+            if (zip.exists()) zip.delete()
+            entry.title
+        }
+    }
+
     suspend fun downloadAndExtractTflite(
         context: Context,
         entry: CatalogModelEntry,
