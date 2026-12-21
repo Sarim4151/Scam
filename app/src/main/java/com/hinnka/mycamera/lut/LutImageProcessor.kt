@@ -1968,6 +1968,7 @@ void main() {
         WaveletMicroContrastShader.bind(program, waveletParams)
         FilmEmulationShader.bind(program, filmEmulationParams)
         OpticalFilterShader.bind(program, opticalFilterParams)
+        NaturalPortraitTextureShader.bind(program, portraitTextureParams)
         VintageBokehShader.bind(program, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
         ZeroDceNightCurveShader.bind(program, zeroDceEnabled)
         com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(program, neuralWbEnabled)
@@ -3267,6 +3268,7 @@ void main() {
         var filmEmulationParams = FilmEmulationParams()
         @Volatile
         var opticalFilterParams = OpticalFilterParams()
+        var portraitTextureParams = NaturalPortraitTextureParams.OFF
         @Volatile
         var vintageBokehProfile = OpticalBokehProfile.OFF
         @Volatile
@@ -3431,6 +3433,7 @@ void main() {
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
+            ${NaturalPortraitTextureShader.GLSL_UNIFORMS}
             ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_UNIFORMS}
             ${VintageBokehShader.GLSL_UNIFORMS}
             ${ZeroDceNightCurveShader.GLSL_UNIFORMS}
@@ -3449,6 +3452,7 @@ void main() {
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
+            ${NaturalPortraitTextureShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_FUNCTIONS}
             ${VintageBokehShader.GLSL_FUNCTIONS}
             ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
@@ -3607,6 +3611,7 @@ void main() {
                     if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
                         uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
                         uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
+                        uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
                         dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
                         vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
                         vec3 nFine = 0.25 * (
@@ -3630,6 +3635,7 @@ void main() {
                         lin = applyZeroDceNightCurve(lin);
                         lin = applyNeuralWhiteBalanceLinear(lin);
                         lin = applyColorBalanceRgbLinear(lin);
+                        lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, vTexCoord);
                         lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
                         lin = applyOpticalFiltersLinear(lin, nMed, nFine);
                         lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);

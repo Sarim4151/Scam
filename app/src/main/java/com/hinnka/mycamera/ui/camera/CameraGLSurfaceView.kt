@@ -374,6 +374,13 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         }
     }
 
+    fun setPortraitTextureParams(params: com.hinnka.mycamera.lut.NaturalPortraitTextureParams) {
+        queueEvent {
+            renderer.setPortraitTextureParams(params)
+            requestPreviewDraw(PreviewRenderRequest.SETTINGS)
+        }
+    }
+
     fun setAiEnhancements(zeroDce: Boolean, neuralWb: Boolean) {
         queueEvent {
             renderer.setAiEnhancements(zeroDce, neuralWb)

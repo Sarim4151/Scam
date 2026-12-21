@@ -89,6 +89,7 @@ internal object PreviewColorShader {
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
+            ${NaturalPortraitTextureShader.GLSL_UNIFORMS}
             ${SubjectAwareLightingEngine.GLSL_UNIFORMS}
             ${VintageBokehShader.GLSL_UNIFORMS}
             ${ZeroDceNightCurveShader.GLSL_UNIFORMS}
@@ -131,6 +132,7 @@ internal object PreviewColorShader {
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
+            ${NaturalPortraitTextureShader.GLSL_FUNCTIONS}
             ${SubjectAwareLightingEngine.GLSL_FUNCTIONS}
             ${VintageBokehShader.GLSL_FUNCTIONS}
             ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
@@ -296,6 +298,7 @@ internal object PreviewColorShader {
                     if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
                         uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
                         uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
+                        uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
                         dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
                         vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
                         vec3 nFine = 0.25 * (
@@ -319,6 +322,7 @@ internal object PreviewColorShader {
                         lin = applyZeroDceNightCurve(lin);
                         lin = applyNeuralWhiteBalanceLinear(lin);
                         lin = applyColorBalanceRgbLinear(lin);
+                        lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, uvCoord);
                         lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
                         lin = applyOpticalFiltersLinear(lin, nMed, nFine);
                         lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);

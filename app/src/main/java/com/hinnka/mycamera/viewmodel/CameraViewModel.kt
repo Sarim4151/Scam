@@ -1407,6 +1407,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _intervalCaptureState.value = _intervalCaptureState.value.copy(isRunning = false)
     }
 
+    private val _portraitTextureParams = MutableStateFlow(com.hinnka.mycamera.lut.NaturalPortraitTextureParams.OFF)
+    val portraitTextureParams = _portraitTextureParams.asStateFlow()
+
+    fun setPortraitTextureParams(params: com.hinnka.mycamera.lut.NaturalPortraitTextureParams) {
+        _portraitTextureParams.value = params
+        syncCreativeShadersToRenderers()
+    }
+
+    fun toggleNaturalPortraitTexture() {
+        _portraitTextureParams.value = if (_portraitTextureParams.value.isActive) {
+            com.hinnka.mycamera.lut.NaturalPortraitTextureParams.OFF
+        } else {
+            com.hinnka.mycamera.lut.NaturalPortraitTextureParams.NATURAL_PRO
+        }
+        syncCreativeShadersToRenderers()
+    }
+
     private fun syncCreativeShadersToRenderers() {
         val cb = _colorBalanceParams.value
         val wv = _waveletParams.value
@@ -1422,9 +1439,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.lut.LutImageProcessor.zeroDceEnabled = _zeroDceNightEnabled.value
         com.hinnka.mycamera.lut.LutImageProcessor.neuralWbEnabled = _neuralWbEnabled.value
         com.hinnka.mycamera.lut.LutImageProcessor.lensOpticalConfig = _lensOpticalConfig.value
+        com.hinnka.mycamera.lut.LutImageProcessor.portraitTextureParams = _portraitTextureParams.value
         glSurfaceView?.let { view ->
             view.setCreativeGradingParams(cb, wv, fm, op)
             view.setVintageBokehProfile(vb)
+            view.setPortraitTextureParams(_portraitTextureParams.value)
             view.setSubjectAwareLightingEngine(subjectAwareLightingEngine)
             view.setAiEnhancements(_zeroDceNightEnabled.value, _neuralWbEnabled.value)
             view.setLensOpticalConfig(_lensOpticalConfig.value)

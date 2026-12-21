@@ -1056,6 +1056,11 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     private var filmEmulationParams = FilmEmulationParams()
     @Volatile
     private var opticalFilterParams = OpticalFilterParams()
+    private var portraitTextureParams = NaturalPortraitTextureParams.OFF
+
+    fun setPortraitTextureParams(params: NaturalPortraitTextureParams) {
+        portraitTextureParams = params
+    }
     @Volatile
     private var vintageBokehProfile = OpticalBokehProfile.OFF
     @Volatile
@@ -1298,6 +1303,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             WaveletMicroContrastShader.bind(locations.programId, waveletParams)
             FilmEmulationShader.bind(locations.programId, filmEmulationParams)
             OpticalFilterShader.bind(locations.programId, opticalFilterParams)
+            NaturalPortraitTextureShader.bind(locations.programId, portraitTextureParams)
             VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
             ZeroDceNightCurveShader.bind(locations.programId, zeroDceEnabled)
             com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(locations.programId, neuralWbEnabled)
