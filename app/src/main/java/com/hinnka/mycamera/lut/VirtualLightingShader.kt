@@ -25,6 +25,7 @@ internal object VirtualLightingShader {
         uniform vec3 uVLightSecondaryTint;
         uniform float uVLightDualGel;
         uniform int uVLightGobo;
+        uniform int uVLightDebugMode;
     """.trimIndent()
 
     val GLSL_FUNCTIONS = """
@@ -48,6 +49,18 @@ internal object VirtualLightingShader {
 
         vec3 applyVirtualLightingLinear(vec3 linearRgb, vec2 uv, vec3 gradSampleLuma) {
             if (uVLightEnabled < 0.5) return linearRgb;
+
+            // Optional real-time Subject Mask / 3D Normal visualization
+            if (uVLightDebugMode == 1) {
+                float mask = (uSubjectMaskEnabled > 0.5) ? texture(uSubjectMask, uv).r : 0.0;
+                return mix(linearRgb * 0.35, vec3(0.15, 0.85, 0.95), mask * 0.72);
+            }
+            if (uVLightDebugMode == 2) {
+                vec3 nVis = (uNormalMapEnabled > 0.5)
+                    ? texture(uSubjectMask, uv).gba
+                    : normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45)) * 0.5 + 0.5;
+                return clamp(nVis, 0.0, 1.0);
+            }
 
             // Use real depth-derived 3D surface normals when available; fallback to luminance gradients
             vec3 normal;
@@ -155,6 +168,10 @@ internal object VirtualLightingShader {
         GLES30.glUniform1i(
             GlUniformCache.loc(program, "uVLightGobo"),
             config.goboPattern.id,
+        )
+        GLES30.glUniform1i(
+            GlUniformCache.loc(program, "uVLightDebugMode"),
+            config.debugOverlayMode.coerceIn(0, 2),
         )
     }
 }

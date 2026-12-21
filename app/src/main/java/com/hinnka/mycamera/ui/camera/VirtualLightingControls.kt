@@ -164,6 +164,23 @@ fun VirtualLightingStudioPanel(
                             .clickable { fineTuneExpanded = !fineTuneExpanded }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
+                    val debugLabel = when (config.debugOverlayMode) {
+                        1 -> "Mask"
+                        2 -> "Norm"
+                        else -> "View"
+                    }
+                    Text(
+                        text = debugLabel,
+                        style = RangefinderTypography.TabularTelemetry,
+                        color = if (config.debugOverlayMode > 0) accentColor else RangefinderColors.PrimaryText,
+                        modifier = Modifier
+                            .rangefinderPillSurface(accentActive = config.debugOverlayMode > 0, accentColor = accentColor)
+                            .clickable {
+                                val nextMode = (config.debugOverlayMode + 1) % 3
+                                onConfigChange(config.copy(enabled = true, debugOverlayMode = nextMode))
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
                 }
             }
         }

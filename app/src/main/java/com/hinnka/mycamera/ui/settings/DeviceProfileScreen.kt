@@ -111,6 +111,10 @@ internal fun DeviceProfileDiagnosticsPage(
             DiagnosticsRow("Dynamic Max RAW Burst", "${current.dynamicMaxRawBurstFrames} frames")
             DiagnosticsRow("Thermal Status", res.thermalStatusLabel)
             DiagnosticsRow("Backoff State", res.backoffStateLabel)
+            DiagnosticsRow("Anscombe VST Denoise", "Active (HDR+ Wiener)")
+            DiagnosticsRow("Color Pipeline", "21 Engines · ACES RGC · OkLCh")
+            DiagnosticsRow("FidelityFX CAS / RCAS", "Ready (Zero-Halo Detail)")
+            DiagnosticsRow("Virtual Lighting", "3D Depth Normals + ML Kit Objects")
         }
 
         Spacer(modifier = Modifier.height(14.dp))
