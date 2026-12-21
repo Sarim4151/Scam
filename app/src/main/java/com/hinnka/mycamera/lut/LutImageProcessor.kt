@@ -3452,8 +3452,8 @@ void main() {
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
-            ${NaturalPortraitTextureShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.ml.SubjectAwareLightingEngine.GLSL_FUNCTIONS}
+            ${NaturalPortraitTextureShader.GLSL_FUNCTIONS}
             ${VintageBokehShader.GLSL_FUNCTIONS}
             ${ZeroDceNightCurveShader.GLSL_FUNCTIONS}
             ${com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.GLSL_FUNCTIONS}

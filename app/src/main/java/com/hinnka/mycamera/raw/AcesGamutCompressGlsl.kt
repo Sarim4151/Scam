@@ -11,9 +11,10 @@ package com.hinnka.mycamera.raw
 internal object AcesGamutCompressGlsl {
     val GLSL_FUNCTIONS = """
         float acesRgcCompress(float dist, float lim, float thr, float pwr) {
-            if (dist < thr) return dist;
-            float s = (lim - thr) / pow(pow((1.0 - thr) / max(lim - thr, 1e-6), -pwr) - 1.0, 1.0 / pwr);
-            float nd = (dist - thr) / max(s, 1e-6);
+            if (dist <= thr) return dist;
+            float base = max(pow(max((1.0 - thr) / max(lim - thr, 1e-6), 1e-6), -pwr) - 1.0, 1e-6);
+            float s = (lim - thr) / pow(base, 1.0 / pwr);
+            float nd = max((dist - thr) / max(s, 1e-6), 1e-6);
             float p = pow(nd, pwr);
             return thr + s * nd / pow(1.0 + p, 1.0 / pwr);
         }

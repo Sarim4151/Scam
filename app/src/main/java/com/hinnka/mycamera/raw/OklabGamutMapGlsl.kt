@@ -7,7 +7,9 @@ package com.hinnka.mycamera.raw
 internal object OklabGamutMapGlsl {
     val GLSL_FUNCTIONS = """
         float okCbrt(float x) {
-            return sign(x) * pow(max(abs(x), 0.0), 1.0 / 3.0);
+            float ax = abs(x);
+            if (ax < 1e-7) return 0.0;
+            return sign(x) * pow(ax, 1.0 / 3.0);
         }
 
         vec3 linearRec2020ToOklab(vec3 c) {

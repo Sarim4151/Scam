@@ -23,11 +23,12 @@ internal object Aces2ToneShader {
                 const float g = 1.18;
                 const float t1 = 0.014;
                 const float s2 = 0.72;
-                float ym = max(y, 0.0);
-                float num = pow(ym, n);
+                if (y <= 1e-6) return 0.0;
+                float num = pow(y, n);
                 float ts = num / (num + s2);
                 // Clean shadow flare toe (deep true blacks with smooth micro-contrast)
                 float toe = (ts * ts) / (ts + t1);
+                if (toe <= 1e-6) return 0.0;
                 return clamp(pow(toe, 1.0 / g) * 1.03, 0.0, 1.0);
             }
 

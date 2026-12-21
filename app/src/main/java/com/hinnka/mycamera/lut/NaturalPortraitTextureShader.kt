@@ -70,7 +70,7 @@ object NaturalPortraitTextureShader {
 
             // 1. Frequency separation on skin: smooth ONLY low-frequency tone blotches, keep 100% high-freq texture
             if (uPortraitSkinEvenness > 0.001 || uSkinToneHarmonize > 0.001) {
-                vec3 srgbApprox = pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2));
+                vec3 srgbApprox = pow(max(lin, vec3(1e-6)), vec3(1.0 / 2.2));
                 float skinMask = estimateNaturalSkinMask(srgbApprox) * fgMask;
                 if (skinMask > 0.01) {
                     if (uPortraitSkinEvenness > 0.001) {

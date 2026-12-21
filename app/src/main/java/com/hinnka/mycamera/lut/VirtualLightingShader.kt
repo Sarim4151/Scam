@@ -82,7 +82,7 @@ internal object VirtualLightingShader {
             // Blinn-Phong subtle specular catchlight lobe for skin/eyes/objects
             vec3 halfVec = normalize(lightDir + viewDir);
             float shininess = mix(36.0, 8.0, clamp(uVLightSoftness, 0.0, 1.0));
-            float spec = pow(max(dot(normal, halfVec), 0.0), shininess) * mix(0.28, 0.10, clamp(uVLightSoftness, 0.0, 1.0));
+            float spec = pow(max(dot(normal, halfVec), 1e-6), shininess) * mix(0.28, 0.10, clamp(uVLightSoftness, 0.0, 1.0));
 
             // Radial distance & inverse-square falloff from orb position
             vec2 delta = uv - uVLightPos;
@@ -95,7 +95,7 @@ internal object VirtualLightingShader {
 
             // Shadow fill + Fresnel rim kicker
             float fillGain = uVLightFill * (1.0 - diffuse) * 0.45;
-            float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.4);
+            float fresnel = pow(max(1.0 - max(dot(normal, viewDir), 0.0), 1e-6), 2.4);
             float rimMask = (uNormalMapEnabled > 0.5) ? smoothstep(0.18, 0.72, fresnel) : (fresnel * smoothstep(0.15, 0.85, gradSampleLuma.z));
             float rimGain = rimMask * uVLightRim * 0.90;
 
