@@ -125,6 +125,8 @@ dependencies {
     implementation(libs.androidx.material.icons.core)
     // ML Kit Subject Segmentation (foreground confidence mask for subject-aware lighting & bokeh)
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // ML Kit Image Labeling (lightweight offline 400+ scene/object classification for Auto Scene mode)
+    implementation("com.google.mlkit:image-labeling:17.0.9")
     
     // Coil for image loading
     implementation(libs.coil.compose)

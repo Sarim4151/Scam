@@ -88,6 +88,7 @@ fun CameraGuideScreen(onBack: (() -> Unit)? = null) {
                 items = listOf(
                     "Depth Anything V2 / V3" to "Estimates real 3D depth maps live in the viewfinder. Powers both Portrait Bokeh AND smoothed 3D surface normals for Virtual Lighting Studio. Prompts for confirmation before downloading (skipped if you imported your own model).",
                     "ML Kit Subject Segmentation" to "Built-in via Play Services (zero extra download). Automatically detects ANY prominent foreground subject — people, pets, food, cars, plants, products — for object-aware lighting and texture pop.",
+                    "ML Kit Image Labeling (Auto Scene)" to "Ultra-light offline 400+ scene/object classifier (~15ms) used when Auto Scene is ON. Automatically picks the best engine, texture, bokeh, and low-light profile for Portraits, Pets, Food, Sunsets, Night, Nature, and Street. Switch models anytime (ML Kit Fast / Pure Math / Custom).",
                     "Real-ESRGAN General x4v3 / x4plus" to "4× photo restoration & fine-texture recovery inside Gallery → Edit → 4× Upscale.",
                     "QuickSRNet Large (4×)" to "Fast mobile super-resolution tuned for zoomed crops (>3× digital zoom).",
                     "SESR-M5 (Float / W8A8)" to "Ultra-fast sparse super-resolution for low-power crisp zoom detail. Auto-prepared when auto AI zoom upscale is enabled.",

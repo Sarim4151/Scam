@@ -955,6 +955,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val proExposurePriority = _proExposurePriority.asStateFlow()
 
     val subjectAwareLightingEngine = com.hinnka.mycamera.ml.SubjectAwareLightingEngine()
+    val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier()
+    private val _autoSceneEnabled = MutableStateFlow(false)
+    val autoSceneEnabled = _autoSceneEnabled.asStateFlow()
+    private var autoSceneJob: Job? = null
 
     private val _colorBalanceParams = MutableStateFlow(com.hinnka.mycamera.lut.ColorBalanceRgbParams())
     val colorBalanceParams = _colorBalanceParams.asStateFlow()
@@ -1528,6 +1532,69 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         )
         setRawColorEngine(rec.engine)
         return rec
+    }
+
+    fun setAutoSceneEnabled(enabled: Boolean) {
+        _autoSceneEnabled.value = enabled
+        autoSceneJob?.cancel()
+        autoSceneJob = null
+        if (!enabled) return
+        autoSceneJob = viewModelScope.launch(Dispatchers.Default) {
+            while (isActive && _autoSceneEnabled.value) {
+                val view = glSurfaceView
+                if (view != null && !state.value.isCapturing) {
+                    val frame = withTimeoutOrNull(600L) {
+                        suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
+                            var resumed = false
+                            runCatching {
+                                view.capturePreviewFrame(224) { bmp ->
+                                    if (!resumed && cont.isActive) {
+                                        resumed = true
+                                        cont.resumeWith(Result.success(bmp))
+                                    } else {
+                                        bmp.recycle()
+                                    }
+                                }
+                            }.onFailure {
+                                if (!resumed && cont.isActive) {
+                                    resumed = true
+                                    cont.resumeWith(Result.success(null))
+                                }
+                            }
+                        }
+                    }
+                    if (frame != null && !frame.isRecycled) {
+                        try {
+                            autoSceneClassifier.classifyPreviewBitmapAsync(
+                                bitmap = frame,
+                                hasFaceOrSubject = subjectAwareLightingEngine.state.value.hasSubject,
+                                isNight = _zeroDceNightEnabled.value,
+                            ) { scene ->
+                                val profile = com.hinnka.mycamera.ml.AutoSceneClassifier.profileForScene(scene)
+                                viewModelScope.launch(Dispatchers.Main) {
+                                    if (_autoSceneEnabled.value) applySoulProfile(profile)
+                                }
+                            }
+                        } finally {
+                            if (!frame.isRecycled) frame.recycle()
+                        }
+                    }
+                }
+                delay(1000L)
+            }
+        }
+    }
+
+    fun toggleAutoScene() {
+        setAutoSceneEnabled(!_autoSceneEnabled.value)
+    }
+
+    fun cycleSceneDetectorBackend() {
+        autoSceneClassifier.setBackend(autoSceneClassifier.state.value.backend.next())
+    }
+
+    fun setSceneDetectorBackend(backend: com.hinnka.mycamera.ml.SceneDetectorBackend) {
+        autoSceneClassifier.setBackend(backend)
     }
 
     private fun syncCreativeShadersToRenderers() {
@@ -7597,6 +7664,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
         horizonLockStabilizer.release()
         subjectAwareLightingEngine.close()
+        autoSceneClassifier.close()
+        autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
         liveCompositeCapture.reset()
         multiExposureCapture.reset()

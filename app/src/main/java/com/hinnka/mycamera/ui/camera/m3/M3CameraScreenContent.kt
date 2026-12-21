@@ -562,6 +562,8 @@ internal fun M3CameraLayout(
         val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
         val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
+        val autoSceneOn by viewModel.autoSceneEnabled.collectAsState()
+        val autoSceneState by viewModel.autoSceneClassifier.state.collectAsState()
         val lensCorrCfg by viewModel.lensOpticalConfig.collectAsState()
         val astroStackMode by viewModel.astroStackMode.collectAsState()
         val macroHudState by viewModel.macroModeState.collectAsState()
@@ -720,6 +722,21 @@ internal fun M3CameraLayout(
                 },
             )
             val pinnedTools = buildList {
+                add(
+                    com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                        id = "autoscene",
+                        label = if (autoSceneOn) "Auto:${autoSceneState.scene.label}" else "Auto Scene",
+                        valueText = if (autoSceneOn) autoSceneState.backend.label else "OFF",
+                        onCycle = {
+                            if (!autoSceneOn) {
+                                viewModel.setAutoSceneEnabled(true)
+                            } else {
+                                viewModel.cycleSceneDetectorBackend()
+                            }
+                        },
+                        onDismiss = { viewModel.setAutoSceneEnabled(false) },
+                    )
+                )
                 if (vLightConfig.enabled) {
                     add(
                         com.hinnka.mycamera.ui.camera.PinnedToolPill(
