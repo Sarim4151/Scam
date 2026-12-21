@@ -29,6 +29,8 @@ object ZoomSuperResShader {
     }
 
     val GLSL_FUNCTIONS = """
+        ${FidelityFxDetailPass.GLSL_FUNCTIONS}
+
         vec3 sampleCatmullRomAntiRing(sampler2D tex, vec2 uv, vec2 texSize) {
             vec2 samplePos = uv * texSize;
             vec2 texPos1 = floor(samplePos - 0.5) + 0.5;

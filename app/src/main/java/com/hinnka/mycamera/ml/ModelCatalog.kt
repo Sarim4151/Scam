@@ -85,6 +85,22 @@ object ModelCatalog {
             downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetlarge/releases/v0.70.0/quicksrnetlarge-tflite-w8a8.zip",
             repoUrl = "https://huggingface.co/qualcomm/QuickSRNetLarge",
         ),
+        CatalogModelEntry(
+            id = "sesr_m5_float",
+            title = "SESR-M5 (Float Fast SR)",
+            subtitle = "Sparsity-enforced mobile super-resolution for crisp low-power zoom detail",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/sesr_m5/releases/v0.50.2/sesr_m5-tflite-float.zip",
+            repoUrl = "https://huggingface.co/qualcomm/SESR-M5",
+        ),
+        CatalogModelEntry(
+            id = "sesr_m5_w8a8",
+            title = "SESR-M5 (W8A8 Ultra-Fast)",
+            subtitle = "Quantized NPU/CPU sparse super-resolution for rapid photo enhancement",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/sesr_m5/releases/v0.50.2/sesr_m5-tflite-w8a8.zip",
+            repoUrl = "https://huggingface.co/qualcomm/SESR-M5",
+        ),
     )
 
     suspend fun downloadAndExtractTflite(
