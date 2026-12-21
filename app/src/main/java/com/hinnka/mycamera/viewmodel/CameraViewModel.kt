@@ -1050,13 +1050,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
-                val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                var model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                var lastModelRetryMs = android.os.SystemClock.elapsedRealtime()
                 if (model == null) {
-                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "No depth model installed; running ML Kit object segmentation for lighting")
+                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "No depth model installed yet; running ML Kit object segmentation and will auto-attach depth once ready")
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
                 while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
+                    if (model == null) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastModelRetryMs >= 3000L) {
+                            lastModelRetryMs = now
+                            model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                            if (model != null) {
+                                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Depth model now ready; activated model=${model.persistedName}")
+                            }
+                        }
+                    }
                     val view = glSurfaceView
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
@@ -1085,11 +1096,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 if (_virtualLightingConfig.value.enabled) {
                                     subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
                                 }
-                                if (model != null) {
+                                val activeModel = model
+                                if (activeModel != null) {
                                     val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
                                         getApplication(),
                                         frame,
-                                        model,
+                                        activeModel,
                                     )
                                     if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                                         subjectAwareLightingEngine.updateFromDepthMap(depth)
@@ -1437,6 +1449,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val attemptedAutoDownloads = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
     fun applyModeAutoPreset(tabName: String) {
@@ -1447,7 +1460,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Automatically downloads & installs the best missing LiteRT model in the background
-     * when a scene/mode needs it (never blocks UI, deduplicated so it runs at most once at a time).
+     * when a scene/mode needs it (never blocks UI, deduplicated per session).
      */
     fun autoEnsureBestModelsForMode(tabName: String) {
         if (!autoModelDownloadInFlight.compareAndSet(false, true)) return
@@ -1457,7 +1470,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val modeUpper = tabName.uppercase()
                 if (modeUpper == "PORTRAIT" || _virtualLightingConfig.value.enabled) {
                     val hasDepth = com.hinnka.mycamera.ml.DepthModelManager.isAnyDepthModelInstalled(app)
-                    if (!hasDepth) {
+                    if (!hasDepth && attemptedAutoDownloads.add("depth_anything_v2_float")) {
                         val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
                             .firstOrNull { it.id == "depth_anything_v2_float" }
                         if (entry != null) {
@@ -1472,7 +1485,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 } else if ((modeUpper == "PRO" || modeUpper == "PHOTO") &&
                     userPreferencesRepository.current.autoAiZoomUpscaleEnabled &&
-                    !tiledRestorationRunner.isReady
+                    !tiledRestorationRunner.isReady &&
+                    attemptedAutoDownloads.add("sesr_m5_w8a8")
                 ) {
                     val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
                         .firstOrNull { it.id == "sesr_m5_w8a8" }
