@@ -144,6 +144,72 @@ class SubjectAwareLightingEngine {
             }
     }
 
+    /**
+     * Uploads a normalized [RelativeDepthMap] (disparity, higher = closer) into the
+     * shared `GL_R8` `uSubjectMask` buffer so any installed or imported `.tflite` depth
+     * model drives live viewfinder bokeh and subject separation directly.
+     */
+    fun updateFromDepthMap(depthMap: RelativeDepthMap) {
+        val w = depthMap.width
+        val h = depthMap.height
+        val values = depthMap.values
+        if (w <= 0 || h <= 0 || values.isEmpty()) return
+        var minVal = Float.POSITIVE_INFINITY
+        var maxVal = Float.NEGATIVE_INFINITY
+        for (v in values) {
+            if (!v.isFinite()) continue
+            if (v < minVal) minVal = v
+            if (v > maxVal) maxVal = v
+        }
+        val span = (maxVal - minVal).takeIf { it.isFinite() && it > 1e-5f } ?: return
+        val r8 = ByteBuffer.allocateDirect(w * h)
+        var sumX = 0.0
+        var sumY = 0.0
+        var sumW = 0.0
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            for (x in 0 until w) {
+                val raw = values[rowOffset + x]
+                val norm = if (raw.isFinite()) ((raw - minVal) / span).coerceIn(0f, 1f) else 0f
+                // Mild S-curve keeps foreground subject sharp and pushes background smoothly down.
+                val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
+                r8.put((fg * 255f).toInt().toByte())
+                if (fg > 0.55f) {
+                    sumX += x * fg
+                    sumY += y * fg
+                    sumW += fg
+                }
+            }
+        }
+        r8.flip()
+        latestMaskBytes = r8
+        latestMaskW = w
+        latestMaskH = h
+        maskDirty = true
+        val prev = _state.value
+        _state.value = prev.copy(
+            hasSubject = sumW > 8.0 || prev.hasSubject,
+            centroidX = if (sumW > 8.0) (sumX / (sumW * w)).toFloat().coerceIn(0f, 1f) else prev.centroidX,
+            centroidY = if (sumW > 8.0) (sumY / (sumW * h)).toFloat().coerceIn(0f, 1f) else prev.centroidY,
+            usingMlKitMask = true,
+            maskWidth = w,
+            maskHeight = h,
+        )
+    }
+
+    /** Clears the uploaded foreground/depth mask (e.g. when live depth bokeh is disabled). */
+    fun clearMask() {
+        latestMaskBytes = null
+        latestMaskW = 0
+        latestMaskH = 0
+        maskDirty = false
+        _state.value = _state.value.copy(
+            usingMlKitMask = false,
+            maskWidth = 0,
+            maskHeight = 0,
+        )
+    }
+
     /** Uploads latest foreground confidence mask into a `GL_R8` texture (`uSubjectMask`) on GL thread. */
     fun uploadMaskTextureIfDirty(textureId: Int): Boolean {
         if (!maskDirty) return false

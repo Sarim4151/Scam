@@ -1,6 +1,6 @@
 package com.hinnka.mycamera.raw
 
-const val RAW_RENDERING_ENGINE_DEFAULT_EXPOSURE_EV = 0.7f
+const val RAW_RENDERING_ENGINE_DEFAULT_EXPOSURE_EV = 0f
 
 enum class RawExposureCompensationDomain {
     Curve,

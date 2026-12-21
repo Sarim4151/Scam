@@ -1043,20 +1043,69 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         return file
     }
 
+    private var liveDepthJob: Job? = null
+
     fun toggleLiveDepthBokeh() {
         val next = !_liveDepthBokehEnabled.value
         _liveDepthBokehEnabled.value = next
-        if (next && _vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
-            _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
-            syncCreativeShadersToRenderers()
-        }
         if (next) {
-            viewModelScope.launch {
+            if (_vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+                _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
+                syncCreativeShadersToRenderers()
+            }
+            liveDepthJob?.cancel()
+            liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
                 val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
-                if (model != null) {
-                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth Bokeh active with model=${model.persistedName}")
+                if (model == null) {
+                    com.hinnka.mycamera.utils.PLog.w("DepthBokeh", "No depth model installed; using radial fallback")
+                    return@launch
+                }
+                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth Bokeh running with model=${model.persistedName}")
+                while (isActive && _liveDepthBokehEnabled.value) {
+                    val view = glSurfaceView
+                    if (view != null && !state.value.isCapturing) {
+                        val frame = withTimeoutOrNull(600L) {
+                            suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
+                                var resumed = false
+                                runCatching {
+                                    view.capturePreviewFrame(256) { bmp ->
+                                        if (!resumed && cont.isActive) {
+                                            resumed = true
+                                            cont.resumeWith(Result.success(bmp))
+                                        } else {
+                                            bmp.recycle()
+                                        }
+                                    }
+                                }.onFailure {
+                                    if (!resumed && cont.isActive) {
+                                        resumed = true
+                                        cont.resumeWith(Result.success(null))
+                                    }
+                                }
+                            }
+                        }
+                        if (frame != null && !frame.isRecycled) {
+                            try {
+                                val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
+                                    getApplication(),
+                                    frame,
+                                    model,
+                                )
+                                if (depth != null && _liveDepthBokehEnabled.value) {
+                                    subjectAwareLightingEngine.updateFromDepthMap(depth)
+                                }
+                            } finally {
+                                if (!frame.isRecycled) frame.recycle()
+                            }
+                        }
+                    }
+                    delay(280L)
                 }
             }
+        } else {
+            liveDepthJob?.cancel()
+            liveDepthJob = null
+            subjectAwareLightingEngine.clearMask()
         }
     }
 
@@ -2842,12 +2891,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     Triple(
                         camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
                         camera.isRawMaxEnabled,
-                        camera.isRawCaptureEnabled,
+                        camera.captureMode != CaptureMode.VIDEO,
                     )
                 }.distinctUntilChanged(),
-            ) { prefs, dcps, (lens, isLinearRawCapture, rawCaptureEnabled) ->
+            ) { prefs, dcps, (lens, isLinearRawCapture, isPhotoPreview) ->
                 val (lensId, sensorSizeGroup) = lens
-                val settings = if (resolvePreviewBaselineTarget(prefs, rawCaptureEnabled) == null) null else {
+                val settings = if (prefs.phantomMode || !isPhotoPreview) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
                     val engine = resolveCaptureRawRenderingEngine(prefs)
                     val tone = resolveCaptureRawToneMappingParameters(prefs, lensId, sensorSizeGroup)
@@ -2886,9 +2935,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 .collectLatest { (lensId, selection) ->
                     updateYuvEnginePreviewPlan(null)
                     if (selection == null) return@collectLatest
+                    val immediatePlan = withContext(Dispatchers.Default) {
+                        runCatching {
+                            val resolver = RawEnginePreviewResolver(getApplication(), selection)
+                            if (!resolver.needsCameraMetadata) resolver.resolve(null) else null
+                        }.getOrNull()
+                    }
+                    if (immediatePlan != null) {
+                        updateYuvEnginePreviewPlan(immediatePlan)
+                    }
                     cameraController.yuvEnginePreviewSession.collectLatest { session ->
-                        updateYuvEnginePreviewPlan(null)
-                        if (session?.lensId == lensId) resolveYuvEnginePreviewPlan(selection, session)
+                        if (session == null) {
+                            if (immediatePlan != null) updateYuvEnginePreviewPlan(immediatePlan)
+                            return@collectLatest
+                        }
+                        if (session.lensId == lensId) {
+                            resolveYuvEnginePreviewPlan(selection, session)
+                        }
                     }
                 }
         }
@@ -7316,6 +7379,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         rackFocusJob?.cancel()
         focusBracketJob?.cancel()
         intervalCaptureJob?.cancel()
+        liveDepthJob?.cancel()
         previewEyeFocusProcessor.close()
         locationManager.stopUpdates()
         cameraController.release()

@@ -4769,7 +4769,7 @@ class Camera2Controller(private val context: Context) {
 
     private fun startYuvEnginePreviewSession() {
         val state = _state.value
-        if (state.isRawCaptureEnabled && previewSurface != null && previewSurface === previewYuvReader?.surface) {
+        if (state.captureMode != CaptureMode.VIDEO && previewSurface != null) {
             _yuvEnginePreviewSession.value = YuvEnginePreviewSession(state.currentCameraId)
         }
     }
