@@ -958,6 +958,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier()
     private val _autoSceneEnabled = MutableStateFlow(false)
     val autoSceneEnabled = _autoSceneEnabled.asStateFlow()
+    private val _keepManualEngineOnModeSwitch = MutableStateFlow(false)
+    val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
+
+    fun setKeepManualEngineOnModeSwitch(enabled: Boolean) {
+        _keepManualEngineOnModeSwitch.value = enabled
+    }
     private var autoSceneJob: Job? = null
 
     private val _colorBalanceParams = MutableStateFlow(com.hinnka.mycamera.lut.ColorBalanceRgbParams())
@@ -1441,8 +1447,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Applies a complete physical camera Soul Profile (engine, framing, grain, optics, texture, bokeh). */
-    fun applySoulProfile(profile: com.hinnka.mycamera.camera.CameraSoulProfile) {
-        setRawColorEngine(profile.engine)
+    fun applySoulProfile(
+        profile: com.hinnka.mycamera.camera.CameraSoulProfile,
+        preserveManualEngine: Boolean = false,
+    ) {
+        if (!preserveManualEngine) {
+            setRawColorEngine(profile.engine)
+        }
         profile.aspectRatio?.let { setAspectRatio(it) }
         _filmEmulationParams.value = profile.film
         _opticalFilterParams.value = profile.optical
@@ -1460,7 +1471,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
     fun applyModeAutoPreset(tabName: String) {
         val preset = com.hinnka.mycamera.camera.ModeAutoPreset.forTabName(tabName)
-        applySoulProfile(preset)
+        applySoulProfile(preset, preserveManualEngine = _keepManualEngineOnModeSwitch.value)
         suggestBestModelIfMissing(tabName)
     }
 

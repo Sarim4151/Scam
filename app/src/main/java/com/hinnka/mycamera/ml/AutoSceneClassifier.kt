@@ -17,13 +17,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class SceneDetectorBackend(val label: String, val description: String) {
-    ML_KIT_FAST("ML Kit Fast", "Built-in offline 400+ scene & object classifier (~15ms)"),
-    EFFICIENTNET_LITE0("EfficientNet-Lite0", "~5 MB LiteRT 1,000-class object classifier (fallback: ML Kit until imported)"),
-    MOBILENET_V4_SMALL("MobileNetV4-Small", "~10 MB edge NPU/GPU backbone (fallback: ML Kit until imported)"),
-    PLACES365("Places365", "~45 MB 365-environment recognizer: beach, cafe, forest, street (fallback: ML Kit until imported)"),
-    MOBILECLIP2("MobileCLIP2", "~150 MB zero-shot any-prompt scene matcher (fallback: ML Kit until imported)"),
-    HISTOGRAM_MATH("Pure Math", "Zero-ML histogram + subject fallback (instant, zero battery)"),
+enum class SceneDetectorBackend(
+    val label: String,
+    val description: String,
+    val isBundled: Boolean,
+) {
+    ML_KIT_FAST("ML Kit Fast", "Built-in offline 400+ scene & object classifier (~15ms)", true),
+    EFFICIENTNET_LITE0("EfficientNet-Lite0", "~5 MB LiteRT 1,000-class object classifier", false),
+    MOBILENET_V4_SMALL("MobileNetV4-Small", "~10 MB edge NPU/GPU backbone", false),
+    PLACES365("Places365", "~45 MB 365-environment recognizer: beach, cafe, forest, street", false),
+    MOBILECLIP2("MobileCLIP2", "~150 MB zero-shot any-prompt scene matcher", false),
+    HISTOGRAM_MATH("Pure Math", "Zero-ML histogram + subject fallback (instant, zero battery)", true),
     ;
 
     fun next(): SceneDetectorBackend {

@@ -36,6 +36,8 @@ fun CameraGuideScreen(
     onBack: (() -> Unit)? = null,
     autoSceneEnabled: Boolean = false,
     activeSceneBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
+    keepManualEngine: Boolean = false,
+    onKeepManualEngineToggle: ((Boolean) -> Unit)? = null,
     onAutoSceneToggle: ((Boolean) -> Unit)? = null,
     onSceneBackendSelected: ((com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit)? = null,
 ) {
@@ -109,6 +111,32 @@ fun CameraGuideScreen(
                             onCheckedChange = onAutoSceneToggle,
                         )
                     }
+                    if (onKeepManualEngineToggle != null) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Keep Manual Engine on Mode Switch",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Switching modes still updates texture/bokeh/low-light without changing your chosen engine",
+                                    color = Color(0xFFB5B5B5),
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp,
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = keepManualEngine,
+                                onCheckedChange = onKeepManualEngineToggle,
+                            )
+                        }
+                    }
                     Text(
                         text = "Scene Detection Model",
                         color = Color.White,
@@ -135,8 +163,8 @@ fun CameraGuideScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = backend.description,
-                                    color = Color(0xFFB5B5B5),
+                                    text = "${if (backend.isBundled) "BUILT-IN" else "FALLBACK: ML KIT"} · ${backend.description}",
+                                    color = if (backend.isBundled) Color(0xFF7BE495) else Color(0xFFFFB74D),
                                     fontSize = 10.sp,
                                     lineHeight = 14.sp,
                                 )

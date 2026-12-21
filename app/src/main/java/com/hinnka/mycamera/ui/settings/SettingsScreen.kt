@@ -3404,6 +3404,8 @@ fun SettingsScreen(
                     CameraGuideScreen(
                         autoSceneEnabled = viewModel.autoSceneEnabled.collectAsState().value,
                         activeSceneBackend = viewModel.autoSceneClassifier.state.collectAsState().value.backend,
+                        keepManualEngine = viewModel.keepManualEngineOnModeSwitch.collectAsState().value,
+                        onKeepManualEngineToggle = { viewModel.setKeepManualEngineOnModeSwitch(it) },
                         onAutoSceneToggle = { viewModel.setAutoSceneEnabled(it) },
                         onSceneBackendSelected = { viewModel.setSceneDetectorBackend(it) },
                     )
