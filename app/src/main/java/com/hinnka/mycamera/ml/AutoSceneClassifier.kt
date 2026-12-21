@@ -108,6 +108,47 @@ enum class SubjectMaskBackend(
     }
 }
 
+enum class LiveDepthBackend(
+    val label: String,
+    val description: String,
+    val isBundled: Boolean,
+    val builtInModel: DepthModel.BuiltIn? = null,
+) {
+    AUTO_FAST(
+        label = "Auto (Fast Only)",
+        description = "Uses Depth Anything V3 / imported fast model; skips heavy Apple Depth Pro 2 on live preview",
+        isBundled = true,
+    ),
+    SILHOUETTE_ONLY(
+        label = "Silhouette 3D Only (Fastest)",
+        description = "Zero depth-GPU overhead — fast 3D bevel normals from your segmentation mask",
+        isBundled = true,
+    ),
+    DEPTH_ANYTHING_V3(
+        label = "Depth Anything V3 (~52 MB)",
+        description = "Fast GPU FP16 depth normals for smooth live lighting & bokeh",
+        isBundled = false,
+        builtInModel = DepthModel.DEPTH_ANYTHING_V3,
+    ),
+    APPLE_DEPTH_PRO_2(
+        label = "Apple Depth Pro 2 (~185 MB, Heavy)",
+        description = "504×896 still-photo model — best for Gallery bokeh; very slow (~45s startup) on live preview",
+        isBundled = false,
+        builtInModel = DepthModel.APPLE_DEPTH_PRO_2,
+    ),
+    ;
+
+    fun isReady(context: Context): Boolean = when (this) {
+        AUTO_FAST, SILHOUETTE_ONLY -> true
+        else -> builtInModel != null && DepthModelManager.isInstalled(context, builtInModel)
+    }
+
+    fun next(): LiveDepthBackend {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
 enum class DetectedScene(val label: String) {
     BALANCED("Balanced"),
     PORTRAIT("Portrait"),

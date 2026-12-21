@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.ml.LiveDepthBackend
 import com.hinnka.mycamera.ml.SceneDetectorBackend
 import com.hinnka.mycamera.ml.SubjectMaskBackend
 
@@ -39,11 +40,13 @@ fun CameraGuideScreen(
     autoSceneEnabled: Boolean = false,
     activeSceneBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
     activeMaskBackend: SubjectMaskBackend = SubjectMaskBackend.AUTO_BEST,
+    activeLiveDepthBackend: LiveDepthBackend = LiveDepthBackend.AUTO_FAST,
     keepManualEngine: Boolean = false,
     onKeepManualEngineToggle: ((Boolean) -> Unit)? = null,
     onAutoSceneToggle: ((Boolean) -> Unit)? = null,
     onSceneBackendSelected: ((com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit)? = null,
     onMaskBackendSelected: ((SubjectMaskBackend) -> Unit)? = null,
+    onLiveDepthBackendSelected: ((LiveDepthBackend) -> Unit)? = null,
     onOpenModelCatalog: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -228,6 +231,58 @@ fun CameraGuideScreen(
                                     Text(
                                         text = "$badge · ${maskBackend.description}",
                                         color = if (ready) Color(0xFF7BE495) else Color(0xFFFFB74D),
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp,
+                                    )
+                                }
+                                if (selected) {
+                                    Text("●", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    if (onLiveDepthBackendSelected != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Live Depth Model (3D Lighting Normals)",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        LiveDepthBackend.entries.forEach { depthBackend ->
+                            val selected = depthBackend == activeLiveDepthBackend
+                            val ready = depthBackend.isReady(context)
+                            val isHeavy = depthBackend == LiveDepthBackend.APPLE_DEPTH_PRO_2
+                            val badge = when {
+                                depthBackend.isBundled -> "BUILT-IN"
+                                ready && isHeavy -> "READY ✓ (HEAVY)"
+                                ready -> "READY ✓"
+                                else -> "DOWNLOAD FIRST"
+                            }
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.22f) else Color(0xFF202020))
+                                    .clickable { onLiveDepthBackendSelected(depthBackend) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = depthBackend.label,
+                                        color = if (selected) accent else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "$badge · ${depthBackend.description}",
+                                        color = when {
+                                            isHeavy -> Color(0xFFFF8A65)
+                                            ready -> Color(0xFF7BE495)
+                                            else -> Color(0xFFFFB74D)
+                                        },
                                         fontSize = 10.sp,
                                         lineHeight = 14.sp,
                                     )

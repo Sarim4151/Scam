@@ -958,6 +958,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier()
     private val _subjectMaskBackend = MutableStateFlow(com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST)
     val subjectMaskBackend = _subjectMaskBackend.asStateFlow()
+    private val _liveDepthBackend = MutableStateFlow(com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST)
+    val liveDepthBackend = _liveDepthBackend.asStateFlow()
     private val _autoSceneEnabled = MutableStateFlow(false)
     val autoSceneEnabled = _autoSceneEnabled.asStateFlow()
     private val _keepManualEngineOnModeSwitch = MutableStateFlow(false)
@@ -969,6 +971,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cycleSubjectMaskBackend() {
         _subjectMaskBackend.value = _subjectMaskBackend.value.next()
+    }
+
+    fun setLiveDepthBackend(backend: com.hinnka.mycamera.ml.LiveDepthBackend) {
+        _liveDepthBackend.value = backend
+        // Restart live loop immediately so switching away from a heavy model frees GPU right away.
+        liveDepthJob?.cancel()
+        liveDepthJob = null
+        syncLiveDepthLoop()
     }
 
     fun setKeepManualEngineOnModeSwitch(enabled: Boolean) {
@@ -1070,33 +1080,50 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
-                var model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                val appCtx = getApplication<android.app.Application>()
+                suspend fun resolveSelectedLiveDepthModel(): com.hinnka.mycamera.ml.DepthModel.Estimator? =
+                    when (val choice = _liveDepthBackend.value) {
+                        com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY -> null
+                        com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST ->
+                            com.hinnka.mycamera.ml.DepthModelManager.resolveFastLiveEstimator(appCtx)
+                        else -> choice.builtInModel?.let {
+                            com.hinnka.mycamera.ml.DepthModelManager.resolveEstimatorIfInstalled(appCtx, it)
+                        }
+                    }
+
+                var model = resolveSelectedLiveDepthModel()
                 var lastModelRetryMs = android.os.SystemClock.elapsedRealtime()
                 if (model == null) {
-                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "No depth model installed yet; running ML Kit object segmentation and will auto-attach depth once ready")
+                    val modeLabel = _liveDepthBackend.value.label
+                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live depth inactive ($modeLabel); using fast segmentation + 3D silhouette bevel normals")
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
                 while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value)) {
-                    if (model == null) {
+                    if (model == null && _liveDepthBackend.value != com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY) {
                         val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastModelRetryMs >= 3000L) {
+                        if (now - lastModelRetryMs >= 4000L) {
                             lastModelRetryMs = now
-                            model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
+                            model = resolveSelectedLiveDepthModel()
                             if (model != null) {
-                                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Depth model now ready; activated model=${model.persistedName}")
+                                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live depth model ready: ${model.persistedName}")
                             }
                         }
                     }
                     val view = glSurfaceView
-                    val am = getApplication<android.app.Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    val am = appCtx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
                     val lowMem = am?.let { m ->
                         val mi = android.app.ActivityManager.MemoryInfo()
                         m.getMemoryInfo(mi)
                         mi.lowMemory || m.memoryClass <= 256
                     } ?: false
                     val sampleEdge = if (lowMem) 160 else 192
-                    val loopDelayMs = if (lowMem) 900L else 550L
+                    val loopDelayMs = when {
+                        model != null && lowMem -> 1200L
+                        lowMem -> 750L
+                        model != null -> 700L
+                        else -> 500L
+                    }
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
                             suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
@@ -1166,7 +1193,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     }
 
                                     // Anchor Virtual Lighting centroid via EfficientDet if downloaded.
-                                    if (_virtualLightingConfig.value.enabled) {
+                                    // Skip double-running on low-memory phones when a segmentation mask already tracks the subject.
+                                    if (_virtualLightingConfig.value.enabled && (!lowMem || segResult == null)) {
                                         val detId = listOf(
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
@@ -1673,7 +1701,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                delay(1500L)
+                val am = getApplication<android.app.Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val lowMem = am?.let { m ->
+                    val mi = android.app.ActivityManager.MemoryInfo()
+                    m.getMemoryInfo(mi)
+                    mi.lowMemory || m.memoryClass <= 256
+                } ?: false
+                delay(if (lowMem) 2500L else 1500L)
             }
         }
     }

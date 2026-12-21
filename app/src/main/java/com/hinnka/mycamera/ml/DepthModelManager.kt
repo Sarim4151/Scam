@@ -167,6 +167,30 @@ object DepthModelManager {
             ?: findVerifiedInstalledEstimator(appContext, DepthModel.DEPTH_ANYTHING_V3)
     }
 
+    /**
+     * Resolves a fast depth estimator suitable for LIVE viewfinder preview.
+     * Deliberately excludes heavy still-photo models (e.g., Apple Depth Pro 2 at 504x896 / ~185 MB,
+     * which takes 45s+ to initialize and chokes mobile GPUs) so Virtual Lighting stays smooth.
+     */
+    suspend fun resolveFastLiveEstimator(context: Context): DepthModel.Estimator? = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        if (isVerifiedInstalled(appContext, DepthModel.DEPTH_ANYTHING_V3)) {
+            return@withContext DepthModel.DEPTH_ANYTHING_V3
+        }
+        val imported = importMutex.withLock {
+            initializeImportedCatalog(appContext)
+            importedModels.value
+        }
+        imported.firstOrNull { isVerifiedInstalled(appContext, it) }
+    }
+
+    suspend fun resolveEstimatorIfInstalled(
+        context: Context,
+        model: DepthModel.Estimator,
+    ): DepthModel.Estimator? = withContext(Dispatchers.IO) {
+        if (isVerifiedInstalled(context.applicationContext, model)) model else null
+    }
+
     fun isAnyDepthModelInstalled(context: Context): Boolean {
         val appContext = context.applicationContext
         if (DepthModel.builtIns.any { isInstalled(appContext, it) }) return true

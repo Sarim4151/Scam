@@ -3444,11 +3444,13 @@ fun SettingsScreen(
                         autoSceneEnabled = viewModel.autoSceneEnabled.collectAsState().value,
                         activeSceneBackend = viewModel.autoSceneClassifier.state.collectAsState().value.backend,
                         activeMaskBackend = viewModel.subjectMaskBackend.collectAsState().value,
+                        activeLiveDepthBackend = viewModel.liveDepthBackend.collectAsState().value,
                         keepManualEngine = viewModel.keepManualEngineOnModeSwitch.collectAsState().value,
                         onKeepManualEngineToggle = { viewModel.setKeepManualEngineOnModeSwitch(it) },
                         onAutoSceneToggle = { viewModel.setAutoSceneEnabled(it) },
                         onSceneBackendSelected = { viewModel.setSceneDetectorBackend(it) },
                         onMaskBackendSelected = { viewModel.setSubjectMaskBackend(it) },
+                        onLiveDepthBackendSelected = { viewModel.setLiveDepthBackend(it) },
                         onOpenModelCatalog = { showAiModelCatalogDialog = true },
                     )
                 }
