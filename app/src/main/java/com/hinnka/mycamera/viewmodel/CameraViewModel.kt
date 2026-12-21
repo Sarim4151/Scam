@@ -1052,10 +1052,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
                 val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
                 if (model == null) {
-                    com.hinnka.mycamera.utils.PLog.w("DepthBokeh", "No depth model installed; using radial/gradient fallback")
-                    return@launch
+                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "No depth model installed; running ML Kit object segmentation for lighting")
+                } else {
+                    com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live Depth + 3D normals running with model=${model.persistedName}")
                 while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                     val view = glSurfaceView
                     if (view != null && !state.value.isCapturing) {
@@ -1081,13 +1081,19 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         if (frame != null && !frame.isRecycled) {
                             try {
-                                val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
-                                    getApplication(),
-                                    frame,
-                                    model,
-                                )
-                                if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
-                                    subjectAwareLightingEngine.updateFromDepthMap(depth)
+                                // Always run ML Kit Subject Segmentation so ANY foreground object gets detected & relit
+                                if (_virtualLightingConfig.value.enabled) {
+                                    subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
+                                }
+                                if (model != null) {
+                                    val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
+                                        getApplication(),
+                                        frame,
+                                        model,
+                                    )
+                                    if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
+                                        subjectAwareLightingEngine.updateFromDepthMap(depth)
+                                    }
                                 }
                             } finally {
                                 if (!frame.isRecycled) frame.recycle()
@@ -1279,12 +1285,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    /** Refreshes full-frame 3D depth normals asynchronously for capture-time relighting/bokeh. */
+    /** Refreshes full-frame object mask + 3D depth normals asynchronously for capture-time relighting/bokeh. */
     fun refreshDepthNormalsForCapture() {
         if (!_virtualLightingConfig.value.enabled && !_liveDepthBokehEnabled.value) return
         val view = glSurfaceView ?: return
         viewModelScope.launch(Dispatchers.Default) {
-            val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication()) ?: return@launch
+            val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
             val frame = withTimeoutOrNull(700L) {
                 suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
                     var resumed = false
@@ -1306,13 +1312,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } ?: return@launch
             try {
-                val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
-                    getApplication(),
-                    frame,
-                    model,
-                )
-                if (depth != null) {
-                    subjectAwareLightingEngine.updateFromDepthMap(depth)
+                if (_virtualLightingConfig.value.enabled) {
+                    subjectAwareLightingEngine.processPreviewBitmapAsync(frame, forceFullCapture = true)
+                }
+                if (model != null) {
+                    val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
+                        getApplication(),
+                        frame,
+                        model,
+                    )
+                    if (depth != null) {
+                        subjectAwareLightingEngine.updateFromDepthMap(depth)
+                    }
                 }
             } finally {
                 if (!frame.isRecycled) frame.recycle()

@@ -60,6 +60,8 @@ class SubjectAwareLightingEngine {
     @Volatile
     private var latestMaskHasNormals = false
     @Volatile
+    private var lastMlKitTimeMs = 0L
+    @Volatile
     private var maskDirty = false
 
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
@@ -90,16 +92,24 @@ class SubjectAwareLightingEngine {
 
     /**
      * Runs ML Kit foreground confidence mask asynchronously (throttled to ~5 Hz for preview,
-     * unthrottled when [forceFullCapture] is true).
+     * unthrottled when [forceFullCapture] is true). Detects ANY prominent foreground object
+     * (people, pets, products, food, plants, vehicles) — not only faces.
      */
     fun processPreviewBitmapAsync(bitmap: Bitmap, forceFullCapture: Boolean = false) {
         val client = segmenter ?: return
+        if (bitmap.isRecycled) return
         val now = SystemClock.elapsedRealtime()
         if (!forceFullCapture && now - lastRunMs < PREVIEW_THROTTLE_MS) return
         if (!busy.compareAndSet(false, true)) return
         lastRunMs = now
+        val safeCopy = runCatching {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        }.getOrNull() ?: run {
+            busy.set(false)
+            return
+        }
 
-        val inputImage = InputImage.fromBitmap(bitmap, 0)
+        val inputImage = InputImage.fromBitmap(safeCopy, 0)
         client.process(inputImage)
             .addOnSuccessListener { result ->
                 val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
@@ -126,11 +136,13 @@ class SubjectAwareLightingEngine {
                     }
                 }
                 rgba.flip()
-                latestMaskBytes = rgba
-                latestMaskW = w
-                latestMaskH = h
-                latestMaskHasNormals = false
-                maskDirty = true
+                if (!latestMaskHasNormals) {
+                    latestMaskBytes = rgba
+                    latestMaskW = w
+                    latestMaskH = h
+                    maskDirty = true
+                }
+                lastMlKitTimeMs = SystemClock.elapsedRealtime()
                 if (sumW > 10.0) {
                     _state.value = _state.value.copy(
                         hasSubject = true,
@@ -146,6 +158,7 @@ class SubjectAwareLightingEngine {
                 PLog.w(TAG, "SubjectSegmentation inference failed: ${err.message}")
             }
             .addOnCompleteListener {
+                if (!safeCopy.isRecycled) safeCopy.recycle()
                 busy.set(false)
             }
     }
