@@ -90,46 +90,8 @@ class CameraGLSurfaceView @JvmOverloads constructor(
     private var currentSurface: Surface? = null
 
     init {
-        // 设置 OpenGL ES 3.0
+        // 设置 OpenGL ES 3.0 (Standard sRGB window surface so Android Color Management maps sRGB preview/LUTs 1:1 without P3 primary oversaturation)
         setEGLContextClientVersion(3)
-
-        // Request Display P3 EGL window surface ONLY if driver explicitly advertises the extension
-        if (com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder?.isWideColorGamut == true) {
-            setEGLWindowSurfaceFactory(object : EGLWindowSurfaceFactory {
-                override fun createWindowSurface(
-                    egl: javax.microedition.khronos.egl.EGL10,
-                    display: javax.microedition.khronos.egl.EGLDisplay,
-                    config: javax.microedition.khronos.egl.EGLConfig,
-                    nativeWindow: Any,
-                ): javax.microedition.khronos.egl.EGLSurface? {
-                    val exts = runCatching {
-                        egl.eglQueryString(display, javax.microedition.khronos.egl.EGL10.EGL_EXTENSIONS)
-                    }.getOrNull().orEmpty()
-                    if (exts.contains("EGL_EXT_gl_colorspace_display_p3")) {
-                        val p3Attribs = intArrayOf(
-                            0x309D, // EGL_GL_COLORSPACE_KHR
-                            0x3363, // EGL_GL_COLORSPACE_DISPLAY_P3_EXT
-                            javax.microedition.khronos.egl.EGL10.EGL_NONE,
-                        )
-                        val p3Surface = runCatching {
-                            egl.eglCreateWindowSurface(display, config, nativeWindow, p3Attribs)
-                        }.getOrNull()
-                        if (p3Surface != null && p3Surface != javax.microedition.khronos.egl.EGL10.EGL_NO_SURFACE) {
-                            return p3Surface
-                        }
-                    }
-                    return egl.eglCreateWindowSurface(display, config, nativeWindow, null)
-                }
-
-                override fun destroySurface(
-                    egl: javax.microedition.khronos.egl.EGL10,
-                    display: javax.microedition.khronos.egl.EGLDisplay,
-                    surface: javax.microedition.khronos.egl.EGLSurface,
-                ) {
-                    egl.eglDestroySurface(display, surface)
-                }
-            })
-        }
 
         // 设置渲染器
         setRenderer(renderer)

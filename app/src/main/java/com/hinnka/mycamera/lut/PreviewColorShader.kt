@@ -298,9 +298,24 @@ internal object PreviewColorShader {
                         uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
                         dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
                         vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
-                        vec3 nFine = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(uTexelSize.x, 0.0)).rgb, vec3(0.0)));
-                        vec3 nMed = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0, uTexelSize.y * 3.0)).rgb, vec3(0.0)));
-                        vec3 nCoarse = srgbToLinear(max(samplePreviewSource(uvCoord + vec2(uTexelSize.x * 6.0, uTexelSize.y * 6.0)).rgb, vec3(0.0)));
+                        vec3 nFine = 0.25 * (
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
+                        );
+                        vec3 nMed = 0.25 * (
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
+                        );
+                        vec3 nCoarse = 0.25 * (
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(samplePreviewSource(uvCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
+                        );
                         lin = applyZeroDceNightCurve(lin);
                         lin = applyNeuralWhiteBalanceLinear(lin);
                         lin = applyColorBalanceRgbLinear(lin);

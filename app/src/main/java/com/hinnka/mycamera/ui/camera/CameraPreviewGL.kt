@@ -254,8 +254,10 @@ fun CameraPreviewGL(
                             }
                         }
 
-                        viewWidth = glSurfaceView.width
-                        viewHeight = glSurfaceView.height
+                        if (glSurfaceView.width > 0 && glSurfaceView.height > 0) {
+                            viewWidth = glSurfaceView.width
+                            viewHeight = glSurfaceView.height
+                        }
                         glSurfaceView.setSensorOrientation(sensorOrientation)
                         glSurfaceView.setLensFacing(lensFacing)
                         glSurfaceView.setDeviceRotation(captureRotationDegrees)

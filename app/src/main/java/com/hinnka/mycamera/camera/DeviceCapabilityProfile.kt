@@ -151,8 +151,11 @@ object DeviceCapabilityProfile {
         val thermalStatus: Int = PowerManager.THERMAL_STATUS_NONE,
         val trimMemoryLevel: Int = 0,
     ) {
+        private val activeRunningTrimLevel: Int
+            get() = if (trimMemoryLevel <= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) trimMemoryLevel else 0
+
         val isMemoryPressure: Boolean
-            get() = lowMemory || trimMemoryLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            get() = lowMemory || activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
 
         val isThermalThrottled: Boolean
             get() = thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
@@ -160,9 +163,9 @@ object DeviceCapabilityProfile {
         val backoffScale: Float
             get() = when {
                 lowMemory ||
-                    trimMemoryLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                    activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                     thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL -> 0.25f
-                trimMemoryLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
                     thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 0.5f
                 else -> 1.0f
             }
@@ -310,7 +313,14 @@ object DeviceCapabilityProfile {
     }
 
     fun onTrimMemory(context: Context, level: Int) {
-        currentTrimMemoryLevel = if (level == 0) 0 else max(currentTrimMemoryLevel, level)
+        // Ignore non-foreground UI lifecycle notifications (TRIM_MEMORY_UI_HIDDEN = 20, BACKGROUND = 40, etc.)
+        // so opening Gallery or switching apps never latches permanent low-memory throttling.
+        when {
+            level == 0 -> currentTrimMemoryLevel = 0
+            level <= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                currentTrimMemoryLevel = max(currentTrimMemoryLevel, level)
+            }
+        }
         trimMemoryListeners.forEach { it(level) }
         if (_profileFlow.value != null) {
             refresh(context.applicationContext, probeGpuIfNeeded = false)
@@ -357,17 +367,25 @@ object DeviceCapabilityProfile {
         val state = resources ?: _profileFlow.value?.resources ?: return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
         val avail = state.availMemBytes
         if (avail <= 0L) return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
-        // Keep headroom for OS + GL + Bitmap buffers; scale linearly with available RAM.
-        val usableBudget = ((avail * 0.50).toLong() - 192L * 1024L * 1024L).coerceAtLeast(frameBytes)
-        val rawCapacity = (usableBudget / frameBytes).toInt().coerceAtLeast(1)
-        val scaled = (rawCapacity * state.backoffScale).toInt().coerceAtLeast(1)
-        return scaled
+        // Keep headroom for OS + GL + Bitmap buffers; never starve default HDR+ burst when RAM is healthy.
+        val usableBudget = ((avail * 0.55).toLong() - 128L * 1024L * 1024L).coerceAtLeast(frameBytes * 4L)
+        val rawCapacity = (usableBudget / frameBytes).toInt().coerceAtLeast(4)
+        val scaled = (rawCapacity * state.backoffScale).toInt().coerceAtLeast(2)
+        return if (!state.isMemoryPressure && !state.isThermalThrottled) {
+            maxOf(scaled, MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT)
+        } else {
+            scaled
+        }
     }
 
     private fun readRuntimeResources(context: Context): RuntimeResourceState {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
+        // Auto-clear transient foreground trim flags once free RAM recovers
+        if (!memInfo.lowMemory && memInfo.availMem > 384L * 1024L * 1024L) {
+            currentTrimMemoryLevel = 0
+        }
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val thermal = pm?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
         return RuntimeResourceState(

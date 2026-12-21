@@ -266,7 +266,6 @@ internal class RawEngineTonePass(
             void main() {
                 vec3 profileColor = texture(uInputTexture, vTexCoord).rgb;
                 if (uInputTexelSize.x > 0.0) {
-                    profileColor = reconstructHighlightsOpposed(uInputTexture, vTexCoord, uInputTexelSize, profileColor, 0.985);
                     if (uGuidedLtmStrength > 0.001) {
                         profileColor = applyGuidedLinearLtm(uInputTexture, vTexCoord, uInputTexelSize, profileColor, uGuidedLtmStrength);
                     }

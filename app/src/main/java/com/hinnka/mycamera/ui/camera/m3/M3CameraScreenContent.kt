@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -267,11 +268,11 @@ internal fun M3CameraLayout(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(colorScheme.surface)
+            .background(Color.Black)
             .navigationBarsPadding()
     ) {
         // Use statusBarsIgnoringVisibility + displayCutout so top controls always clear notch/cutout
@@ -286,16 +287,14 @@ internal fun M3CameraLayout(
         val width = maxWidth
         val height = maxHeight
         val topBarBottom = topSafeInset + M3TopBarHeight
-        val horizontalMargin = if (isXpan) M3XpanSideReservedWidth else 8.dp
+        val horizontalMargin = if (isXpan) M3XpanSideReservedWidth else 0.dp
         val maxCardWidth = (width - horizontalMargin * 2).coerceAtLeast(1.dp)
         val preferredTop = topBarBottom + M3TopBarViewfinderGap
-        // Precompute a fixed shutter lift solely from screen geometry so the shutter never shifts
-        // when switching shooting modes or aspect ratios.
         val fixedShutterLift = computeFixedShutterLiftForScreen(
             screenWidth = width,
             screenHeight = height,
             referenceViewfinderTop = preferredTop,
-            referenceHorizontalMargin = 8.dp,
+            referenceHorizontalMargin = 0.dp,
             collapsedDockHeight = M3CaptureDockCollapsedHeight,
             referenceBelowBarHeight = M3ParameterBarHeight + 12.dp,
             baseModeGap = M3ModeSwitcherTopSpacing
@@ -303,17 +302,14 @@ internal fun M3CameraLayout(
         val effectiveDockCollapsedHeight = M3CaptureDockCollapsedHeight + fixedShutterLift
         val bottomDockReserve = effectiveDockCollapsedHeight + M3ViewfinderDockGap
         val availableAboveDock = (height - preferredTop - bottomDockReserve).coerceAtLeast(1.dp)
-        val tallViewfinderBottom = (height - M3ModeAreaHeight - M3TallViewfinderModeGap).coerceAtLeast(1.dp)
-        // Ultra-tall ratios (e.g. 21:9) extend up to a clean top margin without shrinking for top safe area.
-        val maxTallHeight = (tallViewfinderBottom - M3UltraTallTopMargin).coerceAtLeast(1.dp)
+        val maxTallHeight = height.coerceAtLeast(1.dp)
         val fullWidthPreviewHeight = maxCardWidth / previewAspectRatio
 
         val isTallOverlayLayout = !isXpan && fullWidthPreviewHeight > availableAboveDock
         val maxCardHeight = when {
             isXpan -> (height - preferredTop - CameraControlsLayoutDefaults.XpanViewfinderClearance)
                 .coerceAtLeast(1.dp)
-            isTallOverlayLayout -> maxTallHeight
-            else -> availableAboveDock
+            else -> maxTallHeight
         }
         val viewfinderWidth = minOf(maxCardWidth, maxCardHeight * previewAspectRatio)
         val viewfinderHeight = viewfinderWidth / previewAspectRatio
@@ -323,22 +319,17 @@ internal fun M3CameraLayout(
         val viewfinderTop = when {
             isXpan -> preferredTop
             !isTallOverlayLayout -> preferredTop
-            // Tall preview (e.g. 16:9): stays below top bar when it fits, bottom anchored cleanly above mode switcher.
-            // Ultra-tall preview (e.g. 21:9): extends upward without avoiding top safe area, keeping a clean 12dp top margin.
-            else -> (tallViewfinderBottom - viewfinderHeight).coerceAtLeast(M3UltraTallTopMargin)
+            else -> ((height - viewfinderHeight) / 2f).coerceAtLeast(0.dp)
         }
         val viewfinderBottom = viewfinderTop + viewfinderHeight
         val viewfinderTopOverlayPadding = (topBarBottom - viewfinderTop).coerceAtLeast(0.dp)
         val viewfinderShape = RoundedCornerShape(
-            if (isXpan) M3CameraShapeTokens.XpanViewfinderCornerRadius
-            else M3CameraShapeTokens.ViewfinderCornerRadius
+            when {
+                isXpan -> M3CameraShapeTokens.XpanViewfinderCornerRadius
+                isTallOverlayLayout -> 0.dp
+                else -> 18.dp
+            }
         )
-        // Determine whether parameter/zoom bars float inside the preview or sit on the M3 canvas below
-        val spaceBelowPreview = (height - effectiveDockCollapsedHeight - CameraControlsLayoutDefaults.CaptureClearance - viewfinderBottom)
-        val estimatedParameterBarHeight = if (isProShootingMode) M3ParameterBarHeight + 12.dp else 0.dp
-        val estimatedZoomBarBelowHeight = M3ZoomBarHeight + if (isProShootingMode) 6.dp else 12.dp
-        val parametersFloatOverPreview = isProShootingMode && !isXpan && (isTallOverlayLayout || spaceBelowPreview < estimatedParameterBarHeight)
-        val zoomFloatsOverPreview = !isXpan && (isTallOverlayLayout || spaceBelowPreview < (estimatedParameterBarHeight + estimatedZoomBarBelowHeight + CameraControlsLayoutDefaults.BarSpacing))
         val floatingControlInset = (viewfinderSideInset + 8.dp).coerceAtLeast(16.dp)
 
         // Layer 1: Borderless Framed Material 3 Viewfinder Surface
@@ -483,7 +474,26 @@ internal fun M3CameraLayout(
             targetValue = if (stealthPureGlass) 0f else 1f,
             label = "StealthPureGlassAlpha",
         )
-        var activeRangefinderTab by remember { mutableStateOf(com.hinnka.mycamera.ui.camera.RangefinderModeTab.PHOTO) }
+        var activeGlassTab by remember {
+            mutableStateOf(
+                when {
+                    state.captureMode == CaptureMode.VIDEO -> GlassCameraTab.VIDEO
+                    state.captureMode == CaptureMode.PORTRAIT -> GlassCameraTab.PORTRAIT
+                    state.isProfessionalMode -> GlassCameraTab.PRO
+                    else -> GlassCameraTab.PHOTO
+                }
+            )
+        }
+        LaunchedEffect(state.captureMode, state.isProfessionalMode) {
+            when {
+                state.captureMode == CaptureMode.VIDEO -> activeGlassTab = GlassCameraTab.VIDEO
+                state.captureMode == CaptureMode.PORTRAIT -> activeGlassTab = GlassCameraTab.PORTRAIT
+                state.isProfessionalMode && activeGlassTab != GlassCameraTab.PRO -> activeGlassTab = GlassCameraTab.PRO
+                !state.isProfessionalMode && activeGlassTab == GlassCameraTab.PRO && state.isRawSupported ->
+                    activeGlassTab = GlassCameraTab.PHOTO
+            }
+        }
+        val isProTabActive = activeGlassTab == GlassCameraTab.PRO || isProShootingMode
 
         val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
@@ -497,28 +507,24 @@ internal fun M3CameraLayout(
             }
         }
 
-        // Viewfinder Corner Brackets & Horizon Level (top-bar EXIF text removed to eliminate collision)
-        com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
-            aspectBracket = when (state.aspectRatio) {
-                AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
-                AspectRatio.RATIO_3_2 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_3_2
-                AspectRatio.XPAN -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.XPAN
-                else -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_4_3
-            },
-            horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
-            showHorizonLevel = showLevelIndicator || horizonLockHudState.enabled,
-            accentColor = adaptiveAccent,
-            liveExifText = null,
-            focusNormalized = null,
-            evOffset = state.exposureCompensation.toFloat(),
-            onEvDragDelta = {},
-            modifier = Modifier
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = { stealthPureGlass = !stealthPureGlass },
-                    )
+        // Purely visual horizon level (ZERO pointerInput here so viewfinder tap-to-focus & pinch-zoom work 100%)
+        if (showLevelIndicator || horizonLockHudState.enabled) {
+            com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
+                aspectBracket = when (state.aspectRatio) {
+                    AspectRatio.RATIO_16_9 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_16_9
+                    AspectRatio.RATIO_3_2 -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_3_2
+                    AspectRatio.XPAN -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.XPAN
+                    else -> com.hinnka.mycamera.ui.camera.RangefinderAspectBracket.RATIO_4_3
                 },
-        )
+                horizonRollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
+                showHorizonLevel = true,
+                accentColor = GlassAmber,
+                liveExifText = null,
+                focusNormalized = null,
+                evOffset = state.exposureCompensation.toFloat(),
+                onEvDragDelta = {},
+            )
+        }
 
         com.hinnka.mycamera.ui.camera.RangefinderSplitCompareCurtain(
             visible = splitCompareVisible,
@@ -587,26 +593,42 @@ internal fun M3CameraLayout(
             }
         }
 
-        // Layer 3: Obsidian Rangefinder Top Telemetry Ribbon + 19-Engine Film-Strip Picker
+        val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
+
+        // Layer 3: Frosted Glass Top Toolbar + Contextual Mode Pills + 19-Engine Picker
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .zIndex(if (engineFilmStripOpen) 25f else 15f)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        )
+                    )
+                )
                 .padding(top = topSafeInset)
                 .graphicsLayer { alpha = hudAlpha },
         ) {
-            com.hinnka.mycamera.ui.camera.RangefinderTopTelemetryRibbon(
-                isRaw = state.isRawCaptureEnabled,
-                isP3 = prefsSnapshot.useP3ColorSpace,
-                isHdr = prefsSnapshot.applyUltraHDR,
+            GlassTopToolbar(
+                activeTab = activeGlassTab,
+                state = state,
                 activeEngine = rawRenderingEngine,
-                accentColor = adaptiveAccent,
-                filmStripOpen = engineFilmStripOpen,
-                histogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF,
-                splitCompareActive = splitCompareVisible,
+                engineStripOpen = engineFilmStripOpen,
+                ultraHdrEnabled = ultraHdrEnabled,
                 moreOpen = moreBentoOpen,
-                flashMode = state.flashMode,
-                onPipelineClick = onMoreSettingsClick,
+                quickSettingsOpen = activePanel == ActivePanel.SETTINGS,
+                onFlashClick = {
+                    if (state.captureMode == CaptureMode.VIDEO) onVideoTorchToggle()
+                    else viewModel.toggleFlash()
+                },
+                onHdrToggle = { onUltraHdrToggle(!ultraHdrEnabled) },
+                onAspectClick = {
+                    val ratios = listOf(AspectRatio.RATIO_4_3, AspectRatio.RATIO_16_9, AspectRatio.RATIO_3_2, AspectRatio.XPAN)
+                    val nextIdx = (ratios.indexOf(state.aspectRatio) + 1) % ratios.size
+                    onAspectRatioChange(ratios[nextIdx])
+                },
                 onEnginePillClick = {
                     if (!engineFilmStripOpen) {
                         moreBentoOpen = false
@@ -614,18 +636,17 @@ internal fun M3CameraLayout(
                     }
                     engineFilmStripOpen = !engineFilmStripOpen
                 },
-                onSplitCompareClick = { splitCompareVisible = !splitCompareVisible },
-                onHistogramClick = {
-                    viewModel.cycleProScopeMode()
-                    onHistogramChange(viewModel.proScopeMode.value != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF)
+                onTimerClick = { viewModel.toggleTimer() },
+                onVideoResFpsClick = {
+                    cycleVideoResolution(state)?.let(viewModel::setVideoResolution)
                 },
                 onMoreClick = {
                     engineFilmStripOpen = false
                     viewModel.setVirtualLightingStudioOpen(false)
+                    onActivePanelChange(ActivePanel.NONE)
                     moreBentoOpen = !moreBentoOpen
                 },
-                onFlashClick = { viewModel.toggleFlash() },
-                onSettingsClick = {
+                onQuickSettingsClick = {
                     engineFilmStripOpen = false
                     moreBentoOpen = false
                     viewModel.setVirtualLightingStudioOpen(false)
@@ -634,19 +655,21 @@ internal fun M3CameraLayout(
                     )
                 },
             )
-            com.hinnka.mycamera.ui.camera.RangefinderContextualSubPills(
-                isPortraitMode = state.captureMode == CaptureMode.PORTRAIT,
-                isNightMode = rawToneMappingParameters.usePhotonHdr && state.captureMode == CaptureMode.PHOTO,
-                isRecordingVideo = state.videoRecordingState.isRecording,
-                virtualApertureLabel = String.format("f/%.1f", state.physicalAperture ?: 2.8f),
-                lightingLabel = if (vLightConfig.enabled) "Studio Light" else "Natural light",
-                accentColor = adaptiveAccent,
-                onApertureClick = { moreBentoOpen = true },
+            GlassContextualSubPills(
+                activeTab = activeGlassTab,
+                virtualAperture = state.virtualAperture.takeIf { it > 0f } ?: (state.physicalAperture ?: 2.8f),
+                lightingEnabled = vLightConfig.enabled,
+                lightingLabel = if (vLightConfig.enabled) "Studio light" else "Natural light",
+                nightSightActive = rawToneMappingParameters.usePhotonHdr || useJpgMax || zeroDceOn,
+                onApertureChange = { ap ->
+                    viewModel.setVirtualApertureAuto(false)
+                    viewModel.setAperture(ap)
+                },
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
-                onNightClick = {
-                    onRawToneMappingParametersChange(
-                        rawToneMappingParameters.copy(usePhotonHdr = !rawToneMappingParameters.usePhotonHdr)
-                    )
+                onNightSightToggle = {
+                    val nextHdr = !rawToneMappingParameters.usePhotonHdr
+                    onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = nextHdr))
+                    viewModel.setUseJpgMax(nextHdr)
                 },
             )
             val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
@@ -660,33 +683,43 @@ internal fun M3CameraLayout(
                 Text(
                     text = coachHint,
                     style = com.hinnka.mycamera.ui.theme.RangefinderTypography.TabularTelemetry,
-                    color = adaptiveAccent,
+                    color = GlassAmber,
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(top = 4.dp)
-                        .rangefinderPillSurface(accentActive = true, accentColor = adaptiveAccent)
+                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = true)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            com.hinnka.mycamera.ui.camera.ProWaveformOverlay(
-                mode = proScopeMode,
-                lumaBins = liveHistBins,
-                highlightClipping = (liveHistBins?.lastOrNull() ?: 0f) > 0.15f,
-                shadowClipping = (liveHistBins?.firstOrNull() ?: 0f) > 0.15f,
-                accentColor = adaptiveAccent,
-                onCycleMode = viewModel::cycleProScopeMode,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .padding(end = 12.dp, top = 4.dp),
-            )
             com.hinnka.mycamera.ui.camera.RangefinderEngineFilmStrip(
                 visible = engineFilmStripOpen,
                 activeEngine = rawRenderingEngine,
-                accentColor = adaptiveAccent,
+                accentColor = GlassAmber,
                 onSelectEngine = { engine ->
                     viewModel.setRawColorEngine(engine)
                     engineFilmStripOpen = false
                 },
+            )
+        }
+
+        if (isProTabActive && !stealthPureGlass) {
+            GlassProSideRailAndScopes(
+                focusPeakingActive = focusPeakingOn,
+                lightingActive = vLightConfig.enabled,
+                histogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF,
+                lumaBins = liveHistBins,
+                onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
+                onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, GlassAmber) },
+                onHistogramClick = {
+                    val nextHist = !showHistogram
+                    onHistogramChange(nextHist)
+                    if (nextHist && proScopeMode == com.hinnka.mycamera.ui.camera.ProScopeMode.OFF) {
+                        viewModel.cycleProScopeMode()
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topSafeInset + 56.dp),
             )
         }
 
@@ -819,239 +852,274 @@ internal fun M3CameraLayout(
             )
         }
 
-        CameraBottomControlsLayout(
-            viewfinderBottom = viewfinderTop + viewfinderHeight,
-            capturePlacement = capturePlacement,
-            modifier = Modifier.fillMaxSize(),
-            zoomBar = {
-                if (!showShootingControls || isXpan || showControlsSheet) {
-                    SideEffect { onZoomBarBoundsChanged(null) }
-                }
-                Box(
-                    modifier = if (isXpan) Modifier else Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            top = when {
-                                zoomFloatsOverPreview -> 0.dp
-                                !isProShootingMode -> 10.dp
-                                else -> 4.dp
-                            },
-                            bottom = if (zoomFloatsOverPreview) 0.dp else 2.dp
+        // Layer 4: Immersive Frosted-Glass Bottom Control Zone
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.45f),
+                            Color.Black.copy(alpha = 0.78f),
                         )
-                        .height(M3ZoomBarHeight)
-                ) {
-                    AnimatedVisibility(
-                        visible = showShootingControls && !isXpan && !showControlsSheet,
-                        enter = fadeIn(M3Motion.fastEffects()),
-                        exit = fadeOut(M3Motion.fastEffects())
-                    ) {
-                        M3ZoomControlBar(
-                            viewModel = viewModel,
-                            zoomRatio = viewModel.zoomRatioByMain,
-                            availableCameras = state.availableCameras,
-                            currentCameraId = state.getCurrentCameraInfo()?.cameraId ?: "0",
-                            onZoomChange = onZoomChange,
-                            onZoomStopClick = onZoomStopClick,
-                            onLensSwitch = onLensSwitch,
-                            onMeteringModeChange = onMeteringModeChange,
-                            trailingAction = if (!isProShootingMode) {
-                                {
-                                    M3ControlsTriggerButton(
-                                        isExpanded = showControlsSheet,
-                                        hasManualAdjustments = state.hasNonProManualAdjustments(),
-                                        floatingOverPreview = zoomFloatsOverPreview,
-                                        onClick = onToggleControlsSheet
-                                    )
-                                }
-                            } else null,
-                            horizontalInset = if (zoomFloatsOverPreview) floatingControlInset else 16.dp,
-                            floatingOverPreview = zoomFloatsOverPreview,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { coordinates ->
-                                    onZoomBarBoundsChanged(coordinates.boundsInRoot())
-                                }
-                        )
+                    )
+                )
+                .padding(top = 18.dp, bottom = 10.dp)
+                .graphicsLayer { alpha = hudAlpha },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Precision Ruler Card above Pro Parameter Deck when tuning ISO/S/WB/EV/AF
+            AnimatedVisibility(
+                visible = isProTabActive && showParameterRuler && activePanel == ActivePanel.NONE,
+                enter = expandVertically(
+                    animationSpec = M3Motion.enterVertical(),
+                    expandFrom = Alignment.Bottom
+                ) + fadeIn(M3Motion.fastEffects()),
+                exit = shrinkVertically(
+                    animationSpec = M3Motion.exitVertical(),
+                    shrinkTowards = Alignment.Bottom
+                ) + fadeOut(M3Motion.fastEffects())
+            ) {
+                key(state.currentCameraId) {
+                    val parameter = selectedParameter
+                    val cameraId = state.currentCameraId
+                    val whiteBalanceSelected = parameter == CameraParameter.WHITE_BALANCE
+                    val isWhiteBalanceAuto = state.awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO
+                    val whiteBalanceCurrentValue = if (isWhiteBalanceAuto) {
+                        state.actualAwbTemperature?.toFloat() ?: 0f
+                    } else {
+                        state.awbTemperature.toFloat()
                     }
-                }
-            },
-            parameterRuler = {
-                AnimatedVisibility(
-                    visible = isProShootingMode && showParameterRuler,
-                    enter = expandVertically(
-                        animationSpec = M3Motion.enterVertical(),
-                        expandFrom = Alignment.Bottom
-                    ) + fadeIn(M3Motion.fastEffects()),
-                    exit = shrinkVertically(
-                        animationSpec = M3Motion.exitVertical(),
-                        shrinkTowards = Alignment.Bottom
-                    ) + fadeOut(M3Motion.fastEffects())
-                ) {
-                    key(state.currentCameraId) {
-                        val parameter = selectedParameter
-                        val cameraId = state.currentCameraId
-                        val whiteBalanceSelected = parameter == CameraParameter.WHITE_BALANCE
-                        val isWhiteBalanceAuto = state.awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO
-                        val whiteBalanceCurrentValue = if (isWhiteBalanceAuto) {
-                            state.actualAwbTemperature?.toFloat() ?: 0f
-                        } else {
-                            state.awbTemperature.toFloat()
-                        }
-                        val apertureValue = state.requestedPhysicalAperture
-                            ?: state.physicalAperture
-                            ?: state.availableApertures.firstOrNull() ?: 0f
-                        val apertureSelected = parameter == CameraParameter.APERTURE
-                        val evRange = state.getExposureCompensationRange()
-                        val evStep = state.getExposureCompensationStep()
+                    val apertureValue = state.requestedPhysicalAperture
+                        ?: state.physicalAperture
+                        ?: state.availableApertures.firstOrNull() ?: 0f
+                    val apertureSelected = parameter == CameraParameter.APERTURE
+                    val evRange = state.getExposureCompensationRange()
+                    val evStep = state.getExposureCompensationStep()
 
-                        M3ParameterRulerCard(
-                            parameter = parameter,
-                            currentValue = when (parameter) {
-                                CameraParameter.EXPOSURE_COMPENSATION -> state.exposureCompensation * evStep
-                                CameraParameter.SHUTTER_SPEED -> state.shutterSpeed.toFloat()
-                                CameraParameter.APERTURE -> apertureValue
-                                CameraParameter.ISO -> state.iso.toFloat()
-                                CameraParameter.FOCUS -> state.focusDistance
-                                CameraParameter.WHITE_BALANCE -> whiteBalanceCurrentValue
-                            },
-                            minValue = when (parameter) {
-                                CameraParameter.EXPOSURE_COMPENSATION -> evRange.lower * evStep
-                                CameraParameter.SHUTTER_SPEED -> state.getManualShutterSpeedRange().lower.toFloat()
-                                CameraParameter.APERTURE -> state.availableApertures.firstOrNull() ?: apertureValue
-                                CameraParameter.ISO -> state.getIsoRange().lower.toFloat()
-                                CameraParameter.FOCUS -> 0f
-                                CameraParameter.WHITE_BALANCE -> state.awbTemperatureMin.toFloat()
-                            },
-                            maxValue = when (parameter) {
-                                CameraParameter.EXPOSURE_COMPENSATION -> evRange.upper * evStep
-                                CameraParameter.SHUTTER_SPEED -> state.getManualShutterSpeedRange().upper.toFloat()
-                                CameraParameter.APERTURE -> state.availableApertures.lastOrNull() ?: apertureValue
-                                CameraParameter.ISO -> state.getIsoRange().upper.toFloat()
-                                CameraParameter.FOCUS -> state.minimumFocusDistance
-                                CameraParameter.WHITE_BALANCE -> state.awbTemperatureMax.toFloat()
-                            },
-                            isAdjustable = showParameterRuler && when (parameter) {
-                                CameraParameter.EXPOSURE_COMPENSATION -> state.isAutoExposure && evRange.lower < evRange.upper
-                                CameraParameter.SHUTTER_SPEED, CameraParameter.ISO -> true
-                                CameraParameter.APERTURE -> state.isApertureAdjustable
-                                CameraParameter.FOCUS -> state.minimumFocusDistance > 0f
-                                CameraParameter.WHITE_BALANCE -> state.canAdjustWhiteBalance
-                            },
-                            isAutoMode = when (parameter) {
-                                CameraParameter.SHUTTER_SPEED -> state.isShutterSpeedAuto
-                                CameraParameter.APERTURE -> state.isApertureAuto
-                                CameraParameter.ISO -> state.isIsoAuto
-                                CameraParameter.FOCUS -> state.isAutoFocus
-                                CameraParameter.WHITE_BALANCE -> isWhiteBalanceAuto
-                                CameraParameter.EXPOSURE_COMPENSATION -> false
-                            },
-                            showAutoButton = parameter != CameraParameter.EXPOSURE_COMPENSATION &&
-                                (!whiteBalanceSelected || state.canAdjustWhiteBalance),
-                            showScale = !whiteBalanceSelected || state.canAdjustWhiteBalance,
-                            isAutoModeToggleEnabled = when (parameter) {
-                                CameraParameter.FOCUS -> state.minimumFocusDistance > 0f
-                                CameraParameter.APERTURE -> state.isApertureAdjustable
-                                else -> true
-                            },
-                            valueStep = evStep,
-                            discreteValues = state.availableApertures.takeIf { apertureSelected },
-                            resetValue = parameter.defaultResetValue(),
-                            showHyperfocalButton = parameter == CameraParameter.FOCUS && state.minimumFocusDistance > 0f,
-                            hyperfocalEnabled = state.isHyperfocalFocusEnabled,
-                            hyperfocalDistanceMeters = state.hyperfocalDistanceMeters,
-                            onHyperfocalToggle = { enabled -> viewModel.setHyperfocalFocusEnabled(enabled) },
-                            onValueChange = onValueChange@{ value ->
-                                if (!showParameterRuler || parameter != selectedParameter || cameraId != state.currentCameraId) {
-                                    return@onValueChange
-                                }
-                                when (parameter) {
-                                    CameraParameter.EXPOSURE_COMPENSATION -> viewModel.setExposureCompensation((value / evStep).roundToInt())
-                                    CameraParameter.SHUTTER_SPEED -> viewModel.setShutterSpeed(value.toLong())
-                                    CameraParameter.APERTURE -> viewModel.setPhysicalAperture(value)
-                                    CameraParameter.ISO -> viewModel.setIso(value.toInt())
-                                    CameraParameter.FOCUS -> viewModel.setFocusDistance(value)
-                                    CameraParameter.WHITE_BALANCE -> viewModel.setAwbTemperature(value.toInt())
-                                }
-                            },
-                            onAutoModeToggle = {
-                                when (parameter) {
-                                    CameraParameter.SHUTTER_SPEED -> viewModel.setShutterSpeedAuto(!state.isShutterSpeedAuto)
-                                    CameraParameter.APERTURE -> viewModel.setPhysicalApertureAuto(!state.isApertureAuto)
-                                    CameraParameter.ISO -> viewModel.setIsoAuto(!state.isIsoAuto)
-                                    CameraParameter.WHITE_BALANCE -> {
-                                        if (showParameterRuler && selectedParameter == parameter && cameraId == state.currentCameraId) {
-                                            viewModel.setAwbMode(CameraMetadata.CONTROL_AWB_MODE_AUTO)
-                                        }
+                    M3ParameterRulerCard(
+                        parameter = parameter,
+                        currentValue = when (parameter) {
+                            CameraParameter.EXPOSURE_COMPENSATION -> state.exposureCompensation * evStep
+                            CameraParameter.SHUTTER_SPEED -> state.shutterSpeed.toFloat()
+                            CameraParameter.APERTURE -> apertureValue
+                            CameraParameter.ISO -> state.iso.toFloat()
+                            CameraParameter.FOCUS -> state.focusDistance
+                            CameraParameter.WHITE_BALANCE -> whiteBalanceCurrentValue
+                        },
+                        minValue = when (parameter) {
+                            CameraParameter.EXPOSURE_COMPENSATION -> evRange.lower * evStep
+                            CameraParameter.SHUTTER_SPEED -> state.getManualShutterSpeedRange().lower.toFloat()
+                            CameraParameter.APERTURE -> state.availableApertures.firstOrNull() ?: apertureValue
+                            CameraParameter.ISO -> state.getIsoRange().lower.toFloat()
+                            CameraParameter.FOCUS -> 0f
+                            CameraParameter.WHITE_BALANCE -> state.awbTemperatureMin.toFloat()
+                        },
+                        maxValue = when (parameter) {
+                            CameraParameter.EXPOSURE_COMPENSATION -> evRange.upper * evStep
+                            CameraParameter.SHUTTER_SPEED -> state.getManualShutterSpeedRange().upper.toFloat()
+                            CameraParameter.APERTURE -> state.availableApertures.lastOrNull() ?: apertureValue
+                            CameraParameter.ISO -> state.getIsoRange().upper.toFloat()
+                            CameraParameter.FOCUS -> state.minimumFocusDistance
+                            CameraParameter.WHITE_BALANCE -> state.awbTemperatureMax.toFloat()
+                        },
+                        isAdjustable = showParameterRuler && when (parameter) {
+                            CameraParameter.EXPOSURE_COMPENSATION -> state.isAutoExposure && evRange.lower < evRange.upper
+                            CameraParameter.SHUTTER_SPEED, CameraParameter.ISO -> true
+                            CameraParameter.APERTURE -> state.isApertureAdjustable
+                            CameraParameter.FOCUS -> state.minimumFocusDistance > 0f
+                            CameraParameter.WHITE_BALANCE -> state.canAdjustWhiteBalance
+                        },
+                        isAutoMode = when (parameter) {
+                            CameraParameter.SHUTTER_SPEED -> state.isShutterSpeedAuto
+                            CameraParameter.APERTURE -> state.isApertureAuto
+                            CameraParameter.ISO -> state.isIsoAuto
+                            CameraParameter.FOCUS -> state.isAutoFocus
+                            CameraParameter.WHITE_BALANCE -> isWhiteBalanceAuto
+                            CameraParameter.EXPOSURE_COMPENSATION -> false
+                        },
+                        showAutoButton = parameter != CameraParameter.EXPOSURE_COMPENSATION &&
+                            (!whiteBalanceSelected || state.canAdjustWhiteBalance),
+                        showScale = !whiteBalanceSelected || state.canAdjustWhiteBalance,
+                        isAutoModeToggleEnabled = when (parameter) {
+                            CameraParameter.FOCUS -> state.minimumFocusDistance > 0f
+                            CameraParameter.APERTURE -> state.isApertureAdjustable
+                            else -> true
+                        },
+                        valueStep = evStep,
+                        discreteValues = state.availableApertures.takeIf { apertureSelected },
+                        resetValue = parameter.defaultResetValue(),
+                        showHyperfocalButton = parameter == CameraParameter.FOCUS && state.minimumFocusDistance > 0f,
+                        hyperfocalEnabled = state.isHyperfocalFocusEnabled,
+                        hyperfocalDistanceMeters = state.hyperfocalDistanceMeters,
+                        onHyperfocalToggle = { enabled -> viewModel.setHyperfocalFocusEnabled(enabled) },
+                        onValueChange = onValueChange@{ value ->
+                            if (!showParameterRuler || parameter != selectedParameter || cameraId != state.currentCameraId) {
+                                return@onValueChange
+                            }
+                            when (parameter) {
+                                CameraParameter.EXPOSURE_COMPENSATION -> viewModel.setExposureCompensation((value / evStep).roundToInt())
+                                CameraParameter.SHUTTER_SPEED -> viewModel.setShutterSpeed(value.toLong())
+                                CameraParameter.APERTURE -> viewModel.setPhysicalAperture(value)
+                                CameraParameter.ISO -> viewModel.setIso(value.toInt())
+                                CameraParameter.FOCUS -> viewModel.setFocusDistance(value)
+                                CameraParameter.WHITE_BALANCE -> viewModel.setAwbTemperature(value.toInt())
+                            }
+                        },
+                        onAutoModeToggle = {
+                            when (parameter) {
+                                CameraParameter.SHUTTER_SPEED -> viewModel.setShutterSpeedAuto(!state.isShutterSpeedAuto)
+                                CameraParameter.APERTURE -> viewModel.setPhysicalApertureAuto(!state.isApertureAuto)
+                                CameraParameter.ISO -> viewModel.setIsoAuto(!state.isIsoAuto)
+                                CameraParameter.WHITE_BALANCE -> {
+                                    if (showParameterRuler && selectedParameter == parameter && cameraId == state.currentCameraId) {
+                                        viewModel.setAwbMode(CameraMetadata.CONTROL_AWB_MODE_AUTO)
                                     }
-                                    CameraParameter.FOCUS -> viewModel.setAutoFocus(!state.isAutoFocus)
-                                    else -> {}
                                 }
-                            },
-                            horizontalInset = if (parametersFloatOverPreview) floatingControlInset else 16.dp,
-                            modifier = Modifier
-                                .then(if (isXpan) Modifier.width(viewfinderWidth) else Modifier)
-                                .onGloballyPositioned { coordinates ->
-                                    onParameterRulerBoundsChanged(coordinates.boundsInRoot())
-                                }
-                        )
-                    }
+                                CameraParameter.FOCUS -> viewModel.setAutoFocus(!state.isAutoFocus)
+                                else -> {}
+                            }
+                        },
+                        horizontalInset = floatingControlInset,
+                        modifier = Modifier
+                            .padding(bottom = 8.dp)
+                            .onGloballyPositioned { coordinates ->
+                                onParameterRulerBoundsChanged(coordinates.boundsInRoot())
+                            }
+                    )
                 }
-            },
-            parameterBar = {
-                if (isProShootingMode) {
-                    AnimatedVisibility(
-                        visible = showShootingControls && !isXpan,
-                        enter = fadeIn(M3Motion.fastEffects()),
-                        exit = fadeOut(M3Motion.fastEffects())
-                    ) {
-                        M3ParameterBar(
-                            state = state,
-                            selectedParameter = selectedParameter.takeIf { showParameterRuler },
-                            onParameterClick = onParameterClick,
-                            onWhiteBalanceLongClick = onWhiteBalanceLongClick,
-                            horizontalInset = if (parametersFloatOverPreview) floatingControlInset else 16.dp,
-                            floatingOverPreview = parametersFloatOverPreview
-                        )
-                    }
-                }
-            },
-            captureControls = {
-                M3CaptureDock(
-                    state = state,
+            }
+
+            // Zoom Pill Capsule (0.5x | (1x) | 2x | 5x)
+            if (!isXpan && activePanel != ActivePanel.FILTERS) {
+                GlassZoomCapsule(
                     viewModel = viewModel,
-                    galleryViewModel = galleryViewModel,
-                    latestPhoto = latestPhoto,
-                    useMultipleExposure = useMultipleExposure,
-                    multipleExposureState = multipleExposureState,
-                    onGalleryThumbnailBoundsChanged = onGalleryThumbnailBoundsChanged,
-                    onFilterClick = {
-                        if (activePanel == ActivePanel.FILTERS) {
-                            onActivePanelChange(ActivePanel.NONE)
-                        } else {
-                            onCloseParameterRuler()
-                            onActivePanelChange(ActivePanel.FILTERS)
-                        }
-                    },
-                    isFilterPanelOpen = activePanel == ActivePanel.FILTERS,
-                    filterPanelTransition = filterPanelTransition,
-                    capturePlacement = capturePlacement,
-                    filterSelector = filterSelector,
-                    onCaptureModeSelected = onCaptureModeSelected,
-                    modeSwitchEnabled = modeSwitchEnabled,
-                    onCaptureTap = onCaptureTap,
-                    onGalleryClick = onGalleryClick,
-                    sideControlInset = if (isXpan) {
-                        ((xpanSideWidth - 52.dp) / 2).coerceAtLeast(0.dp)
-                    } else null,
-                    shutterLift = fixedShutterLift,
-                    modifier = Modifier.fillMaxWidth()
+                    zoomRatio = viewModel.zoomRatioByMain,
+                    availableCameras = state.availableCameras,
+                    currentCameraId = state.getCurrentCameraInfo()?.cameraId ?: "0",
+                    onZoomStopClick = onZoomStopClick,
+                    onLensSwitch = onLensSwitch,
+                    onBoundsChanged = { onZoomBarBoundsChanged(it) },
+                    modifier = Modifier.padding(bottom = if (isProTabActive) 10.dp else 6.dp),
+                )
+            } else {
+                SideEffect { onZoomBarBoundsChanged(null) }
+            }
+
+            // Frosted Glass Pro Telemetry Bar (ISO | S | WB | EV | AF) when in Pro Tab
+            if (isProTabActive && activePanel != ActivePanel.FILTERS) {
+                GlassProParameterDeck(
+                    state = state,
+                    selectedParameter = selectedParameter.takeIf { showParameterRuler },
+                    onParameterClick = onParameterClick,
+                    onWhiteBalanceLongClick = onWhiteBalanceLongClick,
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
-        )
+
+            // 5-Mode Floating Strip (Night • Video • Photo • Portrait • Pro)
+            GlassModeStrip(
+                activeTab = activeGlassTab,
+                enabled = modeSwitchEnabled,
+                onSelectTab = { nextTab ->
+                    onCloseParameterRuler()
+                    activeGlassTab = nextTab
+                    when (nextTab) {
+                        GlassCameraTab.NIGHT -> {
+                            onCaptureModeSelected(CameraShootingMode.PHOTO)
+                            onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = true))
+                            viewModel.setUseJpgMax(true)
+                        }
+                        GlassCameraTab.VIDEO -> {
+                            onCaptureModeSelected(CameraShootingMode.VIDEO)
+                        }
+                        GlassCameraTab.PHOTO -> {
+                            onCaptureModeSelected(CameraShootingMode.PHOTO)
+                            viewModel.setVirtualApertureAuto(true)
+                        }
+                        GlassCameraTab.PORTRAIT -> {
+                            if (CaptureMode.PORTRAIT.isAvailable) {
+                                onCaptureModeSelected(CameraShootingMode.PORTRAIT)
+                            } else {
+                                onCaptureModeSelected(CameraShootingMode.PHOTO)
+                                viewModel.setVirtualApertureAuto(false)
+                                viewModel.setAperture(2.8f)
+                            }
+                        }
+                        GlassCameraTab.PRO -> {
+                            if (state.isRawSupported) {
+                                onCaptureModeSelected(CameraShootingMode.PROFESSIONAL)
+                            } else {
+                                onCaptureModeSelected(CameraShootingMode.PHOTO)
+                            }
+                        }
+                    }
+                },
+            )
+
+            // Framed Gallery Thumbnail + Iconic Hollow White Ring Shutter + Looks & Camera Flip
+            GlassShutterDock(
+                activeTab = activeGlassTab,
+                state = state,
+                viewModel = viewModel,
+                galleryViewModel = galleryViewModel,
+                latestPhoto = latestPhoto,
+                canSwitchCamera = canSwitchCamera,
+                isFilterPanelOpen = activePanel == ActivePanel.FILTERS,
+                hasActiveLook = (!currentLutId.isNullOrBlank() && currentLutId != "standard") || presetLookSelected,
+                allowLongPressBurst = state.captureMode.isPhoto && !useMultipleExposure && !state.ultraHighResolutionEnabled,
+                onCaptureTap = onCaptureTap,
+                onGalleryClick = onGalleryClick,
+                onFilterClick = {
+                    if (activePanel == ActivePanel.FILTERS) {
+                        onActivePanelChange(ActivePanel.NONE)
+                    } else {
+                        onCloseParameterRuler()
+                        onActivePanelChange(ActivePanel.FILTERS)
+                    }
+                },
+                onSwitchCamera = onSwitchCamera,
+                onGalleryThumbnailBoundsChanged = onGalleryThumbnailBoundsChanged,
+            )
+        }
+
+        // Frosted Modal Sheet for LUTs / Presets / Frames when Looks button is tapped
+        if (activePanel == ActivePanel.FILTERS) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(28f)
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onActivePanelChange(ActivePanel.NONE) },
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .background(Color(0xF2121212))
+                        .border(1.dp, GlassHairline, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .padding(vertical = 10.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    filterSelector(true)
+                }
+            }
+        }
 
         // Layer 4b: Non-Pro Mode Material 3 Controls Sheet (defaults to EV, switches to Tv/Av/ISO/AF/AWB)
         M3CameraControlsSheet(
-            visible = !isProShootingMode && showControlsSheet,
+            visible = !isProTabActive && showControlsSheet,
             state = state,
             viewModel = viewModel,
             selectedParameter = controlsSheetParameter,
@@ -1087,7 +1155,6 @@ internal fun M3CameraLayout(
         val liveCompState by viewModel.liveCompositeCapture.state.collectAsState()
         val multiExpState by viewModel.multiExposureCapture.state.collectAsState()
         val astroConfig by viewModel.nightSightPipeline.astroConfig.collectAsState()
-        val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
         val expPriority by viewModel.proExposurePriority.collectAsState()
 
         // Optional Astro Red Night dark-adaptation filter overlay

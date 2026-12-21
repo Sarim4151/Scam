@@ -98,11 +98,11 @@ fun FocusIndicator(
         label = "focusScale"
     )
     
-    // 颜色
+    // 颜色 (Warm amber-gold glowing corner-bracket reticle matching glass HUD)
     val color = when (focusSuccess) {
-        true -> Color.Green
-        false -> Color.Red
-        else -> if (source == FocusPointSource.EYE) Color(0xFF64D8FF) else Color.White
+        true -> Color(0xFFFFA726)
+        false -> Color(0xFFFF5252)
+        else -> if (source == FocusPointSource.EYE) Color(0xFFFFCC80) else Color(0xFFFFE082)
     }
 
     LaunchedEffect(hasIndicator) {
@@ -214,10 +214,16 @@ fun FocusIndicator(
                 val drawColor = color.copy(alpha = alpha)
 
                 if (position != null) {
+                    val glowColor = drawColor.copy(alpha = (alpha * 0.28f).coerceIn(0f, 1f))
+                    val glowStroke = strokeWidth * 2.6f
                     fun drawCorner(horizontal: Float, vertical: Float) {
                         val corner = Offset(x + horizontal * halfSize, y + vertical * halfSize)
-                        drawLine(drawColor, corner, corner - Offset(horizontal * cornerLength, 0f), strokeWidth)
-                        drawLine(drawColor, corner, corner - Offset(0f, vertical * cornerLength), strokeWidth)
+                        val hEnd = corner - Offset(horizontal * cornerLength, 0f)
+                        val vEnd = corner - Offset(0f, vertical * cornerLength)
+                        drawLine(glowColor, corner, hEnd, glowStroke)
+                        drawLine(glowColor, corner, vEnd, glowStroke)
+                        drawLine(drawColor, corner, hEnd, strokeWidth)
+                        drawLine(drawColor, corner, vEnd, strokeWidth)
                     }
                     drawCorner(-1f, -1f)
                     drawCorner(1f, -1f)

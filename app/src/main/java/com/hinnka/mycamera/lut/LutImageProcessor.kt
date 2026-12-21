@@ -3608,9 +3608,24 @@ void main() {
                         uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
                         dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
                         vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
-                        vec3 nFine = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x, 0.0)).rgb, vec3(0.0)));
-                        vec3 nMed = srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 3.0)).rgb, vec3(0.0)));
-                        vec3 nCoarse = srgbToLinear(max(sampleImage(vTexCoord + vec2(uTexelSize.x * 6.0, uTexelSize.y * 6.0)).rgb, vec3(0.0)));
+                        vec3 nFine = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
+                        );
+                        vec3 nMed = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
+                        );
+                        vec3 nCoarse = 0.25 * (
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
+                        );
                         lin = applyZeroDceNightCurve(lin);
                         lin = applyNeuralWhiteBalanceLinear(lin);
                         lin = applyColorBalanceRgbLinear(lin);
@@ -3795,10 +3810,10 @@ void main() {
                     color.rgb = mix(srgbColor, lutColor.rgb, effectiveLutIntensity);
 
                     if (isP3) {
-                        // 混合完成后的 sRGB 颜色转回 P3
+                        // Exact D65 sRGB -> Display P3 inverse of the P3 -> sRGB matrix above (zero red-channel gain drift)
                         vec3 linearSrgbOut = srgbToLinear(color.rgb);
-	                        color.rgb = linearToSrgb(mat3(0.875905, 0.035332, 0.016382, 0.122070, 0.964542, 0.063767, 0.002025, 0.000126, 0.919851) * linearSrgbOut);
-	                    }
+                        color.rgb = linearToSrgb(mat3(0.822493, 0.033198, 0.017085, 0.177507, 0.966802, 0.072400, 0.000000, -0.000114, 0.910515) * linearSrgbOut);
+                    }
 	                }
 
                 // === 柔光效果（LUT 之后，保持和实时预览一致） ===

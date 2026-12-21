@@ -197,14 +197,14 @@ class UserPreferences internal constructor(
     var volumeKeyAction by enum("volume_key_action", VolumeKeyAction.CAPTURE)  // 音量键操作
     var autoSaveAfterCapture by bool("auto_save_after_capture", true)  // 自动保存
     var retainCaptureSettings by bool("retain_capture_settings", false)  // 保留拍摄参数；关闭时须同时清除 customCaptureSettings
-    var edgeLevel by int("edge_level", 1)  // 锐化等级：0=Off, 1=Fast, 2=High Quality, 3=Real-time
+    var edgeLevel by int("edge_level", 2)  // 锐化等级：0=Off, 1=Fast, 2=High Quality, 3=Real-time
     var videoEdgeLevel by int("video_edge_level", 1)
     var rawLensShadingCorrectionEnabled by bool("raw_lens_shading_correction_enabled", true)
     var rawMinShutterSpeedNs by long("raw_min_shutter_speed_ns", 0L)
     var exportDngWithRawExport by bool("export_dng_with_raw_export", false)
     var defaultFocalLength by float("default_focal_length", 0f)  // 默认焦段 (mm)，0表示不设置
     var multipleExposureCount by int("multiple_exposure_count", 2, normalize = { it.coerceIn(2, 9) })  // 多重曝光张数
-    var photoQuality by int("photo_quality", 95)  // 照片质量: 90, 95, 100
+    var photoQuality by int("photo_quality", 100)  // 照片质量: 90, 95, 100
     var enableDevelopAnimation by bool("enable_develop_animation", false)  // 是否启用拍摄后的显影动画
     var autoRotateEnabled by bool("auto_rotate_enabled", true)  // App 内界面元素是否跟随设备方向自适应旋转
     var applyUltraHDR by stored(
@@ -216,7 +216,7 @@ class UserPreferences internal constructor(
     var useP010 by bool("use_p010", false)
     var useP3ColorSpace by stored(
         read = { p ->
-            p[K.USE_P3_COLOR_SPACE] ?: (DeviceCapabilityProfile.current()?.shouldDefaultDisplayP3 == true)
+            p[K.USE_P3_COLOR_SPACE] ?: false
         },
         write = { p, v -> p[K.USE_P3_COLOR_SPACE] = v },
     )

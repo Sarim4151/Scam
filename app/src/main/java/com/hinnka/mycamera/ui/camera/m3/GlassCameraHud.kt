@@ -1,0 +1,1300 @@
+package com.hinnka.mycamera.ui.camera.m3
+
+import android.hardware.camera2.CameraMetadata
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.camera.AspectRatio
+import com.hinnka.mycamera.camera.CameraInfo
+import com.hinnka.mycamera.camera.CameraState
+import com.hinnka.mycamera.camera.LensType
+import com.hinnka.mycamera.camera.PhotoCaptureProgress
+import com.hinnka.mycamera.gallery.MediaData
+import com.hinnka.mycamera.raw.RawRenderingEngine
+import com.hinnka.mycamera.ui.camera.CameraParameter
+import com.hinnka.mycamera.ui.camera.autoRotate
+import com.hinnka.mycamera.ui.camera.buildZoomStopItems
+import com.hinnka.mycamera.ui.camera.formatZoomRatioLabel
+import com.hinnka.mycamera.ui.camera.includeCurrentZoomStop
+import com.hinnka.mycamera.ui.camera.rememberPhotoCaptureProgress
+import com.hinnka.mycamera.ui.icons.AppIcons
+import com.hinnka.mycamera.ui.prefs.preferenceValue
+import com.hinnka.mycamera.ui.theme.RangefinderTypography
+import com.hinnka.mycamera.video.CaptureMode
+import com.hinnka.mycamera.viewmodel.CameraViewModel
+import com.hinnka.mycamera.viewmodel.GalleryViewModel
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.log2
+import kotlin.math.roundToInt
+
+internal val GlassPillFill = Color(0x6E121212)
+internal val GlassDeepFill = Color(0xAD141414)
+internal val GlassHairline = Color.White.copy(alpha = 0.20f)
+internal val GlassAmber = Color(0xFFFF9F1C)
+internal val GlassRecordRed = Color(0xFFEF3E36)
+
+internal enum class GlassCameraTab(val label: String) {
+    NIGHT("Night"),
+    VIDEO("Video"),
+    PHOTO("Photo"),
+    PORTRAIT("Portrait"),
+    PRO("Pro"),
+}
+
+internal fun Modifier.frostedGlassSurface(
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    highlighted: Boolean = false,
+    deep: Boolean = false,
+): Modifier = this
+    .clip(shape)
+    .background(
+        when {
+            highlighted -> GlassAmber.copy(alpha = 0.22f)
+            deep -> GlassDeepFill
+            else -> GlassPillFill
+        }
+    )
+    .border(
+        width = 1.dp,
+        color = if (highlighted) GlassAmber.copy(alpha = 0.85f) else GlassHairline,
+        shape = shape,
+    )
+
+@Composable
+internal fun GlassCircleIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    highlighted: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .frostedGlassSurface(CircleShape, highlighted = highlighted)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
+internal fun GlassTopToolbar(
+    activeTab: GlassCameraTab,
+    state: CameraState,
+    activeEngine: RawRenderingEngine,
+    engineStripOpen: Boolean,
+    ultraHdrEnabled: Boolean,
+    moreOpen: Boolean,
+    quickSettingsOpen: Boolean,
+    onFlashClick: () -> Unit,
+    onHdrToggle: () -> Unit,
+    onAspectClick: () -> Unit,
+    onEnginePillClick: () -> Unit,
+    onTimerClick: () -> Unit,
+    onVideoResFpsClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    onQuickSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isVideo = activeTab == GlassCameraTab.VIDEO || state.captureMode == CaptureMode.VIDEO
+    val isRecording = state.videoRecordingState.isRecording
+    val flashActive = if (isVideo) state.videoConfig.torchEnabled else state.flashMode != 0
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left cluster
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassCircleIconButton(
+                onClick = onFlashClick,
+                highlighted = flashActive,
+                modifier = Modifier.autoRotate(),
+            ) {
+                Icon(
+                    imageVector = if (flashActive) AppIcons.FlashOn else AppIcons.FlashOff,
+                    contentDescription = "Flash",
+                    tint = if (flashActive) GlassAmber else Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+
+            if (activeTab == GlassCameraTab.PRO) {
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50))
+                        .clickable(onClick = onAspectClick)
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = when (state.aspectRatio) {
+                            AspectRatio.RATIO_16_9 -> "16:9"
+                            AspectRatio.RATIO_3_2 -> "3:2"
+                            AspectRatio.RATIO_1_1 -> "1:1"
+                            AspectRatio.XPAN -> "XPAN"
+                            else -> "4:3"
+                        },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = RangefinderTypography.TabularTelemetry,
+                    )
+                }
+            } else if (!isVideo) {
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = ultraHdrEnabled)
+                        .clickable(onClick = onHdrToggle)
+                        .padding(horizontal = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "HDR",
+                        color = if (ultraHdrEnabled) GlassAmber else Color.White.copy(alpha = 0.88f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp,
+                    )
+                }
+            }
+        }
+
+        // Center pill: Recording Timer in Video mode, or Active Rendering Engine Pill in Photo/Night/Portrait/Pro
+        if (isVideo) {
+            if (isRecording) {
+                val totalSec = (state.videoRecordingState.elapsedMs / 1000L).coerceAtLeast(0L)
+                val mm = totalSec / 60L
+                val ss = totalSec % 60L
+                Row(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50), deep = true)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(GlassRecordRed),
+                    )
+                    Text(
+                        text = String.format("%02d:%02d", mm, ss),
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = RangefinderTypography.TabularTelemetry,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50))
+                        .clickable(onClick = onVideoResFpsClick)
+                        .padding(horizontal = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${state.videoConfig.resolution.displayName} • ${state.videoConfig.fps.fps}fps",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = RangefinderTypography.TabularTelemetry,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .height(36.dp)
+                    .frostedGlassSurface(RoundedCornerShape(50), highlighted = engineStripOpen)
+                    .clickable(onClick = onEnginePillClick)
+                    .padding(horizontal = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(GlassAmber),
+                )
+                Text(
+                    text = "${glassEngineShortName(activeEngine)} ▾",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.3.sp,
+                )
+            }
+        }
+
+        // Right cluster: Timer, More (•••), Settings (⚙)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!isRecording) {
+                GlassCircleIconButton(
+                    onClick = onTimerClick,
+                    highlighted = state.timerSeconds > 0,
+                    modifier = Modifier.autoRotate(),
+                ) {
+                    if (state.timerSeconds > 0) {
+                        Text(
+                            text = "${state.timerSeconds}s",
+                            color = GlassAmber,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = RangefinderTypography.TabularTelemetry,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = AppIcons.Timer,
+                            contentDescription = "Timer",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+            }
+
+            GlassCircleIconButton(
+                onClick = onMoreClick,
+                highlighted = moreOpen,
+                modifier = Modifier.autoRotate(),
+            ) {
+                Icon(
+                    imageVector = AppIcons.MoreHoriz,
+                    contentDescription = "More tools",
+                    tint = if (moreOpen) GlassAmber else Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            GlassCircleIconButton(
+                onClick = onQuickSettingsClick,
+                highlighted = quickSettingsOpen,
+                modifier = Modifier.autoRotate(),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Settings",
+                    tint = if (quickSettingsOpen) GlassAmber else Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GlassContextualSubPills(
+    activeTab: GlassCameraTab,
+    virtualAperture: Float,
+    lightingEnabled: Boolean,
+    lightingLabel: String,
+    nightSightActive: Boolean,
+    onApertureChange: (Float) -> Unit,
+    onLightingClick: () -> Unit,
+    onNightSightToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var apertureSliderExpanded by remember(activeTab) { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (activeTab) {
+            GlassCameraTab.PORTRAIT -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .frostedGlassSurface(RoundedCornerShape(50), highlighted = apertureSliderExpanded)
+                            .clickable { apertureSliderExpanded = !apertureSliderExpanded }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = String.format("f/%.1f ▾", virtualAperture.takeIf { it > 0f } ?: 2.8f),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .frostedGlassSurface(RoundedCornerShape(50), highlighted = lightingEnabled)
+                            .clickable(onClick = onLightingClick)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "☀ $lightingLabel ▾",
+                            color = if (lightingEnabled) GlassAmber else Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = apertureSliderExpanded) {
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 8.dp, start = 36.dp, end = 36.dp)
+                            .fillMaxWidth()
+                            .frostedGlassSurface(RoundedCornerShape(18.dp), deep = true)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("f/1.4", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                        Slider(
+                            value = virtualAperture.coerceIn(1.2f, 16f),
+                            onValueChange = onApertureChange,
+                            valueRange = 1.2f..16f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = GlassAmber,
+                                activeTrackColor = GlassAmber,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("f/16", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                    }
+                }
+            }
+
+            GlassCameraTab.NIGHT -> {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = nightSightActive)
+                        .clickable(onClick = onNightSightToggle)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = if (nightSightActive) "☾ Night Sight HDR+ ▾" else "☾ Auto Night ▾",
+                        color = if (nightSightActive) GlassAmber else Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+internal fun GlassProSideRailAndScopes(
+    focusPeakingActive: Boolean,
+    lightingActive: Boolean,
+    histogramActive: Boolean,
+    lumaBins: FloatArray?,
+    onLightingClick: () -> Unit,
+    onFocusPeakingClick: () -> Unit,
+    onHistogramClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (focusPeakingActive) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 16.dp, top = 8.dp)
+                    .frostedGlassSurface(RoundedCornerShape(50), deep = true)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(GlassAmber),
+                )
+                Text(
+                    text = "Focus Peaking",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+
+        if (histogramActive && lumaBins != null && lumaBins.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 16.dp, top = 6.dp)
+                    .size(width = 148.dp, height = 74.dp)
+                    .frostedGlassSurface(RoundedCornerShape(12.dp), deep = true)
+                    .clickable(onClick = onHistogramClick)
+                    .padding(8.dp),
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val maxBin = (lumaBins.maxOrNull() ?: 1f).coerceAtLeast(1f)
+                    val path = Path()
+                    val w = size.width
+                    val h = size.height
+                    // Subtle grid lines
+                    drawLine(
+                        Color.White.copy(alpha = 0.12f),
+                        Offset(w * 0.5f, 0f),
+                        Offset(w * 0.5f, h),
+                        1f,
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.12f),
+                        Offset(0f, h * 0.5f),
+                        Offset(w, h * 0.5f),
+                        1f,
+                    )
+                    path.moveTo(0f, h)
+                    lumaBins.forEachIndexed { idx, v ->
+                        val x = (idx.toFloat() / (lumaBins.size - 1).coerceAtLeast(1)) * w
+                        val y = h - (v / maxBin).coerceIn(0f, 1f) * (h * 0.92f)
+                        path.lineTo(x, y)
+                    }
+                    path.lineTo(w, h)
+                    path.close()
+                    drawPath(
+                        path = path,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                GlassAmber.copy(alpha = 0.72f),
+                                Color(0xFF60A5FA).copy(alpha = 0.72f),
+                            )
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Right-edge vertical frosted quick rail (Lighting, AF/Peaking, Histogram/Scope)
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 14.dp, top = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            GlassCircleIconButton(
+                onClick = onLightingClick,
+                highlighted = lightingActive,
+                size = 42.dp,
+            ) {
+                Text(
+                    text = "☀",
+                    color = if (lightingActive) GlassAmber else Color.White,
+                    fontSize = 16.sp,
+                )
+            }
+            GlassCircleIconButton(
+                onClick = onFocusPeakingClick,
+                highlighted = focusPeakingActive,
+                size = 42.dp,
+            ) {
+                Text(
+                    text = "AF",
+                    color = if (focusPeakingActive) GlassAmber else Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            GlassCircleIconButton(
+                onClick = onHistogramClick,
+                highlighted = histogramActive,
+                size = 42.dp,
+            ) {
+                Icon(
+                    imageVector = AppIcons.GridView,
+                    contentDescription = "Histogram",
+                    tint = if (histogramActive) GlassAmber else Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GlassZoomCapsule(
+    viewModel: CameraViewModel,
+    zoomRatio: Float,
+    availableCameras: List<CameraInfo>,
+    currentCameraId: String,
+    onZoomStopClick: (Float) -> Unit,
+    onLensSwitch: (String) -> Unit,
+    onBoundsChanged: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val currentCamera = availableCameras.find { it.cameraId == currentCameraId }
+    val frontCamera = currentCamera?.takeIf { it.lensType == LensType.FRONT }
+    val mainCamera = frontCamera ?: availableCameras.find { it.lensType == LensType.BACK_MAIN }
+    val customFocalLengths by preferenceValue { it.customFocalLengths }
+    val hiddenFocalLengths by preferenceValue { it.hiddenFocalLengths }
+    val lensZoomStops = viewModel.calculateLensZoomStops(availableCameras, currentCamera)
+    val rawStops = viewModel.allZoomStops(
+        lensZoomStops,
+        mainCamera,
+        currentCamera,
+        customFocalLengths,
+        hiddenFocalLengths,
+    )
+    val baseStops = if (rawStops.isNotEmpty()) rawStops else listOf(1f, 2f)
+    val displayStops = remember(baseStops, zoomRatio) {
+        includeCurrentZoomStop(baseStops, zoomRatio).take(6)
+    }
+    val items = remember(displayStops, availableCameras, currentCamera) {
+        buildZoomStopItems(displayStops, availableCameras, currentCamera)
+    }
+
+    Row(
+        modifier = modifier
+            .frostedGlassSurface(RoundedCornerShape(50))
+            .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { item ->
+            val isSelected = abs(item.zoomRatio - zoomRatio) <= 0.04f
+            val bgColor by animateColorAsState(
+                targetValue = if (isSelected) Color.White else Color.Transparent,
+                animationSpec = tween(160),
+                label = "glassZoomBg",
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (isSelected) Color(0xFF111111) else Color.White.copy(alpha = 0.92f),
+                animationSpec = tween(160),
+                label = "glassZoomFg",
+            )
+            val rawLabel = formatZoomRatioLabel(item.zoomRatio)
+            val labelText = rawLabel.replace(".0x", "x")
+
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .width(if (isSelected) 42.dp else 38.dp)
+                    .clip(CircleShape)
+                    .background(bgColor)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val targetCam = item.targetCameraId(currentCameraId)
+                        if (targetCam != null && targetCam != currentCameraId && isSelected && item.hasVariantBadge) {
+                            onLensSwitch(targetCam)
+                        } else {
+                            onZoomStopClick(item.zoomRatio)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = labelText,
+                    color = textColor,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GlassProParameterDeck(
+    state: CameraState,
+    selectedParameter: CameraParameter?,
+    onParameterClick: (CameraParameter) -> Unit,
+    onWhiteBalanceLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val evStep = state.getExposureCompensationStep()
+    val evVal = state.exposureCompensation * evStep
+    val evRange = state.getExposureCompensationRange()
+    val evMin = evRange.lower * evStep
+    val evMax = (evRange.upper * evStep).coerceAtLeast(evMin + 0.1f)
+    val evProgress = ((evVal - evMin) / (evMax - evMin)).coerceIn(0f, 1f)
+
+    val isoText = if (state.isIsoAuto) "AUTO" else state.iso.toString()
+    val isoRange = state.getIsoRange()
+    val isoProgress = if (state.isIsoAuto) 0.25f else {
+        (log2(state.iso.coerceAtLeast(50).toFloat()) - log2(isoRange.lower.coerceAtLeast(50).toFloat())) /
+            (log2(isoRange.upper.coerceAtLeast(100).toFloat()) - log2(isoRange.lower.coerceAtLeast(50).toFloat())).coerceAtLeast(0.1f)
+    }.coerceIn(0f, 1f)
+
+    val shutterText = if (state.isShutterSpeedAuto) {
+        formatShutterNs(state.shutterSpeed)
+    } else {
+        formatShutterNs(state.shutterSpeed)
+    }
+    val shutterProgress = if (state.isShutterSpeedAuto) 0.45f else 0.55f
+
+    val isWbAuto = state.awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO
+    val wbTemp = if (isWbAuto) (state.actualAwbTemperature ?: 5600) else state.awbTemperature
+    val wbText = "${wbTemp}K"
+    val wbProgress = ((wbTemp - state.awbTemperatureMin).toFloat() /
+        (state.awbTemperatureMax - state.awbTemperatureMin).coerceAtLeast(100).toFloat()).coerceIn(0f, 1f)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(62.dp)
+            .frostedGlassSurface(RoundedCornerShape(16.dp), deep = true),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassProCell(
+            label = "ISO",
+            value = isoText,
+            progress = isoProgress,
+            selected = selectedParameter == CameraParameter.ISO,
+            onClick = { onParameterClick(CameraParameter.ISO) },
+            modifier = Modifier.weight(1f),
+        )
+        GlassVerticalDivider()
+        GlassProCell(
+            label = "S",
+            value = shutterText,
+            progress = shutterProgress,
+            selected = selectedParameter == CameraParameter.SHUTTER_SPEED,
+            onClick = { onParameterClick(CameraParameter.SHUTTER_SPEED) },
+            modifier = Modifier.weight(1f),
+        )
+        GlassVerticalDivider()
+        GlassProCell(
+            label = "WB",
+            value = wbText,
+            progress = wbProgress,
+            selected = selectedParameter == CameraParameter.WHITE_BALANCE,
+            onClick = { onParameterClick(CameraParameter.WHITE_BALANCE) },
+            onLongClick = onWhiteBalanceLongClick,
+            modifier = Modifier.weight(1f),
+        )
+        GlassVerticalDivider()
+        GlassProCell(
+            label = "EV",
+            value = String.format("%+.1f", evVal).replace("+0.0", "0.0").replace("-0.0", "0.0"),
+            progress = evProgress,
+            selected = selectedParameter == CameraParameter.EXPOSURE_COMPENSATION,
+            onClick = { onParameterClick(CameraParameter.EXPOSURE_COMPENSATION) },
+            modifier = Modifier.weight(1f),
+        )
+        GlassVerticalDivider()
+        Box(
+            modifier = Modifier
+                .width(52.dp)
+                .fillMaxHeight()
+                .clickable { onParameterClick(CameraParameter.FOCUS) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = AppIcons.OpenInFull,
+                    contentDescription = "Manual Focus",
+                    tint = if (selectedParameter == CameraParameter.FOCUS || !state.isAutoFocus) GlassAmber else Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (state.isAutoFocus) "AF" else "MF",
+                    color = if (!state.isAutoFocus) GlassAmber else Color.White.copy(alpha = 0.72f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassVerticalDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(38.dp)
+            .background(Color.White.copy(alpha = 0.12f)),
+    )
+}
+
+@Composable
+private fun GlassProCell(
+    label: String,
+    value: String,
+    progress: Float,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .pointerInput(onClick, onLongClick) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongClick?.invoke() },
+                )
+            }
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) GlassAmber else Color.White.copy(alpha = 0.70f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            text = value,
+            color = if (selected) GlassAmber else Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = RangefinderTypography.TabularTelemetry,
+        )
+        // Mini slider indicator track matching Screenshot 4
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp)
+                .height(6.dp),
+        ) {
+            val cy = size.height / 2f
+            drawLine(
+                color = Color.White.copy(alpha = 0.22f),
+                start = Offset(0f, cy),
+                end = Offset(size.width, cy),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            val thumbX = (progress.coerceIn(0f, 1f) * size.width)
+            drawLine(
+                color = if (selected) GlassAmber else Color.White.copy(alpha = 0.85f),
+                start = Offset(0f, cy),
+                end = Offset(thumbX, cy),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = if (selected) GlassAmber else Color.White,
+                radius = 2.6.dp.toPx(),
+                center = Offset(thumbX, cy),
+            )
+        }
+    }
+}
+
+private fun formatShutterNs(ns: Long): String {
+    if (ns <= 0L) return "AUTO"
+    val sec = ns / 1_000_000_000.0
+    return if (sec >= 0.5) {
+        String.format("%.1fs", sec).replace(".0s", "s")
+    } else {
+        val denom = (1.0 / sec).roundToInt().coerceAtLeast(1)
+        "1/$denom"
+    }
+}
+
+@Composable
+internal fun GlassModeStrip(
+    activeTab: GlassCameraTab,
+    enabled: Boolean,
+    onSelectTab: (GlassCameraTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassCameraTab.entries.forEach { tab ->
+            val selected = tab == activeTab
+            val textColor by animateColorAsState(
+                targetValue = if (selected) GlassAmber else Color.White.copy(alpha = 0.80f),
+                animationSpec = tween(160),
+                label = "glassModeText",
+            )
+            val indicatorWidth by animateDpAsState(
+                targetValue = when {
+                    !selected -> 0.dp
+                    tab == GlassCameraTab.PHOTO -> 5.dp
+                    else -> 18.dp
+                },
+                animationSpec = tween(180),
+                label = "glassModeUnderline",
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (tab != activeTab) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTab(tab)
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = tab.label,
+                    color = textColor,
+                    fontSize = 15.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    letterSpacing = 0.2.sp,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .width(indicatorWidth)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) GlassAmber else Color.Transparent),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GlassShutterDock(
+    activeTab: GlassCameraTab,
+    state: CameraState,
+    viewModel: CameraViewModel,
+    galleryViewModel: GalleryViewModel?,
+    latestPhoto: MediaData?,
+    canSwitchCamera: Boolean,
+    isFilterPanelOpen: Boolean,
+    hasActiveLook: Boolean,
+    allowLongPressBurst: Boolean,
+    onCaptureTap: () -> Unit,
+    onGalleryClick: () -> Unit,
+    onFilterClick: () -> Unit,
+    onSwitchCamera: () -> Unit,
+    onGalleryThumbnailBoundsChanged: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val captureProcessingState by viewModel.captureProcessingState.collectAsState()
+    val capturedThumbnail by viewModel.capturedThumbnail.collectAsState()
+    val isRecording = state.videoRecordingState.isRecording
+    val isVideo = activeTab == GlassCameraTab.VIDEO || state.captureMode == CaptureMode.VIDEO
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 26.dp, vertical = 6.dp),
+    ) {
+        // Left: Framed Rounded-Square Gallery Thumbnail (+ Pause button during video recording)
+        Row(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(13.dp))
+                    .onGloballyPositioned { onGalleryThumbnailBoundsChanged(it.boundsInRoot()) }
+                    .autoRotate(),
+            ) {
+                M3GalleryButton(
+                    latestPhoto = latestPhoto,
+                    viewModel = galleryViewModel,
+                    capturedThumbnail = capturedThumbnail,
+                    pendingCount = if (
+                        capturedThumbnail == null ||
+                        capturedThumbnail?.bitmap != null ||
+                        capturedThumbnail?.finalThumbnailLoaded == true
+                    ) {
+                        captureProcessingState.pendingCount
+                    } else {
+                        0
+                    },
+                    onCapturedThumbnailLoaded = viewModel::acknowledgeCapturedThumbnail,
+                    onClick = onGalleryClick,
+                    size = 52.dp,
+                )
+            }
+
+            if (isRecording) {
+                GlassCircleIconButton(
+                    onClick = {
+                        if (state.videoRecordingState.isPaused) viewModel.resumeVideoRecording()
+                        else viewModel.pauseVideoRecording()
+                    },
+                    size = 42.dp,
+                    modifier = Modifier.autoRotate(),
+                ) {
+                    Icon(
+                        imageVector = if (state.videoRecordingState.isPaused) Icons.Default.PlayArrow else AppIcons.Pause,
+                        contentDescription = "Pause/Resume",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        // Center: Iconic Hollow White Ring Shutter Button
+        GlassHollowRingShutter(
+            activeTab = activeTab,
+            isVideo = isVideo,
+            isRecording = isRecording,
+            isCapturing = state.isCapturing,
+            photoCaptureProgress = state.photoCaptureProgress,
+            allowLongPress = allowLongPressBurst && !isVideo,
+            onTap = onCaptureTap,
+            onLongPressStart = viewModel::startContinuousCapture,
+            onLongPressEnd = viewModel::stopContinuousCapture,
+            modifier = Modifier.align(Alignment.Center),
+        )
+
+        // Right: Looks / LUT Filter + Flip Camera buttons
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (isRecording) {
+                GlassCircleIconButton(
+                    onClick = { viewModel.captureVideoFrame() },
+                    size = 42.dp,
+                    modifier = Modifier.autoRotate(),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.CameraAlt,
+                        contentDescription = "Video Snapshot",
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            } else {
+                GlassCircleIconButton(
+                    onClick = onFilterClick,
+                    highlighted = isFilterPanelOpen || hasActiveLook,
+                    size = 42.dp,
+                    modifier = Modifier.autoRotate(),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ColorFilters,
+                        contentDescription = "Filters & Looks",
+                        tint = if (isFilterPanelOpen || hasActiveLook) GlassAmber else Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+
+            GlassCircleIconButton(
+                onClick = { if (canSwitchCamera) onSwitchCamera() },
+                size = 48.dp,
+                modifier = Modifier.autoRotate(),
+            ) {
+                Icon(
+                    imageVector = AppIcons.Cameraswitch,
+                    contentDescription = "Switch Camera",
+                    tint = if (canSwitchCamera) Color.White else Color.White.copy(alpha = 0.38f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassHollowRingShutter(
+    activeTab: GlassCameraTab,
+    isVideo: Boolean,
+    isRecording: Boolean,
+    isCapturing: Boolean,
+    photoCaptureProgress: PhotoCaptureProgress?,
+    allowLongPress: Boolean,
+    onTap: () -> Unit,
+    onLongPressStart: () -> Unit,
+    onLongPressEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    var isPressed by remember { mutableStateOf(false) }
+    val currentAllowLongPress by rememberUpdatedState(allowLongPress)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPressStart by rememberUpdatedState(onLongPressStart)
+    val currentOnLongPressEnd by rememberUpdatedState(onLongPressEnd)
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "glassShutterScale",
+    )
+
+    val captureProgress = rememberPhotoCaptureProgress(
+        photoCaptureProgress.takeIf { isCapturing && !isVideo }
+    )
+    val infiniteTransition = rememberInfiniteTransition(label = "glassCaptureSpin")
+    val spinAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "glassSpinAngle",
+    )
+
+    Box(
+        modifier = modifier
+            .size(76.dp)
+            .scale(pressScale)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        var longPressStarted = false
+                        try {
+                            if (currentAllowLongPress) {
+                                val releasedInTime = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    tryAwaitRelease()
+                                }
+                                if (releasedInTime == null) {
+                                    longPressStarted = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    currentOnLongPressStart()
+                                    tryAwaitRelease()
+                                } else if (releasedInTime) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    currentOnTap()
+                                }
+                            } else {
+                                val released = tryAwaitRelease()
+                                if (released) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    currentOnTap()
+                                }
+                            }
+                        } finally {
+                            isPressed = false
+                            if (longPressStarted) {
+                                currentOnLongPressEnd()
+                            }
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 4.5.dp.toPx()
+            val radius = (size.minDimension - strokePx) / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+
+            // Subtle smoked glass interior inside the hollow ring
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.24f),
+                radius = radius - strokePx * 0.5f,
+                center = center,
+            )
+
+            // Crisp white outer ring
+            drawCircle(
+                color = Color.White,
+                radius = radius,
+                center = center,
+                style = Stroke(width = strokePx),
+            )
+
+            // Capture progress arc when Night / Multi-frame RAW is capturing
+            if (isCapturing && !isVideo) {
+                val frac = captureProgress.value
+                val hasDeterminate = photoCaptureProgress != null && frac > 0f
+                val startDeg = if (hasDeterminate) -90f else spinAngle
+                val sweepDeg = if (hasDeterminate) 360f * frac.coerceIn(0.05f, 1f) else 100f
+                drawArc(
+                    color = GlassAmber,
+                    startAngle = startDeg,
+                    sweepAngle = sweepDeg,
+                    useCenter = false,
+                    topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+
+            if (isVideo) {
+                if (isRecording) {
+                    val stopSize = 26.dp.toPx()
+                    drawRoundRect(
+                        color = GlassRecordRed,
+                        topLeft = Offset(center.x - stopSize / 2f, center.y - stopSize / 2f),
+                        size = Size(stopSize, stopSize),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    )
+                } else {
+                    drawCircle(
+                        color = GlassRecordRed,
+                        radius = 25.dp.toPx(),
+                        center = center,
+                    )
+                }
+            } else if (activeTab == GlassCameraTab.NIGHT) {
+                // Crisp white crescent moon centered inside the Night shutter ring (Screenshot 5)
+                val moonR = 11.dp.toPx()
+                val moonPath = Path().apply {
+                    addOval(
+                        androidx.compose.ui.geometry.Rect(
+                            center.x - moonR,
+                            center.y - moonR,
+                            center.x + moonR,
+                            center.y + moonR,
+                        )
+                    )
+                }
+                val cutPath = Path().apply {
+                    addOval(
+                        androidx.compose.ui.geometry.Rect(
+                            center.x - moonR * 0.35f,
+                            center.y - moonR * 1.15f,
+                            center.x + moonR * 1.55f,
+                            center.y + moonR * 0.75f,
+                        )
+                    )
+                }
+                val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutPath)
+                drawPath(path = crescent, color = Color.White)
+            }
+        }
+    }
+}
+
+private fun glassEngineShortName(engine: RawRenderingEngine): String = when (engine) {
+    RawRenderingEngine.Standard -> "STD"
+    RawRenderingEngine.Hncs -> "HNCS"
+    RawRenderingEngine.Lumix -> "LUMIX"
+    RawRenderingEngine.Canon -> "CANON"
+    RawRenderingEngine.Leica -> "LEICA"
+    RawRenderingEngine.OppoMaster -> "OPPO"
+    RawRenderingEngine.AgX -> "AgX"
+    RawRenderingEngine.Fotufilm -> "FOTU"
+    RawRenderingEngine.Spektrafilm -> "SPEKTRA"
+    RawRenderingEngine.DarktableSigmoid -> "SIGMOID"
+    RawRenderingEngine.DarktableFilmic -> "FILMIC"
+    RawRenderingEngine.NeutralTone -> "NEUTRAL"
+    RawRenderingEngine.SoftPortrait -> "PORTRAIT"
+    RawRenderingEngine.SilverMonochrome -> "SILVER"
+    RawRenderingEngine.SonyInspiredNatural -> "SONY"
+    RawRenderingEngine.OpenDRT -> "OpenDRT"
+    RawRenderingEngine.ApplePhotonic -> "APPLE"
+    RawRenderingEngine.OppoLumoHasselblad -> "LUMO×H"
+    RawRenderingEngine.GalaxyS26 -> "S26"
+}

@@ -18,43 +18,39 @@ data class EngineIspProfile(
 ) {
     companion object {
         private val LEICA_MONOCHROME = EngineIspProfile(
-            lumaDenoiseMultiplier = 0.65f,
-            chromaDenoiseMultiplier = 1.15f,
+            lumaDenoiseMultiplier = 0.72f,
+            chromaDenoiseMultiplier = 1.05f,
             polyblurMode = PolyblurMode.OFF,
             polyblurStrength = 0.0f,
             highlightClipThreshold = 0.97f,
-            waveletFineDefault = 0.08f,
         )
 
         private val HASSELBLAD_OPPO = EngineIspProfile(
-            lumaDenoiseMultiplier = 0.85f,
-            chromaDenoiseMultiplier = 1.10f,
+            lumaDenoiseMultiplier = 0.82f,
+            chromaDenoiseMultiplier = 1.05f,
             polyblurMode = PolyblurMode.OFF,
             polyblurStrength = 0.0f,
             highlightClipThreshold = 0.96f,
-            waveletMediumDefault = 0.10f,
         )
 
         private val FILM_SIM = EngineIspProfile(
-            lumaDenoiseMultiplier = 0.70f,
-            chromaDenoiseMultiplier = 1.15f,
+            lumaDenoiseMultiplier = 0.75f,
+            chromaDenoiseMultiplier = 1.05f,
             polyblurMode = PolyblurMode.OFF,
             polyblurStrength = 0.0f,
             highlightClipThreshold = 0.96f,
-            filmGrainDefault = 0.12f,
-            filmHalationDefault = 0.06f,
         )
 
         private val COMPUTATIONAL_CLEAN = EngineIspProfile(
-            lumaDenoiseMultiplier = 1.20f,
-            chromaDenoiseMultiplier = 1.15f,
-            polyblurMode = PolyblurMode.SUBTLE,
-            polyblurStrength = 0.45f,
-            highlightClipThreshold = 0.95f,
+            lumaDenoiseMultiplier = 0.92f,
+            chromaDenoiseMultiplier = 1.08f,
+            polyblurMode = PolyblurMode.OFF,
+            polyblurStrength = 0.0f,
+            highlightClipThreshold = 0.96f,
         )
 
         private val BALANCED_NATURAL = EngineIspProfile(
-            lumaDenoiseMultiplier = 1.0f,
+            lumaDenoiseMultiplier = 0.88f,
             chromaDenoiseMultiplier = 1.0f,
             polyblurMode = PolyblurMode.OFF,
             polyblurStrength = 0.0f,

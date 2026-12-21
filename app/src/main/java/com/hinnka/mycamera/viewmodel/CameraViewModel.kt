@@ -2936,16 +2936,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun setRawColorEngine(engine: RawRenderingEngine) {
-        val isp = com.hinnka.mycamera.raw.EngineIspProfile.forEngine(engine)
-        _waveletParams.value = com.hinnka.mycamera.lut.WaveletContrastParams(
-            fine = isp.waveletFineDefault,
-            medium = isp.waveletMediumDefault,
-        )
-        _filmEmulationParams.value = _filmEmulationParams.value.copy(
-            grainAmount = isp.filmGrainDefault,
-            halationAmount = isp.filmHalationDefault,
-        )
-        syncCreativeShadersToRenderers()
         viewModelScope.launch {
             val prefs = userPreferencesRepository.userPreferences.first()
             applyCameraFeatureUpdate(
@@ -4138,12 +4128,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Geometry is planned by the Radiance stacker's coarse temporal-flow graph.
             // Running a second exhaustive RAW proxy registration here blocks the
             // post-capture path on CPU and duplicates the GLES registration work.
-            val orderedNormalFrames = if (normalFrames.size > maxSuperResFrames) {
-                normalFrames.drop(maxSuperResFrames).forEach { it.frame.image.close() }
-                normalFrames.take(maxSuperResFrames)
-            } else {
-                normalFrames
-            }
+            // Keep 100% of already-captured normal frames so the MGC/Radiance temporal
+            // super-resolution and multi-frame merge preserve full optical detail and SNR.
+            val orderedNormalFrames = normalFrames
             val orderedFrames = orderedNormalFrames + auxiliaryFrames
             val referencePlanLog = if (isRawStack) {
                 "deferred_mgc_gles, reference=pending, "

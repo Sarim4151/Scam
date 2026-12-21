@@ -1648,7 +1648,7 @@ fun CameraScreen(
                         }
 
                         // 实时直方图 (Overlaid on preview if enabled)
-                        if (isPhotoStyleMode && state.histogram != null && showHistogram) {
+                        if (!isM3Ui && isPhotoStyleMode && state.histogram != null && showHistogram) {
                             HistogramView(
                                 histogram = state.histogram,
                                 modifier = Modifier

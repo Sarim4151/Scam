@@ -381,7 +381,7 @@ internal fun M3CaptureDock(
 }
 
 @Composable
-private fun M3GalleryButton(
+internal fun M3GalleryButton(
     latestPhoto: MediaData?,
     viewModel: GalleryViewModel?,
     capturedThumbnail: CapturedThumbnail?,
