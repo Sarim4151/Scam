@@ -1,7 +1,6 @@
 package com.hinnka.mycamera.lut
 
 import android.content.Context
-import android.os.Environment
 import com.hinnka.mycamera.raw.RawRenderingEngine
 import com.hinnka.mycamera.utils.PLog
 import java.io.BufferedWriter
@@ -27,21 +26,14 @@ object RecipeLutExporter {
         cb: ColorBalanceRgbParams,
         namePrefix: String = "Scam_${engine.name}",
     ): File? = runCatching {
-        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val outDir = File(downloads, "Scam_LUTs").apply {
-            if (!exists() && !mkdirs()) {
-                return@runCatching null
-            }
-        }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val safeName = namePrefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val file = File(outDir, "${safeName}_${stamp}.cube")
-
-        BufferedWriter(FileWriter(file)).use { w ->
-            w.write("TITLE \"$safeName\"\n")
-            w.write("LUT_3D_SIZE $LUT_SIZE\n")
-            w.write("DOMAIN_MIN 0.0 0.0 0.0\n")
-            w.write("DOMAIN_MAX 1.0 1.0 1.0\n")
+        val fileName = "${safeName}_${stamp}.cube"
+        val cubeText = buildString(LUT_SIZE * LUT_SIZE * LUT_SIZE * 28) {
+            append("TITLE \"$safeName\"\n")
+            append("LUT_3D_SIZE $LUT_SIZE\n")
+            append("DOMAIN_MIN 0.0 0.0 0.0\n")
+            append("DOMAIN_MAX 1.0 1.0 1.0\n")
             val denom = (LUT_SIZE - 1).toFloat()
             for (bIdx in 0 until LUT_SIZE) {
                 for (gIdx in 0 until LUT_SIZE) {
@@ -73,12 +65,22 @@ object RecipeLutExporter {
                         val er = r.coerceIn(0f, 1f).pow(1f / 2.2f)
                         val eg = g.coerceIn(0f, 1f).pow(1f / 2.2f)
                         val eb = b.coerceIn(0f, 1f).pow(1f / 2.2f)
-                        w.write(String.format(Locale.US, "%.6f %.6f %.6f\n", er, eg, eb))
+                        append(String.format(Locale.US, "%.6f %.6f %.6f\n", er, eg, eb))
                     }
                 }
             }
         }
-        PLog.i(TAG, "Exported .cube LUT to ${file.absolutePath}")
+        val publicPath = com.hinnka.mycamera.utils.PublicExportHelper.saveTextToDownloads(
+            context = context,
+            subDir = com.hinnka.mycamera.utils.PublicExportHelper.LUTS_SUBDIR,
+            fileName = fileName,
+            content = cubeText,
+        )
+        val file = File(publicPath ?: File(context.cacheDir, fileName).absolutePath)
+        if (publicPath == null) {
+            BufferedWriter(FileWriter(file)).use { it.write(cubeText) }
+        }
+        PLog.i(TAG, "Exported .cube LUT to ${publicPath ?: file.absolutePath}")
         file
     }.onFailure { err ->
         PLog.e(TAG, "Failed to export .cube LUT", err)

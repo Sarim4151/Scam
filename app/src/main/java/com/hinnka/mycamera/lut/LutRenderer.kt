@@ -2483,10 +2483,10 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glViewport(0, 0, dsW, dsH)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sourceTexId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfExtractBlurHProgram, "uInputTexture"), 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(hdfExtractBlurHProgram, "uTexelSize"), texelW, texelH)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(hdfExtractBlurHProgram, "uThreshold"), threshold)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(hdfExtractBlurHProgram, "uStrength"), halation)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfExtractBlurHProgram, "uInputTexture"), 0)
+        GLES30.glUniform2f(GlUniformCache.loc(hdfExtractBlurHProgram, "uTexelSize"), texelW, texelH)
+        GLES30.glUniform1f(GlUniformCache.loc(hdfExtractBlurHProgram, "uThreshold"), threshold)
+        GLES30.glUniform1f(GlUniformCache.loc(hdfExtractBlurHProgram, "uStrength"), halation)
         drawSimpleQuad(hdfExtractBlurHProgram)
         // Pass 2: Vertical Blur
         GLES30.glUseProgram(hdfBlurVProgram)
@@ -2494,8 +2494,8 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glViewport(0, 0, dsW, dsH)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, hdfTexId[0])
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfBlurVProgram, "uInputTexture"), 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(hdfBlurVProgram, "uTexelSize"), texelW, texelH)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfBlurVProgram, "uInputTexture"), 0)
+        GLES30.glUniform2f(GlUniformCache.loc(hdfBlurVProgram, "uTexelSize"), texelW, texelH)
         drawSimpleQuad(hdfBlurVProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
@@ -2515,8 +2515,8 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glViewport(0, 0, dsW, dsH)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sourceTexId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(softLightBlurHProgram, "uInputTexture"), 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(softLightBlurHProgram, "uTexelSize"), texelW, texelH)
+        GLES30.glUniform1i(GlUniformCache.loc(softLightBlurHProgram, "uInputTexture"), 0)
+        GLES30.glUniform2f(GlUniformCache.loc(softLightBlurHProgram, "uTexelSize"), texelW, texelH)
         drawSimpleQuad(softLightBlurHProgram)
 
         GLES30.glUseProgram(hdfBlurVProgram)
@@ -2524,8 +2524,8 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glViewport(0, 0, dsW, dsH)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, softLightTexId[0])
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfBlurVProgram, "uInputTexture"), 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(hdfBlurVProgram, "uTexelSize"), texelW, texelH)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfBlurVProgram, "uInputTexture"), 0)
+        GLES30.glUniform2f(GlUniformCache.loc(hdfBlurVProgram, "uTexelSize"), texelW, texelH)
         drawSimpleQuad(hdfBlurVProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
@@ -2826,16 +2826,16 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTextureId)
             GLES30.glUniform1i(
-                GLES30.glGetUniformLocation(clarityDownsampleProgram, "uInputTexture"),
+                GlUniformCache.loc(clarityDownsampleProgram, "uInputTexture"),
                 0,
             )
             GLES30.glUniform2f(
-                GLES30.glGetUniformLocation(clarityDownsampleProgram, "uInputTexelSize"),
+                GlUniformCache.loc(clarityDownsampleProgram, "uInputTexelSize"),
                 1f / inputWidth,
                 1f / inputHeight,
             )
             GLES30.glUniform1i(
-                GLES30.glGetUniformLocation(clarityDownsampleProgram, "uInputIsLuma"),
+                GlUniformCache.loc(clarityDownsampleProgram, "uInputIsLuma"),
                 if (level == 0) 0 else 1,
             )
             drawSimpleQuad(clarityDownsampleProgram)
@@ -2855,7 +2855,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glUseProgram(clarityCompositeProgram)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sourceTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(clarityCompositeProgram, "uInputTexture"), 0)
+        GLES30.glUniform1i(GlUniformCache.loc(clarityCompositeProgram, "uInputTexture"), 0)
         val lumaUniforms = arrayOf(
             "uFineLumaTexture",
             "uMediumLumaTexture",
@@ -2866,12 +2866,12 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + textureUnit)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, clarityPyramidTextureIds[level])
             GLES30.glUniform1i(
-                GLES30.glGetUniformLocation(clarityCompositeProgram, lumaUniforms[level]),
+                GlUniformCache.loc(clarityCompositeProgram, lumaUniforms[level]),
                 textureUnit,
             )
         }
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(clarityCompositeProgram, "uClarity"),
+            GlUniformCache.loc(clarityCompositeProgram, "uClarity"),
             strength.coerceIn(-1f, 1f),
         )
         drawSimpleQuad(clarityCompositeProgram)
@@ -2918,16 +2918,16 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glUseProgram(hdfCompositeProgram)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sourceTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfCompositeProgram, "uOriginalTexture"), 0)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfCompositeProgram, "uOriginalTexture"), 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (halation > 0.001f) hdfTexId[1] else sourceTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfCompositeProgram, "uBloomTexture"), 1)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(hdfCompositeProgram, "uHalation"), halation)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfCompositeProgram, "uBloomTexture"), 1)
+        GLES30.glUniform1f(GlUniformCache.loc(hdfCompositeProgram, "uHalation"), halation)
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (softLight > 0.001f) softLightTexId[1] else sourceTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(hdfCompositeProgram, "uSoftLightTexture"), 3)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(hdfCompositeProgram, "uSoftLight"), softLight)
+        GLES30.glUniform1i(GlUniformCache.loc(hdfCompositeProgram, "uSoftLightTexture"), 3)
+        GLES30.glUniform1f(GlUniformCache.loc(hdfCompositeProgram, "uSoftLight"), softLight)
         drawSimpleQuad(hdfCompositeProgram)
         return true
     }

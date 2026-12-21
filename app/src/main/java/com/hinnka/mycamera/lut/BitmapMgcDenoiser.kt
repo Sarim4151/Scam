@@ -112,7 +112,12 @@ internal class BitmapMgcDenoiser {
     }
 
     fun release() {
-        programs.values.forEach { program -> if (program != 0) GLES30.glDeleteProgram(program) }
+        programs.values.forEach { program ->
+            if (program != 0) {
+                GlUniformCache.invalidate(program)
+                GLES30.glDeleteProgram(program)
+            }
+        }
         programs.clear()
         mgcDenoise.release()
         listOf(linear, denoisedLinear, output, half, quarter, map, mean).forEach(::releaseSurface)
@@ -242,7 +247,7 @@ internal class BitmapMgcDenoiser {
         }
     }
 
-    private fun location(program: Int, name: String) = GLES30.glGetUniformLocation(program, name)
+    private fun location(program: Int, name: String) = GlUniformCache.loc(program, name)
 
     private fun bindTexture(program: Int, name: String, unit: Int, texture: Int) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)

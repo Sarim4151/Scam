@@ -153,10 +153,38 @@ object PLog {
     fun exportDiagnosticsFile(context: Context): File? = runCatching {
         val dir = File(context.cacheDir, "diagnostics").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val text = buildDiagnosticsPayload(context)
         val out = File(dir, "scam_diagnostics_$stamp.txt")
-        out.writeText(getFormattedLogs(context))
+        out.writeText(text)
+        PublicExportHelper.saveTextToDownloads(
+            context = context,
+            subDir = PublicExportHelper.LOGS_SUBDIR,
+            fileName = "scam_diagnostics_$stamp.txt",
+            content = text,
+        )
         out
     }.getOrNull()
+
+    fun exportDiagnosticsToDownloads(context: Context): String? = runCatching {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        PublicExportHelper.saveTextToDownloads(
+            context = context,
+            subDir = PublicExportHelper.LOGS_SUBDIR,
+            fileName = "scam_diagnostics_$stamp.txt",
+            content = buildDiagnosticsPayload(context),
+        )
+    }.getOrNull()
+
+    private fun buildDiagnosticsPayload(context: Context): String = buildString {
+        val crashFile = context.getExternalFilesDir(null)?.let { File(it, "last_crash.txt") }
+        if (crashFile != null && crashFile.exists()) {
+            appendLine("=== LAST SAVED CRASH TRACE ===")
+            appendLine(runCatching { crashFile.readText() }.getOrDefault("unreadable"))
+            appendLine("=".repeat(50))
+            appendLine()
+        }
+        append(getFormattedLogs(context))
+    }
 
     /**
      * 获取格式化的所有日志文本

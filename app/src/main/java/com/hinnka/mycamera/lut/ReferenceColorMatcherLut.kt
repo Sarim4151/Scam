@@ -4,11 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Environment
 import com.hinnka.mycamera.utils.PLog
-import java.io.BufferedWriter
+import com.hinnka.mycamera.utils.PublicExportHelper
 import java.io.File
-import java.io.FileWriter
 import java.util.Locale
 
 /**
@@ -78,25 +76,34 @@ object ReferenceColorMatcherLut {
         )
     }
 
+    private fun decodeDownsampledBitmap(context: Context, uri: Uri, maxDim: Int = 512): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDim * 2) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        }
+    }
+
     fun matchAndExportCube(context: Context, uri: Uri, gridSize: Int = 33): File? {
         return runCatching {
-            val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return null
+            val bmp = decodeDownsampledBitmap(context, uri) ?: return null
             val grade = analyzeReferenceBitmap(bmp)
             bmp.recycle()
 
-            val outDir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "Scam_LUTs",
-            ).apply { mkdirs() }
-            val outFile = File(outDir, "Matched_Look_${System.currentTimeMillis()}.cube")
-
-            BufferedWriter(FileWriter(outFile)).use { w ->
-                w.write("TITLE \"Scam Matched Look\"\n")
-                w.write("LUT_3D_SIZE $gridSize\n")
-                w.write("DOMAIN_MIN 0.0 0.0 0.0\n")
-                w.write("DOMAIN_MAX 1.0 1.0 1.0\n")
+            val fileName = "Matched_Look_${System.currentTimeMillis()}.cube"
+            val cubeText = buildString(gridSize * gridSize * gridSize * 28) {
+                append("TITLE \"Scam Matched Look\"\n")
+                append("LUT_3D_SIZE $gridSize\n")
+                append("DOMAIN_MIN 0.0 0.0 0.0\n")
+                append("DOMAIN_MAX 1.0 1.0 1.0\n")
                 val denom = (gridSize - 1).toFloat()
                 for (b in 0 until gridSize) {
                     val fb = b / denom
@@ -119,12 +126,18 @@ object ReferenceColorMatcherLut {
                             rr = rr.coerceIn(0f, 1f)
                             gg = gg.coerceIn(0f, 1f)
                             bb = bb.coerceIn(0f, 1f)
-                            w.write(String.format(Locale.US, "%.6f %.6f %.6f\n", rr, gg, bb))
+                            append(String.format(Locale.US, "%.6f %.6f %.6f\n", rr, gg, bb))
                         }
                     }
                 }
             }
-            outFile
+            val savedPath = PublicExportHelper.saveTextToDownloads(
+                context = context,
+                subDir = PublicExportHelper.LUTS_SUBDIR,
+                fileName = fileName,
+                content = cubeText,
+            ) ?: return null
+            File(savedPath)
         }.onFailure {
             PLog.w(TAG, "Reference color match export failed: ${it.message}")
         }.getOrNull()
@@ -132,9 +145,7 @@ object ReferenceColorMatcherLut {
 
     fun buildLutConfigFromUri(context: Context, uri: Uri, gridSize: Int = 33): Pair<String, LutConfig>? {
         return runCatching {
-            val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return null
+            val bmp = decodeDownsampledBitmap(context, uri) ?: return null
             val grade = analyzeReferenceBitmap(bmp)
             bmp.recycle()
 

@@ -229,6 +229,7 @@ object GlUtils {
      */
     fun deleteProgram(programId: Int) {
         if (programId != 0) {
+            GlUniformCache.invalidate(programId)
             GLES30.glDeleteProgram(programId)
         }
     }

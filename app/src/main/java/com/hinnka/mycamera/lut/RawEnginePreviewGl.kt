@@ -57,20 +57,20 @@ internal class RawEnginePreviewGl {
         GLES30.glUseProgram(program)
         if (!sceneLinearInput) {
             // Unit 4 is the RAW HDR reference curve's slot, unused by SDR engine resources.
-            inverseAcr.bind(GLES30.glGetUniformLocation(program, "uInverseAcr3Texture"), 4)
+            inverseAcr.bind(GlUniformCache.loc(program, "uInverseAcr3Texture"), 4)
         }
         engines.bindColorResources(program, plan.resources)
         fun matrix(name: String, value: FloatArray) = GLES30.glUniformMatrix3fv(
-            GLES30.glGetUniformLocation(program, name), 1, false,
+            GlUniformCache.loc(program, name), 1, false,
             RawToneMappingGl.transposeMatrix3x3(value), 0,
         )
         matrix("uPreviewRestore", plan.restoreTransform)
         matrix("uPreviewInput", plan.inputTransform)
         matrix("uPreviewOutput", plan.resources.outputTransform)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uPreviewClipCamera"), if (plan.cameraClip != null) 1 else 0)
+        GLES30.glUniform1i(GlUniformCache.loc(program, "uPreviewClipCamera"), if (plan.cameraClip != null) 1 else 0)
         if (!sceneLinearInput) {
             GLES30.glUniform3fv(
-                GLES30.glGetUniformLocation(program, "uPreviewCameraWhite"), 1,
+                GlUniformCache.loc(program, "uPreviewCameraWhite"), 1,
                 plan.cameraClip ?: WHITE, 0,
             )
         }

@@ -228,8 +228,8 @@ private fun SessionDiagnosticsSection() {
                     .clip(RoundedCornerShape(8.dp))
                     .background(AccentColor.copy(alpha = 0.16f))
                     .clickable {
-                        val exported = com.hinnka.mycamera.utils.PLog.exportDiagnosticsFile(context)
-                        exportMessage = exported?.let { "Saved: ${it.absolutePath}" } ?: "Export failed"
+                        val exportedPath = com.hinnka.mycamera.utils.PLog.exportDiagnosticsToDownloads(context)
+                        exportMessage = exportedPath?.let { "Saved: $it" } ?: "Export failed"
                         refreshTick++
                     }
                     .padding(horizontal = 10.dp, vertical = 6.dp),

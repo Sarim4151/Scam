@@ -85,22 +85,27 @@ class MyCameraApplication : Application() {
                 appendLine()
                 appendLine(android.util.Log.getStackTraceString(throwable))
             }
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+            val savedPublic = runCatching {
+                com.hinnka.mycamera.utils.PublicExportHelper.saveTextToDownloads(
+                    context = this,
+                    subDir = com.hinnka.mycamera.utils.PublicExportHelper.LOGS_SUBDIR,
+                    fileName = "scam_crash_$stamp.txt",
+                    content = trace,
+                )
+            }.getOrNull()
             runCatching {
                 getExternalFilesDir(null)?.let { dir ->
                     java.io.File(dir, "last_crash.txt").writeText(trace)
                 }
             }
-            runCatching {
-                val dl = java.io.File(
-                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-                    "scam_crash.txt",
-                )
-                dl.writeText(trace)
-            }
             val launched = runCatching {
                 val intent = Intent(this, CrashReportActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     putExtra(CrashReportActivity.EXTRA_STACK_TRACE, trace)
+                    if (savedPublic != null) {
+                        putExtra(CrashReportActivity.EXTRA_SAVED_PATH, savedPublic)
+                    }
                 }
                 startActivity(intent)
                 true
