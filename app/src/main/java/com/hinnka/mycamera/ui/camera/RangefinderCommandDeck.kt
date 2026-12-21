@@ -546,6 +546,8 @@ fun RangefinderMoreBentoSheet(
     onCineGuideClick: () -> Unit = {},
     autoZoomSrEnabled: Boolean = false,
     onAutoZoomSrClick: () -> Unit = {},
+    autoSuperResEnabled: Boolean = false,
+    onAutoSuperResClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -647,6 +649,7 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Auto Zoom SR", if (autoZoomSrEnabled) ">3x AI" else "OFF", autoZoomSrEnabled, accentColor, onAutoZoomSrClick, Modifier.weight(1f))
+                BentoCell("Auto ESRGAN", if (autoSuperResEnabled) "ON • Auto" else "OFF", autoSuperResEnabled, accentColor, onAutoSuperResClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))

@@ -1690,7 +1690,17 @@ internal fun M3CameraLayout(
                     },
                     zeroDceEnabled = zeroDceOn,
                     neuralWbEnabled = neuralWbOn,
-                    restorationBackendLabel = if (viewModel.tiledRestorationRunner.isReady) "Gallery→Edit→⋮" else "Import .tflite",
+                    restorationBackendLabel = run {
+                        val active = viewModel.tiledRestorationRunner.modelName
+                            ?: com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(contextForToast)?.name
+                        when {
+                            active == null -> "Import .tflite"
+                            "sesr" in active.lowercase() -> "SESR-M5 ✓"
+                            "quicksr" in active.lowercase() -> "QuickSRNet ✓"
+                            "esrgan" in active.lowercase() -> "ESRGAN ✓"
+                            else -> "SR Ready ✓"
+                        }
+                    },
                     onZeroDceClick = {
                         val next = !zeroDceOn
                         viewModel.toggleZeroDceNight()
@@ -1767,6 +1777,30 @@ internal fun M3CameraLayout(
                             autoAiZoomUpscaleEnabled = next
                         }
                         if (next) moreBentoOpen = false
+                    },
+                    autoSuperResEnabled = prefsSnapshot.autoSuperResCaptureEnabled,
+                    onAutoSuperResClick = {
+                        val next = !prefsSnapshot.autoSuperResCaptureEnabled
+                        val installedModel = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(contextForToast)
+                        if (next && installedModel == null) {
+                            moreBentoOpen = false
+                            showAiModelCatalog = true
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                "Download SESR-M5, QuickSRNet, or Real-ESRGAN to enable Auto ESRGAN",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        } else {
+                            viewModel.userPreferencesRepository.updateAsync {
+                                autoSuperResCaptureEnabled = next
+                            }
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (next) "Auto ESRGAN/SRNet ON (${installedModel?.name})" else "Auto ESRGAN/SRNet OFF",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                            if (next) moreBentoOpen = false
+                        }
                     },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier

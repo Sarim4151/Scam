@@ -6909,6 +6909,34 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
+            val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
+                (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
+            if (shouldRunAutoSr) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val modelFile = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(context)
+                if (modelFile != null && photoFile.exists() && photoFile.length() > 0L) {
+                    val enhanced = withContext(Dispatchers.IO) {
+                        val loaded = tiledRestorationRunner.ensureLoaded(modelFile)
+                        if (loaded) {
+                            val ok = tiledRestorationRunner.enhancePhotoFileInPlace(
+                                photoFile = photoFile,
+                                jpegQuality = photoQualityValue,
+                            )
+                            if (ok && shouldAutoSave) {
+                                com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(
+                                    context = context,
+                                    file = photoFile,
+                                    displayName = "SCAM_${photoId}_SR.jpg",
+                                )
+                            }
+                            ok
+                        } else false
+                    }
+                    PLog.i(TAG, "Auto ESRGAN/SRNet photo=$photoId model=${modelFile.name} enhanced=$enhanced")
+                } else if (modelFile == null) {
+                    PLog.w(TAG, "Auto ESRGAN/SRNet enabled, but no restoration .tflite model is installed yet")
+                }
+            }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
             markCapturedThumbnailSaved(settings, photoId)
             _imageSavedEvent.emit(photoId)

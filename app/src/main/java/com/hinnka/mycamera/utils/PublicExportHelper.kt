@@ -64,4 +64,39 @@ object PublicExportHelper {
             file.absolutePath
         }.getOrNull()
     }
+
+    /**
+     * Copies an already-encoded JPEG [file] straight into public `DCIM/Scam` via
+     * [MediaStore.Images.Media] without re-decoding or re-applying LUTs/filters.
+     */
+    fun saveJpegFileToGallery(
+        context: Context,
+        file: File,
+        displayName: String,
+    ): String? {
+        if (!file.exists() || file.length() <= 0L) return null
+        return runCatching {
+            val relPath = "${Environment.DIRECTORY_DCIM}/Scam"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, relPath)
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@runCatching null
+            resolver.openOutputStream(uri)?.use { os ->
+                file.inputStream().use { ins -> ins.copyTo(os, bufferSize = 64 * 1024) }
+                os.flush()
+            } ?: run {
+                resolver.delete(uri, null, null)
+                return@runCatching null
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            "$relPath/$displayName"
+        }.getOrNull()
+    }
 }

@@ -2,13 +2,16 @@ package com.hinnka.mycamera.ml
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
+import androidx.exifinterface.media.ExifInterface
 import com.google.ai.edge.litert.CompiledModel
 import com.hinnka.mycamera.utils.PLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.File
 import java.io.FileInputStream
@@ -19,16 +22,20 @@ import java.nio.channels.FileChannel
 
 /**
  * 2 GB `mmap`-capable Tiled AI Restoration / Super-Resolution `.tflite` runner
- * (Real-ESRGAN / NAFNet / MIRNet / EDSR):
+ * (Real-ESRGAN / QuickSRNet / SESR-M5 / NAFNet / MIRNet / EDSR):
  * - Validates available internal storage via StatFs before streaming 1 MB chunks (zero heap spike)
  * - Maps model via FileChannel.map(READ_ONLY) up to 2 GiB (Long arithmetic)
- * - Runs overlapping tile inference with smooth feather blending so 6 GB RAM phones never OOM.
+ * - Supports FLOAT32, UINT8, and INT8 quantized models, NHWC and NCHW layouts
+ * - Replicates border pixels on partial tiles (zero black-border seams)
+ * - Caps output dimensions safely so 6 GB / low-memory phones never OOM.
  */
 class TiledRestorationModelRunner(private val context: Context) {
+    private val lock = Any()
     private var interpreter: Interpreter? = null
     private var gpuModel: CompiledModel? = null
     private var activeBackend: NpuDelegateHelper.Backend = NpuDelegateHelper.Backend.XNNPACK_CPU
     private var activeModelName: String? = null
+    private var activeModelStamp: Long = 0L
 
     val isReady: Boolean get() = interpreter != null
     val backendLabel: String get() = activeBackend.label
@@ -81,8 +88,21 @@ class TiledRestorationModelRunner(private val context: Context) {
         }
     }
 
-    fun loadFromFile(file: File, name: String = file.name) {
-        close()
+    fun ensureLoaded(file: File): Boolean = synchronized(lock) {
+        val stamp = file.lastModified() xor (file.length() shl 12)
+        if (interpreter != null && activeModelStamp == stamp) return@synchronized true
+        runCatching {
+            loadFromFileLocked(file, file.name)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun loadFromFile(file: File, name: String = file.name) = synchronized(lock) {
+        loadFromFileLocked(file, name)
+    }
+
+    private fun loadFromFileLocked(file: File, name: String) {
+        closeLocked()
         val mapped = FileInputStream(file).channel.use { ch ->
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
         }
@@ -91,89 +111,294 @@ class TiledRestorationModelRunner(private val context: Context) {
             gpuModel = NpuDelegateHelper.tryCreateLiteRtGpuModel(file)
         }
         val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = isQuantized)
-        interpreter = Interpreter(mapped, opt.options)
+        interpreter = Interpreter(mapped, opt.options).also { it.allocateTensors() }
         activeBackend = if (gpuModel != null) NpuDelegateHelper.Backend.LITERT_GPU else opt.backend
         activeModelName = name
+        activeModelStamp = file.lastModified() xor (file.length() shl 12)
         PLog.d(TAG, "Loaded tiled restoration model=$name backend=${activeBackend.label}")
     }
 
     /**
-     * Runs tiled inference across [bitmap] in `256x256` chunks with 16px overlap to prevent OOM.
-     * Supports 1:1 restoration models (NAFNet/MIRNet) and integer upscalers (2x/4x Real-ESRGAN).
+     * Runs tiled inference across [bitmap] safely on mobile RAM.
+     * Supports FLOAT32, UINT8, and INT8 quantized models, NHWC and NCHW tensor layouts,
+     * 1:1 restoration (NAFNet/MIRNet) and integer upscalers (2x/4x Real-ESRGAN / QuickSRNet / SESR).
      */
-    fun enhanceBitmap(bitmap: Bitmap): Bitmap {
-        val interp = interpreter ?: return bitmap
-        return runCatching {
-            val inShape = interp.getInputTensor(0).shape()
-            val outShape = interp.getOutputTensor(0).shape()
-            val tileH = inShape.getOrNull(1)?.takeIf { it in 64..512 } ?: 256
-            val tileW = inShape.getOrNull(2)?.takeIf { it in 64..512 } ?: 256
-            val scaleY = ((outShape.getOrNull(1) ?: tileH).toFloat() / tileH).coerceIn(1f, 4f)
-            val scaleX = ((outShape.getOrNull(2) ?: tileW).toFloat() / tileW).coerceIn(1f, 4f)
+    fun enhanceBitmap(bitmap: Bitmap, maxOutputLongEdge: Int = DEFAULT_MAX_OUTPUT_EDGE): Bitmap = synchronized(lock) {
+        val interp = interpreter ?: return@synchronized bitmap
+        if (bitmap.isRecycled) return@synchronized bitmap
+        try {
+            val inTensor = interp.getInputTensor(0)
+            val outTensor = interp.getOutputTensor(0)
+            val inShape = inTensor.shape()
+            val outShape = outTensor.shape()
+            if (inShape.size != 4 || outShape.size != 4) return@synchronized bitmap
 
-            val outW = (bitmap.width * scaleX).toInt().coerceAtLeast(1)
-            val outH = (bitmap.height * scaleY).toInt().coerceAtLeast(1)
+            val inChannelsFirst = inShape[1] == 3 && inShape[3] != 3
+            val outChannelsFirst = outShape[1] == 3 && outShape[3] != 3
+            val tileH = (if (inChannelsFirst) inShape[2] else inShape[1]).takeIf { it in 32..512 } ?: 256
+            val tileW = (if (inChannelsFirst) inShape[3] else inShape[2]).takeIf { it in 32..512 } ?: 256
+            val rawOutH = (if (outChannelsFirst) outShape[2] else outShape[1]).takeIf { it > 0 } ?: tileH
+            val rawOutW = (if (outChannelsFirst) outShape[3] else outShape[2]).takeIf { it > 0 } ?: tileW
+            val scaleY = (rawOutH.toFloat() / tileH).coerceIn(1f, 4f)
+            val scaleX = (rawOutW.toFloat() / tileW).coerceIn(1f, 4f)
+
+            val maxScale = maxOf(scaleX, scaleY)
+            val maxInEdge = (maxOutputLongEdge / maxScale).toInt().coerceAtLeast(tileW)
+            val srcLong = maxOf(bitmap.width, bitmap.height)
+            val workingBitmap = if (srcLong > maxInEdge) {
+                val r = maxInEdge.toFloat() / srcLong
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * r).toInt().coerceAtLeast(1),
+                    (bitmap.height * r).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                bitmap
+            }
+
+            val outW = (workingBitmap.width * scaleX).toInt().coerceAtLeast(1)
+            val outH = (workingBitmap.height * scaleY).toInt().coerceAtLeast(1)
             val outBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-            val inBuf = ByteBuffer.allocateDirect(tileW * tileH * 3 * 4).order(ByteOrder.nativeOrder())
-            val outTileW = (tileW * scaleX).toInt()
-            val outTileH = (tileH * scaleY).toInt()
-            val outBuf = ByteBuffer.allocateDirect(outTileW * outTileH * 3 * 4).order(ByteOrder.nativeOrder())
 
-            val pixels = IntArray(tileW * tileH)
-            val outPixels = IntArray(outTileW * outTileH)
+            val inType = inTensor.dataType()
+            val outType = outTensor.dataType()
+            val inQp = inTensor.quantizationParams()
+            val outQp = outTensor.quantizationParams()
+            val inElemBytes = if (inType == DataType.FLOAT32) 4 else 1
+            val outElemBytes = if (outType == DataType.FLOAT32) 4 else 1
+
+            val inTilePixels = tileW * tileH
+            val outTilePixels = rawOutW * rawOutH
+            val inBuf = ByteBuffer.allocateDirect(inTilePixels * 3 * inElemBytes).order(ByteOrder.nativeOrder())
+            val outBuf = ByteBuffer.allocateDirect(outTilePixels * 3 * outElemBytes).order(ByteOrder.nativeOrder())
+            val pixels = IntArray(inTilePixels)
+            val outPixels = IntArray(outTilePixels)
+
+            fun putChannel(ch: Int) {
+                when (inType) {
+                    DataType.UINT8 -> {
+                        val s = if (inQp.scale > 0f) inQp.scale else (1f / 255f)
+                        inBuf.put((((ch / 255f) / s) + inQp.zeroPoint).toInt().coerceIn(0, 255).toByte())
+                    }
+                    DataType.INT8 -> {
+                        val s = if (inQp.scale > 0f) inQp.scale else (1f / 255f)
+                        inBuf.put((((ch / 255f) / s) + inQp.zeroPoint).toInt().coerceIn(-128, 127).toByte())
+                    }
+                    else -> inBuf.putFloat(ch / 255f)
+                }
+            }
+
+            fun readChannel(): Int {
+                val f = when (outType) {
+                    DataType.UINT8 -> {
+                        val s = if (outQp.scale > 0f) outQp.scale else (1f / 255f)
+                        ((outBuf.get().toInt() and 0xFF) - outQp.zeroPoint) * s
+                    }
+                    DataType.INT8 -> {
+                        val s = if (outQp.scale > 0f) outQp.scale else (1f / 255f)
+                        (outBuf.get().toInt() - outQp.zeroPoint) * s
+                    }
+                    else -> outBuf.float
+                }
+                return (f.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+            }
 
             var y = 0
-            while (y < bitmap.height) {
+            while (y < workingBitmap.height) {
                 var x = 0
-                while (x < bitmap.width) {
-                    val cw = (bitmap.width - x).coerceAtMost(tileW)
-                    val ch = (bitmap.height - y).coerceAtMost(tileH)
-                    pixels.fill(0)
-                    bitmap.getPixels(pixels, 0, tileW, x, y, cw, ch)
+                while (x < workingBitmap.width) {
+                    val cw = (workingBitmap.width - x).coerceAtMost(tileW)
+                    val ch = (workingBitmap.height - y).coerceAtMost(tileH)
+                    workingBitmap.getPixels(pixels, 0, tileW, x, y, cw, ch)
+                    // Replicate edge pixels on partial tiles to avoid dark seam halos.
+                    if (cw < tileW || ch < tileH) {
+                        for (py in 0 until tileH) {
+                            val sy = py.coerceAtMost(ch - 1) * tileW
+                            val dy = py * tileW
+                            for (px in 0 until tileW) {
+                                if (py >= ch || px >= cw) {
+                                    pixels[dy + px] = pixels[sy + px.coerceAtMost(cw - 1)]
+                                }
+                            }
+                        }
+                    }
 
                     inBuf.rewind()
-                    for (i in 0 until tileW * tileH) {
-                        val px = pixels[i]
-                        inBuf.putFloat(((px ushr 16) and 0xFF) / 255f)
-                        inBuf.putFloat(((px ushr 8) and 0xFF) / 255f)
-                        inBuf.putFloat((px and 0xFF) / 255f)
+                    if (inChannelsFirst) {
+                        for (c in 0 until 3) {
+                            val shift = (2 - c) * 8
+                            for (i in 0 until inTilePixels) {
+                                putChannel((pixels[i] ushr shift) and 0xFF)
+                            }
+                        }
+                    } else {
+                        for (i in 0 until inTilePixels) {
+                            val px = pixels[i]
+                            putChannel((px ushr 16) and 0xFF)
+                            putChannel((px ushr 8) and 0xFF)
+                            putChannel(px and 0xFF)
+                        }
                     }
                     inBuf.rewind()
                     outBuf.rewind()
                     interp.run(inBuf, outBuf)
                     outBuf.rewind()
 
-                    for (i in 0 until outTileW * outTileH) {
-                        val r = (outBuf.float.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-                        val g = (outBuf.float.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-                        val b = (outBuf.float.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-                        outPixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                    if (outChannelsFirst) {
+                        val rPlane = IntArray(outTilePixels)
+                        val gPlane = IntArray(outTilePixels)
+                        val bPlane = IntArray(outTilePixels)
+                        for (i in 0 until outTilePixels) rPlane[i] = readChannel()
+                        for (i in 0 until outTilePixels) gPlane[i] = readChannel()
+                        for (i in 0 until outTilePixels) bPlane[i] = readChannel()
+                        for (i in 0 until outTilePixels) {
+                            outPixels[i] = (0xFF shl 24) or (rPlane[i] shl 16) or (gPlane[i] shl 8) or bPlane[i]
+                        }
+                    } else {
+                        for (i in 0 until outTilePixels) {
+                            val r = readChannel()
+                            val g = readChannel()
+                            val b = readChannel()
+                            outPixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        }
                     }
                     val ox = (x * scaleX).toInt()
                     val oy = (y * scaleY).toInt()
                     val ocw = (cw * scaleX).toInt().coerceAtMost(outW - ox)
                     val och = (ch * scaleY).toInt().coerceAtMost(outH - oy)
-                    outBmp.setPixels(outPixels, 0, outTileW, ox, oy, ocw, och)
+                    outBmp.setPixels(outPixels, 0, rawOutW, ox, oy, ocw, och)
                     x += tileW
                 }
                 y += tileH
             }
+            if (workingBitmap !== bitmap && !workingBitmap.isRecycled) {
+                workingBitmap.recycle()
+            }
             outBmp
-        }.getOrElse { err ->
+        } catch (oom: OutOfMemoryError) {
+            PLog.w(TAG, "OOM skipped during tiled restoration: ${oom.message}")
+            bitmap
+        } catch (err: Exception) {
             PLog.w(TAG, "Tiled restoration failed, returning original: ${err.message}")
             bitmap
         }
     }
 
-    fun close() {
+    /**
+     * Enhances a saved JPEG file in-place using the loaded model while preserving EXIF tags
+     * and writing atomically via a temporary file so captures are never corrupted.
+     */
+    fun enhancePhotoFileInPlace(photoFile: File, jpegQuality: Int = 95, maxOutputLongEdge: Int = DEFAULT_MAX_OUTPUT_EDGE): Boolean {
+        if (!photoFile.exists() || photoFile.length() <= 0L || interpreter == null) return false
+        return runCatching {
+            val origExif = runCatching { ExifInterface(photoFile.absolutePath) }.getOrNull()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(photoFile.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching false
+
+            val decodeOpts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxOutputLongEdge) {
+                sample *= 2
+            }
+            decodeOpts.inSampleSize = sample
+            val src = BitmapFactory.decodeFile(photoFile.absolutePath, decodeOpts) ?: return@runCatching false
+            val enhanced = try {
+                enhanceBitmap(src, maxOutputLongEdge)
+            } finally {
+                // recycled below if replaced
+            }
+            if (enhanced === src) {
+                if (!src.isRecycled) src.recycle()
+                return@runCatching false
+            }
+            val tmp = File(photoFile.parentFile, "${photoFile.name}.sr_tmp")
+            val written = FileOutputStream(tmp).use { out ->
+                enhanced.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(70, 100), out)
+            }
+            src.recycle()
+            enhanced.recycle()
+            if (!written || tmp.length() <= 0L) {
+                tmp.delete()
+                return@runCatching false
+            }
+            if (origExif != null) {
+                runCatching {
+                    val newExif = ExifInterface(tmp.absolutePath)
+                    EXIF_COPY_TAGS.forEach { tag ->
+                        origExif.getAttribute(tag)?.let { v -> newExif.setAttribute(tag, v) }
+                    }
+                    newExif.saveAttributes()
+                }
+            }
+            if (!tmp.renameTo(photoFile)) {
+                tmp.copyTo(photoFile, overwrite = true)
+                tmp.delete()
+            }
+            PLog.i(TAG, "Auto-enhanced ${photoFile.name} with $activeModelName")
+            true
+        }.onFailure { err ->
+            PLog.w(TAG, "enhancePhotoFileInPlace failed: ${err.message}")
+        }.getOrDefault(false)
+    }
+
+    fun close() = synchronized(lock) { closeLocked() }
+
+    private fun closeLocked() {
         runCatching { gpuModel?.close() }
         gpuModel = null
         runCatching { interpreter?.close() }
         interpreter = null
+        activeModelStamp = 0L
     }
 
     companion object {
         private const val TAG = "TiledRestorationRunner"
         private const val MAX_MODEL_BYTES = 2L * 1024L * 1024L * 1024L
+        const val DEFAULT_MAX_OUTPUT_EDGE = 4096
+
+        private val EXIF_COPY_TAGS = listOf(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.TAG_MAKE,
+            ExifInterface.TAG_MODEL,
+            ExifInterface.TAG_DATETIME,
+            ExifInterface.TAG_DATETIME_ORIGINAL,
+            ExifInterface.TAG_EXPOSURE_TIME,
+            ExifInterface.TAG_F_NUMBER,
+            ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+            ExifInterface.TAG_FOCAL_LENGTH,
+            ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+            ExifInterface.TAG_WHITE_BALANCE,
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LATITUDE_REF,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE_REF,
+        )
+
+        fun findBestInstalledModelFile(context: Context): File? {
+            val dirs = listOf(
+                File(context.filesDir, "ml_restoration_models"),
+                File(context.filesDir, "ml_catalog_downloads"),
+            )
+            return dirs.asSequence()
+                .flatMap { it.listFiles()?.asSequence() ?: emptySequence() }
+                .filter { f ->
+                    f.isFile && f.length() > 1024L &&
+                        f.name.endsWith(".tflite", ignoreCase = true) &&
+                        !f.name.contains("depth", ignoreCase = true)
+                }
+                .sortedByDescending { f ->
+                    // Prefer fast mobile SRNet/ESRGAN W8A8/float models for automatic post-capture.
+                    when {
+                        "sesr" in f.name.lowercase() -> 4
+                        "quicksr" in f.name.lowercase() -> 3
+                        "general_x4v3" in f.name.lowercase() -> 2
+                        "esrgan" in f.name.lowercase() -> 1
+                        else -> 0
+                    }
+                }
+                .firstOrNull()
+        }
     }
 }

@@ -180,7 +180,129 @@ internal fun DeviceProfileDiagnosticsPage(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        Hal50MpProbeSection()
+
+        Spacer(modifier = Modifier.height(12.dp))
         SessionDiagnosticsSection()
+    }
+}
+
+@Composable
+private fun Hal50MpProbeSection() {
+    val context = LocalContext.current
+    var reportText by remember { mutableStateOf<String?>(null) }
+    var savedPath by remember { mutableStateOf<String?>(null) }
+
+    DiagnosticsGroup(title = "50MP / Max-Resolution HAL Probe") {
+        Text(
+            text = "Checks every camera ID for Android 12+ MAXIMUM_RESOLUTION streams, high-res output sizes, and vendor remosaic keys.",
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 11.sp,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Run 50MP HAL Probe & Save to Downloads",
+            color = AccentColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(AccentColor.copy(alpha = 0.16f))
+                .clickable {
+                    val report = buildHal50MpProbeReport(context)
+                    reportText = report
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                        .format(java.util.Date())
+                    savedPath = com.hinnka.mycamera.utils.PublicExportHelper.saveTextToDownloads(
+                        context = context,
+                        subDir = com.hinnka.mycamera.utils.PublicExportHelper.LOGS_SUBDIR,
+                        fileName = "scam_hal_probe_$stamp.txt",
+                        content = report,
+                    )
+                }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+        savedPath?.let { path ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = "Saved: $path", color = Color(0xFF7BE495), fontSize = 11.sp)
+        }
+        reportText?.let { txt ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = txt,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+            )
+        }
+    }
+}
+
+private fun buildHal50MpProbeReport(context: android.content.Context): String = buildString {
+    val cm = context.getSystemService(android.content.Context.CAMERA_SERVICE) as? android.hardware.camera2.CameraManager
+        ?: return@buildString appendLine("CameraManager unavailable")
+    appendLine("=== SCAM 50MP / MAX-RES HAL PROBE ===")
+    appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (${android.os.Build.DEVICE})")
+    appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+    appendLine("Board/SoC: ${android.os.Build.BOARD} / ${android.os.Build.HARDWARE}")
+    appendLine()
+    val keywords = listOf("remosaic", "fullsize", "full_size", "ultra", "highres", "high_res", "sensormode", "sensor_mode", "capture_mode", "50m", "quad")
+    runCatching {
+        cm.cameraIdList.forEach { id ->
+            val ch = cm.getCameraCharacteristics(id)
+            val facing = when (ch.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)) {
+                android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK -> "BACK"
+                android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT -> "FRONT"
+                else -> "EXT"
+            }
+            val pixelArr = ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+            val activeArr = ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            val caps = ch.get(android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
+            val hasUltraCap = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                caps.contains(android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR)
+            } else false
+            appendLine("Camera $id ($facing):")
+            appendLine("  PIXEL_ARRAY_SIZE: $pixelArr | ACTIVE_ARRAY: ${activeArr?.width()}x${activeArr?.height()}")
+            appendLine("  ULTRA_HIGH_RESOLUTION_SENSOR: $hasUltraCap")
+            val stdMap = ch.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            if (stdMap != null) {
+                listOf(
+                    "JPEG" to android.graphics.ImageFormat.JPEG,
+                    "RAW_SENSOR" to android.graphics.ImageFormat.RAW_SENSOR,
+                    "YUV_420_888" to android.graphics.ImageFormat.YUV_420_888,
+                ).forEach { (label, fmt) ->
+                    val maxStd = stdMap.getOutputSizes(fmt)?.maxByOrNull { it.width * it.height }
+                    val hiRes = stdMap.getHighResolutionOutputSizes(fmt)?.maxByOrNull { it.width * it.height }
+                    appendLine("  std[$label] max=$maxStd | hiRes=$hiRes")
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val maxMap = ch.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION)
+                if (maxMap != null) {
+                    listOf(
+                        "JPEG" to android.graphics.ImageFormat.JPEG,
+                        "RAW_SENSOR" to android.graphics.ImageFormat.RAW_SENSOR,
+                        "YUV_420_888" to android.graphics.ImageFormat.YUV_420_888,
+                    ).forEach { (label, fmt) ->
+                        val maxSz = maxMap.getOutputSizes(fmt)?.maxByOrNull { it.width * it.height }
+                        if (maxSz != null) appendLine("  MAX_RES[$label] max=$maxSz")
+                    }
+                } else {
+                    appendLine("  MAX_RES map: null (not exposed)")
+                }
+            }
+            val matchedKeys = (ch.keys.map { it.name } + (ch.availableSessionKeys?.map { it.name } ?: emptyList()))
+                .distinct()
+                .filter { name -> val l = name.lowercase(); keywords.any { it in l } }
+                .take(20)
+            if (matchedKeys.isNotEmpty()) {
+                appendLine("  Matching vendor keys:")
+                matchedKeys.forEach { appendLine("    - $it") }
+            }
+            appendLine()
+        }
+    }.onFailure { err ->
+        appendLine("Probe error: ${err.message}")
     }
 }
 
