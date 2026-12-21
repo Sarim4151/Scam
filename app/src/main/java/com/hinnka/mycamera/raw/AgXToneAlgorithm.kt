@@ -249,7 +249,7 @@ internal object AgXToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
-            vec3 baseRgb = agxCompressIntoGamut(applyAcesGamutCompress(agxSanitize(color)));
+            vec3 baseRgb = agxCompressIntoGamut(agxSanitize(color));
             vec3 renderingRgb = agxBaseToRendering(baseRgb);
             vec3 tonedRenderingRgb = agxToneMapping(renderingRgb);
             vec3 baseOut = agxRenderingToBase(tonedRenderingRgb);

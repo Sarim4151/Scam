@@ -383,9 +383,8 @@ internal object DarktableFilmicToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
-            vec3 safeColor = applyAcesGamutCompress(color);
-            vec3 toned = applyDarktableFilmic(safeColor);
-            return uOutputTransform * darktableFilmicGamutMapV5(safeColor, toned);
+            vec3 toned = applyDarktableFilmic(color);
+            return uOutputTransform * darktableFilmicGamutMapV5(color, toned);
         }
     """.trimIndent()
 

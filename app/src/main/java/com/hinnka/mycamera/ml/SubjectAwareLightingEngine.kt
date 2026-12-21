@@ -285,7 +285,7 @@ class SubjectAwareLightingEngine {
         val s = _state.value
         val hasActiveMask = s.usingMlKitMask && textureId != 0 && latestMaskBytes != null
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + textureUnit)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (textureId != 0) textureId else 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (hasActiveMask) textureId else 0)
         if (hasActiveMask) {
             uploadMaskTextureIfDirty(textureId)
         }

@@ -121,7 +121,7 @@ internal object DarktableSigmoidToneShader {
         }
 
         vec3 applyDarktableSigmoid(vec3 color) {
-            vec3 positiveColor = desaturateNegativeValues(applyAcesGamutCompress(color));
+            vec3 positiveColor = desaturateNegativeValues(color);
             vec3 perChannel = darktableSigmoidCurve(positiveColor);
             return preserveSigmoidHueAndEnergy(positiveColor, perChannel);
         }

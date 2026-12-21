@@ -113,17 +113,14 @@ object ModeAutoPreset {
         "PORTRAIT" -> CameraSoulProfile(
             id = "mode_portrait",
             name = "Portrait Auto",
-            subtitle = "Canon skin tones · Natural Texture · Helios bokeh",
+            subtitle = "Canon skin tones · clean natural rendering",
             engine = RawRenderingEngine.Canon,
-            portraitTexture = NaturalPortraitTextureParams.NATURAL_PRO,
-            bokehProfile = OpticalBokehProfile.SWIRLY_HELIOS,
         )
         "NIGHT" -> CameraSoulProfile(
             id = "mode_night",
             name = "Night Auto",
-            subtitle = "Oppo LUMO×H · velvety shadows · low-light lift",
+            subtitle = "Oppo LUMO×H · velvety night shadows",
             engine = RawRenderingEngine.OppoLumoHasselblad,
-            enableZeroDce = true,
         )
         "PRO" -> CameraSoulProfile(
             id = "mode_pro",

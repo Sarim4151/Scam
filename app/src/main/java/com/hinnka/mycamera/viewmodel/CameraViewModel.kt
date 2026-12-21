@@ -3200,12 +3200,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     Triple(
                         camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
                         camera.isRawMaxEnabled,
-                        camera.captureMode != CaptureMode.VIDEO,
+                        camera.isRawCaptureEnabled,
                     )
                 }.distinctUntilChanged(),
-            ) { prefs, dcps, (lens, isLinearRawCapture, isPhotoPreview) ->
+            ) { prefs, dcps, (lens, isLinearRawCapture, isRawCapture) ->
                 val (lensId, sensorSizeGroup) = lens
-                val settings = if (prefs.phantomMode || !isPhotoPreview) null else {
+                val settings = if (prefs.phantomMode || !isRawCapture) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
                     val engine = resolveCaptureRawRenderingEngine(prefs)
                     val tone = resolveCaptureRawToneMappingParameters(prefs, lensId, sensorSizeGroup)
@@ -3244,23 +3244,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 .collectLatest { (lensId, selection) ->
                     updateYuvEnginePreviewPlan(null)
                     if (selection == null) return@collectLatest
-                    val immediatePlan = withContext(Dispatchers.Default) {
-                        runCatching {
-                            val resolver = RawEnginePreviewResolver(getApplication(), selection)
-                            if (!resolver.needsCameraMetadata) resolver.resolve(null) else null
-                        }.getOrNull()
-                    }
-                    if (immediatePlan != null) {
-                        updateYuvEnginePreviewPlan(immediatePlan)
-                    }
                     cameraController.yuvEnginePreviewSession.collectLatest { session ->
-                        if (session == null) {
-                            if (immediatePlan != null) updateYuvEnginePreviewPlan(immediatePlan)
-                            return@collectLatest
-                        }
-                        if (session.lensId == lensId) {
-                            resolveYuvEnginePreviewPlan(selection, session)
-                        }
+                        updateYuvEnginePreviewPlan(null)
+                        if (session?.lensId == lensId) resolveYuvEnginePreviewPlan(selection, session)
                     }
                 }
         }

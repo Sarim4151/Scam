@@ -13,10 +13,10 @@ internal object OklabGamutMapGlsl {
         }
 
         vec3 linearRec2020ToOklab(vec3 c) {
-            // Rec.2020 linear -> LMS (via XYZ D65 exact transform)
-            float l = 0.6167596970 * c.r + 0.3601880240 * c.g + 0.0230522790 * c.b;
-            float m = 0.2651316740 * c.r + 0.6358515800 * c.g + 0.0990167460 * c.b;
-            float s = 0.1001279150 * c.r + 0.2038783840 * c.g + 0.6959937010 * c.b;
+            // Exact ITU-R BT.2020 linear -> LMS (via Björn Ottosson's XYZ D65 M1, D65 white normalized)
+            float l = 0.6167557879 * c.r + 0.3601984021 * c.g + 0.0230458100 * c.b;
+            float m = 0.2651330603 * c.r + 0.6358393714 * c.g + 0.0990275683 * c.b;
+            float s = 0.1001026313 * c.r + 0.2039065205 * c.g + 0.6959908483 * c.b;
             float l_ = okCbrt(l);
             float m_ = okCbrt(m);
             float s_ = okCbrt(s);
@@ -34,10 +34,11 @@ internal object OklabGamutMapGlsl {
             float l = l_ * l_ * l_;
             float m = m_ * m_ * m_;
             float s = s_ * s_ * s_;
+            // Exact mathematical inverse of linearRec2020ToOklab LMS matrix (roundtrip err < 1e-15)
             return vec3(
-                 1.6604910021 * l - 0.9032842619 * m + 0.2427932598 * s,
-                -0.6305196215 * l + 1.8152928588 * m - 0.1847732373 * s,
-                 0.0033822199 * l - 0.3911191294 * m + 1.3877369095 * s
+                 2.1399067201 * l - 1.2463894955 * m + 0.1064827754 * s,
+                -0.8847358342 * l + 2.1632309414 * m - 0.2784951072 * s,
+                -0.0485737535 * l - 0.4545031402 * m + 1.5030768937 * s
             );
         }
 

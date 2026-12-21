@@ -4781,7 +4781,9 @@ class Camera2Controller(private val context: Context) {
 
     private fun startYuvEnginePreviewSession() {
         val state = _state.value
-        if (state.captureMode != CaptureMode.VIDEO && previewSurface != null) {
+        // Only run the inverse-ISP engine preview on true linear/YUV preview readers —
+        // running it over vendor-toned OES SurfaceTexture causes severe red/cyan flicker.
+        if (state.isRawCaptureEnabled && previewSurface != null && previewSurface === previewYuvReader?.surface) {
             _yuvEnginePreviewSession.value = YuvEnginePreviewSession(state.currentCameraId)
         }
     }
