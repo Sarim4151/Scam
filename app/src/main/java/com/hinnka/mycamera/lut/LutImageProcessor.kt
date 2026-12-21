@@ -3231,11 +3231,11 @@ void main() {
             lutLuminanceGainProgram = 0
         }
         // 释放 HDF 资源
-        if (hdfExtractBlurHProgram != 0) GLES30.glDeleteProgram(hdfExtractBlurHProgram)
-        if (hdfBlurVProgram != 0) GLES30.glDeleteProgram(hdfBlurVProgram)
-        if (softLightBlurHProgram != 0) GLES30.glDeleteProgram(softLightBlurHProgram)
-        if (clarityDownsampleProgram != 0) GLES30.glDeleteProgram(clarityDownsampleProgram)
-        if (clarityCompositeProgram != 0) GLES30.glDeleteProgram(clarityCompositeProgram)
+        if (hdfExtractBlurHProgram != 0) { GlUniformCache.invalidate(hdfExtractBlurHProgram); GLES30.glDeleteProgram(hdfExtractBlurHProgram) }
+        if (hdfBlurVProgram != 0) { GlUniformCache.invalidate(hdfBlurVProgram); GLES30.glDeleteProgram(hdfBlurVProgram) }
+        if (softLightBlurHProgram != 0) { GlUniformCache.invalidate(softLightBlurHProgram); GLES30.glDeleteProgram(softLightBlurHProgram) }
+        if (clarityDownsampleProgram != 0) { GlUniformCache.invalidate(clarityDownsampleProgram); GLES30.glDeleteProgram(clarityDownsampleProgram) }
+        if (clarityCompositeProgram != 0) { GlUniformCache.invalidate(clarityCompositeProgram); GLES30.glDeleteProgram(clarityCompositeProgram) }
 
         releaseEgl()
         isInitialized = false

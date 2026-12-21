@@ -4222,9 +4222,9 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
 
         // 释放 HDF 实时预览资源
         if (hdfExtractBlurHProgram != 0) { GlUniformCache.invalidate(hdfExtractBlurHProgram); GLES30.glDeleteProgram(hdfExtractBlurHProgram) }
-        if (hdfBlurVProgram != 0) GLES30.glDeleteProgram(hdfBlurVProgram)
-        if (hdfCompositeProgram != 0) GLES30.glDeleteProgram(hdfCompositeProgram)
-        if (softLightBlurHProgram != 0) GLES30.glDeleteProgram(softLightBlurHProgram)
+        if (hdfBlurVProgram != 0) { GlUniformCache.invalidate(hdfBlurVProgram); GLES30.glDeleteProgram(hdfBlurVProgram) }
+        if (hdfCompositeProgram != 0) { GlUniformCache.invalidate(hdfCompositeProgram); GLES30.glDeleteProgram(hdfCompositeProgram) }
+        if (softLightBlurHProgram != 0) { GlUniformCache.invalidate(softLightBlurHProgram); GLES30.glDeleteProgram(softLightBlurHProgram) }
         hdfExtractBlurHProgram = 0; hdfBlurVProgram = 0; hdfCompositeProgram = 0; softLightBlurHProgram = 0
         for (i in 0..1) {
             if (hdfTexId[i] != 0) GLES30.glDeleteTextures(1, intArrayOf(hdfTexId[i]), 0)

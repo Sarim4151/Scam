@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.raw
 
 import android.opengl.GLES30
+import com.hinnka.mycamera.lut.GlUniformCache
 
 enum class PolyblurMode(val id: Int, val label: String) {
     OFF(0, "Off"),
@@ -69,8 +70,8 @@ internal object PolyblurPass {
         motionVecX: Float = 0f,
         motionVecY: Float = 0f,
     ) {
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uPolyblurMode"), mode.id)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uPolyblurStrength"), strength.coerceIn(0f, 1.5f))
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uPolyblurMotionVec"), motionVecX, motionVecY)
+        GLES30.glUniform1i(GlUniformCache.loc(program, "uPolyblurMode"), mode.id)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uPolyblurStrength"), strength.coerceIn(0f, 1.5f))
+        GLES30.glUniform2f(GlUniformCache.loc(program, "uPolyblurMotionVec"), motionVecX, motionVecY)
     }
 }

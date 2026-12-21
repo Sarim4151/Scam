@@ -2,6 +2,7 @@ package com.hinnka.mycamera.camera
 
 import android.opengl.GLES30
 import androidx.compose.ui.graphics.Color
+import com.hinnka.mycamera.lut.GlUniformCache
 import kotlin.math.roundToInt
 
 enum class ProExposurePriority(val label: String) {
@@ -105,10 +106,10 @@ object FocusPeakingShader {
         focusZoneCenter: Float = 0.5f,
         focusZoneWidth: Float = 0.25f,
     ) {
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusPeakingEnabled"), if (enabled) 1f else 0f)
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uFocusPeakingColor"), color.red, color.green, color.blue)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneEnabled"), if (focusZoneEnabled) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneCenter"), focusZoneCenter)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusZoneWidth"), focusZoneWidth.coerceAtLeast(0.05f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFocusPeakingEnabled"), if (enabled) 1f else 0f)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uFocusPeakingColor"), color.red, color.green, color.blue)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFocusZoneEnabled"), if (focusZoneEnabled) 1f else 0f)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFocusZoneCenter"), focusZoneCenter)
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uFocusZoneWidth"), focusZoneWidth.coerceAtLeast(0.05f))
     }
 }
