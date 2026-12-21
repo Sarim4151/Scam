@@ -92,7 +92,7 @@ object SharedDepthEstimator {
         }
     }
 
-    internal suspend fun uninstall(model: DepthModel.Imported, removeInstallation: () -> Unit) {
+    internal suspend fun uninstall(model: DepthModel.Estimator, removeInstallation: () -> Unit) {
         withContext(estimatorDispatcher) {
             mutex.withLock {
                 if (loadedModel == model) closeEstimator()
