@@ -4136,6 +4136,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (ndStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
             virtualNdCapture.start(ndStop, 1, 1)
         }
+        val zoomPolicy = com.hinnka.mycamera.raw.ZoomSuperResShader.evaluate(
+            zoomRatio = zoomRatioByMain,
+            autoAiEnabled = settings.preferences.autoAiZoomUpscaleEnabled,
+        )
+        if (zoomPolicy.shouldBoostBurstFrames) {
+            PLog.d(
+                TAG,
+                "ZoomSR active: zoom=${zoomRatioByMain}x polyblur=${zoomPolicy.recommendedPolyblur} " +
+                    "aiUpscale=${zoomPolicy.shouldRunAiUpscale}",
+            )
+        }
         cameraController.capture(
             cameraId = settings.cameraId,
             rawTuningConfiguration = settings.preferences.rawTuningConfiguration,
@@ -7301,6 +7312,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraController.onRawPreviewFallback = null
         cameraReopenJob?.cancel()
         cameraErrorRecoveryJob?.cancel()
+        zoomRampJob?.cancel()
+        rackFocusJob?.cancel()
+        focusBracketJob?.cancel()
+        intervalCaptureJob?.cancel()
         previewEyeFocusProcessor.close()
         locationManager.stopUpdates()
         cameraController.release()
