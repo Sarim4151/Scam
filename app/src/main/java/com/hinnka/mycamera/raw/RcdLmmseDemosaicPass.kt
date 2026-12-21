@@ -38,9 +38,21 @@ object RcdLmmseDemosaicPass {
             float gInterp = mix((e1 + w1) * 0.5, (n1 + s1) * 0.5, wDir);
 
             ivec2 px = ivec2(uv / texelSize);
-            int parity = ((px.x & 1) << 1) | (px.y & 1);
-            // Map RGGB parity: 0=R, 1=Gb, 2=Gr, 3=B
-            int mapped = parity ^ cfaPattern;
+            int rx = px.x & 1;
+            int ry = px.y & 1;
+            // Exact Android SENSOR_INFO_COLOR_FILTER_ARRANGEMENT mapping:
+            // 0=RGGB, 1=GRBG, 2=GBRG, 3=BGGR
+            // mapped: 0=R, 1=Gb (G on B row), 2=Gr (G on R row), 3=B
+            int mapped = 0;
+            if (cfaPattern == 0) { // RGGB: (0,0)=R, (1,0)=Gr, (0,1)=Gb, (1,1)=B
+                mapped = (ry == 0) ? ((rx == 0) ? 0 : 2) : ((rx == 0) ? 1 : 3);
+            } else if (cfaPattern == 1) { // GRBG: (0,0)=Gr, (1,0)=R, (0,1)=B, (1,1)=Gb
+                mapped = (ry == 0) ? ((rx == 0) ? 2 : 0) : ((rx == 0) ? 3 : 1);
+            } else if (cfaPattern == 2) { // GBRG: (0,0)=Gb, (1,0)=B, (0,1)=R, (1,1)=Gr
+                mapped = (ry == 0) ? ((rx == 0) ? 1 : 3) : ((rx == 0) ? 0 : 2);
+            } else { // BGGR: (0,0)=B, (1,0)=Gb, (0,1)=Gr, (1,1)=R
+                mapped = (ry == 0) ? ((rx == 0) ? 3 : 1) : ((rx == 0) ? 2 : 0);
+            }
             float ne = texture(bayerTex, uv + vec2( texelSize.x, -texelSize.y)).r;
             float nw = texture(bayerTex, uv + vec2(-texelSize.x, -texelSize.y)).r;
             float se = texture(bayerTex, uv + vec2( texelSize.x,  texelSize.y)).r;

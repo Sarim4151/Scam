@@ -55,7 +55,8 @@ object FidelityFxDetailPass {
             float noiseScale = 1.0 - 0.5 * clamp(abs(nz) / max(mxL - mnL, 1e-4), 0.0, 1.0);
 
             float hitMin = mnL / max(4.0 * mxL, 1e-5);
-            float hitMax = (1.0 - mxL) / max(4.0 * mnL - 4.0, -1e-5);
+            // Denominator (4*mnL - 4) is always <= 0 for mnL in [0, 1]; clamp away from 0 with min(), not max().
+            float hitMax = (1.0 - mxL) / min(4.0 * mnL - 4.0, -1e-5);
             float lobe = max(-hitMin, hitMax);
             float w = max(-0.1875, min(lobe, 0.0)) * s * noiseScale;
 

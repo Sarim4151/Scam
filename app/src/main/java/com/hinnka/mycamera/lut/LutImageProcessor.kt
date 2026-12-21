@@ -3271,6 +3271,7 @@ void main() {
         var filmEmulationParams = FilmEmulationParams()
         @Volatile
         var opticalFilterParams = OpticalFilterParams()
+        @Volatile
         var portraitTextureParams = NaturalPortraitTextureParams.OFF
         @Volatile
         var vintageBokehProfile = OpticalBokehProfile.OFF
@@ -3582,69 +3583,6 @@ void main() {
                     ));
                     color.rgb = sanitizeColor(color.rgb);
 
-                    if (uLensCorrEnabled > 0.5) {
-                        vec2 uvG = lensCorrectedUv(vTexCoord, 1.0);
-                        vec2 uvR = lensCorrectedUv(vTexCoord, uLensTcaRed);
-                        vec2 uvB = lensCorrectedUv(vTexCoord, uLensTcaBlue);
-                        color.r = sampleImage(uvR).r;
-                        color.g = sampleImage(uvG).g;
-                        color.b = sampleImage(uvB).b;
-                        color.rgb *= lensVignetteGain(uvG);
-                    }
-
-                    if (uVLightEnabled > 0.5) {
-                        float cY = getLuma(color.rgb);
-                        float rY = getLuma(sampleImage(vTexCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);
-                        float dY = getLuma(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
-                        vec3 vLit = applyVirtualLightingLinear(
-                            srgbToLinear(max(color.rgb, vec3(0.0))),
-                            vTexCoord,
-                            vec3(rY - cY, dY - cY, cY)
-                        );
-                        if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
-                            vLit = applySubjectAwareSeparation(vLit, vTexCoord, 0.14, 0.18);
-                        }
-                        color.rgb = sanitizeColor(linearToSrgb(vLit));
-                    }
-
-                    if (uVintageBokehProfile != 0 && uVintageBokehStrength > 0.001) {
-                        color.rgb = sanitizeColor(applyVintageBokehExport(color.rgb, vTexCoord, uTexelSize));
-                    }
-
-                    if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
-                        uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
-                        uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
-                        uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
-                        dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
-                        vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
-                        vec3 nFine = 0.25 * (
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
-                        );
-                        vec3 nMed = 0.25 * (
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
-                        );
-                        vec3 nCoarse = 0.25 * (
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
-                            srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
-                        );
-                        lin = applyZeroDceNightCurve(lin);
-                        lin = applyNeuralWhiteBalanceLinear(lin);
-                        lin = applyColorBalanceRgbLinear(lin);
-                        lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, vTexCoord);
-                        lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
-                        lin = applyOpticalFiltersLinear(lin, nMed, nFine);
-                        lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
-                        color.rgb = sanitizeColor(linearToSrgb(lin));
-                    }
-
                     // 3. 对比度（固定 0.5 中点的 S 曲线）
                     color.rgb = applyContrastSCurve(color.rgb, uContrast);
                     color.rgb = sanitizeColor(color.rgb);
@@ -3763,6 +3701,72 @@ void main() {
 
                     // Clamp 到合法范围
                     color.rgb = sanitizeColor(color.rgb);
+                }
+
+                // Independent lens correction, lighting, bokeh, portrait texture, Zero-DCE, Neural WB &
+                // linear grading stages — must run even when color recipe sliders are at default (1:1 with preview).
+                if (uLensCorrEnabled > 0.5) {
+                    vec2 uvG = lensCorrectedUv(vTexCoord, 1.0);
+                    vec2 uvR = lensCorrectedUv(vTexCoord, uLensTcaRed);
+                    vec2 uvB = lensCorrectedUv(vTexCoord, uLensTcaBlue);
+                    color.r = sampleImage(uvR).r;
+                    color.g = sampleImage(uvG).g;
+                    color.b = sampleImage(uvB).b;
+                    color.rgb *= lensVignetteGain(uvG);
+                    color.rgb = sanitizeColor(color.rgb);
+                }
+
+                if (uVLightEnabled > 0.5) {
+                    float cY = getLuma(color.rgb);
+                    float rY = getLuma(sampleImage(vTexCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);
+                    float dY = getLuma(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
+                    vec3 vLit = applyVirtualLightingLinear(
+                        srgbToLinear(max(color.rgb, vec3(0.0))),
+                        vTexCoord,
+                        vec3(rY - cY, dY - cY, cY)
+                    );
+                    if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                        vLit = applySubjectAwareSeparation(vLit, vTexCoord, 0.14, 0.18);
+                    }
+                    color.rgb = sanitizeColor(linearToSrgb(vLit));
+                }
+
+                if (uVintageBokehProfile != 0 && uVintageBokehStrength > 0.001) {
+                    color.rgb = sanitizeColor(applyVintageBokehExport(color.rgb, vTexCoord, uTexelSize));
+                }
+
+                if (uCbEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
+                    uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
+                    uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
+                    uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
+                    dot(abs(uWaveletBands), vec3(1.0)) > 0.001) {
+                    vec3 lin = srgbToLinear(max(color.rgb, vec3(0.0)));
+                    vec3 nFine = 0.25 * (
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y)).rgb, vec3(0.0)))
+                    );
+                    vec3 nMed = 0.25 * (
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 2.5, 0.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0,  uTexelSize.y * 2.5)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(0.0, -uTexelSize.y * 2.5)).rgb, vec3(0.0)))
+                    );
+                    vec3 nCoarse = 0.25 * (
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0,  uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2( uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0))) +
+                        srgbToLinear(max(sampleImage(vTexCoord + vec2(-uTexelSize.x * 5.0, -uTexelSize.y * 5.0)).rgb, vec3(0.0)))
+                    );
+                    lin = applyZeroDceNightCurve(lin);
+                    lin = applyNeuralWhiteBalanceLinear(lin);
+                    lin = applyColorBalanceRgbLinear(lin);
+                    lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, vTexCoord);
+                    lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
+                    lin = applyOpticalFiltersLinear(lin, nMed, nFine);
+                    lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
+                    color.rgb = sanitizeColor(linearToSrgb(lin));
                 }
 
                 // === 曲线调整（色彩配方之后、HDF/LUT 之前） ===

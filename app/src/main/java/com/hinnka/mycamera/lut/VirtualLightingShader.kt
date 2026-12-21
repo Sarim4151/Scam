@@ -99,12 +99,12 @@ internal object VirtualLightingShader {
             float rimMask = (uNormalMapEnabled > 0.5) ? smoothstep(0.18, 0.72, fresnel) : (fresnel * smoothstep(0.15, 0.85, gradSampleLuma.z));
             float rimGain = rimMask * uVLightRim * 0.90;
 
-            vec3 keyColor = uVLightPrimaryTint * keyGain;
-            vec3 oppColor = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel) * (fillGain + rimGain);
-            vec3 lit = linearRgb * (0.68 + 0.55 * uVLightFill + keyColor + oppColor) + uVLightPrimaryTint * (specGain * 0.22);
+            vec3 keyColor = uVLightPrimaryTint * (keyGain * 0.58);
+            vec3 oppColor = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel) * ((fillGain + rimGain) * 0.55);
+            vec3 lit = linearRgb * (0.82 + 0.35 * uVLightFill + keyColor + oppColor) + uVLightPrimaryTint * (specGain * 0.16);
 
             // Gentle highlight rolloff in linear working space
-            return lit / (1.0 + 0.08 * max(lit - vec3(0.85), vec3(0.0)));
+            return lit / (1.0 + 0.12 * max(lit - vec3(0.85), vec3(0.0)));
         }
     """.trimIndent()
 

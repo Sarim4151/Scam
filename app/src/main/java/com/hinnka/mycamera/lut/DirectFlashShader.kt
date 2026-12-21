@@ -24,7 +24,7 @@ internal object DirectFlashShader {
             float cornerRadius = length(vec2(0.5 * safeAspect, 0.5));
             float normalizedRadius = length(centered) / max(cornerRadius, 0.001);
             float radialCore = 1.0 - smoothstep(0.08, 1.0, normalizedRadius);
-            float illumination = mix(0.10, 1.0, pow(radialCore, 1.35));
+            float illumination = mix(0.10, 1.0, pow(max(radialCore, 1e-6), 1.35));
 
             vec3 linearColor = max(srgbToLinear(max(srgbColor, vec3(0.0))), vec3(0.0));
             float linearLuma = dot(linearColor, vec3(0.2126, 0.7152, 0.0722));
