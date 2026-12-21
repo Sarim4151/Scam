@@ -1436,10 +1436,62 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         syncCreativeShadersToRenderers()
     }
 
+    private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
     fun applyModeAutoPreset(tabName: String) {
         val preset = com.hinnka.mycamera.camera.ModeAutoPreset.forTabName(tabName)
         applySoulProfile(preset)
+        autoEnsureBestModelsForMode(tabName)
+    }
+
+    /**
+     * Automatically downloads & installs the best missing LiteRT model in the background
+     * when a scene/mode needs it (never blocks UI, deduplicated so it runs at most once at a time).
+     */
+    fun autoEnsureBestModelsForMode(tabName: String) {
+        if (!autoModelDownloadInFlight.compareAndSet(false, true)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val app = getApplication<android.app.Application>()
+                val modeUpper = tabName.uppercase()
+                if (modeUpper == "PORTRAIT" || _virtualLightingConfig.value.enabled) {
+                    val hasDepth = com.hinnka.mycamera.ml.DepthModelManager.isAnyDepthModelInstalled(app)
+                    if (!hasDepth) {
+                        val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
+                            .firstOrNull { it.id == "depth_anything_v2_float" }
+                        if (entry != null) {
+                            com.hinnka.mycamera.utils.PLog.d(TAG, "Auto-downloading ${entry.title} for $modeUpper mode")
+                            com.hinnka.mycamera.ml.ModelCatalog.installEntry(
+                                context = app,
+                                entry = entry,
+                                restorationRunner = tiledRestorationRunner,
+                                onProgress = {},
+                            )
+                        }
+                    }
+                } else if ((modeUpper == "PRO" || modeUpper == "PHOTO") &&
+                    userPreferencesRepository.current.autoAiZoomUpscaleEnabled &&
+                    !tiledRestorationRunner.isReady
+                ) {
+                    val entry = com.hinnka.mycamera.ml.ModelCatalog.entries
+                        .firstOrNull { it.id == "sesr_m5_w8a8" }
+                    if (entry != null) {
+                        com.hinnka.mycamera.utils.PLog.d(TAG, "Auto-downloading ${entry.title} for Zoom SR")
+                        com.hinnka.mycamera.ml.ModelCatalog.installEntry(
+                            context = app,
+                            entry = entry,
+                            restorationRunner = tiledRestorationRunner,
+                            onProgress = {},
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                com.hinnka.mycamera.utils.PLog.w(TAG, "Auto model check skipped: ${e.message}")
+            } finally {
+                autoModelDownloadInFlight.set(false)
+            }
+        }
     }
 
     /** Selects the best rendering engine dynamically from live histogram, subject detection, and mode. */

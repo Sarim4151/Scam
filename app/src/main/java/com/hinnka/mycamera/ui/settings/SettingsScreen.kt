@@ -213,7 +213,8 @@ private enum class SettingsPage {
     SYSTEM_CONTROL,
     DATA_MAINTENANCE,
     HELP_ABOUT,
-    DEVICE_PROFILE
+    DEVICE_PROFILE,
+    CAMERA_GUIDE
 }
 
 private enum class BackupOperation {
@@ -1084,6 +1085,7 @@ fun SettingsScreen(
         SettingsPage.DATA_MAINTENANCE -> stringResource(R.string.settings_section_data_maintenance)
         SettingsPage.HELP_ABOUT -> stringResource(R.string.settings_section_help_about)
         SettingsPage.DEVICE_PROFILE -> stringResource(R.string.settings_device_profile)
+        SettingsPage.CAMERA_GUIDE -> "Scam Guide & Models"
     }
 
     BackHandler(enabled = selectedPage != null) {
@@ -3398,6 +3400,9 @@ fun SettingsScreen(
                         applyUltraHDR = applyUltraHDR,
                     )
                 }
+                SettingsPage.CAMERA_GUIDE -> {
+                    CameraGuideScreen()
+                }
             }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -3682,6 +3687,14 @@ private fun SettingsCategoryOverview(
             title = stringResource(R.string.settings_device_profile),
             description = stringResource(R.string.settings_device_profile_description),
             onClick = { onPageSelected(SettingsPage.DEVICE_PROFILE) }
+        )
+
+        SettingsCategoryDivider()
+
+        NavigationSettingItem(
+            title = "Scam Guide & Models",
+            description = "Every mode, 21 rendering engines, AI models, lighting, noise & Pro video tools",
+            onClick = { onPageSelected(SettingsPage.CAMERA_GUIDE) }
         )
     }
 }
