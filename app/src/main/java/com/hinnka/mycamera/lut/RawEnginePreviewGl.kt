@@ -294,7 +294,14 @@ internal class RawEnginePreviewGl {
             } else ""
             val isDisplayLinearEngine = engine == RawRenderingEngine.ApplePhotonic ||
                 engine == RawRenderingEngine.OppoLumoHasselblad ||
-                engine == RawRenderingEngine.GalaxyS26
+                engine == RawRenderingEngine.GalaxyS26 ||
+                engine == RawRenderingEngine.NeutralTone ||
+                engine == RawRenderingEngine.SoftPortrait ||
+                engine == RawRenderingEngine.SilverMonochrome ||
+                engine == RawRenderingEngine.SonyInspiredNatural ||
+                engine == RawRenderingEngine.Aces2 ||
+                engine == RawRenderingEngine.Jp2499 ||
+                engine == RawRenderingEngine.OpenDRT
             val prepareScene = when {
                 !sceneLinearInput && isDisplayLinearEngine -> """
                     vec3 scene = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));

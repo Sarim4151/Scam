@@ -35,13 +35,13 @@ internal object Jp2499ToneShader {
                 float luma = dot(inset, vec3(0.2627, 0.6780, 0.0593));
                 float norm = max(mix(luma, maxCh, 0.35), 1e-6);
 
-                // Rich midtone contrast with deep filmic toe and long graceful highlight shoulder
-                const float contrast = 1.28;
-                const float pivot = 0.44;
+                // Rich midtone contrast with deep filmic toe and bright white ceiling (~0.96 sRGB)
+                const float contrast = 1.30;
+                const float pivot = 0.42;
                 const float toeStrength = 0.012;
                 float nPow = pow(norm, contrast);
                 float base = nPow / (nPow + pivot);
-                float curved = clamp((base * base) / (base + toeStrength), 0.0, 1.0);
+                float curved = clamp(((base * base) / (base + toeStrength)) * 1.32, 0.0, 1.0);
 
                 // 4. Purity attenuation (graceful highlight rolloff while keeping rich skin/foliage midtones)
                 vec3 ratio = inset / norm;

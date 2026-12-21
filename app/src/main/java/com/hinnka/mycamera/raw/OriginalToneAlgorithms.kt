@@ -47,7 +47,9 @@ internal object OriginalToneShaders {
 
         val functions = """
             float rookShoulder(float y, float knee) {
-                return y <= knee ? y : knee + (1.0 - knee) * (1.0 - exp(-(y - knee) / (1.0 - knee)));
+                if (y <= knee) return y;
+                float excess = y - knee;
+                return knee + (1.0 - knee) * (excess / (excess + (1.0 - knee) * 0.45));
             }
 
             vec3 applyEngineTone(vec3 color) {
@@ -69,21 +71,21 @@ internal object OriginalToneShaders {
     }
 
     val NEUTRAL_TONE_DEFINITION = buildDefinition(
-        Params(contrastPower = 1.0f, shoulderKnee = 0.60f),
+        Params(contrastPower = 1.0f, shoulderKnee = 0.80f),
     )
 
     val SOFT_PORTRAIT_DEFINITION = buildDefinition(
-        Params(contrastPower = 0.94f, shoulderKnee = 0.50f, baseChromaScale = 0.90f),
+        Params(contrastPower = 0.94f, shoulderKnee = 0.72f, baseChromaScale = 0.90f),
     )
 
     val SILVER_MONOCHROME_DEFINITION = buildDefinition(
-        Params(contrastPower = 1.08f, shoulderKnee = 0.60f, monochrome = true),
+        Params(contrastPower = 1.08f, shoulderKnee = 0.80f, monochrome = true),
     )
 
     val SONY_INSPIRED_NATURAL_DEFINITION = buildDefinition(
         Params(
             contrastPower = 1.02f,
-            shoulderKnee = 0.55f,
+            shoulderKnee = 0.76f,
             baseChromaScale = 0.95f,
             highlightDesaturation = 0.25f,
         ),
