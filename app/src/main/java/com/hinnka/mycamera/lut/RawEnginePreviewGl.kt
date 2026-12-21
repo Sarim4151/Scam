@@ -292,7 +292,13 @@ internal class RawEnginePreviewGl {
                 // Same decoding as HncsOutputLinearPass. HNCS FilmCurve output is companded.
                 "color = uPreviewOutput * pow(max(color, vec3(0.0)), vec3(2.2));"
             } else ""
+            val isDisplayLinearEngine = engine == RawRenderingEngine.ApplePhotonic ||
+                engine == RawRenderingEngine.OppoLumoHasselblad ||
+                engine == RawRenderingEngine.GalaxyS26
             val prepareScene = when {
+                !sceneLinearInput && isDisplayLinearEngine -> """
+                    vec3 scene = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));
+                """.trimIndent()
                 !sceneLinearInput -> """
                     vec3 linear = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));
                     vec3 scene = vec3(inverseAcr3(linear.r), inverseAcr3(linear.g), inverseAcr3(linear.b));

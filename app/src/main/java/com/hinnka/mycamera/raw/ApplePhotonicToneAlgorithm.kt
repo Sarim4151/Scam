@@ -49,15 +49,17 @@ internal object ApplePhotonicToneShader {
 
                 // Subtle Photonic Engine shadow lift preserving crisp true blacks
                 float y0 = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-                float shadowLift = 1.0 + 0.10 * (1.0 - smoothstep(0.0, 0.28, y0));
+                float shadowLift = 1.0 + 0.08 * (1.0 - smoothstep(0.0, 0.25, y0));
                 rgb *= shadowLift;
 
-                // Asymptotic hue-preserving highlight rolloff (never hard-clips HDR > 1.0)
+                // Clean highlight rolloff: preserves bright whites up to 0.80 linear,
+                // then smoothly compresses speculars & HDR > 1.0 without hard clipping.
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                const float knee = 0.62;
+                const float knee = 0.80;
                 if (luma > knee) {
-                    float rolled = knee + (1.0 - knee) * (1.0 - exp(-(luma - knee) / (1.0 - knee)));
-                    float desat = smoothstep(0.70, 1.0, rolled) * 0.28;
+                    float excess = luma - knee;
+                    float rolled = knee + (1.0 - knee) * (excess / (excess + (1.0 - knee) * 0.45));
+                    float desat = smoothstep(0.84, 1.0, rolled) * 0.22;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
