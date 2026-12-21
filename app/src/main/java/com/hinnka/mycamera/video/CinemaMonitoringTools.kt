@@ -2,6 +2,7 @@ package com.hinnka.mycamera.video
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -96,6 +97,7 @@ object CinemaMonitoringTools {
 
 @Composable
 fun VideoVectorscopeOverlay(
+    onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -103,6 +105,7 @@ fun VideoVectorscopeOverlay(
             .size(96.dp)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.65f))
+            .then(if (onClose != null) Modifier.clickable(onClick = onClose) else Modifier)
             .padding(6.dp),
         contentAlignment = Alignment.Center,
     ) {

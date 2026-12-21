@@ -177,6 +177,7 @@ fun AudioConsolePanel(
     onSafetyLimiterChange: (Boolean) -> Unit,
     onIsolationChange: (MicIsolationMode) -> Unit,
     onHeadphoneMonitorChange: (Boolean) -> Unit,
+    onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -192,12 +193,30 @@ fun AudioConsolePanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Audio Console", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = if (state.clippingDetected) "CLIPPING" else "${state.leftDbfs.toInt()} dBFS",
-                color = if (state.clippingDetected) Color(0xFFFF5252) else AccentColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = if (state.clippingDetected) "CLIPPING" else "${state.leftDbfs.toInt()} dBFS",
+                    color = if (state.clippingDetected) Color(0xFFFF5252) else AccentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (onClose != null) {
+                    Text(
+                        text = "✕",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .clickable(onClick = onClose)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         DbfsMeterBar("L", state.leftDbfs)

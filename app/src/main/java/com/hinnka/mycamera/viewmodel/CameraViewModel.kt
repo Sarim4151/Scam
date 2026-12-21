@@ -1213,6 +1213,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _proScopeMode.value = _proScopeMode.value.next()
     }
 
+    fun setProScopeMode(mode: com.hinnka.mycamera.ui.camera.ProScopeMode) {
+        _proScopeMode.value = mode
+    }
+
     fun resolveInSensorZoomPlan(requestedZoom: Float): com.hinnka.mycamera.camera.InSensorZoomController.ZoomPlan =
         com.hinnka.mycamera.camera.InSensorZoomController.resolvePlan(state.value.currentCameraId, requestedZoom)
 

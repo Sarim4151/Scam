@@ -1035,23 +1035,26 @@ internal fun M3CameraLayout(
             }
         }
 
-        if (isProTabActive && !stealthPureGlass) {
+        val isHistogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
+        val toggleHistogram: (Boolean) -> Unit = { enabled ->
+            onHistogramChange(enabled)
+            viewModel.setProScopeMode(
+                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
+            )
+        }
+        if ((isProTabActive || isVideoMode || isHistogramActive) && !stealthPureGlass) {
             GlassProSideRailAndScopes(
                 focusPeakingActive = focusPeakingOn,
                 lightingActive = vLightConfig.enabled,
-                histogramActive = showHistogram || proScopeMode != com.hinnka.mycamera.ui.camera.ProScopeMode.OFF,
+                histogramActive = isHistogramActive,
                 lumaBins = liveHistBins,
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
                 onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, GlassAmber) },
-                onHistogramClick = {
-                    val nextHist = !showHistogram
-                    onHistogramChange(nextHist)
-                    if (nextHist && proScopeMode == com.hinnka.mycamera.ui.camera.ProScopeMode.OFF) {
-                        viewModel.cycleProScopeMode()
-                    }
-                },
+                onHistogramClick = { toggleHistogram(!isHistogramActive) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .zIndex(18f)
                     .padding(top = topSafeInset + 56.dp),
             )
         }
@@ -1464,8 +1467,10 @@ internal fun M3CameraLayout(
         val audioState by viewModel.audioConsoleController.state.collectAsState()
         if (cinemaMonitorState.vectorscopeEnabled) {
             com.hinnka.mycamera.video.VideoVectorscopeOverlay(
+                onClose = { viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = false) } },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .zIndex(20f)
                     .padding(top = 84.dp, end = 16.dp),
             )
         }
@@ -1799,8 +1804,10 @@ internal fun M3CameraLayout(
                 onSafetyLimiterChange = viewModel.audioConsoleController::setSafetyLimiter,
                 onIsolationChange = viewModel.audioConsoleController::setIsolationMode,
                 onHeadphoneMonitorChange = viewModel.audioConsoleController::setHeadphoneMonitor,
+                onClose = viewModel.audioConsoleController::stopMetering,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .zIndex(22f)
                     .padding(horizontal = 16.dp, vertical = 140.dp),
             )
         }
@@ -1906,7 +1913,13 @@ internal fun M3CameraLayout(
                 onActivePanelChange(ActivePanel.NONE)
                 onToolboxClick()
             },
-            onHistogramChange = onHistogramChange,
+            onHistogramChange = { enabled ->
+                onHistogramChange(enabled)
+                viewModel.setProScopeMode(
+                    if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                    else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
+                )
+            },
             onGridStyleChange = onGridStyleChange,
             onLevelIndicatorChange = onLevelIndicatorChange,
             onMoreSettingsClick = {
@@ -1984,7 +1997,13 @@ internal fun M3CameraLayout(
             onActivePanelChange(ActivePanel.NONE)
             onToolboxClick()
         }
-        quickSettingsActions.onHistogramChange = onHistogramChange
+        quickSettingsActions.onHistogramChange = { enabled ->
+            onHistogramChange(enabled)
+            viewModel.setProScopeMode(
+                if (enabled) com.hinnka.mycamera.ui.camera.ProScopeMode.LUMA_HISTOGRAM
+                else com.hinnka.mycamera.ui.camera.ProScopeMode.OFF
+            )
+        }
         quickSettingsActions.onGridStyleChange = onGridStyleChange
         quickSettingsActions.onLevelIndicatorChange = onLevelIndicatorChange
         quickSettingsActions.onMoreSettingsClick = {
