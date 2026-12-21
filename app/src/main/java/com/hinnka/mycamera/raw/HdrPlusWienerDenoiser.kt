@@ -56,10 +56,18 @@ class HdrPlusWienerDenoiser {
             noiseProfile = noiseProfile,
         ).mergedLinear
 
-        // 2. Overlapping tile Wiener shrinkage + frequency-dependent noise shaping
+        // 2. Generalized Anscombe Variance-Stabilizing Transform + overlapping tile Wiener shrinkage
         val step = (tileCfg.tileSize - tileCfg.overlap).coerceAtLeast(8)
         val output = merged.copyOf()
         val frameCount = cappedFrames.size.coerceAtLeast(1)
+        val alpha = (noiseProfile.alpha / frameCount).coerceAtLeast(0f)
+        val beta = (noiseProfile.beta / frameCount).coerceAtLeast(0f)
+        val useAnscombe = alpha > 1e-6f
+        val stabilized = if (useAnscombe) {
+            FloatArray(merged.size) { i -> AnscombeNoisePass.anscombeForward(merged[i], alpha, beta) }
+        } else {
+            merged
+        }
 
         var ty = 0
         while (ty < height) {
@@ -77,7 +85,8 @@ class HdrPlusWienerDenoiser {
                     }
                 }
                 val meanY = if (count > 0) sumY / count else 0f
-                val sigma2 = noiseProfile.varianceAt(meanY) / frameCount
+                // In Anscombe-stabilized space noise variance is uniform (1.0).
+                val sigma2 = if (useAnscombe) 1.0f else noiseProfile.varianceAt(meanY) / frameCount
 
                 for (y in (ty + 1) until (yEnd - 1)) {
                     for (x in (tx + 1) until (xEnd - 1)) {
@@ -87,12 +96,20 @@ class HdrPlusWienerDenoiser {
                         val u = ((y - 1) * width + x) * 3
                         val d = ((y + 1) * width + x) * 3
                         for (c in 0..2) {
-                            val localMean = 0.25f * (merged[l + c] + merged[r + c] + merged[u + c] + merged[d + c])
-                            val detail = merged[p + c] - localMean
+                            val localMean = 0.25f * (
+                                stabilized[l + c] + stabilized[r + c] +
+                                    stabilized[u + c] + stabilized[d + c]
+                                )
+                            val detail = stabilized[p + c] - localMean
                             val signalVar = max(0f, detail * detail - sigma2)
                             val wienerGain = (signalVar / (signalVar + sigma2 + 1e-7f))
                                 .coerceIn(tileCfg.noiseShapingRetention, 1f)
-                            output[p + c] = localMean + detail * wienerGain
+                            val filtered = localMean + detail * wienerGain
+                            output[p + c] = if (useAnscombe) {
+                                AnscombeNoisePass.anscombeInverse(filtered, alpha, beta)
+                            } else {
+                                filtered
+                            }
                         }
                     }
                 }
