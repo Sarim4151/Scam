@@ -147,15 +147,24 @@ object TfliteVisionModelRunner {
         // MediaPipe .tflite bundles often store labelmap.txt / labels.txt inside zip metadata.
         readEmbeddedZipLabels(file)?.takeIf { it.isNotEmpty() }?.let { return it }
         return when {
-            modelId.startsWith("efficientnet") -> loadAssetLabels(context, "ml/imagenet_classes.txt") {
-                cachedImageNetLabels
-            } { cachedImageNetLabels = it }
-            modelId.startsWith("efficientdet") -> loadAssetLabels(context, "ml/coco_labels.txt") {
-                cachedCoco91Labels
-            } { cachedCoco91Labels = it }
-            modelId.startsWith("yolox") -> loadAssetLabels(context, "labels.txt") {
-                cachedCoco80Labels
-            } { cachedCoco80Labels = it }
+            modelId.startsWith("efficientnet") -> loadAssetLabels(
+                context = context,
+                assetPath = "ml/imagenet_classes.txt",
+                getter = { cachedImageNetLabels },
+                setter = { cachedImageNetLabels = it },
+            )
+            modelId.startsWith("efficientdet") -> loadAssetLabels(
+                context = context,
+                assetPath = "ml/coco_labels.txt",
+                getter = { cachedCoco91Labels },
+                setter = { cachedCoco91Labels = it },
+            )
+            modelId.startsWith("yolox") -> loadAssetLabels(
+                context = context,
+                assetPath = "labels.txt",
+                getter = { cachedCoco80Labels },
+                setter = { cachedCoco80Labels = it },
+            )
             else -> emptyList()
         }
     }

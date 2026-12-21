@@ -111,8 +111,20 @@ class TiledRestorationModelRunner(private val context: Context) {
             gpuModel = NpuDelegateHelper.tryCreateLiteRtGpuModel(file)
         }
         val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = isQuantized)
-        interpreter = Interpreter(mapped, opt.options).also { it.allocateTensors() }
-        activeBackend = if (gpuModel != null) NpuDelegateHelper.Backend.LITERT_GPU else opt.backend
+        val built = runCatching {
+            Interpreter(mapped, opt.options).also { it.allocateTensors() }
+        }
+        if (built.isSuccess) {
+            interpreter = built.getOrNull()
+            activeBackend = if (gpuModel != null) NpuDelegateHelper.Backend.LITERT_GPU else opt.backend
+        } else {
+            PLog.w(TAG, "Preferred backend ${opt.backend.label} failed for $name, falling back to XNNPACK CPU: ${built.exceptionOrNull()?.message}")
+            runCatching { gpuModel?.close() }
+            gpuModel = null
+            val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(2)
+            interpreter = Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
+            activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
+        }
         activeModelName = name
         activeModelStamp = file.lastModified() xor (file.length() shl 12)
         PLog.d(TAG, "Loaded tiled restoration model=$name backend=${activeBackend.label}")
