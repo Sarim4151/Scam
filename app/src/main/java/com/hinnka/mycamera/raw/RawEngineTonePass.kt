@@ -97,6 +97,8 @@ internal class RawEngineTonePass(
     private val applePhotonicAlgorithm = ApplePhotonicToneAlgorithm(quad)
     private val oppoLumoAlgorithm = OppoLumoToneAlgorithm(quad)
     private val galaxyS26Algorithm = GalaxyS26ToneAlgorithm(quad)
+    private val aces2Algorithm = Aces2ToneAlgorithm(quad)
+    private val jp2499Algorithm = Jp2499ToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
     private val lumixAlgorithm = LumixToneAlgorithm(quad)
     private val canonAlgorithm = CanonToneAlgorithm(quad)
@@ -200,6 +202,8 @@ internal class RawEngineTonePass(
         applePhotonicAlgorithm.release()
         oppoLumoAlgorithm.release()
         galaxyS26Algorithm.release()
+        aces2Algorithm.release()
+        jp2499Algorithm.release()
         hncsAlgorithm.release()
         lumixAlgorithm.release()
         canonAlgorithm.release()
@@ -225,6 +229,8 @@ internal class RawEngineTonePass(
             RawRenderingEngine.ApplePhotonic -> applePhotonicAlgorithm
             RawRenderingEngine.OppoLumoHasselblad -> oppoLumoAlgorithm
             RawRenderingEngine.GalaxyS26 -> galaxyS26Algorithm
+            RawRenderingEngine.Aces2 -> aces2Algorithm
+            RawRenderingEngine.Jp2499 -> jp2499Algorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
             RawRenderingEngine.Lumix -> lumixAlgorithm
             RawRenderingEngine.Canon -> canonAlgorithm
@@ -588,6 +594,8 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.ApplePhotonic -> ApplePhotonicToneShader.DEFINITION
                 RawRenderingEngine.OppoLumoHasselblad -> OppoLumoToneShader.DEFINITION
                 RawRenderingEngine.GalaxyS26 -> GalaxyS26ToneShader.DEFINITION
+                RawRenderingEngine.Aces2 -> Aces2ToneShader.DEFINITION
+                RawRenderingEngine.Jp2499 -> Jp2499ToneShader.DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION
                 RawRenderingEngine.Lumix -> LumixToneShader.DEFINITION
                 RawRenderingEngine.Canon -> CanonToneShader.DEFINITION

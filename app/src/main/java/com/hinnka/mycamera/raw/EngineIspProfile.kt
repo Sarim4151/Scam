@@ -172,6 +172,22 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 0.85f,
                 highlightClipThreshold = 0.98f,
             )
+
+            // ACES 2.0 Output Transform (JMh perceptual hue-locked cinema transform)
+            RawRenderingEngine.Aces2 -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.82f,
+                chromaDenoiseMultiplier = 1.04f,
+                sharpeningMultiplier = 0.84f,
+                highlightClipThreshold = 0.98f,
+            )
+
+            // JP2499 DRT (filmic shadow density, Abney-corrected purity attenuation)
+            RawRenderingEngine.Jp2499 -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.80f,
+                chromaDenoiseMultiplier = 1.05f,
+                sharpeningMultiplier = 0.82f,
+                highlightClipThreshold = 0.98f,
+            )
         }
     }
 }

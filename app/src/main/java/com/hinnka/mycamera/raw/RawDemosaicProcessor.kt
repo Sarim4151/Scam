@@ -3525,6 +3525,8 @@ class RawDemosaicProcessor {
                 RawRenderingEngine.OppoLumoHasselblad -> oppoLumoDcp?.loaded == true
                 RawRenderingEngine.GalaxyS26 -> galaxyS26Dcp?.loaded == true
                 RawRenderingEngine.OpenDRT,
+                RawRenderingEngine.Aces2,
+                RawRenderingEngine.Jp2499,
                 RawRenderingEngine.AgX,
                 RawRenderingEngine.DarktableSigmoid,
                 RawRenderingEngine.DarktableFilmic,

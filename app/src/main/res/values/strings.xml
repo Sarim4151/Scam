@@ -1473,6 +1473,10 @@
     <string name="settings_raw_color_engine_oppo_lumo_description">OPPO Find X8 Ultra &amp; Hasselblad X1D-50 hybrid with velvety shadows, natural micro-contrast, and XPAN framing.</string>
     <string name="settings_raw_color_engine_galaxy_s26">Galaxy S26</string>
     <string name="settings_raw_color_engine_galaxy_s26_description">Galaxy S26 Ultra DCP colorimetry with restrained greens, clean lifted shadows, and Natural/Vivid mode.</string>
+    <string name="settings_raw_color_engine_aces2">ACES 2.0</string>
+    <string name="settings_raw_color_engine_aces2_description">ACES 2.0 JMh perceptual output transform with RGC neon-LED protection, hue-locked highlight rolloff, and OkLCh gamut mapping.</string>
+    <string name="settings_raw_color_engine_jp2499">JP2499 DRT</string>
+    <string name="settings_raw_color_engine_jp2499_description">Filmic 2499 display transform with ACES RGC, Abney-corrected primary inset, rich shadow density, and OkLCh gamut mapping.</string>
     <string name="settings_raw_oppo_lumo_xpan">XPAN (65:24) Framing</string>
     <string name="settings_raw_oppo_lumo_xpan_description">Enable panoramic 65:24 viewfinder and export crop guide.</string>
     <string name="settings_raw_galaxy_s26_vivid">Classic Vivid Mode</string>

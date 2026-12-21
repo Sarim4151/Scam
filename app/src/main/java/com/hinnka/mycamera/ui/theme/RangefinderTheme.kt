@@ -38,7 +38,9 @@ object RangefinderColors {
 
     fun accentForEngine(engine: RawRenderingEngine): Color = when (engine) {
         RawRenderingEngine.Leica,
-        RawRenderingEngine.OpenDRT -> AnodizedVermilion
+        RawRenderingEngine.OpenDRT,
+        RawRenderingEngine.Aces2,
+        RawRenderingEngine.Jp2499 -> AnodizedVermilion
         RawRenderingEngine.OppoLumoHasselblad,
         RawRenderingEngine.OppoMaster,
         RawRenderingEngine.Hncs -> HasselbladOrange

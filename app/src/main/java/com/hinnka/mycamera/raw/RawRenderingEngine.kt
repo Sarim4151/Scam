@@ -135,6 +135,18 @@ enum class RawRenderingEngine(
         defaultExposureCompensationEv = 0f,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
+    Aces2(
+        shaderId = 21,
+        workingColorSpace = ColorSpace.BT2020,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    Jp2499(
+        shaderId = 22,
+        workingColorSpace = ColorSpace.BT2020,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
     ;
 
     val isFotufilm: Boolean
