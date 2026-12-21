@@ -1980,9 +1980,12 @@ void main() {
             }
             sEngine.bindMaskAndUniforms(program, subjectMaskTexId[0], textureUnit = 7)
         } else {
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectMaskEnabled"), 0f)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNormalMapEnabled"), 0f)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"), 0f)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+            GLES30.glUniform1i(GlUniformCache.loc(program, "uSubjectMask"), 7)
+            GLES30.glUniform1f(GlUniformCache.loc(program, "uSubjectMaskEnabled"), 0f)
+            GLES30.glUniform1f(GlUniformCache.loc(program, "uNormalMapEnabled"), 0f)
+            GLES30.glUniform1f(GlUniformCache.loc(program, "uSubjectBgFalloff"), 0f)
         }
 
         // 设置 MVP 矩阵

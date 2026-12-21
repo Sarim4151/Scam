@@ -66,7 +66,7 @@ internal object DarktableFilmicToneShader {
         float darktableFilmicRgbScalar(float value) {
             float encoded = darktableFilmicLogEncode(value);
             float curved = clamp(darktableFilmicSpline(encoded), 0.0, DT_FILMIC_DISPLAY_WHITE);
-            return pow(max(curved, 0.0), DT_FILMIC_OUTPUT_POWER);
+            return pow(max(curved, 1e-6), DT_FILMIC_OUTPUT_POWER);
         }
 
         float darktableFilmicNormScalar(float value) {
@@ -76,7 +76,7 @@ internal object DarktableFilmicToneShader {
                 DT_FILMIC_DISPLAY_BLACK,
                 DT_FILMIC_DISPLAY_WHITE
             );
-            return pow(max(curved, 0.0), DT_FILMIC_OUTPUT_POWER);
+            return pow(max(curved, 1e-6), DT_FILMIC_OUTPUT_POWER);
         }
 
         vec3 darktableFilmicRgbTone(vec3 color) {

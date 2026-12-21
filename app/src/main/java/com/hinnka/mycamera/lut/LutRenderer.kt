@@ -1056,6 +1056,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
     private var filmEmulationParams = FilmEmulationParams()
     @Volatile
     private var opticalFilterParams = OpticalFilterParams()
+    @Volatile
     private var portraitTextureParams = NaturalPortraitTextureParams.OFF
 
     fun setPortraitTextureParams(params: NaturalPortraitTextureParams) {
@@ -1295,32 +1296,6 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glUniform1f(locations.uNoiseSeedLocation, (System.currentTimeMillis() % 10000) / 1000f)
             GLES30.glUniform1f(locations.uLowResLocation, params.lowRes)
             GLES30.glUniform1f(locations.uAspectRatioLocation, width.toFloat() / maxOf(1, height).toFloat())
-            bindHorizonLockUniforms(locations.programId, width, height)
-            bindCinemaMonitoringUniforms(locations.programId)
-            VirtualLightingShader.bind(locations.programId, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
-            com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.programId, rangefinderFocusPeakingEnabled, focusPeakingColor)
-            ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
-            WaveletMicroContrastShader.bind(locations.programId, waveletParams)
-            FilmEmulationShader.bind(locations.programId, filmEmulationParams)
-            OpticalFilterShader.bind(locations.programId, opticalFilterParams)
-            NaturalPortraitTextureShader.bind(locations.programId, portraitTextureParams)
-            VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
-            ZeroDceNightCurveShader.bind(locations.programId, zeroDceEnabled)
-            com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(locations.programId, neuralWbEnabled)
-            LensOpticalCorrectionShader.bind(locations.programId, lensOpticalConfig)
-            val sEngine = subjectAwareLightingEngine
-            if (sEngine != null) {
-                if (subjectMaskTextureId == 0) {
-                    val tex = IntArray(1)
-                    GLES30.glGenTextures(1, tex, 0)
-                    subjectMaskTextureId = tex[0]
-                }
-                sEngine.bindMaskAndUniforms(locations.programId, subjectMaskTextureId, textureUnit = 7)
-            } else {
-                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectMaskEnabled"), 0f)
-                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uNormalMapEnabled"), 0f)
-                GLES30.glUniform1f(GLES30.glGetUniformLocation(locations.programId, "uSubjectBgFalloff"), 0f)
-            }
             GLES30.glUniform3f(
                 locations.uGradingHuesLocation,
                 params.gradingShadowHue,
@@ -1350,6 +1325,38 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
                 lch
             )
             GLES30.glUniformMatrix3fv(locations.uPrimaryCalibrationMatrixLocation, 1, false, primaryCalibrationMatrix, 0)
+        }
+
+        // Bind independent camera/lighting/portrait/monitoring uniforms even when recipe sliders are default.
+        bindHorizonLockUniforms(locations.programId, width, height)
+        bindCinemaMonitoringUniforms(locations.programId)
+        VirtualLightingShader.bind(locations.programId, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
+        com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.programId, rangefinderFocusPeakingEnabled, focusPeakingColor)
+        ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
+        WaveletMicroContrastShader.bind(locations.programId, waveletParams)
+        FilmEmulationShader.bind(locations.programId, filmEmulationParams)
+        OpticalFilterShader.bind(locations.programId, opticalFilterParams)
+        NaturalPortraitTextureShader.bind(locations.programId, portraitTextureParams)
+        VintageBokehShader.bind(locations.programId, vintageBokehProfile, if (vintageBokehProfile != OpticalBokehProfile.OFF) 0.75f else 0f)
+        ZeroDceNightCurveShader.bind(locations.programId, zeroDceEnabled)
+        com.hinnka.mycamera.raw.NeuralWhiteBalanceCorrector.bind(locations.programId, neuralWbEnabled)
+        LensOpticalCorrectionShader.bind(locations.programId, lensOpticalConfig)
+        val sEngine = subjectAwareLightingEngine
+        if (sEngine != null) {
+            if (subjectMaskTextureId == 0) {
+                val tex = IntArray(1)
+                GLES30.glGenTextures(1, tex, 0)
+                subjectMaskTextureId = tex[0]
+            }
+            sEngine.bindMaskAndUniforms(locations.programId, subjectMaskTextureId, textureUnit = 7)
+        } else {
+            // Keep sampler2D uSubjectMask off unit 0 (samplerExternalOES) to avoid GL_INVALID_OPERATION.
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+            GLES30.glUniform1i(GlUniformCache.loc(locations.programId, "uSubjectMask"), 7)
+            GLES30.glUniform1f(GlUniformCache.loc(locations.programId, "uSubjectMaskEnabled"), 0f)
+            GLES30.glUniform1f(GlUniformCache.loc(locations.programId, "uNormalMapEnabled"), 0f)
+            GLES30.glUniform1f(GlUniformCache.loc(locations.programId, "uSubjectBgFalloff"), 0f)
         }
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE2)

@@ -241,7 +241,7 @@ internal object AgXToneShader {
                 agxCurve(agxLogEncode(color.g)),
                 agxCurve(agxLogEncode(color.b))
             );
-            transformed = pow(max(transformed, vec3(0.0)), vec3(DT_AGX_CURVE_GAMMA));
+            transformed = pow(max(transformed, vec3(1e-6)), vec3(DT_AGX_CURVE_GAMMA));
 
             vec3 hsvAfter = agxRgbToHsv(transformed);
             hsvAfter.x = agxLerpHue(hsvBefore.x, hsvAfter.x, DT_AGX_HUE_MIX);
