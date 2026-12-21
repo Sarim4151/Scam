@@ -781,6 +781,98 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var yuvEnginePreviewPlan: RawEnginePreviewPlan? = null
 
     val horizonLockStabilizer = com.hinnka.mycamera.camera.HorizonLockStabilizer(getApplication())
+    val zoomRampController = com.hinnka.mycamera.camera.ZoomRampController()
+    val rackFocusController = com.hinnka.mycamera.camera.RackFocusController()
+    private val _cinemaFramingGuide = MutableStateFlow(com.hinnka.mycamera.camera.CinemaFramingGuide.OFF)
+    val cinemaFramingGuide = _cinemaFramingGuide.asStateFlow()
+    private var zoomRampJob: kotlinx.coroutines.Job? = null
+    private var rackFocusJob: kotlinx.coroutines.Job? = null
+
+    fun cycleCinemaFramingGuide(): com.hinnka.mycamera.camera.CinemaFramingGuide {
+        val next = _cinemaFramingGuide.value.next()
+        _cinemaFramingGuide.value = next
+        return next
+    }
+
+    fun setCinemaFramingGuide(guide: com.hinnka.mycamera.camera.CinemaFramingGuide) {
+        _cinemaFramingGuide.value = guide
+    }
+
+    fun triggerZoomRamp() {
+        val ramp = zoomRampController.state.value
+        if (ramp.isRunning) {
+            zoomRampJob?.cancel()
+            zoomRampController.setRunning(false)
+            return
+        }
+        val startZoom = zoomRatioByMain.coerceAtLeast(0.5f)
+        val endZoom = if (kotlin.math.abs(startZoom - ramp.targetZoom) < 0.1f) {
+            if (startZoom >= 1.8f) 1.0f else 2.0f
+        } else {
+            ramp.targetZoom
+        }
+        val durationMs = (ramp.duration.seconds * 1000f).toLong().coerceAtLeast(500L)
+        zoomRampJob = viewModelScope.launch {
+            zoomRampController.setRunning(true)
+            val startTime = SystemClock.elapsedRealtime()
+            try {
+                while (true) {
+                    val elapsed = SystemClock.elapsedRealtime() - startTime
+                    val t = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    val eased = com.hinnka.mycamera.camera.LogarithmicZoomScale.smoothstep(t)
+                    val nextZoom = kotlin.math.exp(
+                        kotlin.math.ln(startZoom) + (kotlin.math.ln(endZoom) - kotlin.math.ln(startZoom)) * eased
+                    )
+                    setZoomRatio(nextZoom)
+                    if (t >= 1f) break
+                    kotlinx.coroutines.delay(16L)
+                }
+            } finally {
+                zoomRampController.setRunning(false)
+            }
+        }
+    }
+
+    fun triggerRackFocusPull() {
+        val rf = rackFocusController.state.value
+        val curFocus = state.value.focusDistance
+        val minFocus = state.value.minimumFocusDistance.takeIf { it > 0f } ?: 10f
+        if (rf.pointA == null) {
+            rackFocusController.setPointA(curFocus)
+            return
+        }
+        if (rf.pointB == null) {
+            rackFocusController.setPointB(if (kotlin.math.abs(curFocus - rf.pointA) < 0.1f) minFocus * 0.5f else curFocus)
+            return
+        }
+        if (rf.isPulling) {
+            rackFocusJob?.cancel()
+            rackFocusController.setPulling(false)
+            return
+        }
+        val toB = !rf.atPointB
+        val startD = if (toB) rf.pointA else rf.pointB
+        val endD = if (toB) rf.pointB else rf.pointA
+        val durationMs = (rf.duration.seconds * 1000f).toLong().coerceAtLeast(500L)
+        setAutoFocus(false)
+        rackFocusJob = viewModelScope.launch {
+            rackFocusController.setPulling(true, toB)
+            val startTime = SystemClock.elapsedRealtime()
+            try {
+                while (true) {
+                    val elapsed = SystemClock.elapsedRealtime() - startTime
+                    val t = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    val eased = com.hinnka.mycamera.camera.LogarithmicZoomScale.smoothstep(t)
+                    setFocusDistance(startD + (endD - startD) * eased)
+                    if (t >= 1f) break
+                    kotlinx.coroutines.delay(16L)
+                }
+            } finally {
+                rackFocusController.setPulling(false, toB)
+            }
+        }
+    }
+
     val aebCaptureController = com.hinnka.mycamera.camera.AebCaptureController()
 
     fun toggleClippingBlinkies() {

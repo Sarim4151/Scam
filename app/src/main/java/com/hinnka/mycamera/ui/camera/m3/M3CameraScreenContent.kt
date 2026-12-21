@@ -507,6 +507,12 @@ internal fun M3CameraLayout(
             }
         }
 
+        // Purely visual cinema framing guide overlay (zero touch interception)
+        com.hinnka.mycamera.ui.camera.CinemaFramingGuideOverlay(
+            guide = cineGuide,
+            accentColor = GlassAmber,
+        )
+
         // Purely visual horizon level (ZERO pointerInput here so viewfinder tap-to-focus & pinch-zoom work 100%)
         if (showLevelIndicator || horizonLockHudState.enabled) {
             com.hinnka.mycamera.ui.camera.RangefinderViewfinderOverlay(
@@ -568,6 +574,9 @@ internal fun M3CameraLayout(
         val autoUprightOn by viewModel.autoHorizonUprightEnabled.collectAsState()
         val focusPeakingOn by viewModel.focusPeakingEnabled.collectAsState()
         val aebState by viewModel.aebCaptureController.state.collectAsState()
+        val zoomRampState by viewModel.zoomRampController.state.collectAsState()
+        val rackFocusState by viewModel.rackFocusController.state.collectAsState()
+        val cineGuide by viewModel.cinemaFramingGuide.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -939,6 +948,46 @@ internal fun M3CameraLayout(
                             },
                             onCycle = { viewModel.toggleClippingBlinkies() },
                             onDismiss = { viewModel.toggleClippingBlinkies() },
+                        )
+                    )
+                }
+                if (zoomRampState.enabled) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "zoomramp",
+                            label = "Ramp",
+                            valueText = if (zoomRampState.isRunning) "LIVE" else zoomRampState.duration.label,
+                            onCycle = { viewModel.triggerZoomRamp() },
+                            onDismiss = { viewModel.zoomRampController.setEnabled(false) },
+                        )
+                    )
+                }
+                if (rackFocusState.enabled) {
+                    val rfVal = when {
+                        rackFocusState.isPulling -> "PULL"
+                        rackFocusState.pointA == null -> "Set A"
+                        rackFocusState.pointB == null -> "Set B"
+                        rackFocusState.atPointB -> "B→A"
+                        else -> "A→B"
+                    }
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "rackfocus",
+                            label = "Focus",
+                            valueText = rfVal,
+                            onCycle = { viewModel.triggerRackFocusPull() },
+                            onDismiss = { viewModel.rackFocusController.reset() },
+                        )
+                    )
+                }
+                if (cineGuide != com.hinnka.mycamera.camera.CinemaFramingGuide.OFF) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "cineguide",
+                            label = "Guide",
+                            valueText = cineGuide.label,
+                            onCycle = { viewModel.cycleCinemaFramingGuide() },
+                            onDismiss = { viewModel.setCinemaFramingGuide(com.hinnka.mycamera.camera.CinemaFramingGuide.OFF) },
                         )
                     )
                 }
@@ -1642,6 +1691,23 @@ internal fun M3CameraLayout(
                         val next = !prefsSnapshot.clippingBlinkiesEnabled
                         viewModel.toggleClippingBlinkies()
                         if (next) moreBentoOpen = false
+                    },
+                    zoomRampLabel = if (zoomRampState.enabled) zoomRampState.duration.label else "OFF",
+                    onZoomRampClick = {
+                        val next = !zoomRampState.enabled
+                        viewModel.zoomRampController.setEnabled(next)
+                        if (next) moreBentoOpen = false
+                    },
+                    rackFocusLabel = if (rackFocusState.enabled) rackFocusState.duration.label else "OFF",
+                    onRackFocusClick = {
+                        val next = !rackFocusState.enabled
+                        viewModel.rackFocusController.setEnabled(next)
+                        if (next) moreBentoOpen = false
+                    },
+                    cineGuideLabel = cineGuide.label,
+                    onCineGuideClick = {
+                        val next = viewModel.cycleCinemaFramingGuide()
+                        if (next != com.hinnka.mycamera.camera.CinemaFramingGuide.OFF) moreBentoOpen = false
                     },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier

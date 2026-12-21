@@ -538,6 +538,12 @@ fun RangefinderMoreBentoSheet(
     onAebClick: () -> Unit = {},
     blinkiesEnabled: Boolean = false,
     onBlinkiesClick: () -> Unit = {},
+    zoomRampLabel: String = "OFF",
+    onZoomRampClick: () -> Unit = {},
+    rackFocusLabel: String = "OFF",
+    onRackFocusClick: () -> Unit = {},
+    cineGuideLabel: String = "OFF",
+    onCineGuideClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -631,6 +637,11 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Match Look", "Photo → .cube", false, accentColor, onMatchLookClick, Modifier.weight(1f))
                 BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
                 BentoCell("Blinkies", if (blinkiesEnabled) "R/B ON" else "OFF", blinkiesEnabled, accentColor, onBlinkiesClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Zoom Ramp", zoomRampLabel, zoomRampLabel != "OFF", accentColor, onZoomRampClick, Modifier.weight(1f))
+                BentoCell("Rack Focus", rackFocusLabel, rackFocusLabel != "OFF", accentColor, onRackFocusClick, Modifier.weight(1f))
+                BentoCell("Cine Guide", cineGuideLabel, cineGuideLabel != "OFF", accentColor, onCineGuideClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))
