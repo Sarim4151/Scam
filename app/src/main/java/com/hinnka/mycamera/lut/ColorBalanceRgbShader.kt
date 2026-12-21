@@ -39,8 +39,8 @@ object ColorBalanceRgbShader {
             float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
 
             // Smooth 3-way luminance masks (shadows / midtones / highlights)
-            float wShadow = pow(clamp(1.0 - y / (y + 0.18), 0.0, 1.0), 1.6);
-            float wHighlight = pow(clamp(y / (y + 0.45), 0.0, 1.0), 1.6);
+            float wShadow = pow(max(clamp(1.0 - y / (y + 0.18), 0.0, 1.0), 1e-6), 1.6);
+            float wHighlight = pow(max(clamp(y / (y + 0.45), 0.0, 1.0), 1e-6), 1.6);
             float wMidtone = clamp(1.0 - wShadow - wHighlight, 0.0, 1.0);
 
             vec3 tintOffset = uCbShadowTint * wShadow + uCbMidtoneTint * wMidtone + uCbHighlightTint * wHighlight;

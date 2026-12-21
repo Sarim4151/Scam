@@ -91,7 +91,7 @@ internal object FilmGrainShaders {
             float pixelScale
         ) {
             float normalizedAmount = clamp(amount, 0.0, 1.0);
-            float grainAmount = pow(normalizedAmount, 0.58);
+            float grainAmount = pow(max(normalizedAmount, 1e-6), 0.58);
             vec3 linearColor = max(grainSrgbToLinear(srgbColor), vec3(1e-4));
             vec3 density = -log(linearColor) * 0.4342944819;
             vec3 densityMin = vec3(0.03);

@@ -228,7 +228,7 @@ internal object PreviewColorShader {
                     vec2 center = vec2(0.5);
                     vec2 dir = rcCoord - center;
                     float dist = length(dir);
-                    float offset = pow(dist, 1.5) * uChromaticAberration * 0.08;
+                    float offset = pow(max(dist, 1e-6), 1.5) * uChromaticAberration * 0.08;
                     vec2 rCoord = (uSTMatrix * vec4(rcCoord + dir * offset, 0.0, 1.0)).xy;
                     vec2 bCoord = (uSTMatrix * vec4(rcCoord - dir * offset, 0.0, 1.0)).xy;
                     float r = samplePreviewSource(rCoord).r;

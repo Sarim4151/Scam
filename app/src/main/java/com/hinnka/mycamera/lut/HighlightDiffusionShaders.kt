@@ -79,8 +79,8 @@ internal object HighlightDiffusionShaders {
             value = peak > 0.0 ? clamp(value / peak, 0.0, 1.0) : vec3(0.0);
             if (uHalation) {
                 float x = min(value.r * 3.0, 1.0);
-                float a = x < 0.4 ? 0.4 * pow(x / 0.4, 1.25)
-                    : 0.4 + 0.6 * pow((x - 0.4) / 0.6, 0.8);
+                float a = x < 0.4 ? 0.4 * pow(max(x / 0.4, 1e-6), 1.25)
+                    : 0.4 + 0.6 * pow(max((x - 0.4) / 0.6, 1e-6), 0.8);
                 // The reference stores a truncated byte mask before full-resolution interpolation.
                 value = vec3(floor(clamp(a, 0.0, 1.0) * 255.0) / 255.0);
             }
@@ -111,14 +111,14 @@ internal object HighlightDiffusionShaders {
                 float grain = 1.0 - noise * (1.0 - map.r) * 0.5;
                 float destination = 1.0 / (1.0 + exp(-50.0 * (1.0 - y)));
                 vec3 glow = map.r * vec3(1.0, 0.05, 0.05) * uStrength * grain * destination;
-                result = pow(clamp(linearColor + glow, 0.0, 1.0), vec3(1.0 / 2.2));
+                result = pow(max(clamp(linearColor + glow, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
             } else {
                 vec3 linearBloom = pow(max(map, vec3(0.0)), vec3(2.2));
                 if (uStrength <= 0.5) {
-                    vec3 full = pow(clamp(linearColor + linearBloom, 0.0, 1.0), vec3(1.0 / 2.2));
+                    vec3 full = pow(max(clamp(linearColor + linearBloom, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                     result = mix(color, full, uStrength * 2.0);
                 } else {
-                    result = pow(linearColor + linearBloom * (uStrength * 2.0), vec3(1.0 / 2.2));
+                    result = pow(max(linearColor + linearBloom * (uStrength * 2.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 }
             }
             fragColor = vec4(result, source.a);

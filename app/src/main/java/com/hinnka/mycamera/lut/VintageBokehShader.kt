@@ -31,7 +31,7 @@ object VintageBokehShader {
     val GLSL_FUNCTIONS = """
         float opticalApertureShape(vec2 p, vec2 uv, int profile) {
             float r = length(p);
-            float angle = atan(p.y, p.x);
+            float angle = (r > 1e-5) ? atan(p.y, p.x) : 0.0;
             if (profile == 1) {
                 // Swirly Helios-44 tangential elongation toward frame corners
                 vec2 d = uv - vec2(0.5);

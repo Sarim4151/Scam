@@ -67,12 +67,62 @@ class AutoSceneClassifier {
     private val labeler by lazy {
         runCatching {
             val opts = ImageLabelerOptions.Builder()
-                .setConfidenceThreshold(0.55f)
+                .setConfidenceThreshold(0.42f)
                 .build()
             ImageLabeling.getClient(opts)
         }.onFailure { err ->
             PLog.w(TAG, "ML Kit ImageLabeling unavailable, using math fallback: ${err.message}")
         }.getOrNull()
+    }
+
+    fun reset() {
+        lastRunMs = 0L
+        _state.value = _state.value.copy(
+            scene = DetectedScene.BALANCED,
+            rawLabel = "",
+            confidence = 0f,
+        )
+    }
+
+    private data class ExposureStats(
+        val meanLuma: Float,
+        val highlightRatio: Float,
+        val shadowRatio: Float,
+    )
+
+    private fun analyzeExposureStats(bitmap: Bitmap): ExposureStats {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+            return ExposureStats(0.45f, 0f, 0f)
+        }
+        val stepX = (bitmap.width / 16).coerceAtLeast(1)
+        val stepY = (bitmap.height / 16).coerceAtLeast(1)
+        var sum = 0.0
+        var hi = 0
+        var sh = 0
+        var n = 0
+        var y = stepY / 2
+        while (y < bitmap.height) {
+            var x = stepX / 2
+            while (x < bitmap.width) {
+                val px = bitmap.getPixel(x, y)
+                val r = ((px shr 16) and 0xFF) / 255f
+                val g = ((px shr 8) and 0xFF) / 255f
+                val b = (px and 0xFF) / 255f
+                val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                sum += luma
+                if (luma > 0.90f) hi++
+                if (luma < 0.08f) sh++
+                n++
+                x += stepX
+            }
+            y += stepY
+        }
+        if (n == 0) return ExposureStats(0.45f, 0f, 0f)
+        return ExposureStats(
+            meanLuma = (sum / n).toFloat(),
+            highlightRatio = hi.toFloat() / n,
+            shadowRatio = sh.toFloat() / n,
+        )
     }
 
     private val busy = AtomicBoolean(false)
@@ -122,13 +172,21 @@ class AutoSceneClassifier {
         onSceneChanged: (DetectedScene) -> Unit,
     ) {
         if (bitmap.isRecycled) return
+        val stats = runCatching { analyzeExposureStats(bitmap) }.getOrElse { ExposureStats(0.45f, 0f, 0f) }
+        val detectedNight = isNight || stats.meanLuma < 0.14f
         val backend = _state.value.backend
         if (backend == SceneDetectorBackend.HISTOGRAM_MATH) {
-            val scene = classifyWithMath(0f, 0f, hasFaceOrSubject, isNight, false)
-            onSceneChanged(scene)
+            val prev = _state.value.scene
+            val scene = classifyWithMath(stats.highlightRatio, stats.shadowRatio, hasFaceOrSubject, detectedNight, false)
+            if (scene != prev) onSceneChanged(scene)
             return
         }
-        val client = labeler ?: return
+        val client = labeler ?: run {
+            val prev = _state.value.scene
+            val scene = classifyWithMath(stats.highlightRatio, stats.shadowRatio, hasFaceOrSubject, detectedNight, false)
+            if (scene != prev) onSceneChanged(scene)
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastRunMs < CLASSIFY_THROTTLE_MS) return
         if (!busy.compareAndSet(false, true)) return
@@ -143,13 +201,17 @@ class AutoSceneClassifier {
                 val mapped = mapLabelsToScene(
                     labels = labels.map { it.text.lowercase() },
                     hasFaceOrSubject = hasFaceOrSubject,
-                    isNight = isNight,
-                )
+                    isNight = detectedNight,
+                ).let { raw ->
+                    if (raw == DetectedScene.BALANCED && stats.highlightRatio > 0.14f) {
+                        DetectedScene.SUNSET_HDR
+                    } else raw
+                }
                 val prevScene = _state.value.scene
                 _state.value = _state.value.copy(
                     scene = mapped,
-                    rawLabel = best?.text ?: "",
-                    confidence = best?.confidence ?: 0f,
+                    rawLabel = best?.text ?: if (detectedNight) "Low Light" else "",
+                    confidence = best?.confidence ?: if (detectedNight) 0.9f else 0f,
                 )
                 if (mapped != prevScene) {
                     onSceneChanged(mapped)
@@ -202,17 +264,16 @@ class AutoSceneClassifier {
             DetectedScene.PORTRAIT -> CameraSoulProfile(
                 id = "auto_portrait",
                 name = "Auto Portrait",
-                subtitle = "Canon skin tones · Natural Texture · Helios swirl",
+                subtitle = "Canon skin tones · Natural Texture",
                 engine = RawRenderingEngine.Canon,
-                portraitTexture = NaturalPortraitTextureParams.NATURAL_PRO,
-                bokehProfile = OpticalBokehProfile.SWIRLY_HELIOS,
+                portraitTexture = NaturalPortraitTextureParams(skinEvenness = 0.18f, subjectDetailPop = 0.22f, skinToneHarmonize = 0.22f),
             )
             DetectedScene.PET_ANIMAL -> CameraSoulProfile(
                 id = "auto_pet",
                 name = "Auto Pet / Animal",
                 subtitle = "HNCS color · crisp fur/feather micro-detail",
                 engine = RawRenderingEngine.Hncs,
-                portraitTexture = NaturalPortraitTextureParams(subjectDetailPop = 0.45f),
+                portraitTexture = NaturalPortraitTextureParams(subjectDetailPop = 0.40f),
             )
             DetectedScene.FOOD -> CameraSoulProfile(
                 id = "auto_food",
@@ -229,9 +290,8 @@ class AutoSceneClassifier {
             DetectedScene.NIGHT_LOW_LIGHT -> CameraSoulProfile(
                 id = "auto_night",
                 name = "Auto Night",
-                subtitle = "Oppo LUMO×H · velvety shadows · low-light lift",
+                subtitle = "Oppo LUMO×H · velvety night shadows",
                 engine = RawRenderingEngine.OppoLumoHasselblad,
-                enableZeroDce = true,
             )
             DetectedScene.NATURE_SKY -> CameraSoulProfile(
                 id = "auto_nature",

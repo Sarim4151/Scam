@@ -645,8 +645,16 @@ internal fun M3CameraLayout(
                 },
                 onHdrToggle = { onUltraHdrToggle(!ultraHdrEnabled) },
                 onAspectClick = {
-                    val ratios = listOf(AspectRatio.RATIO_4_3, AspectRatio.RATIO_16_9, AspectRatio.RATIO_3_2, AspectRatio.XPAN)
-                    val nextIdx = (ratios.indexOf(state.aspectRatio) + 1) % ratios.size
+                    val ratios = listOf(
+                        AspectRatio.RATIO_4_3,
+                        AspectRatio.RATIO_3_2,
+                        AspectRatio.RATIO_16_9,
+                        AspectRatio.RATIO_1_1,
+                        AspectRatio.RATIO_21_9,
+                        AspectRatio.XPAN,
+                    )
+                    val curIdx = ratios.indexOf(state.aspectRatio)
+                    val nextIdx = if (curIdx >= 0) (curIdx + 1) % ratios.size else 0
                     onAspectRatioChange(ratios[nextIdx])
                 },
                 onEnginePillClick = {

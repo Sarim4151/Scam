@@ -1056,7 +1056,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var liveDepthJob: Job? = null
 
     private fun syncLiveDepthLoop() {
-        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
@@ -1067,7 +1067,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value)) {
                     if (model == null) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastModelRetryMs >= 3000L) {
@@ -1103,11 +1103,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         if (frame != null && !frame.isRecycled) {
                             try {
                                 // Always run ML Kit Subject Segmentation so ANY foreground object gets detected & relit
-                                if (_virtualLightingConfig.value.enabled) {
+                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value) {
                                     subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
                                 }
                                 val activeModel = model
-                                if (activeModel != null) {
+                                if (activeModel != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
                                     val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
                                         getApplication(),
                                         frame,
@@ -1549,7 +1549,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _autoSceneEnabled.value = enabled
         autoSceneJob?.cancel()
         autoSceneJob = null
-        if (!enabled) return
+        syncLiveDepthLoop()
+        if (!enabled) {
+            autoSceneClassifier.reset()
+            return
+        }
         autoSceneJob = viewModelScope.launch(Dispatchers.Default) {
             while (isActive && _autoSceneEnabled.value) {
                 val view = glSurfaceView
@@ -1583,7 +1587,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             ) { scene ->
                                 val profile = com.hinnka.mycamera.ml.AutoSceneClassifier.profileForScene(scene)
                                 viewModelScope.launch(Dispatchers.Main) {
-                                    if (_autoSceneEnabled.value) applySoulProfile(profile)
+                                    if (_autoSceneEnabled.value) {
+                                        applySoulProfile(profile, preserveManualEngine = _keepManualEngineOnModeSwitch.value)
+                                    }
                                 }
                             }
                         } finally {
@@ -3114,7 +3120,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 vibrationHelper.vibrate()
             }
         }
-        cameraController.onFacesDetected = subjectAwareLightingEngine::updateFromHardwareFaces
+        cameraController.onFacesDetected = { faces, activeW, activeH ->
+            val info = state.value.getCurrentCameraInfo()
+            val orientation = info?.sensorOrientation ?: 90
+            val mirror = info?.lensFacing == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+            subjectAwareLightingEngine.updateFromHardwareFaces(faces, activeW, activeH, orientation, mirror)
+        }
 
         // 订阅 ContentRepository 的 StateFlow，结合用户自定义排序
         viewModelScope.launch {

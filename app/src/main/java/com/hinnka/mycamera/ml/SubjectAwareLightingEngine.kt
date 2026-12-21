@@ -73,9 +73,31 @@ class SubjectAwareLightingEngine {
     }
 
     /** Zero-cost per-frame hardware face update for instant AE bias & Light Orb anchoring. */
-    fun updateFromHardwareFaces(faces: Array<Face>?, activeArrayWidth: Int, activeArrayHeight: Int) {
+    fun updateFromHardwareFaces(
+        faces: Array<Face>?,
+        activeArrayWidth: Int,
+        activeArrayHeight: Int,
+        sensorOrientation: Int = 90,
+        mirrorHorizontal: Boolean = false,
+    ) {
         val primary = faces?.maxByOrNull { it.bounds.width() * it.bounds.height() }
-        if (primary == null || activeArrayWidth <= 0 || activeArrayHeight <= 0) return
+        if (primary == null || activeArrayWidth <= 0 || activeArrayHeight <= 0) {
+            val prev = _state.value
+            if (prev.hasSubject && !prev.usingMlKitMask) {
+                _state.value = prev.copy(hasSubject = false, bounds = null)
+            }
+            return
+        }
+        val nxRaw = (primary.bounds.centerX().toFloat() / activeArrayWidth).coerceIn(0f, 1f)
+        val nyRaw = (primary.bounds.centerY().toFloat() / activeArrayHeight).coerceIn(0f, 1f)
+        val (rx, ry) = when ((sensorOrientation % 360 + 360) % 360) {
+            90 -> (1f - nyRaw) to nxRaw
+            270 -> nyRaw to (1f - nxRaw)
+            180 -> (1f - nxRaw) to (1f - nyRaw)
+            else -> nxRaw to nyRaw
+        }
+        val screenX = if (mirrorHorizontal) (1f - rx).coerceIn(0f, 1f) else rx.coerceIn(0f, 1f)
+        val screenY = ry.coerceIn(0f, 1f)
         val rect = RectF(
             (primary.bounds.left.toFloat() / activeArrayWidth).coerceIn(0f, 1f),
             (primary.bounds.top.toFloat() / activeArrayHeight).coerceIn(0f, 1f),
@@ -84,8 +106,8 @@ class SubjectAwareLightingEngine {
         )
         _state.value = _state.value.copy(
             hasSubject = true,
-            centroidX = rect.centerX(),
-            centroidY = rect.centerY(),
+            centroidX = screenX,
+            centroidY = screenY,
             bounds = rect,
         )
     }
@@ -108,26 +130,26 @@ class SubjectAwareLightingEngine {
             busy.set(false)
             return
         }
-
+        // Snapshot dimensions from safeCopy BEFORE async call so caller can safely recycle `bitmap`.
+        val w = safeCopy.width
+        val h = safeCopy.height
         val inputImage = InputImage.fromBitmap(safeCopy, 0)
         client.process(inputImage)
             .addOnSuccessListener { result ->
                 val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
-                val w = bitmap.width
-                val h = bitmap.height
                 val total = w * h
-                val rgba = ByteBuffer.allocateDirect(total * 4)
+                if (total <= 0) return@addOnSuccessListener
+                confBuffer.rewind()
+                val confValues = FloatArray(total) {
+                    if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
+                }
                 var sumX = 0.0
                 var sumY = 0.0
                 var sumW = 0.0
-                confBuffer.rewind()
                 for (y in 0 until h) {
+                    val row = y * w
                     for (x in 0 until w) {
-                        val c = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
-                        rgba.put((c * 255f).toInt().toByte())
-                        rgba.put(128.toByte()) // neutral nx
-                        rgba.put(128.toByte()) // neutral ny
-                        rgba.put(255.toByte()) // neutral nz (+1)
+                        val c = confValues[row + x]
                         if (c > 0.35f) {
                             sumX += x * c
                             sumY += y * c
@@ -135,11 +157,44 @@ class SubjectAwareLightingEngine {
                         }
                     }
                 }
-                rgba.flip()
-                if (!latestMaskHasNormals) {
+                // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) texture coordinates.
+                val existing = latestMaskBytes
+                if (latestMaskHasNormals && existing != null && latestMaskW == w && latestMaskH == h) {
+                    val merged = ByteBuffer.allocateDirect(total * 4)
+                    existing.rewind()
+                    for (glY in 0 until h) {
+                        val srcY = h - 1 - glY
+                        val srcRow = srcY * w
+                        for (x in 0 until w) {
+                            val idx = (glY * w + x) * 4
+                            val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
+                            merged.put(mlC)
+                            merged.put(existing.get(idx + 1))
+                            merged.put(existing.get(idx + 2))
+                            merged.put(existing.get(idx + 3))
+                        }
+                    }
+                    merged.flip()
+                    latestMaskBytes = merged
+                    maskDirty = true
+                } else {
+                    val rgba = ByteBuffer.allocateDirect(total * 4)
+                    for (glY in 0 until h) {
+                        val srcY = h - 1 - glY
+                        val srcRow = srcY * w
+                        for (x in 0 until w) {
+                            val c = confValues[srcRow + x]
+                            rgba.put((c * 255f).toInt().coerceIn(0, 255).toByte())
+                            rgba.put(128.toByte()) // neutral nx
+                            rgba.put(128.toByte()) // neutral ny
+                            rgba.put(255.toByte()) // neutral nz (+1)
+                        }
+                    }
+                    rgba.flip()
                     latestMaskBytes = rgba
                     latestMaskW = w
                     latestMaskH = h
+                    latestMaskHasNormals = false
                     maskDirty = true
                 }
                 lastMlKitTimeMs = SystemClock.elapsedRealtime()
@@ -204,7 +259,8 @@ class SubjectAwareLightingEngine {
         val relief = 6.0f
         fun sample(sx: Int, sy: Int): Float =
             normGrid[sy.coerceIn(0, h - 1) * w + sx.coerceIn(0, w - 1)]
-        for (y in 0 until h) {
+        for (glY in 0 until h) {
+            val y = h - 1 - glY // Flip top-down Bitmap rows into bottom-up OpenGL texture coordinates
             for (x in 0 until w) {
                 val norm = normGrid[y * w + x]
                 val fg = (norm * norm * (3f - 2f * norm)).coerceIn(0f, 1f)
@@ -217,7 +273,7 @@ class SubjectAwareLightingEngine {
                         (sample(x - 1, y - 1) + 2f * sample(x, y - 1) + sample(x + 1, y - 1))
                     ) * 0.25f * relief
                 var nx = -gx
-                var ny = -gy
+                var ny = gy // Inverted because GL +v points up while Bitmap +y points down
                 var nz = 1.0f
                 val invLen = 1.0f / kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
                 nx *= invLen; ny *= invLen; nz *= invLen
@@ -298,7 +354,8 @@ class SubjectAwareLightingEngine {
             GLES30.glGetUniformLocation(program, "uNormalMapEnabled"),
             if (hasActiveMask && latestMaskHasNormals) 1f else 0f,
         )
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSubjectCentroid"), s.centroidX, s.centroidY)
+        // Convert screen-space top-down centroidY to OpenGL bottom-up UV coordinate.
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSubjectCentroid"), s.centroidX, 1f - s.centroidY)
         GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program, "uSubjectBgFalloff"),
             if (s.autoSubjectLightEnabled) s.backgroundFalloff else 0f,

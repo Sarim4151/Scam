@@ -303,7 +303,7 @@ internal object PreviewColorShaderModules {
                 return mix(8.80302 * l + 0.158957, 0.21524584 * log10(2231.8263 * l + 64.0) - 0.29590839, step(-0.018057, l));
             }
             if (curveType == 6) {
-                return mix(mix(vec3(0.0), 47.28711236 * pow(l + 0.05641088, vec3(2.0)), step(-0.05641088, l)), 0.08550479 * (log(l + 0.00964052) / log(2.0)) + 0.69336945, step(0.01, l));
+                return mix(mix(vec3(0.0), 47.28711236 * pow(max(l + 0.05641088, vec3(1e-6)), vec3(2.0)), step(-0.05641088, l)), 0.08550479 * (log(max(l + 0.00964052, vec3(1e-6))) / log(2.0)) + 0.69336945, step(0.01, l));
             }
             if (curveType == 7) {
                 float ha = 0.17883277;

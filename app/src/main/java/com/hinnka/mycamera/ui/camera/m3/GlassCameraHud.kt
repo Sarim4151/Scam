@@ -197,36 +197,31 @@ internal fun GlassTopToolbar(
                 )
             }
 
-            if (activeTab == GlassCameraTab.PRO) {
+            if (!isVideo) {
                 Box(
                     modifier = Modifier
                         .height(36.dp)
                         .frostedGlassSurface(RoundedCornerShape(50))
                         .clickable(onClick = onAspectClick)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = when (state.aspectRatio) {
-                            AspectRatio.RATIO_16_9 -> "16:9"
-                            AspectRatio.RATIO_3_2 -> "3:2"
-                            AspectRatio.RATIO_1_1 -> "1:1"
-                            AspectRatio.XPAN -> "XPAN"
-                            else -> "4:3"
-                        },
+                        text = state.aspectRatio.getDisplayName(),
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = RangefinderTypography.TabularTelemetry,
                     )
                 }
-            } else if (!isVideo) {
+            }
+            if (activeTab != GlassCameraTab.PRO && !isVideo) {
                 Box(
                     modifier = Modifier
                         .height(36.dp)
                         .frostedGlassSurface(RoundedCornerShape(50), highlighted = ultraHdrEnabled)
                         .clickable(onClick = onHdrToggle)
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

@@ -1711,6 +1711,8 @@ class Camera2Controller(private val context: Context) {
                     if (activeRect != null && activeRect.width() > 0 && activeRect.height() > 0) {
                         faceCallback(faces, activeRect.width(), activeRect.height())
                     }
+                } else {
+                    faceCallback(emptyArray(), 0, 0)
                 }
             }
 
