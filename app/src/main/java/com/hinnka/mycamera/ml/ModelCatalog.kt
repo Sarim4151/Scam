@@ -69,6 +69,22 @@ object ModelCatalog {
             downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/real_esrgan_x4plus/releases/v0.70.0/real_esrgan_x4plus-tflite-float.zip",
             repoUrl = "https://huggingface.co/qualcomm/Real-ESRGAN-x4plus",
         ),
+        CatalogModelEntry(
+            id = "quicksrnetlarge_float",
+            title = "QuickSRNet Large (4x Fast SR)",
+            subtitle = "Ultra-fast mobile super-resolution tuned for zoomed crops",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetlarge/releases/v0.70.0/quicksrnetlarge-tflite-float.zip",
+            repoUrl = "https://huggingface.co/qualcomm/QuickSRNetLarge",
+        ),
+        CatalogModelEntry(
+            id = "quicksrnetlarge_w8a8",
+            title = "QuickSRNet Large (W8A8)",
+            subtitle = "Fast quantized mobile 4x digital-zoom upscaler",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetlarge/releases/v0.70.0/quicksrnetlarge-tflite-w8a8.zip",
+            repoUrl = "https://huggingface.co/qualcomm/QuickSRNetLarge",
+        ),
     )
 
     suspend fun downloadAndExtractTflite(

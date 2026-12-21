@@ -991,6 +991,26 @@ internal fun M3CameraLayout(
                         )
                     )
                 }
+                if (prefsSnapshot.autoAiZoomUpscaleEnabled) {
+                    val activeZoom = viewModel.zoomRatioByMain
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "zoomsr",
+                            label = "Zoom SR",
+                            valueText = if (activeZoom >= 3.0f) "ACTIVE" else ">3×",
+                            onCycle = {
+                                viewModel.userPreferencesRepository.updateAsync {
+                                    autoAiZoomUpscaleEnabled = !autoAiZoomUpscaleEnabled
+                                }
+                            },
+                            onDismiss = {
+                                viewModel.userPreferencesRepository.updateAsync {
+                                    autoAiZoomUpscaleEnabled = false
+                                }
+                            },
+                        )
+                    )
+                }
                 if (astroStackMode != com.hinnka.mycamera.raw.AstroStackAndMtfProcessor.StackMode.STAR_MEAN_CLIP) {
                     add(
                         com.hinnka.mycamera.ui.camera.PinnedToolPill(
@@ -1708,6 +1728,14 @@ internal fun M3CameraLayout(
                     onCineGuideClick = {
                         val next = viewModel.cycleCinemaFramingGuide()
                         if (next != com.hinnka.mycamera.camera.CinemaFramingGuide.OFF) moreBentoOpen = false
+                    },
+                    autoZoomSrEnabled = prefsSnapshot.autoAiZoomUpscaleEnabled,
+                    onAutoZoomSrClick = {
+                        val next = !prefsSnapshot.autoAiZoomUpscaleEnabled
+                        viewModel.userPreferencesRepository.updateAsync {
+                            autoAiZoomUpscaleEnabled = next
+                        }
+                        if (next) moreBentoOpen = false
                     },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier

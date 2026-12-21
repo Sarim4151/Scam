@@ -243,6 +243,7 @@ class UserPreferences internal constructor(
     var horizonLockEnabled by bool("horizon_lock_enabled", false)
     var zslEnabled by bool("zsl_enabled", false)
     var burstSuperResEnabled by bool("burst_super_res_enabled", true)
+    var autoAiZoomUpscaleEnabled by bool("auto_ai_zoom_upscale_enabled", false)
     var clippingBlinkiesEnabled by bool("clipping_blinkies_enabled", false)
     var exifPrivacyScrubEnabled by bool("exif_privacy_scrub_enabled", false)
     var startupModeName by string("startup_mode_name", "LAST_USED")
