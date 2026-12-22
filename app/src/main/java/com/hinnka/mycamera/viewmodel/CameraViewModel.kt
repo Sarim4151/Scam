@@ -955,26 +955,49 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val proExposurePriority = _proExposurePriority.asStateFlow()
 
     val subjectAwareLightingEngine = com.hinnka.mycamera.ml.SubjectAwareLightingEngine()
-    val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier()
-    private val _subjectMaskBackend = MutableStateFlow(com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST)
+    val autoSceneClassifier = com.hinnka.mycamera.ml.AutoSceneClassifier().also { classifier ->
+        val savedScene = runCatching {
+            com.hinnka.mycamera.ml.SceneDetectorBackend.valueOf(
+                userPreferencesRepository.current.selectedSceneDetectorBackend
+            )
+        }.getOrDefault(com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST)
+        classifier.setBackend(savedScene)
+    }
+    private val _subjectMaskBackend = MutableStateFlow(
+        runCatching {
+            com.hinnka.mycamera.ml.SubjectMaskBackend.valueOf(
+                userPreferencesRepository.current.selectedSubjectMaskBackend
+            )
+        }.getOrDefault(com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST)
+    )
     val subjectMaskBackend = _subjectMaskBackend.asStateFlow()
-    private val _liveDepthBackend = MutableStateFlow(com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST)
+    private val _liveDepthBackend = MutableStateFlow(
+        runCatching {
+            com.hinnka.mycamera.ml.LiveDepthBackend.valueOf(
+                userPreferencesRepository.current.selectedLiveDepthBackend
+            )
+        }.getOrDefault(com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST)
+    )
     val liveDepthBackend = _liveDepthBackend.asStateFlow()
-    private val _autoSceneEnabled = MutableStateFlow(false)
+    private val _autoSceneEnabled = MutableStateFlow(userPreferencesRepository.current.autoSceneEnabledPref)
     val autoSceneEnabled = _autoSceneEnabled.asStateFlow()
-    private val _keepManualEngineOnModeSwitch = MutableStateFlow(false)
+    private val _keepManualEngineOnModeSwitch = MutableStateFlow(
+        userPreferencesRepository.current.keepManualEngineOnModeSwitchPref
+    )
     val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
 
     fun setSubjectMaskBackend(backend: com.hinnka.mycamera.ml.SubjectMaskBackend) {
         _subjectMaskBackend.value = backend
+        userPreferencesRepository.updateAsync { selectedSubjectMaskBackend = backend.name }
     }
 
     fun cycleSubjectMaskBackend() {
-        _subjectMaskBackend.value = _subjectMaskBackend.value.next()
+        setSubjectMaskBackend(_subjectMaskBackend.value.next())
     }
 
     fun setLiveDepthBackend(backend: com.hinnka.mycamera.ml.LiveDepthBackend) {
         _liveDepthBackend.value = backend
+        userPreferencesRepository.updateAsync { selectedLiveDepthBackend = backend.name }
         // Restart live loop immediately so switching away from a heavy model frees GPU right away.
         liveDepthJob?.cancel()
         liveDepthJob = null
@@ -983,6 +1006,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setKeepManualEngineOnModeSwitch(enabled: Boolean) {
         _keepManualEngineOnModeSwitch.value = enabled
+        userPreferencesRepository.updateAsync { keepManualEngineOnModeSwitchPref = enabled }
     }
     private var autoSceneJob: Job? = null
 
@@ -2119,6 +2143,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAutoSceneEnabled(enabled: Boolean) {
         _autoSceneEnabled.value = enabled
+        userPreferencesRepository.updateAsync { autoSceneEnabledPref = enabled }
         autoSceneJob?.cancel()
         autoSceneJob = null
         syncLiveDepthLoop()
@@ -2191,6 +2216,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSceneDetectorBackend(backend: com.hinnka.mycamera.ml.SceneDetectorBackend) {
         autoSceneClassifier.setBackend(backend)
+        userPreferencesRepository.updateAsync { selectedSceneDetectorBackend = backend.name }
     }
 
     private fun syncCreativeShadersToRenderers() {

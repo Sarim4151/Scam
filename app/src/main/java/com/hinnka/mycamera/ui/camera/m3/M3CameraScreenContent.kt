@@ -2144,6 +2144,24 @@ internal fun M3CameraLayout(
                         showProLabSheet = false
                         showAiModelCatalog = true
                     },
+                    activeLiveDepthLabel = viewModel.liveDepthBackend.collectAsState().value.label,
+                    activeSceneModelLabel = viewModel.autoSceneClassifier.state.collectAsState().value.backend.label,
+                    activeMaskModelLabel = viewModel.subjectMaskBackend.collectAsState().value.label,
+                    onCycleLiveDepthModel = {
+                        val all = com.hinnka.mycamera.ml.LiveDepthBackend.entries
+                        val cur = viewModel.liveDepthBackend.value
+                        val next = all[(all.indexOf(cur) + 1) % all.size]
+                        viewModel.setLiveDepthBackend(next)
+                    },
+                    onCycleSceneModel = {
+                        val all = com.hinnka.mycamera.ml.SceneDetectorBackend.entries
+                        val cur = viewModel.autoSceneClassifier.state.value.backend
+                        val next = all[(all.indexOf(cur) + 1) % all.size]
+                        viewModel.setSceneDetectorBackend(next)
+                    },
+                    onCycleMaskModel = {
+                        viewModel.cycleSubjectMaskBackend()
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

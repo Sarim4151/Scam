@@ -71,6 +71,12 @@ fun ProLabSheet(
     onStartSlitScan: () -> Unit,
     onToggleRemoteServer: () -> Unit,
     onOpenAiModels: () -> Unit,
+    activeLiveDepthLabel: String,
+    activeSceneModelLabel: String,
+    activeMaskModelLabel: String,
+    onCycleLiveDepthModel: () -> Unit,
+    onCycleSceneModel: () -> Unit,
+    onCycleMaskModel: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -301,6 +307,9 @@ fun ProLabSheet(
                         LabToggleRow("Native Ultra HDR (JPEG_R)", if (lab.ultraHdrJpegREnabled) "ON • Hardware HDR gainmap" else "OFF • Standard SDR", lab.ultraHdrJpegREnabled, accentColor) {
                             ProLabStore.update { it.copy(ultraHdrJpegREnabled = !it.ultraHdrJpegREnabled) }
                         }
+                        LabToggleRow("Depth Model (Saved)", "$activeLiveDepthLabel (tap to cycle — never resets)", true, accentColor, onCycleLiveDepthModel)
+                        LabToggleRow("Object ID Model (Saved)", "$activeSceneModelLabel (tap to cycle — never resets)", true, accentColor, onCycleSceneModel)
+                        LabToggleRow("Segmentation Model (Saved)", "$activeMaskModelLabel (tap to cycle — never resets)", true, accentColor, onCycleMaskModel)
                         LabToggleRow("AI Models & Denoise Importer", "Manage/import TFLite SR, Depth, Detection & Denoise", false, accentColor, onOpenAiModels)
                     }
                 }
