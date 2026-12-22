@@ -1674,6 +1674,48 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 _virtualLightingConfig.value = _virtualLightingConfig.value.copy(enabled = false)
                 syncCreativeShadersToRenderers()
             }
+            override fun cycleExtraToolsAndRestore(): String {
+                val origBokeh = _vintageBokehProfile.value
+                val origFrame = _smartExifFrameStyle.value
+                val origUpright = _autoHorizonUprightEnabled.value
+                val origCine = _cinemaFramingGuide.value
+                val origPriority = _proExposurePriority.value
+                val origAeb = aebCaptureController.state.value.mode
+                val origMacro = _macroModeState.value.enabled
+                val origScope = _proScopeMode.value
+                val origBlinkies = userPreferencesRepository.current.clippingBlinkiesEnabled
+                val origZoomRamp = zoomRampController.state.value.enabled
+                val origRackFocus = rackFocusController.state.value.enabled
+
+                cycleVintageBokehProfile()
+                cycleSmartExifFrameStyle()
+                toggleAutoHorizonUpright()
+                cycleCinemaFramingGuide()
+                cycleProExposurePriority()
+                aebCaptureController.cycleMode()
+                setMacroModeEnabled(!origMacro)
+                toggleClippingBlinkies()
+                cycleProScopeMode()
+                zoomRampController.setEnabled(!origZoomRamp)
+                rackFocusController.setEnabled(!origRackFocus)
+
+                // Restore every single toggled tool back to original state
+                _vintageBokehProfile.value = origBokeh
+                _smartExifFrameStyle.value = origFrame
+                _autoHorizonUprightEnabled.value = origUpright
+                _cinemaFramingGuide.value = origCine
+                _proExposurePriority.value = origPriority
+                aebCaptureController.setMode(origAeb)
+                setMacroModeEnabled(origMacro)
+                setProScopeMode(origScope)
+                if (userPreferencesRepository.current.clippingBlinkiesEnabled != origBlinkies) {
+                    toggleClippingBlinkies()
+                }
+                zoomRampController.setEnabled(origZoomRamp)
+                rackFocusController.setEnabled(origRackFocus)
+                syncCreativeShadersToRenderers()
+                return "Cycled & restored: VintageBokeh, EXIF Frame, AutoUpright, CineGuide, ExposurePriority, AEB, Macro, Blinkies, VideoScopes, ZoomRamp, RackFocus"
+            }
             override fun triggerCapture() = this@CameraViewModel.capture()
             override fun isVideoRecording(): Boolean = state.value.videoRecordingState.isRecording
             override fun isVideoProcessing(): Boolean = state.value.videoRecordingState.isProcessing

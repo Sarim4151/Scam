@@ -2,24 +2,28 @@ package com.hinnka.mycamera.benchmark
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.PowerManager
 import com.hinnka.mycamera.BuildConfig
 import com.hinnka.mycamera.camera.CameraSoulProfile
 import com.hinnka.mycamera.camera.DeviceCapabilityProfile
-import com.hinnka.mycamera.camera.SoulProfileCategory
 import com.hinnka.mycamera.camera.VirtualLightingPreset
+import com.hinnka.mycamera.camera.VirtualLightingStudio
+import com.hinnka.mycamera.gallery.GalleryManager
 import com.hinnka.mycamera.ml.DepthModel
 import com.hinnka.mycamera.ml.DepthModelManager
 import com.hinnka.mycamera.ml.ModelCatalog
 import com.hinnka.mycamera.ml.TiledRestorationModelRunner
-import com.hinnka.mycamera.camera.VirtualLightingStudio
 import com.hinnka.mycamera.raw.RawRenderingEngine
 import com.hinnka.mycamera.utils.PLog
 import com.hinnka.mycamera.utils.PublicExportHelper
 import com.hinnka.mycamera.video.CaptureMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +143,7 @@ interface CameraBenchmarkHost {
     fun setFocusPeakingEnabled(enabled: Boolean)
     fun selectVirtualLightingPreset(preset: VirtualLightingPreset)
     fun disableVirtualLighting()
+    fun cycleExtraToolsAndRestore(): String
     fun triggerCapture()
     fun isVideoRecording(): Boolean
     fun isVideoProcessing(): Boolean
@@ -203,10 +208,7 @@ object CameraBenchmarkRunner {
         val origSoulId = host.getActiveSoulProfileId()
         val origFlags = host.snapshotCreativeFlags()
 
-        val sampledModes = SoulProfileCategory.entries.mapNotNull { cat ->
-            CameraSoulProfile.ALL.firstOrNull { it.category == cat }
-        }
-        val totalSteps = 10
+        val totalSteps = 12
 
         suspend fun runStep(
             index: Int,
@@ -314,48 +316,59 @@ object CameraBenchmarkRunner {
                 failed.isEmpty() to detail
             }
 
-            // 5. Pro Scene Modes Sweep (1 per category)
-            runStep(5, "Scene Modes", "Test ${sampledModes.size} Pro Scene Categories") {
+            // 5. All Pro Scene Modes Sweep (every defined profile)
+            runStep(5, "Scene Modes", "Test All ${CameraSoulProfile.ALL.size} Pro Scene Modes") {
                 val bad = mutableListOf<String>()
-                sampledModes.forEach { mode ->
+                val errorModes = mutableListOf<String>()
+                CameraSoulProfile.ALL.forEach { mode ->
+                    val errBefore = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
                     host.applySoulProfile(mode)
-                    delay(140L)
+                    delay(90L)
                     if (host.getActiveSoulProfileId() != mode.id) bad.add(mode.name)
+                    val errAfter = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
+                    if (errAfter > errBefore) errorModes.add(mode.id)
                 }
                 host.resetSoulProfile()
-                val detail = if (bad.isEmpty()) {
-                    "Verified ${sampledModes.joinToString { it.category.label }} (total ${CameraSoulProfile.ALL.size} modes defined)"
+                val ok = bad.isEmpty() && errorModes.isEmpty()
+                val detail = if (ok) {
+                    "All ${CameraSoulProfile.ALL.size} modes activated cleanly with 0 new errors"
                 } else {
-                    "Failed to activate: ${bad.joinToString()}"
+                    "Failed=${bad.joinToString()} | Errors=${errorModes.joinToString()}"
                 }
-                bad.isEmpty() to detail
+                ok to detail
             }
 
             // 6. Creative Shaders & Lighting Studio Toggles
             runStep(6, "Shaders & AI", "Toggle Shaders, Lighting, Bokeh & Auto Scene") {
                 host.toggleZeroDceNight()
-                delay(100L)
+                delay(90L)
                 host.toggleNeuralWb()
-                delay(100L)
+                delay(90L)
                 host.toggleLensOpticalCorrection()
-                delay(100L)
+                delay(90L)
                 host.setFocusPeakingEnabled(true)
-                delay(100L)
+                delay(90L)
                 val preset = VirtualLightingStudio.PRESETS.firstOrNull { it.id == "rembrandt" }
                     ?: VirtualLightingStudio.PRESETS.first()
                 host.selectVirtualLightingPreset(preset)
-                delay(180L)
+                delay(160L)
                 host.disableVirtualLighting()
                 host.toggleLiveDepthBokeh()
-                delay(150L)
+                delay(140L)
                 host.setAutoSceneEnabled(true)
-                delay(150L)
+                delay(140L)
                 host.restoreCreativeFlags(origFlags)
                 true to "Cycled Zero-DCE, Neural AWB, LensCorr, FocusPeaking, Lighting(${preset.name}), Bokeh, AutoScene"
             }
 
-            // 7. Zoom Step Check
-            runStep(7, "Optics", "Zoom Ratio Sweep (1x -> 2x -> restore)") {
+            // 7. All Bento, Optics & Video Scope Toggles
+            runStep(7, "Bento & Scopes", "Cycle All Remaining Camera & Video Tools") {
+                val summary = host.cycleExtraToolsAndRestore()
+                true to summary
+            }
+
+            // 8. Zoom Step Check
+            runStep(8, "Optics", "Zoom Ratio Sweep (1x -> 2x -> restore)") {
                 host.setZoomRatio(1.0f)
                 delay(200L)
                 val z1 = host.getZoomRatio()
@@ -367,32 +380,66 @@ object CameraBenchmarkRunner {
                 ok to "z1=${"%.2f".format(Locale.US, z1)}x, z2=${"%.2f".format(Locale.US, z2)}x"
             }
 
-            // 8. Real Standard Photo Capture
-            runStep(8, "Photo", "Capture Standard Photo (YUV/JPEG)") {
+            // 9. Front / Back Camera Switch Test
+            runStep(9, "Lenses", "Front / Back Camera Switch Test") {
+                val startId = host.getCurrentCameraId()
+                host.switchCamera()
+                delay(1100L)
+                val switchedId = host.getCurrentCameraId()
+                val changed = switchedId != startId
+                if (changed) {
+                    host.switchCamera()
+                    delay(1000L)
+                }
+                val endId = host.getCurrentCameraId()
+                val restored = endId == startId
+                (changed && restored) to "start=$startId -> switched=$switchedId -> restored=$endId"
+            }
+
+            // 10. Real Standard Photo Capture + Pixel Exposure/Color Audit
+            runStep(10, "Photo", "Capture Standard Photo + Exposure Audit") {
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = false)
                 delay(450L)
                 val t0 = System.currentTimeMillis()
-                host.triggerCapture()
-                val photoId = host.awaitNextSavedPhoto(timeoutMs = 15_000L)
+                val photoId = coroutineScope {
+                    val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 15_000L) }
+                    delay(40L)
+                    host.triggerCapture()
+                    waiter.await()
+                }
                 val dt = System.currentTimeMillis() - t0
-                val ok = !photoId.isNullOrBlank()
-                ok to if (ok) "Saved photoId=$photoId in ${dt}ms" else "Timed out waiting for saved photo (${dt}ms)"
+                if (photoId.isNullOrBlank()) {
+                    false to "Timed out waiting for saved photo (${dt}ms)"
+                } else {
+                    val stats = analyzeSavedPhoto(context, photoId)
+                    val detail = "Saved photoId=$photoId in ${dt}ms | $stats"
+                    true to detail
+                }
             }
 
-            // 9. Real RAW Photo Capture
-            runStep(9, "Photo RAW", "Capture Pro RAW Photo") {
+            // 11. Real RAW Photo Capture + Pixel Exposure/Color Audit
+            runStep(11, "Photo RAW", "Capture Pro RAW Photo + Exposure Audit") {
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = true)
                 delay(500L)
                 val t0 = System.currentTimeMillis()
-                host.triggerCapture()
-                val photoId = host.awaitNextSavedPhoto(timeoutMs = 20_000L)
+                val photoId = coroutineScope {
+                    val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 20_000L) }
+                    delay(40L)
+                    host.triggerCapture()
+                    waiter.await()
+                }
                 val dt = System.currentTimeMillis() - t0
-                val ok = !photoId.isNullOrBlank()
-                ok to if (ok) "Saved RAW photoId=$photoId in ${dt}ms" else "Timed out waiting for RAW save (${dt}ms)"
+                if (photoId.isNullOrBlank()) {
+                    false to "Timed out waiting for RAW save (${dt}ms)"
+                } else {
+                    val stats = analyzeSavedPhoto(context, photoId)
+                    val detail = "Saved RAW photoId=$photoId in ${dt}ms | $stats"
+                    true to detail
+                }
             }
 
-            // 10. Real Video Recording Start -> 2.5s -> Stop
-            runStep(10, "Video", "Record 2.5s Video Clip (Start/Stop)") {
+            // 12. Real Video Recording Start -> 2.5s -> Stop
+            runStep(12, "Video", "Record 2.5s Video Clip (Start/Stop)") {
                 host.setCaptureMode(CaptureMode.VIDEO)
                 delay(700L)
                 val tStart = System.currentTimeMillis()
@@ -510,4 +557,67 @@ object CameraBenchmarkRunner {
         PLog.i(TAG, "Benchmark finished: ${finalReport.shortSummary} | saved=$savedPath")
         return finalReport
     }
+
+    /**
+     * Decodes a tiny downsampled copy of a saved photo to report average brightness,
+     * shadow/highlight clipping %, and R/G & B/G color cast ratios.
+     */
+    private suspend fun analyzeSavedPhoto(context: Context, photoId: String): String =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = GalleryManager.getHighQualityPhotoFile(context, photoId).takeIf { it.exists() && it.length() > 0L }
+                    ?: GalleryManager.getPhotoFile(context, photoId)
+                if (!file.exists() || file.length() <= 0L) {
+                    return@withContext "file_missing"
+                }
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 240) {
+                    sample *= 2
+                }
+                val bmp: Bitmap = BitmapFactory.decodeFile(
+                    file.absolutePath,
+                    BitmapFactory.Options().apply { inSampleSize = sample },
+                ) ?: return@withContext "decode_failed (${file.length() / 1024}KB)"
+                val w = bmp.width
+                val h = bmp.height
+                val pixels = IntArray(w * h)
+                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                bmp.recycle()
+                var sumR = 0.0
+                var sumG = 0.0
+                var sumB = 0.0
+                var sumY = 0.0
+                var shadowClip = 0
+                var hiClip = 0
+                val count = pixels.size.coerceAtLeast(1)
+                for (px in pixels) {
+                    val r = (px shr 16) and 0xFF
+                    val g = (px shr 8) and 0xFF
+                    val b = px and 0xFF
+                    val y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    sumR += r; sumG += g; sumB += b; sumY += y
+                    if (y < 5.0) shadowClip++
+                    if (y > 250.0) hiClip++
+                }
+                val mR = sumR / count
+                val mG = (sumG / count).coerceAtLeast(1.0)
+                val mB = sumB / count
+                val mY = sumY / count
+                val sPct = shadowClip * 100.0 / count
+                val hPct = hiClip * 100.0 / count
+                val flag = when {
+                    mY < 12.0 -> " [WARN:DARK]"
+                    hPct > 15.0 -> " [WARN:BLOWN]"
+                    (mR / mG) > 1.35 || (mB / mG) > 1.35 || (mR / mG) < 0.70 || (mB / mG) < 0.70 -> " [WARN:CAST]"
+                    else -> ""
+                }
+                val sizeKb = file.length() / 1024L
+                "${bounds.outWidth}x${bounds.outHeight} ${sizeKb}KB | " +
+                    "Luma=${"%.1f".format(Locale.US, mY)}/255 | " +
+                    "Shad=${"%.1f".format(Locale.US, sPct)}% Hi=${"%.1f".format(Locale.US, hPct)}% | " +
+                    "R/G=${"%.2f".format(Locale.US, mR / mG)} B/G=${"%.2f".format(Locale.US, mB / mG)}$flag"
+            }.getOrElse { err -> "stats_err:${err.message}" }
+        }
 }

@@ -454,6 +454,7 @@ fun CameraGuideScreen(
                     "Downloads/Scam_LUTs/" to "All exported .cube 3D LUTs and photo-matched looks save straight to public Downloads/Scam_LUTs/.",
                     "DCIM/Scam/SCAM_*_SR.jpg" to "When Auto ESRGAN or Auto Zoom SR (>3×) runs, the enhanced EXIF-preserved JPEG is copied losslessly to DCIM/Scam.",
                     "50MP / Max-Resolution HAL Probe" to "Settings → Device Profile → Run 50MP HAL Probe checks every camera ID for Android 12+ MAXIMUM_RESOLUTION streams, high-res sizes, and vendor remosaic keys.",
+                    "Auto Benchmark (12-Step Deep Audit)" to "Camera → MORE → Auto Benchmark tests preview, all 21 rendering engines, all 31 Pro Scene Modes, all creative/Bento/video scope toggles, zoom, front/back switch, real Standard + RAW photo capture (with exposure/highlight/color cast stats), and 2.5s video recording, then saves a full report to Downloads/Scam_Logs/scam_benchmark_*.txt.",
                 ),
             )
 
