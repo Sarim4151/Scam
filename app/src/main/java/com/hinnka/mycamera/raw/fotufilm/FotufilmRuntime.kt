@@ -38,6 +38,16 @@ object FotufilmRuntime {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FrameKey, FotufilmBuildResult>?): Boolean =
             size > frameCacheLimit
     }
+
+    init {
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener { level ->
+            if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            ) {
+                clearCache()
+            }
+        }
+    }
     private var lastFilmTilesKey: String? = null
     private var lastFilmTiles: FloatArray? = null
 

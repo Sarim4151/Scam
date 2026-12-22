@@ -405,6 +405,30 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return value.allocationByteCount
         }
     }
+
+    private val trimMemoryListener: (Int) -> Unit = { level ->
+        val app = getApplication<Application>()
+        when {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                previewSourceBitmapCache.evictAll()
+                previewBitmapCache.trimToSize((previewBitmapCache.maxSize() / 4).coerceAtLeast(4 * 1024 * 1024))
+                detailBitmapCache.trimToSize((detailBitmapCache.maxSize() / 4).coerceAtLeast(4 * 1024 * 1024))
+                gridThumbnailCache.trimToSize((gridThumbnailCache.maxSize() / 4).coerceAtLeast(4 * 1024 * 1024))
+            }
+            level == 0 ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                previewSourceBitmapCache.resize(DeviceCapabilityProfile.recommendedGallerySourceCacheCount(app))
+                previewBitmapCache.resize(DeviceCapabilityProfile.recommendedGalleryCacheBytes(app, baseDivisor = 8))
+                detailBitmapCache.resize(DeviceCapabilityProfile.recommendedGalleryCacheBytes(app, baseDivisor = 12))
+                gridThumbnailCache.resize(DeviceCapabilityProfile.recommendedGalleryCacheBytes(app, baseDivisor = 16))
+            }
+        }
+    }
+
+    init {
+        DeviceCapabilityProfile.registerTrimMemoryListener(trimMemoryListener)
+    }
     private val gridThumbnailSemaphore = Semaphore(4)
 
     // 可用的 LUT 列表
@@ -5481,8 +5505,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        DeviceCapabilityProfile.unregisterTrimMemoryListener(trimMemoryListener)
         AestheticScoreRepository.cancelAll()
-        contentRepository.lutManager.clearCache()
     }
 
     /**

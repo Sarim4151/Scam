@@ -63,6 +63,25 @@ class FrameManager(private val context: Context) {
     private val locationCache = LruCache<String, String>(
         DeviceCapabilityProfile.recommendedLocationCacheCount(context)
     )
+
+    private val trimMemoryListener: (Int) -> Unit = { level ->
+        when {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                templateCache.trimToSize(4)
+                locationCache.trimToSize(32)
+            }
+            level == 0 ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                templateCache.resize(DeviceCapabilityProfile.recommendedFrameCacheCount(context))
+                locationCache.resize(DeviceCapabilityProfile.recommendedLocationCacheCount(context))
+            }
+        }
+    }
+
+    init {
+        DeviceCapabilityProfile.registerTrimMemoryListener(trimMemoryListener)
+    }
     
     // 可用边框列表
     private var availableFrames: List<FrameInfo> = emptyList()

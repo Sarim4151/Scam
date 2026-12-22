@@ -167,12 +167,32 @@ class LutManager(private val context: Context) {
         }
     }
 
-    // LUT 缓存（根据可用 RAM 动态扩容，避免滚动/预览 100+ LUT 卡顿）
-    private val lutCacheCapacity: Int =
+    // LUT 缓存（根据可用 RAM 动态扩容与运行时回收，避免滚动/预览 100+ LUT 卡顿或 OOM）
+    private val lutCache = LruCache<String, LutConfig>(
         runCatching { com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedLutCacheCount(context) }
             .getOrDefault(CACHE_SIZE)
             .coerceAtLeast(CACHE_SIZE)
-    private val lutCache = LruCache<String, LutConfig>(lutCacheCapacity)
+    )
+
+    private val trimMemoryListener: (Int) -> Unit = { level ->
+        when {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                lutCache.trimToSize((CACHE_SIZE / 2).coerceAtLeast(8))
+            }
+            level == 0 ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                val target = runCatching {
+                    com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedLutCacheCount(context)
+                }.getOrDefault(CACHE_SIZE).coerceAtLeast(CACHE_SIZE)
+                lutCache.resize(target)
+            }
+        }
+    }
+
+    init {
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(trimMemoryListener)
+    }
 
     // LUT 色彩倾向缓存 (ID -> [R, G, B])
     private val tendencyCache = mutableMapOf<String, FloatArray>()
@@ -331,7 +351,7 @@ class LutManager(private val context: Context) {
      * 获取缓存状态信息
      */
     fun getCacheInfo(): String {
-        return "LUT Cache: ${lutCache.size()}/$lutCacheCapacity, hits=${lutCache.hitCount()}, misses=${lutCache.missCount()}"
+        return "LUT Cache: ${lutCache.size()}/${lutCache.maxSize()}, hits=${lutCache.hitCount()}, misses=${lutCache.missCount()}"
     }
 
     /**
