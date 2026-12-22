@@ -1950,42 +1950,50 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             var initialized = false
             var lastAvg: FloatArray? = null
-            var w = 0
-            var h = 0
+            var initW = 0
+            var initH = 0
             try {
                 for (i in 0 until target) {
                     val d = CompletableDeferred<android.graphics.Bitmap?>()
                     view.capturePreviewFrame(720) { bmp -> d.complete(bmp) }
                     val frame = withTimeoutOrNull(400L) { d.await() } ?: continue
                     if (frame.isRecycled) continue
-                    w = frame.width
-                    h = frame.height
-                    val px = IntArray(w * h)
-                    frame.getPixels(px, 0, w, 0, 0, w, h)
-                    frame.recycle()
-                    val lin = FloatArray(w * h * 3)
-                    for (idx in px.indices) {
-                        val c = px[idx]
-                        val r = ((c shr 16) and 0xFF) / 255f
-                        val g = ((c shr 8) and 0xFF) / 255f
-                        val b = (c and 0xFF) / 255f
-                        val p = idx * 3
-                        lin[p] = r * r
-                        lin[p + 1] = g * g
-                        lin[p + 2] = b * b
+                    val fw = frame.width
+                    val fh = frame.height
+                    if (initialized && (fw != initW || fh != initH)) {
+                        frame.recycle()
+                        continue
                     }
-                    if (!initialized) {
-                        virtualNdCapture.start(ndStop, w, h)
-                        initialized = true
+                    lastAvg = withContext(Dispatchers.Default) {
+                        val px = IntArray(fw * fh)
+                        frame.getPixels(px, 0, fw, 0, 0, fw, fh)
+                        frame.recycle()
+                        val lin = FloatArray(fw * fh * 3)
+                        for (idx in px.indices) {
+                            val c = px[idx]
+                            val r = ((c shr 16) and 0xFF) / 255f
+                            val g = ((c shr 8) and 0xFF) / 255f
+                            val b = (c and 0xFF) / 255f
+                            val p = idx * 3
+                            lin[p] = r * r
+                            lin[p + 1] = g * g
+                            lin[p + 2] = b * b
+                        }
+                        if (!initialized) {
+                            virtualNdCapture.start(ndStop, fw, fh)
+                            initW = fw
+                            initH = fh
+                            initialized = true
+                        }
+                        virtualNdCapture.accumulateLinearFrame(lin)
                     }
-                    lastAvg = virtualNdCapture.accumulateLinearFrame(lin)
                     kotlinx.coroutines.delay(70L)
                 }
                 val avg = lastAvg ?: virtualNdCapture.snapshotAverage()
-                if (avg != null && w > 0 && h > 0 && avg.size == w * h * 3) {
+                if (avg != null && initW > 0 && initH > 0 && avg.size == initW * initH * 3) {
                     withContext(Dispatchers.IO) {
-                        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-                        val outPx = IntArray(w * h)
+                        val bmp = android.graphics.Bitmap.createBitmap(initW, initH, android.graphics.Bitmap.Config.ARGB_8888)
+                        val outPx = IntArray(initW * initH)
                         for (idx in outPx.indices) {
                             val p = idx * 3
                             val r = (kotlin.math.sqrt(avg[p].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
@@ -1993,7 +2001,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             val b = (kotlin.math.sqrt(avg[p + 2].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
                             outPx[idx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
                         }
-                        bmp.setPixels(outPx, 0, w, 0, 0, w, h)
+                        bmp.setPixels(outPx, 0, initW, 0, 0, initW, initH)
                         val app = getApplication<android.app.Application>()
                         val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
                             .format(java.util.Date())
@@ -2070,27 +2078,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 view.capturePreviewFrame(640) { bmp -> frameDeferred.complete(bmp) }
                 val frame = withTimeoutOrNull(500L) { frameDeferred.await() }
                 if (frame != null && !frame.isRecycled) {
-                    val w = frame.width
-                    val h = frame.height
-                    val px = IntArray(w * h)
-                    frame.getPixels(px, 0, w, 0, 0, w, h)
-                    frame.recycle()
-                    val lin = FloatArray(w * h * 3)
-                    for (i in px.indices) {
-                        val c = px[i]
-                        val r = ((c shr 16) and 0xFF) / 255f
-                        val g = ((c shr 8) and 0xFF) / 255f
-                        val b = (c and 0xFF) / 255f
-                        val p = i * 3
-                        lin[p] = r * r
-                        lin[p + 1] = g * g
-                        lin[p + 2] = b * b
-                    }
-                    if (!initialized) {
-                        liveCompositeCapture.start(lin, w, h)
-                        initialized = true
-                    } else {
-                        liveCompositeCapture.accumulateFrame(lin)
+                    withContext(Dispatchers.Default) {
+                        val w = frame.width
+                        val h = frame.height
+                        val px = IntArray(w * h)
+                        frame.getPixels(px, 0, w, 0, 0, w, h)
+                        frame.recycle()
+                        val lin = FloatArray(w * h * 3)
+                        for (i in px.indices) {
+                            val c = px[i]
+                            val r = ((c shr 16) and 0xFF) / 255f
+                            val g = ((c shr 8) and 0xFF) / 255f
+                            val b = (c and 0xFF) / 255f
+                            val p = i * 3
+                            lin[p] = r * r
+                            lin[p + 1] = g * g
+                            lin[p + 2] = b * b
+                        }
+                        if (!initialized) {
+                            liveCompositeCapture.start(lin, w, h)
+                            initialized = true
+                        } else {
+                            liveCompositeCapture.accumulateFrame(lin)
+                        }
                     }
                 }
                 kotlinx.coroutines.delay(250L)
