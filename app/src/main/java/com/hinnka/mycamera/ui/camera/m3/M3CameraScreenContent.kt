@@ -1090,6 +1090,9 @@ internal fun M3CameraLayout(
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
         var showAiModelCatalog by remember { mutableStateOf(false) }
+        var showSceneModesSheet by remember { mutableStateOf(false) }
+        val activeSoulProfileId by viewModel.activeSoulProfileId.collectAsState()
+        val keepManualEngineOnModeSwitch by viewModel.keepManualEngineOnModeSwitch.collectAsState()
         var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
         val depthImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -1806,6 +1809,16 @@ internal fun M3CameraLayout(
                             if (next) moreBentoOpen = false
                         }
                     },
+                    sceneModesLabel = remember(activeSoulProfileId) {
+                        com.hinnka.mycamera.camera.CameraSoulProfile.ALL
+                            .firstOrNull { it.id == activeSoulProfileId }?.name?.substringBefore(" (")
+                            ?: "${com.hinnka.mycamera.camera.CameraSoulProfile.ALL.size} Modes"
+                    },
+                    sceneModesActive = activeSoulProfileId != null,
+                    onSceneModesClick = {
+                        moreBentoOpen = false
+                        showSceneModesSheet = true
+                    },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1815,6 +1828,52 @@ internal fun M3CameraLayout(
                             indication = null,
                             onClick = {},
                         ),
+                )
+            }
+        }
+        if (showSceneModesSheet) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(25f)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showSceneModesSheet = false },
+                    ),
+            ) {
+                com.hinnka.mycamera.ui.camera.SceneModesSheet(
+                    visible = true,
+                    activeProfileId = activeSoulProfileId,
+                    keepSelectedEngine = keepManualEngineOnModeSwitch,
+                    accentColor = Color(0xFFFF4D36),
+                    onKeepSelectedEngineChange = { viewModel.setKeepManualEngineOnModeSwitch(it) },
+                    onSelectProfile = { profile ->
+                        viewModel.applySoulProfile(
+                            profile = profile,
+                            preserveManualEngine = keepManualEngineOnModeSwitch,
+                        )
+                        showSceneModesSheet = false
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (keepManualEngineOnModeSwitch) "${profile.name} (kept your engine)" else profile.name,
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onReset = {
+                        viewModel.resetSoulProfile()
+                        showSceneModesSheet = false
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Scene mode settings reset to neutral",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onClose = { showSceneModesSheet = false },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding(),
                 )
             }
         }

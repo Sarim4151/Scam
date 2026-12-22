@@ -1,0 +1,237 @@
+package com.hinnka.mycamera.ui.camera
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.camera.CameraSoulProfile
+import com.hinnka.mycamera.camera.SoulProfileCategory
+
+/**
+ * Opaque dark modal picker exposing all 26 calibrated pro photography scene modes.
+ * Honors [keepSelectedEngine]: when ON, selecting any mode keeps the user's current
+ * rendering engine while applying every scene-specific setting automatically.
+ */
+@Composable
+fun SceneModesSheet(
+    visible: Boolean,
+    activeProfileId: String?,
+    keepSelectedEngine: Boolean,
+    accentColor: Color,
+    onKeepSelectedEngineChange: (Boolean) -> Unit,
+    onSelectProfile: (CameraSoulProfile) -> Unit,
+    onReset: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var selectedCategory by remember { mutableStateOf<SoulProfileCategory?>(null) }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically { it },
+        exit = slideOutVertically { it },
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(Color(0xF8101010))
+                .border(1.dp, Color(0xFF2C2C2C), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Pro Scene Modes (${CameraSoulProfile.ALL.size})",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Reset",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF1F1F1F))
+                            .clickable { onReset() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                    Text(
+                        text = "✕",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onClose() }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1A1A1A))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Keep Selected Engine",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (keepSelectedEngine) {
+                            "Uses your current engine & auto-applies mode settings"
+                        } else {
+                            "Switches to each mode's recommended engine too"
+                        },
+                        color = Color(0xFFA1A1AA),
+                        fontSize = 10.sp,
+                    )
+                }
+                Switch(
+                    checked = keepSelectedEngine,
+                    onCheckedChange = onKeepSelectedEngineChange,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CategoryPill("All", selectedCategory == null, accentColor) { selectedCategory = null }
+                SoulProfileCategory.entries.forEach { cat ->
+                    CategoryPill(cat.label, selectedCategory == cat, accentColor) { selectedCategory = cat }
+                }
+            }
+
+            val items = remember(selectedCategory) {
+                if (selectedCategory == null) CameraSoulProfile.ALL
+                else CameraSoulProfile.ALL.filter { it.category == selectedCategory }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items.forEach { profile ->
+                    val selected = profile.id == activeProfileId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) accentColor.copy(alpha = 0.20f) else Color(0xFF1A1A1A))
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) accentColor else Color(0xFF2A2A2A),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            .clickable { onSelectProfile(profile) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = profile.name,
+                                color = if (selected) accentColor else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = profile.subtitle,
+                                color = Color(0xFFB4B4B4),
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                            )
+                        }
+                        Text(
+                            text = if (keepSelectedEngine) "Your Engine" else profile.engine.name,
+                            color = if (selected) accentColor else Color(0xFF9CA3AF),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF101010))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryPill(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        color = if (selected) Color.Black else Color.White,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) accentColor else Color(0xFF1F1F1F))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}

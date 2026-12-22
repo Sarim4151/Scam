@@ -1549,21 +1549,61 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         syncCreativeShadersToRenderers()
     }
 
-    /** Applies a complete physical camera Soul Profile (engine, framing, grain, optics, texture, bokeh). */
+    private val _activeSoulProfileId = MutableStateFlow<String?>(null)
+    val activeSoulProfileId = _activeSoulProfileId.asStateFlow()
+
+    /**
+     * Applies a complete physical camera & scene mode profile (color balance, wavelet micro-contrast,
+     * framing, grain/halation, optics, portrait texture, bokeh, Zero-DCE, Neural AWB, lens correction,
+     * macro, and focus peaking). When [preserveManualEngine] is true, the user's selected rendering
+     * engine is kept untouched while all mode-specific settings still apply automatically.
+     */
     fun applySoulProfile(
         profile: com.hinnka.mycamera.camera.CameraSoulProfile,
         preserveManualEngine: Boolean = false,
     ) {
+        _activeSoulProfileId.value = profile.id
         if (!preserveManualEngine) {
             setRawColorEngine(profile.engine)
         }
         profile.aspectRatio?.let { setAspectRatio(it) }
+        _colorBalanceParams.value = profile.colorBalance
+        _waveletParams.value = profile.wavelet
         _filmEmulationParams.value = profile.film
         _opticalFilterParams.value = profile.optical
         _portraitTextureParams.value = profile.portraitTexture
         _vintageBokehProfile.value = profile.bokehProfile
         _zeroDceNightEnabled.value = profile.enableZeroDce
+        _neuralWbEnabled.value = profile.enableNeuralWb
+        _lensOpticalConfig.value = _lensOpticalConfig.value.copy(enabled = profile.enableLensCorrection)
+        _macroModeState.value = _macroModeState.value.copy(enabled = profile.enableMacro)
+        if (_focusPeakingEnabled.value != profile.enableFocusPeaking) {
+            _focusPeakingEnabled.value = profile.enableFocusPeaking
+            glSurfaceView?.setFocusPeaking(profile.enableFocusPeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+        }
         syncCreativeShadersToRenderers()
+        syncLiveDepthLoop()
+    }
+
+    /** Resets all scene-mode creative tweaks back to clean neutral without changing the active engine. */
+    fun resetSoulProfile() {
+        _activeSoulProfileId.value = null
+        _colorBalanceParams.value = com.hinnka.mycamera.lut.ColorBalanceRgbParams()
+        _waveletParams.value = com.hinnka.mycamera.lut.WaveletContrastParams()
+        _filmEmulationParams.value = com.hinnka.mycamera.lut.FilmEmulationParams()
+        _opticalFilterParams.value = com.hinnka.mycamera.lut.OpticalFilterParams()
+        _portraitTextureParams.value = com.hinnka.mycamera.lut.NaturalPortraitTextureParams.OFF
+        _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.OFF
+        _zeroDceNightEnabled.value = false
+        _neuralWbEnabled.value = false
+        _lensOpticalConfig.value = _lensOpticalConfig.value.copy(enabled = false)
+        _macroModeState.value = _macroModeState.value.copy(enabled = false)
+        if (_focusPeakingEnabled.value) {
+            _focusPeakingEnabled.value = false
+            glSurfaceView?.setFocusPeaking(false, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+        }
+        syncCreativeShadersToRenderers()
+        syncLiveDepthLoop()
     }
 
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)

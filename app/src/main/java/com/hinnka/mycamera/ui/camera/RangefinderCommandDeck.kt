@@ -548,6 +548,9 @@ fun RangefinderMoreBentoSheet(
     onAutoZoomSrClick: () -> Unit = {},
     autoSuperResEnabled: Boolean = false,
     onAutoSuperResClick: () -> Unit = {},
+    sceneModesLabel: String = "26 Modes",
+    sceneModesActive: Boolean = false,
+    onSceneModesClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -598,24 +601,24 @@ fun RangefinderMoreBentoSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Scene Modes", sceneModesLabel, sceneModesActive, accentColor, onSceneModesClick, Modifier.weight(1f))
                 BentoCell("Lighting Studio", if (virtualLightingEnabled) "ON" else "Open", virtualLightingEnabled, accentColor, onVirtualLightingClick, Modifier.weight(1f))
                 BentoCell("Focus Peaking", if (focusPeakingEnabled) "ON" else "OFF", focusPeakingEnabled, accentColor, onFocusPeakingClick, Modifier.weight(1f))
-                BentoCell("Priority", "$exposurePriorityLabel • $hyperfocalLabel", exposurePriorityLabel != "M", accentColor, onExposurePriorityClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Priority", "$exposurePriorityLabel • $hyperfocalLabel", exposurePriorityLabel != "M", accentColor, onExposurePriorityClick, Modifier.weight(1f))
                 BentoCell("Macro", if (macroEnabled) "ON" else "OFF", macroEnabled, accentColor, onMacroClick, Modifier.weight(1f))
                 BentoCell("Night / Astro", nightLabel, false, accentColor, onNightClick, Modifier.weight(1f))
-                BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", accentColor, onVirtualNdClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Virtual ND", virtualNdLabel, virtualNdLabel != "Off", accentColor, onVirtualNdClick, Modifier.weight(1f))
                 BentoCell("Vintage Bokeh", vintageBokehLabel, vintageBokehLabel != "Off", accentColor, onVintageBokehClick, Modifier.weight(1f))
                 BentoCell("EXIF Frame", smartFrameLabel, smartFrameLabel != "Off", accentColor, onSmartFrameClick, Modifier.weight(1f))
-                BentoCell("Auto Upright", if (autoUprightEnabled) "ON" else "OFF", autoUprightEnabled, accentColor, onAutoUprightClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Auto Upright", if (autoUprightEnabled) "ON" else "OFF", autoUprightEnabled, accentColor, onAutoUprightClick, Modifier.weight(1f))
                 BentoCell("Live Comp.", if (liveCompositeActive) "REC" else "Start", liveCompositeActive, accentColor, onLiveCompositeClick, Modifier.weight(1f))
                 BentoCell("Multi-Exp.", multiExposureLabel, multiExposureLabel != "OFF", accentColor, onMultiExposureClick, Modifier.weight(1f))
-                BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Focus Bracket", "Setup", false, accentColor, onFocusBracketClick, Modifier.weight(1f))
@@ -650,6 +653,7 @@ fun RangefinderMoreBentoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Auto Zoom SR", if (autoZoomSrEnabled) ">3x AI" else "OFF", autoZoomSrEnabled, accentColor, onAutoZoomSrClick, Modifier.weight(1f))
                 BentoCell("Auto ESRGAN", if (autoSuperResEnabled) "ON • Auto" else "OFF", autoSuperResEnabled, accentColor, onAutoSuperResClick, Modifier.weight(1f))
+                BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))
