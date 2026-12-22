@@ -180,10 +180,63 @@ internal fun DeviceProfileDiagnosticsPage(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        BenchmarkReportSection()
+
+        Spacer(modifier = Modifier.height(12.dp))
         Hal50MpProbeSection()
 
         Spacer(modifier = Modifier.height(12.dp))
         SessionDiagnosticsSection()
+    }
+}
+
+@Composable
+private fun BenchmarkReportSection() {
+    val context = LocalContext.current
+    val uiState by com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.state.collectAsState()
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+    val report = uiState.lastReport
+
+    DiagnosticsGroup(title = "Automated Camera Benchmark") {
+        Text(
+            text = "To test live preview, all 21 engines, scene modes, shaders, zoom, photo/RAW capture, and video recording, open the Camera viewfinder → More → Auto Benchmark.",
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 11.sp,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (report == null) {
+            Text(
+                text = "No benchmark run recorded in this session yet.",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 11.sp,
+            )
+        } else {
+            DiagnosticsRow("Last Result", report.shortSummary)
+            DiagnosticsRow("Duration", "${"%.1f".format(java.util.Locale.US, report.totalDurationMs / 1000.0)} s")
+            DiagnosticsRow("New Warn / Error", "${report.newWarningLogs.size} / ${report.newErrorLogs.size}")
+            report.savedPath?.let { path ->
+                Text(text = "Saved: $path", color = Color(0xFF7BE495), fontSize = 11.sp)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Re-Export Benchmark Report to Downloads",
+                color = AccentColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(AccentColor.copy(alpha = 0.16f))
+                    .clickable {
+                        val saved = com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.exportLastReport(context)
+                        exportStatus = saved?.let { "Exported: $it" } ?: "Export failed"
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            exportStatus?.let { msg ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = msg, color = Color(0xFF7BE495), fontSize = 11.sp)
+            }
+        }
     }
 }
 

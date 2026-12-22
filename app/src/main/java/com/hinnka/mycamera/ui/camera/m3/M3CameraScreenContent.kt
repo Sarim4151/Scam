@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
@@ -581,6 +583,7 @@ internal fun M3CameraLayout(
         val aebState by viewModel.aebCaptureController.state.collectAsState()
         val zoomRampState by viewModel.zoomRampController.state.collectAsState()
         val rackFocusState by viewModel.rackFocusController.state.collectAsState()
+        val benchmarkUiState by viewModel.benchmarkState.collectAsState()
         val aiRestoreScope = rememberCoroutineScope()
         val restoreToastContext = androidx.compose.ui.platform.LocalContext.current
         val matchLookLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1820,6 +1823,20 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         showSceneModesSheet = true
                     },
+                    benchmarkRunning = benchmarkUiState.status == com.hinnka.mycamera.benchmark.BenchmarkStatus.RUNNING,
+                    benchmarkLastSummary = benchmarkUiState.lastReport?.shortSummary ?: "No run yet",
+                    onBenchmarkClick = {
+                        moreBentoOpen = false
+                        viewModel.startCameraBenchmark()
+                    },
+                    onExportBenchmarkClick = {
+                        val path = viewModel.exportLastBenchmarkReport()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (path != null) "Saved: $path" else "Run Auto Benchmark first",
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1875,6 +1892,94 @@ internal fun M3CameraLayout(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding(),
+                )
+            }
+        }
+        if (benchmarkUiState.status != com.hinnka.mycamera.benchmark.BenchmarkStatus.IDLE) {
+            val isRunning = benchmarkUiState.status == com.hinnka.mycamera.benchmark.BenchmarkStatus.RUNNING
+            val report = benchmarkUiState.lastReport
+            val statusColor = when (benchmarkUiState.status) {
+                com.hinnka.mycamera.benchmark.BenchmarkStatus.RUNNING -> Color(0xFFFFD166)
+                com.hinnka.mycamera.benchmark.BenchmarkStatus.DONE ->
+                    if ((report?.failedCount ?: 0) == 0) Color(0xFF7BE495) else Color(0xFFFF7A7A)
+                com.hinnka.mycamera.benchmark.BenchmarkStatus.CANCELLED -> Color(0xFFB0B8C4)
+                else -> Color(0xFFFF7A7A)
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp, start = 16.dp, end = 16.dp)
+                    .zIndex(30f)
+                    .fillMaxWidth()
+                    .background(Color(0xE8121418), RoundedCornerShape(14.dp))
+                    .border(1.dp, statusColor.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isRunning) {
+                            "Benchmark ${benchmarkUiState.stepIndex}/${benchmarkUiState.totalSteps}"
+                        } else {
+                            "Benchmark ${benchmarkUiState.status.name}: ${report?.shortSummary ?: ""}"
+                        },
+                        color = statusColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isRunning) {
+                            Text(
+                                text = "Cancel",
+                                color = Color(0xFFFF7A7A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clickable { viewModel.cancelCameraBenchmark() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "Export",
+                                color = Color(0xFF7BE495),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clickable {
+                                        val path = viewModel.exportLastBenchmarkReport()
+                                        android.widget.Toast.makeText(
+                                            contextForToast,
+                                            if (path != null) "Saved: $path" else "Export failed",
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                text = "Close",
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .clickable { viewModel.dismissBenchmarkBanner() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (isRunning) {
+                        benchmarkUiState.currentStepLabel
+                    } else {
+                        report?.savedPath?.let { "Saved: $it" }
+                            ?: "Report ready — tap Export to save to Downloads/Scam_Logs"
+                    },
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
                 )
             }
         }

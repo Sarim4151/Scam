@@ -1618,6 +1618,88 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         syncLiveDepthLoop()
     }
 
+    // --- Automated Camera Benchmark & Self-Test ---
+    val benchmarkState = com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.state
+    private var benchmarkJob: kotlinx.coroutines.Job? = null
+
+    fun startCameraBenchmark() {
+        if (benchmarkJob?.isActive == true) return
+        val app = getApplication<android.app.Application>()
+        val host = object : com.hinnka.mycamera.benchmark.CameraBenchmarkHost {
+            override fun getCaptureMode(): CaptureMode = state.value.captureMode
+            override fun setCaptureMode(mode: CaptureMode) = this@CameraViewModel.setCaptureMode(mode)
+            override fun getCurrentCameraId(): String = state.value.currentCameraId
+            override fun getZoomRatio(): Float = state.value.zoomRatio
+            override fun setZoomRatio(ratio: Float) = this@CameraViewModel.setZoomRatio(ratio)
+            override fun switchCamera() = this@CameraViewModel.switchCamera()
+            override fun getCurrentRawEngine(): RawRenderingEngine = userPreferences.value.rawRenderingEngine
+            override fun setRawColorEngine(engine: RawRenderingEngine) = this@CameraViewModel.setRawColorEngine(engine)
+            override fun isUseRawCapture(): Boolean = userPreferences.value.useRaw
+            override fun setShootingMode(mode: CaptureMode, useRaw: Boolean?) =
+                this@CameraViewModel.setShootingMode(mode, useRaw)
+            override fun getActiveSoulProfileId(): String? = _activeSoulProfileId.value
+            override fun applySoulProfile(profile: com.hinnka.mycamera.camera.CameraSoulProfile) =
+                this@CameraViewModel.applySoulProfile(profile)
+            override fun resetSoulProfile() = this@CameraViewModel.resetSoulProfile()
+            override fun snapshotCreativeFlags() = com.hinnka.mycamera.benchmark.CreativeFlagsSnapshot(
+                zeroDce = _zeroDceNightEnabled.value,
+                neuralWb = _neuralWbEnabled.value,
+                lensCorrection = _lensOpticalConfig.value.enabled,
+                liveDepthBokeh = _liveDepthBokehEnabled.value,
+                autoScene = _autoSceneEnabled.value,
+                focusPeaking = _focusPeakingEnabled.value,
+                virtualLightingEnabled = _virtualLightingConfig.value.enabled,
+            )
+            override fun restoreCreativeFlags(snapshot: com.hinnka.mycamera.benchmark.CreativeFlagsSnapshot) {
+                _zeroDceNightEnabled.value = snapshot.zeroDce
+                _neuralWbEnabled.value = snapshot.neuralWb
+                _lensOpticalConfig.value = _lensOpticalConfig.value.copy(enabled = snapshot.lensCorrection)
+                _liveDepthBokehEnabled.value = snapshot.liveDepthBokeh
+                setAutoSceneEnabled(snapshot.autoScene)
+                setFocusPeakingEnabled(snapshot.focusPeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+                _virtualLightingConfig.value = _virtualLightingConfig.value.copy(enabled = snapshot.virtualLightingEnabled)
+                syncCreativeShadersToRenderers()
+                syncLiveDepthLoop()
+            }
+            override fun toggleZeroDceNight() = this@CameraViewModel.toggleZeroDceNight()
+            override fun toggleNeuralWb() = this@CameraViewModel.toggleNeuralWb()
+            override fun toggleLensOpticalCorrection() = this@CameraViewModel.toggleLensOpticalCorrection()
+            override fun toggleLiveDepthBokeh() = this@CameraViewModel.toggleLiveDepthBokeh()
+            override fun setAutoSceneEnabled(enabled: Boolean) = this@CameraViewModel.setAutoSceneEnabled(enabled)
+            override fun setFocusPeakingEnabled(enabled: Boolean) =
+                this@CameraViewModel.setFocusPeakingEnabled(enabled, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+            override fun selectVirtualLightingPreset(preset: com.hinnka.mycamera.camera.VirtualLightingPreset) =
+                this@CameraViewModel.selectVirtualLightingPreset(preset)
+            override fun disableVirtualLighting() {
+                _virtualLightingConfig.value = _virtualLightingConfig.value.copy(enabled = false)
+                syncCreativeShadersToRenderers()
+            }
+            override fun triggerCapture() = this@CameraViewModel.capture()
+            override fun isVideoRecording(): Boolean = state.value.videoRecordingState.isRecording
+            override fun isVideoProcessing(): Boolean = state.value.videoRecordingState.isProcessing
+            override fun hasPreviewSurface(): Boolean = glSurfaceView != null
+            override suspend fun awaitNextSavedPhoto(timeoutMs: Long): String? =
+                kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                    imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                }
+        }
+        benchmarkJob = viewModelScope.launch {
+            com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.run(app, host)
+        }
+    }
+
+    fun cancelCameraBenchmark() {
+        benchmarkJob?.cancel()
+        benchmarkJob = null
+    }
+
+    fun exportLastBenchmarkReport(): String? =
+        com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.exportLastReport(getApplication())
+
+    fun dismissBenchmarkBanner() {
+        com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.dismissBanner()
+    }
+
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val dismissedModelSuggestions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val _pendingModelSuggestion = MutableStateFlow<com.hinnka.mycamera.ml.CatalogModelEntry?>(null)

@@ -551,6 +551,10 @@ fun RangefinderMoreBentoSheet(
     sceneModesLabel: String = "26 Modes",
     sceneModesActive: Boolean = false,
     onSceneModesClick: () -> Unit = {},
+    benchmarkRunning: Boolean = false,
+    benchmarkLastSummary: String = "No run yet",
+    onBenchmarkClick: () -> Unit = {},
+    onExportBenchmarkClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -665,6 +669,24 @@ fun RangefinderMoreBentoSheet(
                     BentoCell("Load ${slot.label}", "Tap", false, accentColor, { onBankLoadClick(slot) }, Modifier.weight(1f))
                     BentoCell("Save ${slot.label}", "Store", false, accentColor, { onBankSaveClick(slot) }, Modifier.weight(1f))
                 }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell(
+                    "Auto Benchmark",
+                    if (benchmarkRunning) "Running..." else "Test All + Save",
+                    benchmarkRunning,
+                    accentColor,
+                    onBenchmarkClick,
+                    Modifier.weight(1f),
+                )
+                BentoCell(
+                    "Export Report",
+                    benchmarkLastSummary,
+                    false,
+                    accentColor,
+                    onExportBenchmarkClick,
+                    Modifier.weight(1f),
+                )
             }
             }
         }
