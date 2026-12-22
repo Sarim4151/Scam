@@ -33,8 +33,8 @@ class LutManager(private val context: Context) {
     companion object {
         private const val TAG = "LutManager"
 
-        // LUT 缓存大小（最多缓存 5 个 LUT）
-        private const val CACHE_SIZE = 5
+        // LUT 缓存基础大小（运行时按可用 RAM 动态扩展到 20..96 个）
+        private const val CACHE_SIZE = 20
 
         // 内置 LUT 目录
         private const val BUILT_IN_LUT_FOLDER = "luts"
@@ -167,8 +167,12 @@ class LutManager(private val context: Context) {
         }
     }
 
-    // LUT 缓存
-    private val lutCache = LruCache<String, LutConfig>(CACHE_SIZE)
+    // LUT 缓存（根据可用 RAM 动态扩容，避免滚动/预览 100+ LUT 卡顿）
+    private val lutCacheCapacity: Int =
+        runCatching { com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedLutCacheCount(context) }
+            .getOrDefault(CACHE_SIZE)
+            .coerceAtLeast(CACHE_SIZE)
+    private val lutCache = LruCache<String, LutConfig>(lutCacheCapacity)
 
     // LUT 色彩倾向缓存 (ID -> [R, G, B])
     private val tendencyCache = mutableMapOf<String, FloatArray>()
@@ -327,7 +331,7 @@ class LutManager(private val context: Context) {
      * 获取缓存状态信息
      */
     fun getCacheInfo(): String {
-        return "LUT Cache: ${lutCache.size()}/${CACHE_SIZE}, hits=${lutCache.hitCount()}, misses=${lutCache.missCount()}"
+        return "LUT Cache: ${lutCache.size()}/$lutCacheCapacity, hits=${lutCache.hitCount()}, misses=${lutCache.missCount()}"
     }
 
     /**

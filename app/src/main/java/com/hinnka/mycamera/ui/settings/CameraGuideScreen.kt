@@ -446,16 +446,101 @@ fun CameraGuideScreen(
             )
 
             GuideCard(
-                title = "Pro Lab (43 Tools — Full Suite)",
+                title = "Pro Lab — Optics Tab",
                 accent = Color(0xFFFF4D36),
                 items = listOf(
-                    "Where to open" to "Camera → MORE → Pro Lab (43) opens 6 scrollable tabs: Optics, Video, Analog, Stack/3D, Triggers, and Export.",
-                    "Optics tab" to "Tilt-Shift miniature lens (live band + offline JPEG blur baker), Slit-Scan / Time-Warp sweep, Adaptive RAW Pre-Sharpen (raw_detail), HDRNet-style Bilateral Local Tone Mapping (halo-free linear balance), Live Color Picker & McCamy Kelvin Loupe (HEX/RGB/K), and ColorChecker center-patch auto white-balance matrix.",
-                    "Video tab" to "Gyroflow IMU (.gcsv) logger (zero-allocation primitive buffers, exports on background IO to Downloads/Scam_Logs/scam_gyro_*.gcsv), True CFR Video Lock (locks SENSOR_FRAME_DURATION), Motion-Aware Temporal Video Denoise, Voice & Wind Audio Filter presets, Wi-Fi Remote Shutter + live MJPEG /stream (http://<phone-ip>:8088), Dual-Camera PiP layout badge, Slow-Mo Mid-Frame Synthesis (30→60), Motion Photo buffer, and Cinema Log profiles (S-Log3, ACEScct, HLG HDR, LogC4, V-Log, C-Log3, Apple-Log2, F-Log2, L-Log, Log3G10).",
-                    "Analog tab" to "Polaroid / Instant Film chemistry profiles (SX-70 Fresh, 600 Expired, Instax Cool, 600 B&W + real thick-chin border baker), classic burnt-orange Quartz Date-Stamp ('YY MM DD), Film Light Leaks (Amber/Crimson/Teal screen blend), 35mm Film Negative Inverter (orange mask removal + linear inversion + auto percentile stretch), Schwarzschild Reciprocity Failure curves, and high-contrast Document / Receipt Scanner (Crisp Color / Clean B&W).",
-                    "Stack/3D tab" to "Mertens Exposure-Fusion HDR (merges last 3 bracketed JPEGs in linear space), Laplacian Focus Stacking Merger (last 4 macro shots), Lucky-Imaging Moon / Detail Stacker (keeps sharpest 45% of last 8), Cosine-Feathered Horizontal Panorama Stitcher (last 4), 3D Red/Cyan Anaglyph (Optimized Dubois, True Color, Mono) & Side-by-Side Stereo Pair, Guided 3D Orbit / Gaussian Splat Capture exporting Nerfstudio transforms.json to Downloads/Scam_Logs/, and Light-Painting Blend Modes (Peak Light / Comet Fade / Smooth Water).",
-                    "Triggers tab" to "Hands-free Clap / Sound-Spike Shutter (real AudioRecord peak-dBFS trigger with tunable sensitivity), Motion / Lightning-Flash Trigger, Palm / Hand-Gesture 3s Timer, Offline AI Composition Coach (zero extra RAM), Lens Sharpness Heatmap grid, AF Focus-Point Overlay (recorded on every tap-to-focus), Holy Grail Timelapse EV Ramping, and Highlight Recovery Burst slider.",
-                    "Export tab & Quick Tile" to "Export Last Photo as uncompressed 16-bit-per-channel RGB TIFF 300 DPI (Downloads/Scam_TIFFs/), Privacy-Safe Share (strips GPS, timestamp & EXIF before sharing), Hardware Volume-Key Mapping (Shutter / Zoom / ±EV / AE-AF Lock), Native Ultra HDR (JPEG_R) toggle, AI Models & Denoise .tflite Importer, and the Scam Camera pull-down Quick Settings tile.",
+                    "Tilt-Shift Miniature Lens" to "Shows a live focus-band guide on the viewfinder with adjustable band width (10%–50%).",
+                    "Save Last Photo with Tilt-Shift Blur" to "Renders a multi-scale miniature bokeh blur outside your focus band with slight saturation pop → DCIM/Scam/SCAM_*_TILTSHIFT.jpg.",
+                    "Slit-Scan / Time-Warp" to "Sweeps a capture bar across the viewfinder (Left→Right / Top→Bottom) over 2–6s and fires the shutter at sweep end.",
+                    "Adaptive RAW Pre-Sharpen (raw_detail)" to "Noise-aware pre-tone-mapping sharpening slider (0–100%) to pull crisp lens micro-detail without halos.",
+                    "Bilateral LTM Strength & Apply (HDRNet)" to "Halo-free edge-aware local tone mapping in linear space that lifts harsh shadows and tames bright skies → DCIM/Scam/SCAM_*_LTM.jpg.",
+                    "Live Color Picker & Kelvin Loupe" to "Samples the center pixel of the last photo and reports exact HEX, RGB, and McCamy correlated color temperature (K).",
+                    "ColorChecker Auto-Calibration" to "Samples a neutral/chart center patch and computes per-channel white-balance gains (R/G/B) for accurate color.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — Video Tab",
+                accent = Color(0xFF38BDF8),
+                items = listOf(
+                    "Gyroflow IMU (.gcsv) Logger" to "Auto-starts zero-allocation gyroscope logging (400–500 Hz) during video and exports on a background thread to Downloads/Scam_Logs/scam_gyro_*.gcsv.",
+                    "True CFR Video Lock" to "Locks Camera2 SENSOR_FRAME_DURATION to 1e9/fps during auto-exposure video to eliminate variable-frame-rate desync in editors.",
+                    "Motion-Aware Temporal Video Denoise" to "Controls temporal frame-averaging strength (0–100%) with motion rejection to clean low-light video without ghosting.",
+                    "Voice & Wind Audio Filter" to "Cycles DSP presets: Off, Wind Cut 120Hz, Voice Isolate, and Outdoor Clean.",
+                    "Wi-Fi Remote Shutter + Live MJPEG Stream" to "Starts a local HTTP server at http://<phone-ip>:8088 with remote shutter, start/stop video, and live /stream MJPEG feed.",
+                    "Dual-Camera PiP" to "Toggles a draggable corner PiP layout indicator (Top-Right / Top-Left / Bottom-Right / Bottom-Left).",
+                    "Synthesize Slow-Mo Mid-Frame (Last 2)" to "Generates a linear-space intermediate frame between your last 2 shots (30→60 fps helper) → DCIM/Scam/SCAM_*_MID.jpg.",
+                    "Motion Photo (Rolling Clip)" to "Enables 1.5s living photo capture buffer mode.",
+                    "Cinema Log Profiles" to "Full upstream Log list in Video settings now includes S-Log3 (S-Gamut3.Cine), ACEScct (AP1), HLG HDR (BT.2020), LogC4, V-Log, C-Log3, Apple-Log2, F-Log2, L-Log, and Log3G10.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — Analog Tab",
+                accent = Color(0xFFF59E0B),
+                items = listOf(
+                    "Polaroid / Instant Film Profile" to "Cycles SX-70 Fresh, 600 Expired, Instax Cool, and 600 B&W chemistry profiles.",
+                    "Save Last Photo as Polaroid Print" to "Applies authentic tint, radial vignette, and cream/white thick-chin border → DCIM/Scam/SCAM_*_INSTANT.jpg.",
+                    "Quartz Date-Stamp ('YY MM DD)" to "Toggles classic burnt-orange monospace LCD date stamp in the bottom-right corner.",
+                    "Film Light-Leak Overlay" to "Cycles Amber Warm, Crimson 90s, and Cyan/Teal edge light-leak screen blends.",
+                    "Apply Date-Stamp / Light Leak" to "Renders date stamp and/or screen-blended light leak onto your last photo → DCIM/Scam/SCAM_*_RETRO.jpg.",
+                    "35mm Film Negative Inverter (Scan)" to "Samples film border to remove orange mask, inverts linearly, and auto-stretches black/white points → DCIM/Scam/SCAM_*_SCAN35.jpg.",
+                    "Schwarzschild Reciprocity Failure" to "Models authentic long-exposure film curves for Portra 400, Velvia 50, Ilford HP5+, and CineStill 800T.",
+                    "Document Scan Style & Scan Last Photo" to "Crisp Color or Clean B&W high-contrast flat document/receipt enhancement → DCIM/Scam/SCAM_*_DOC.jpg.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — Stack / 3D Tab",
+                accent = Color(0xFF34D399),
+                items = listOf(
+                    "Mertens Exposure-Fusion HDR (Last 3)" to "Merges your last 2–3 bracketed JPEG shots in linear space (contrast × saturation × well-exposedness) with zero halos → DCIM/Scam/SCAM_*_HDR.jpg.",
+                    "Focus Stacking Merger (Last 4)" to "Laplacian sharpness-weighted macro merge across your last 2–4 shots → DCIM/Scam/SCAM_*_FSTACK.jpg.",
+                    "Lucky-Imaging Moon Stacker (Last 8)" to "Scores frame sharpness, drops the blurriest frames, and averages the sharpest top 45% → DCIM/Scam/SCAM_*_LUCKY.jpg.",
+                    "Panorama Strip Stitcher (Last 4)" to "Cosine-feathered horizontal stitch across 2–4 overlapping shots with RAM-safe scaling → DCIM/Scam/SCAM_*_PANO.jpg.",
+                    "3D Anaglyph Mode & Create 3D (Last 2)" to "Fuses left/right shots into Optimized Dubois 3D, True Red/Cyan, Mono 3D, or Side-by-Side Stereo → DCIM/Scam/SCAM_*_3D.jpg.",
+                    "3D Orbit / Gaussian Splat Guide" to "Tracks a 20-shot orbit capture around an object and exports Nerfstudio-compatible transforms.json to Downloads/Scam_Logs/scam_3d_transforms_*.json.",
+                    "Light-Painting Blend Mode" to "Cycles Peak Light, Comet Fade, and Smooth Water linear blending for Live Composite.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — Triggers & Focus Tab",
+                accent = Color(0xFFA78BFA),
+                items = listOf(
+                    "Clap / Sound-Spike Shutter" to "Real AudioRecord peak-dBFS hands-free trigger with tunable sensitivity (-28 to -2 dBFS) and 1.2s cooldown.",
+                    "Motion / Lightning-Flash Trigger" to "Enables live frame-delta trigger watching for movement or lightning.",
+                    "Palm / Hand-Gesture 3s Timer" to "Uses your live subject mask to arm a hands-free 3s countdown.",
+                    "AI Composition Coach" to "Offline rule-of-thirds & horizon framing coach (score 0–100 + hint, zero extra model RAM).",
+                    "Lens Sharpness Heatmap" to "Live contrast-zone guide overlay on the viewfinder for checking sharp center vs corners.",
+                    "AF Focus-Point Overlay" to "Automatically records every tap-to-focus coordinate per photoId.",
+                    "Holy Grail Timelapse EV Ramp" to "Smooth moving-average EV ramping state to eliminate day-to-night timelapse flicker.",
+                    "Highlight Recovery Burst" to "Tunes underexposed anchor recovery strength (0–100%) for extreme backlit scenes.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — Export, Saved AI Models & Quick Tile",
+                accent = Color(0xFFFB7185),
+                items = listOf(
+                    "Export Last Photo as 16-Bit TIFF" to "Writes uncompressed 16-bit-per-channel RGB TIFF with full 300 DPI tags to Downloads/Scam_TIFFs/.",
+                    "Privacy-Safe Share (No EXIF/GPS)" to "Strips GPS coordinates, device info, timestamps, and EXIF blocks before opening the Android share sheet.",
+                    "Volume Key Action" to "Overrides hardware Volume Up/Down to Shutter, Zoom Step, ±EV Step, or AE/AF Focus Lock.",
+                    "Native Ultra HDR (JPEG_R)" to "Toggles Android 14+/16 hardware HDR gainmap capture preference.",
+                    "Depth / Object ID / Segmentation Pickers (Saved)" to "All 3 model choices persist permanently across app restarts until you change them. Cycle quickly here or pick full cards above in Camera Guide.",
+                    "AI Models & Denoise Importer" to "Opens the catalog to download, import (up to 2 GB mmap), or delete Depth, Detection, Segmentation, SR, and Denoise .tflite models.",
+                    "Quick Settings Tile & Gestures" to "Add the Scam Camera tile in Android Quick Settings for 1-tap launch. Swipe left/right on the viewfinder to switch LUTs instantly. Flash photos hold torch ON ~2.8s before capture to prevent black frames.",
+                    "Dynamic RAM Scaling" to "Auto ESRGAN/SRNet (3072–8192 px), LUT Cache (20–96 LUTs), Burst Super-Res (up to 24 frames), and all CreativeLab processors automatically scale from live free RAM.",
                 ),
             )
 

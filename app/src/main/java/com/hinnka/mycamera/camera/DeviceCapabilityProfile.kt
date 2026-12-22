@@ -425,6 +425,21 @@ object DeviceCapabilityProfile {
         }
     }
 
+    /**
+     * Dynamically scales the in-memory LUT cache capacity from live free RAM and heap limit
+     * so scrolling and previewing 100+ LUTs stays instant without risking OOM crashes.
+     */
+    fun recommendedLutCacheCount(context: Context): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1100L && heapMb >= 512L -> 96
+            availMb >= 750L && heapMb >= 384L -> 64
+            availMb >= 450L -> 40
+            else -> 20
+        }
+    }
+
     private fun readRuntimeResources(context: Context): RuntimeResourceState {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()

@@ -5113,7 +5113,42 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    private val flashHoldActive = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun submitPhotoCapture() {
+        val currentState = state.value
+        if (currentState.captureMode != CaptureMode.VIDEO &&
+            currentState.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE &&
+            !flashHoldActive.get()
+        ) {
+            if (!flashHoldActive.compareAndSet(false, true)) return
+            viewModelScope.launch {
+                try {
+                    // Hold real torch LED ON for ~2.8s so AE/AWB/AF settle under real light,
+                    // avoiding MediaTek Dimensity single-pulse sync black photos.
+                    cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_TORCH)
+                    delay(2800L)
+                    val savedDeferred = kotlinx.coroutines.async {
+                        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        }
+                    }
+                    delay(40L)
+                    submitPhotoCaptureInternal()
+                    savedDeferred.await()
+                } finally {
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE)
+                        flashHoldActive.set(false)
+                    }
+                }
+            }
+            return
+        }
+        submitPhotoCaptureInternal()
+    }
+
+    private fun submitPhotoCaptureInternal() {
         val settings = snapshotCaptureSettings()
         if (settings.preferences.zslEnabled) {
             val tapTimestampNs = SystemClock.elapsedRealtimeNanos()

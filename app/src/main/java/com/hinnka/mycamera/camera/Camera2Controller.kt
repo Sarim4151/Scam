@@ -117,9 +117,9 @@ class Camera2Controller(private val context: Context) {
         private const val FRONT_PORTRAIT_FOCAL_LENGTH_MM = 25f
 
         // 拍照状态机常量
-        private const val PRECAPTURE_TIMEOUT_MS = 3_000L
+        private const val PRECAPTURE_TIMEOUT_MS = 4_000L
         private const val PRECAPTURE_MAX_WAIT_FRAMES = 60L
-        private const val MULTI_FRAME_TORCH_WARMUP_TIMEOUT_MS = 2_000L
+        private const val MULTI_FRAME_TORCH_WARMUP_TIMEOUT_MS = 3_200L
         private const val EIS_PLUS_INPUT_WATCHDOG_MS = 2_000L
         private const val OPTICAL_FRAME_HISTORY = 128
         private const val OPPO_SUPER_STABILIZATION_REAR_SESSION_MODE = 0x8028
