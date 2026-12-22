@@ -500,6 +500,64 @@ object DeviceCapabilityProfile {
         return rawBytes.coerceIn(8L * 1024L * 1024L, minOf(maxSafe, Int.MAX_VALUE / 2L)).toInt()
     }
 
+    /**
+     * Dynamically scales preview-frame capture resolution for Slit-Scan, Live Composite,
+     * and Virtual ND from live free RAM and heap limit (up to 1440 px with plenty of RAM).
+     */
+    fun recommendedCapturePreviewEdge(context: Context, multiFrame: Boolean = true): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1400L && heapMb >= 512L -> if (multiFrame) 1280 else 1440
+            availMb >= 900L && heapMb >= 384L -> if (multiFrame) 1080 else 1280
+            availMb >= 550L -> if (multiFrame) 900 else 1080
+            else -> if (multiFrame) 640 else 720
+        }
+    }
+
+    /**
+     * Dynamically caps Virtual ND burst accumulation frames based on live free RAM.
+     */
+    fun recommendedVirtualNdMaxFrames(context: Context, requestedFrames: Int): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        val maxFrames = when {
+            availMb >= 1400L && heapMb >= 512L -> 32
+            availMb >= 900L && heapMb >= 384L -> 24
+            availMb >= 550L -> 16
+            else -> 8
+        }
+        return requestedFrames.coerceIn(2, maxFrames)
+    }
+
+    /**
+     * Dynamically scales the camera preview texture long-edge cap (1600 / 1920 / 2560 px)
+     * from the cached capability profile without allocating or requiring a Context.
+     */
+    fun recommendedPreviewTextureLongEdge(): Int {
+        val res = _profileFlow.value?.resources ?: return 1920
+        val availMb = res.availMemBytes / (1024L * 1024L)
+        return when {
+            res.backoffScale < 1.0f || availMb in 1L..549L -> 1600
+            availMb >= 1200L -> 2560
+            else -> 1920
+        }
+    }
+
+    /**
+     * Dynamically picks the (short, long) edge limits before RAW rendering switches from
+     * the fast full-frame path to bounded-memory tiling.
+     */
+    fun recommendedRawFullFrameLimits(): Pair<Int, Int> {
+        val res = _profileFlow.value?.resources ?: return 3_072 to 4_096
+        val availMb = res.availMemBytes / (1024L * 1024L)
+        return if (res.backoffScale >= 1.0f && availMb >= 1400L) {
+            4_096 to 6_144
+        } else {
+            3_072 to 4_096
+        }
+    }
+
     private fun readRuntimeResources(context: Context): RuntimeResourceState {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()

@@ -1946,7 +1946,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun runVirtualNdCapture(ndStop: com.hinnka.mycamera.camera.VirtualNdStop) {
         val view = glSurfaceView ?: return
-        val target = ndStop.targetFrames.coerceIn(2, 16)
+        val app = getApplication<android.app.Application>()
+        val target = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedVirtualNdMaxFrames(app, ndStop.targetFrames)
+        val sampleEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = true)
         viewModelScope.launch {
             var initialized = false
             var lastAvg: FloatArray? = null
@@ -1955,7 +1957,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 for (i in 0 until target) {
                     val d = CompletableDeferred<android.graphics.Bitmap?>()
-                    view.capturePreviewFrame(720) { bmp -> d.complete(bmp) }
+                    view.capturePreviewFrame(sampleEdge) { bmp -> d.complete(bmp) }
                     val frame = withTimeoutOrNull(400L) { d.await() } ?: continue
                     if (frame.isRecycled) continue
                     val fw = frame.width
@@ -2070,12 +2072,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val view = glSurfaceView ?: return
+        val sampleEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(getApplication(), multiFrame = true)
         liveCompositeJob?.cancel()
         liveCompositeJob = viewModelScope.launch {
             var initialized = false
             while (isActive) {
                 val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
-                view.capturePreviewFrame(640) { bmp -> frameDeferred.complete(bmp) }
+                view.capturePreviewFrame(sampleEdge) { bmp -> frameDeferred.complete(bmp) }
                 val frame = withTimeoutOrNull(500L) { frameDeferred.await() }
                 if (frame != null && !frame.isRecycled) {
                     withContext(Dispatchers.Default) {
@@ -2113,6 +2116,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val dur = snap.durationSec.coerceIn(2, 6)
         val direction = snap.direction
         val view = glSurfaceView
+        val sampleEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(getApplication(), multiFrame = false)
         viewModelScope.launch {
             com.hinnka.mycamera.camera.ProLabStore.update {
                 it.copy(slitScan = it.slitScan.copy(enabled = true, isScanning = true, progress = 0f))
@@ -2125,7 +2129,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 for (i in 0 until steps) {
                     val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
                     if (view != null) {
-                        view.capturePreviewFrame(720) { bmp ->
+                        view.capturePreviewFrame(sampleEdge) { bmp ->
                             frameDeferred.complete(bmp)
                         }
                     } else {

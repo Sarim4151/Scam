@@ -46,8 +46,8 @@ internal object RawTilePlanner {
     fun shouldTile(outputWidth: Int, outputHeight: Int): Boolean {
         val shortEdge = minOf(outputWidth, outputHeight)
         val longEdge = maxOf(outputWidth, outputHeight)
-        return shortEdge > FULL_FRAME_MAX_SHORT_EDGE_PX ||
-            longEdge > FULL_FRAME_MAX_LONG_EDGE_PX
+        val (maxShort, maxLong) = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedRawFullFrameLimits()
+        return shortEdge > maxShort || longEdge > maxLong
     }
 
     fun plan(
