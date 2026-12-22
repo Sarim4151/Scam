@@ -32,7 +32,7 @@ object ProLabPhotoRenderer {
         photoId: String,
     ): String? {
         if (profile == InstantFilmProfile.OFF || !sourceFile.exists() || sourceFile.length() <= 0L) return null
-        val src = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return null
+        val src = decodeAdaptive(context, sourceFile, frameCount = 2) ?: return null
         var styled: Bitmap? = null
         var out: Bitmap? = null
         return try {
@@ -115,7 +115,7 @@ object ProLabPhotoRenderer {
         photoId: String,
     ): String? {
         if (!sourceFile.exists() || sourceFile.length() <= 0L) return null
-        val src = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return null
+        val src = decodeAdaptive(context, sourceFile, frameCount = 3) ?: return null
         var small: Bitmap? = null
         var blurred: Bitmap? = null
         var mask: Bitmap? = null
@@ -174,6 +174,16 @@ object ProLabPhotoRenderer {
             mask?.recycle()
             out?.recycle()
         }
+    }
+
+    private fun decodeAdaptive(context: Context, file: File, frameCount: Int): Bitmap? {
+        val maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, frameCount)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxEdge) sample *= 2
+        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     private fun saveTempAndExport(context: Context, bmp: Bitmap, displayName: String): String? {

@@ -70,11 +70,15 @@ object CreativeLabProcessors {
 
     private fun srgbByteToLin(byteVal: Int): Float = SRGB_BYTE_TO_LIN[byteVal and 0xFF]
 
-    private fun srgbToLin(v: Float): Float =
-        SRGB_BYTE_TO_LIN[(v.coerceIn(0f, 1f) * 255f).toInt()]
+    private fun srgbToLin(v: Float): Float {
+        if (!v.isFinite()) return 0f
+        return SRGB_BYTE_TO_LIN[(v.coerceIn(0f, 1f) * 255f).toInt()]
+    }
 
-    private fun linToSrgb(v: Float): Float =
-        LIN_TO_SRGB_LUT[(v.coerceIn(0f, 1f) * 4095f).toInt()]
+    private fun linToSrgb(v: Float): Float {
+        if (!v.isFinite()) return 0f
+        return LIN_TO_SRGB_LUT[(v.coerceIn(0f, 1f) * 4095f).toInt()]
+    }
 
     private fun copyBorderPixels(outPx: IntArray, w: Int, h: Int) {
         if (w < 3 || h < 3) return
@@ -507,10 +511,10 @@ object CreativeLabProcessors {
         }
     }
 
-    // #14 Panorama Horizontal Feathered Stitcher (cosine blend across 22% overlap, 1280px cap for low RAM)
+    // #14 Panorama Horizontal Feathered Stitcher (cosine blend across 22% overlap, safe peak RAM cap)
     fun stitchPanorama(context: Context, files: List<File>, label: String): String? {
         if (files.size < 2) return null
-        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size)
+        val edge = minOf(com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size), 2048)
         val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = edge) }
         if (bitmaps.size < 2) { bitmaps.forEach { it.recycle() }; return null }
         val tileW = bitmaps[0].width
@@ -672,6 +676,7 @@ object CreativeLabProcessors {
         if (!file.exists() || file.length() <= 0L) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / sample > maxEdge) sample *= 2
         return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
