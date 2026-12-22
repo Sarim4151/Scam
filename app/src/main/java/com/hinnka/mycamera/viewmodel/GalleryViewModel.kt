@@ -55,6 +55,7 @@ import com.hinnka.mycamera.video.VideoLogProfile
 import com.hinnka.mycamera.lut.getVideoExportOptions as resolveVideoExportOptions
 import com.hinnka.mycamera.lut.isVideoTransformerExportSupported
 import com.hinnka.mycamera.camera.AspectRatio
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.ml.DepthModel
 import com.hinnka.mycamera.ml.DepthModelManager
 import com.hinnka.mycamera.model.CameraPreset
@@ -375,13 +376,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // 正在刷新的照片 ID 集合
     val refreshingPhotos = mutableStateListOf<String>()
 
-    // 编辑预览底图内存缓存（避免滑块每次变动重复从磁盘解码 JPEG）
-    private val previewSourceBitmapCache = LruCache<String, Bitmap>(2)
+    // 编辑预览底图内存缓存（避免滑块每次变动重复从磁盘解码 JPEG，按可用 RAM 动态缩放）
+    private val previewSourceBitmapCache = LruCache<String, Bitmap>(
+        DeviceCapabilityProfile.recommendedGallerySourceCacheCount(application)
+    )
 
-    // 预览图 LRU 缓存，按 Bitmap 字节数计算大小
+    // 预览图 LRU 缓存，按 Bitmap 字节数计算大小，结合堆上限与实时可用 RAM 动态缩放
     private val previewBitmapCache = object : LruCache<String, Bitmap>(
-        // 限制缓存大小为可用内存的 1/8
-        (Runtime.getRuntime().maxMemory() / 8).toInt()
+        DeviceCapabilityProfile.recommendedGalleryCacheBytes(application, baseDivisor = 8)
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int {
             return value.allocationByteCount
@@ -389,7 +391,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val detailBitmapCache = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 12).toInt()
+        DeviceCapabilityProfile.recommendedGalleryCacheBytes(application, baseDivisor = 12)
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int {
             return value.allocationByteCount
@@ -397,7 +399,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val gridThumbnailCache = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 16).toInt()
+        DeviceCapabilityProfile.recommendedGalleryCacheBytes(application, baseDivisor = 16)
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int {
             return value.allocationByteCount

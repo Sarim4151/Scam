@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.data.CustomImportManager
 import com.hinnka.mycamera.data.FrameAssetPathMigrator
 import com.hinnka.mycamera.gallery.MediaMetadata
@@ -43,8 +44,6 @@ class FrameManager(private val context: Context) {
     
     companion object {
         private const val TAG = "FrameManager"
-        private const val CACHE_SIZE = 5
-        private const val LOCATION_CACHE_SIZE = 64
         private const val LOCATION_COORDINATE_PRECISION = 4
 
         // 自定义属性 DataStore Key 生成函数（每个 Frame ID 独立）
@@ -53,13 +52,17 @@ class FrameManager(private val context: Context) {
 
     private val customImportManager = CustomImportManager(context)
     
-    // 模板缓存
-    private val templateCache = LruCache<String, FrameTemplate>(CACHE_SIZE)
+    // 模板缓存（按可用 RAM 动态调整大小）
+    private val templateCache = LruCache<String, FrameTemplate>(
+        DeviceCapabilityProfile.recommendedFrameCacheCount(context)
+    )
     private val _previewRevision = MutableStateFlow(0L)
     val previewRevision = _previewRevision.asStateFlow()
 
     // 反向地理编码结果缓存。同一照片在预览、导出 HDR/SDR 时无需重复查询。
-    private val locationCache = LruCache<String, String>(LOCATION_CACHE_SIZE)
+    private val locationCache = LruCache<String, String>(
+        DeviceCapabilityProfile.recommendedLocationCacheCount(context)
+    )
     
     // 可用边框列表
     private var availableFrames: List<FrameInfo> = emptyList()
@@ -177,7 +180,7 @@ class FrameManager(private val context: Context) {
      * 获取缓存状态信息
      */
     fun getCacheInfo(): String {
-        return "Frame Cache: ${templateCache.size()}/$CACHE_SIZE, hits=${templateCache.hitCount()}, misses=${templateCache.missCount()}"
+        return "Frame Cache: ${templateCache.size()}/${templateCache.maxSize()}, hits=${templateCache.hitCount()}, misses=${templateCache.missCount()}"
     }
 
     fun importEditorFrameImage(uri: Uri, frameIdHint: String? = null): String? {

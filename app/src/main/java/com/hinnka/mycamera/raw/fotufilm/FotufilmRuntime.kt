@@ -17,7 +17,6 @@ object FotufilmRuntime {
     private const val STOCK_ASSETS = "$ASSET_ROOT/stocks"
     private const val REFLECTANCE_PRIOR_ASSET = "$ASSET_ROOT/rec2020-reflectance-prior.coeff"
     private const val GRAIN_CACHE_DIR = "fotufilm-grain-v1"
-    private const val FRAME_CACHE_SIZE = 4
 
     private val installLock = Any()
     @Volatile
@@ -25,10 +24,19 @@ object FotufilmRuntime {
     @Volatile
     private var stockList: List<FotufilmStockInfo>? = null
 
+    private val frameCacheLimit: Int = run {
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        when {
+            heapMb >= 512L -> 10
+            heapMb >= 384L -> 6
+            else -> 4
+        }
+    }
+
     private val cacheLock = Any()
-    private val frameCache = object : LinkedHashMap<FrameKey, FotufilmBuildResult>(FRAME_CACHE_SIZE, 0.75f, true) {
+    private val frameCache = object : LinkedHashMap<FrameKey, FotufilmBuildResult>(frameCacheLimit, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FrameKey, FotufilmBuildResult>?): Boolean =
-            size > FRAME_CACHE_SIZE
+            size > frameCacheLimit
     }
     private var lastFilmTilesKey: String? = null
     private var lastFilmTiles: FloatArray? = null

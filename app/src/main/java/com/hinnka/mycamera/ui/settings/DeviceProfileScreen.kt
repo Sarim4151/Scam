@@ -110,6 +110,14 @@ internal fun DeviceProfileDiagnosticsPage(
             DiagnosticsRow("App Heap Limit", "${Runtime.getRuntime().maxMemory() / (1024 * 1024)} MB")
             DiagnosticsRow("Dynamic SR Max Edge", "${DeviceCapabilityProfile.recommendedMaxOutputEdge(context)} px")
             DiagnosticsRow("Dynamic Photo / Stack Edge", "${DeviceCapabilityProfile.recommendedProcessingEdge(context, 1)} / ${DeviceCapabilityProfile.recommendedProcessingEdge(context, 4)} px")
+            DiagnosticsRow("Dynamic LUT Cache", "${DeviceCapabilityProfile.recommendedLutCacheCount(context)} LUTs")
+            DiagnosticsRow("Dynamic Frame / Loc Cache", "${DeviceCapabilityProfile.recommendedFrameCacheCount(context)} / ${DeviceCapabilityProfile.recommendedLocationCacheCount(context)}")
+            val galleryCacheMb = (
+                DeviceCapabilityProfile.recommendedGalleryCacheBytes(context, 8) +
+                    DeviceCapabilityProfile.recommendedGalleryCacheBytes(context, 12) +
+                    DeviceCapabilityProfile.recommendedGalleryCacheBytes(context, 16)
+                ) / (1024 * 1024)
+            DiagnosticsRow("Dynamic Gallery Cache", "$galleryCacheMb MB (${DeviceCapabilityProfile.recommendedGallerySourceCacheCount(context)} src)")
             DiagnosticsRow("CPU Parallelism", "${res.cpuCores} cores")
             DiagnosticsRow("Dynamic Max RAW Burst", "${current.dynamicMaxRawBurstFrames} frames")
             DiagnosticsRow("Thermal Status", res.thermalStatusLabel)

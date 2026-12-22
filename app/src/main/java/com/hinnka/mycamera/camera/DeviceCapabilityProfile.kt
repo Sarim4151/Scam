@@ -440,6 +440,66 @@ object DeviceCapabilityProfile {
         }
     }
 
+    /**
+     * Dynamically scales the in-memory frame template cache from live free RAM and heap limit.
+     */
+    fun recommendedFrameCacheCount(context: Context): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1100L && heapMb >= 512L -> 48
+            availMb >= 750L && heapMb >= 384L -> 32
+            availMb >= 450L -> 20
+            else -> 12
+        }
+    }
+
+    /**
+     * Dynamically scales the reverse-geocoding location cache from live free RAM and heap limit.
+     */
+    fun recommendedLocationCacheCount(context: Context): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1100L && heapMb >= 512L -> 512
+            availMb >= 750L && heapMb >= 384L -> 256
+            availMb >= 450L -> 128
+            else -> 64
+        }
+    }
+
+    /**
+     * Dynamically scales the gallery editor source bitmap cache count from live free RAM.
+     */
+    fun recommendedGallerySourceCacheCount(context: Context): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1100L && heapMb >= 512L -> 6
+            availMb >= 750L && heapMb >= 384L -> 4
+            availMb >= 450L -> 3
+            else -> 2
+        }
+    }
+
+    /**
+     * Dynamically computes a safe byte budget for Gallery LRU bitmap caches based on heap limit
+     * and live free RAM (up to 1.5x when RAM is plentiful, down to 0.7x under memory pressure).
+     */
+    fun recommendedGalleryCacheBytes(context: Context, baseDivisor: Int): Int {
+        val heap = Runtime.getRuntime().maxMemory().coerceAtLeast(64L * 1024L * 1024L)
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val scale = when {
+            availMb >= 1100L -> 1.5f
+            availMb >= 750L -> 1.25f
+            availMb >= 450L -> 1.0f
+            else -> 0.7f
+        }
+        val rawBytes = ((heap.toDouble() / baseDivisor.coerceAtLeast(1)) * scale).toLong()
+        val maxSafe = heap / 4L
+        return rawBytes.coerceIn(8L * 1024L * 1024L, minOf(maxSafe, Int.MAX_VALUE / 2L)).toInt()
+    }
+
     private fun readRuntimeResources(context: Context): RuntimeResourceState {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
