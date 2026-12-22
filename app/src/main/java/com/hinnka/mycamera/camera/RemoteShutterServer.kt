@@ -77,6 +77,11 @@ class RemoteShutterServer(
         PLog.i(TAG, "Remote shutter server stopped")
     }
 
+    fun destroy() {
+        stop()
+        runCatching { executor.shutdownNow() }
+    }
+
     private fun handleClient(socket: Socket) {
         socket.use { s ->
             val reader = BufferedReader(InputStreamReader(s.getInputStream()))

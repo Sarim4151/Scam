@@ -15,8 +15,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Logs high-rate Android gyroscope/accelerometer samples alongside video recordings and
- * exports a standard Gyroflow `.gcsv` sidecar file directly to `Downloads/Scam_Logs/`.
+ * Logs high-rate Android gyroscope samples alongside video recordings using zero-allocation
+ * primitive arrays (zero GC pressure at 400-500 Hz) and exports a standard Gyroflow `.gcsv`
+ * sidecar file directly to `Downloads/Scam_Logs/` when recording stops.
  */
 class GyroflowCsvLogger {
     data class LoggerState(
@@ -29,29 +30,33 @@ class GyroflowCsvLogger {
     private val _state = MutableStateFlow(LoggerState())
     val state: StateFlow<LoggerState> = _state.asStateFlow()
 
+    private val lock = Any()
     private var sensorManager: SensorManager? = null
-    private var gyroSensor: Sensor? = null
     private var startNs: Long = 0L
-    private var samples = ArrayList<String>(2048)
+    private var count: Int = 0
+    private var tNs: LongArray = LongArray(0)
+    private var gxArr: FloatArray = FloatArray(0)
+    private var gyArr: FloatArray = FloatArray(0)
+    private var gzArr: FloatArray = FloatArray(0)
 
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent?) {
             val ev = event ?: return
             if (!_state.value.isRecording) return
-            if (startNs == 0L) startNs = ev.timestamp
-            val tMs = (ev.timestamp - startNs) / 1_000_000.0
-            val gx = ev.values[0]
-            val gy = ev.values[1]
-            val gz = ev.values[2]
-            synchronized(samples) {
-                if (samples.size < 60_000) {
-                    samples.add(
-                        "%.3f,%.6f,%.6f,%.6f".format(Locale.US, tMs, gx, gy, gz)
-                    )
-                }
+            val reportCount: Int
+            synchronized(lock) {
+                if (count >= tNs.size) return
+                if (startNs == 0L) startNs = ev.timestamp
+                val idx = count
+                tNs[idx] = ev.timestamp - startNs
+                gxArr[idx] = ev.values[0]
+                gyArr[idx] = ev.values[1]
+                gzArr[idx] = ev.values[2]
+                count = idx + 1
+                reportCount = if (count % 40 == 0) count else -1
             }
-            if (samples.size % 30 == 0) {
-                _state.value = _state.value.copy(sampleCount = samples.size)
+            if (reportCount >= 0) {
+                _state.value = _state.value.copy(sampleCount = reportCount)
             }
         }
 
@@ -69,10 +74,17 @@ class GyroflowCsvLogger {
             PLog.w(TAG, "Gyroscope sensor unavailable")
             return
         }
-        synchronized(samples) { samples.clear() }
-        startNs = 0L
+        synchronized(lock) {
+            if (tNs.size != MAX_SAMPLES) {
+                tNs = LongArray(MAX_SAMPLES)
+                gxArr = FloatArray(MAX_SAMPLES)
+                gyArr = FloatArray(MAX_SAMPLES)
+                gzArr = FloatArray(MAX_SAMPLES)
+            }
+            startNs = 0L
+            count = 0
+        }
         sensorManager = sm
-        gyroSensor = gyro
         _state.value = _state.value.copy(isRecording = true, sampleCount = 0)
         runCatching {
             sm.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_FASTEST)
@@ -84,11 +96,25 @@ class GyroflowCsvLogger {
     fun stopAndExport(context: Context, fps: Int = 30): String? {
         if (!_state.value.isRecording) return null
         sensorManager?.unregisterListener(listener)
-        val snapshot = synchronized(samples) { samples.toList() }
-        _state.value = _state.value.copy(isRecording = false, sampleCount = snapshot.size)
-        if (snapshot.isEmpty()) return null
 
-        val content = buildString {
+        val n: Int
+        val tCopy: LongArray
+        val gxCopy: FloatArray
+        val gyCopy: FloatArray
+        val gzCopy: FloatArray
+        synchronized(lock) {
+            n = count
+            tCopy = tNs.copyOf(n)
+            gxCopy = gxArr.copyOf(n)
+            gyCopy = gyArr.copyOf(n)
+            gzCopy = gzArr.copyOf(n)
+            count = 0
+            startNs = 0L
+        }
+        _state.value = _state.value.copy(isRecording = false, sampleCount = n)
+        if (n == 0) return null
+
+        val content = buildString(capacity = 160 + n * 36) {
             appendLine("GYROFLOW IMU LOG")
             appendLine("version,1.3")
             appendLine("id,Scam_Android")
@@ -97,7 +123,9 @@ class GyroflowCsvLogger {
             appendLine("tscale,0.001")
             appendLine("gscale,1.0")
             appendLine("t,gx,gy,gz")
-            snapshot.forEach { appendLine(it) }
+            for (i in 0 until n) {
+                append("%.3f,%.6f,%.6f,%.6f\n".format(Locale.US, tCopy[i] / 1_000_000.0, gxCopy[i], gyCopy[i], gzCopy[i]))
+            }
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val saved = PublicExportHelper.saveTextToDownloads(
@@ -108,11 +136,12 @@ class GyroflowCsvLogger {
             mimeType = "text/csv",
         )
         _state.value = _state.value.copy(lastSavedPath = saved)
-        PLog.i(TAG, "Exported Gyroflow IMU log (${snapshot.size} samples): $saved")
+        PLog.i(TAG, "Exported Gyroflow IMU log ($n samples): $saved")
         return saved
     }
 
     companion object {
         private const val TAG = "GyroflowCsvLogger"
+        private const val MAX_SAMPLES = 60_000
     }
 }

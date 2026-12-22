@@ -4794,7 +4794,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 return
             }
             if (state.value.videoRecordingState.isRecording) {
-                gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
+                val app = getApplication<android.app.Application>()
+                val fps = state.value.videoConfig.fps.fps
+                viewModelScope.launch(Dispatchers.IO) {
+                    gyroflowLogger.stopAndExport(app, fps)
+                }
                 cameraController.stopVideoRecording()
             } else {
                 val currentState = state.value
@@ -8095,7 +8099,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
-        remoteShutterServer.stop()
+        remoteShutterServer.destroy()
         gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
