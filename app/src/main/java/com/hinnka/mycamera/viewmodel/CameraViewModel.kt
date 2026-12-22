@@ -1532,12 +1532,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startIntervalCapture(intervalSec: Int, totalSlots: Int) {
         intervalCaptureJob?.cancel()
+        com.hinnka.mycamera.camera.ProLabStore.resetHolyGrail()
         intervalCaptureJob = viewModelScope.launch {
             _intervalCaptureState.value = com.hinnka.mycamera.camera.IntervalCaptureState(
                 isRunning = true,
                 plannedSlots = totalSlots,
             )
             for (slot in 1..totalSlots) {
+                if (com.hinnka.mycamera.camera.ProLabStore.state.value.holyGrail.enabled) {
+                    val meteredEv = state.value.exposureCompensation / 3f
+                    val smoothedEv = com.hinnka.mycamera.camera.ProLabStore.nextHolyGrailEv(meteredEv)
+                    setExposureCompensation((smoothedEv * 3f).roundToInt())
+                }
                 capture()
                 _intervalCaptureState.value = _intervalCaptureState.value.copy(
                     completedSlots = slot,
@@ -1844,23 +1850,171 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private var liveCompositeJob: kotlinx.coroutines.Job? = null
+
+    fun toggleLiveCompositeCapture() {
+        val current = liveCompositeCapture.state.value
+        if (current.isActive) {
+            liveCompositeJob?.cancel()
+            liveCompositeJob = null
+            val result = liveCompositeCapture.stop()
+            val w = current.width
+            val h = current.height
+            if (result != null && w > 0 && h > 0 && result.size == w * h * 3) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    val pixels = IntArray(w * h)
+                    for (i in pixels.indices) {
+                        val p = i * 3
+                        val r = (kotlin.math.sqrt(result[p].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        val g = (kotlin.math.sqrt(result[p + 1].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        val b = (kotlin.math.sqrt(result[p + 2].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                    }
+                    bmp.setPixels(pixels, 0, w, 0, 0, w, h)
+                    val app = getApplication<android.app.Application>()
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                        .format(java.util.Date())
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "scam_composite_$stamp.jpg")
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
+                    }
+                    val resolver = app.contentResolver
+                    val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    uri?.also { targetUri ->
+                        resolver.openOutputStream(targetUri)?.use { os ->
+                            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, os)
+                        }
+                    }
+                    bmp.recycle()
+                    PLog.i(TAG, "Saved live composite (${current.framesBlended} frames): $uri")
+                }
+            }
+            return
+        }
+
+        val view = glSurfaceView ?: return
+        liveCompositeJob?.cancel()
+        liveCompositeJob = viewModelScope.launch {
+            var initialized = false
+            while (isActive) {
+                val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
+                view.capturePreviewFrame(640) { bmp -> frameDeferred.complete(bmp) }
+                val frame = withTimeoutOrNull(500L) { frameDeferred.await() }
+                if (frame != null && !frame.isRecycled) {
+                    val w = frame.width
+                    val h = frame.height
+                    val px = IntArray(w * h)
+                    frame.getPixels(px, 0, w, 0, 0, w, h)
+                    frame.recycle()
+                    val lin = FloatArray(w * h * 3)
+                    for (i in px.indices) {
+                        val c = px[i]
+                        val r = ((c shr 16) and 0xFF) / 255f
+                        val g = ((c shr 8) and 0xFF) / 255f
+                        val b = (c and 0xFF) / 255f
+                        val p = i * 3
+                        lin[p] = r * r
+                        lin[p + 1] = g * g
+                        lin[p + 2] = b * b
+                    }
+                    if (!initialized) {
+                        liveCompositeCapture.start(lin, w, h)
+                        initialized = true
+                    } else {
+                        liveCompositeCapture.accumulateFrame(lin)
+                    }
+                }
+                kotlinx.coroutines.delay(250L)
+            }
+        }
+    }
+
     fun startSlitScanSweep() {
-        val dur = com.hinnka.mycamera.camera.ProLabStore.state.value.slitScan.durationSec.coerceIn(2, 6)
+        val snap = com.hinnka.mycamera.camera.ProLabStore.state.value.slitScan
+        val dur = snap.durationSec.coerceIn(2, 6)
+        val direction = snap.direction
+        val view = glSurfaceView
         viewModelScope.launch {
             com.hinnka.mycamera.camera.ProLabStore.update {
                 it.copy(slitScan = it.slitScan.copy(enabled = true, isScanning = true, progress = 0f))
             }
-            val steps = 30
+            val steps = 32
             val stepDelay = (dur * 1000L) / steps
-            for (i in 1..steps) {
-                kotlinx.coroutines.delay(stepDelay)
-                com.hinnka.mycamera.camera.ProLabStore.update {
-                    it.copy(slitScan = it.slitScan.copy(progress = i.toFloat() / steps))
+            var outBmp: android.graphics.Bitmap? = null
+            var outCanvas: android.graphics.Canvas? = null
+            try {
+                for (i in 0 until steps) {
+                    val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
+                    if (view != null) {
+                        view.capturePreviewFrame(720) { bmp ->
+                            frameDeferred.complete(bmp)
+                        }
+                    } else {
+                        frameDeferred.complete(null)
+                    }
+                    val frame = withTimeoutOrNull(400L) { frameDeferred.await() }
+                    if (frame != null && !frame.isRecycled) {
+                        if (outBmp == null) {
+                            outBmp = android.graphics.Bitmap.createBitmap(
+                                frame.width,
+                                frame.height,
+                                android.graphics.Bitmap.Config.ARGB_8888,
+                            )
+                            outCanvas = android.graphics.Canvas(outBmp)
+                        }
+                        val dst = outBmp
+                        val cvs = outCanvas
+                        if (dst != null && cvs != null && frame.width == dst.width && frame.height == dst.height) {
+                            val rect = if (direction == com.hinnka.mycamera.camera.SlitScanDirection.HORIZONTAL) {
+                                val x0 = (i * dst.width) / steps
+                                val x1 = (((i + 1) * dst.width) / steps).coerceAtLeast(x0 + 1).coerceAtMost(dst.width)
+                                android.graphics.Rect(x0, 0, x1, dst.height)
+                            } else {
+                                val y0 = (i * dst.height) / steps
+                                val y1 = (((i + 1) * dst.height) / steps).coerceAtLeast(y0 + 1).coerceAtMost(dst.height)
+                                android.graphics.Rect(0, y0, dst.width, y1)
+                            }
+                            cvs.drawBitmap(frame, rect, rect, null)
+                        }
+                        if (!frame.isRecycled) frame.recycle()
+                    }
+                    com.hinnka.mycamera.camera.ProLabStore.update {
+                        it.copy(slitScan = it.slitScan.copy(progress = (i + 1).toFloat() / steps))
+                    }
+                    kotlinx.coroutines.delay(stepDelay)
                 }
-            }
-            capture()
-            com.hinnka.mycamera.camera.ProLabStore.update {
-                it.copy(slitScan = it.slitScan.copy(isScanning = false, progress = 0f))
+                val finalBmp = outBmp
+                if (finalBmp != null && !finalBmp.isRecycled) {
+                    val savedPath = withContext(Dispatchers.IO) {
+                        val app = getApplication<android.app.Application>()
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                            .format(java.util.Date())
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "scam_slitscan_$stamp.jpg")
+                            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
+                        }
+                        val resolver = app.contentResolver
+                        val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        uri?.also { targetUri ->
+                            resolver.openOutputStream(targetUri)?.use { os ->
+                                finalBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, os)
+                            }
+                        }?.toString()
+                    }
+                    PLog.i(TAG, "Saved slit-scan photo: $savedPath")
+                    if (!finalBmp.isRecycled) finalBmp.recycle()
+                    outBmp = null
+                } else {
+                    capture()
+                }
+            } finally {
+                outBmp?.let { if (!it.isRecycled) it.recycle() }
+                com.hinnka.mycamera.camera.ProLabStore.update {
+                    it.copy(slitScan = it.slitScan.copy(isScanning = false, progress = 0f))
+                }
             }
         }
     }
@@ -8508,6 +8662,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         clapTrigger.stop()
         remoteShutterServer.destroy()
         gyroflowLogger.stopAndExportAsync(getApplication(), state.value.videoConfig.fps.fps)
+        liveCompositeJob?.cancel()
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()

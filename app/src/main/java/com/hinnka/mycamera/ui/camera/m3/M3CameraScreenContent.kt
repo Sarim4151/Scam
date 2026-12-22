@@ -1636,12 +1636,9 @@ internal fun M3CameraLayout(
                         if (next) moreBentoOpen = false
                     },
                     onLiveCompositeClick = {
-                        if (liveCompState.isActive) {
-                            viewModel.liveCompositeCapture.stop()
-                        } else {
-                            viewModel.liveCompositeCapture.start(FloatArray(0), 0, 0)
-                            moreBentoOpen = false
-                        }
+                        val wasActive = liveCompState.isActive
+                        viewModel.toggleLiveCompositeCapture()
+                        if (!wasActive) moreBentoOpen = false
                     },
                     onMultiExposureClick = {
                         if (!multiExpState.enabled) {
@@ -2270,14 +2267,30 @@ internal fun M3CameraLayout(
             )
         }
         if (proLabState.slitScan.isScanning) {
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .align(Alignment.Center)
-                    .zIndex(15f)
-                    .background(Color(0xFFFF4D36)),
-            )
+                    .fillMaxSize()
+                    .zIndex(15f),
+            ) {
+                val p = proLabState.slitScan.progress.coerceIn(0f, 1f)
+                if (proLabState.slitScan.direction == com.hinnka.mycamera.camera.SlitScanDirection.HORIZONTAL) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(3.dp)
+                            .offset(x = maxWidth * p)
+                            .background(Color(0xFFFF4D36)),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .offset(y = maxHeight * p)
+                            .background(Color(0xFFFF4D36)),
+                    )
+                }
+            }
         }
         if (benchmarkUiState.status != com.hinnka.mycamera.benchmark.BenchmarkStatus.IDLE) {
             val isRunning = benchmarkUiState.status == com.hinnka.mycamera.benchmark.BenchmarkStatus.RUNNING
