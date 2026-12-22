@@ -528,6 +528,7 @@ internal fun M3CameraLayout(
 
         // Smooth viewfinder horizontal swipe to switch LUTs (only active when no sheet/overlay is open)
         if (!moreBentoOpen && !vLightStudioOpen && !engineFilmStripOpen && !showSceneModesSheet && !showProLabSheet) {
+            val lutSwipeToastContext = androidx.compose.ui.platform.LocalContext.current
             var swipeAccumPx by remember { mutableFloatStateOf(0f) }
             val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
             Box(
@@ -551,7 +552,7 @@ internal fun M3CameraLayout(
                                 swipeAccumPx = 0f
                                 selected?.let { lut ->
                                     android.widget.Toast.makeText(
-                                        contextForToast,
+                                        lutSwipeToastContext,
                                         "LUT: ${lut.getName()}",
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()

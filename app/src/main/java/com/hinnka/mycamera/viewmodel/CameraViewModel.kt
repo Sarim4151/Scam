@@ -5128,8 +5128,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     // avoiding MediaTek Dimensity single-pulse sync black photos.
                     cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_TORCH)
                     delay(2800L)
-                    val savedDeferred = kotlinx.coroutines.async {
-                        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                    val savedDeferred = async {
+                        withTimeoutOrNull(4_500L) {
                             imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
                         }
                     }
