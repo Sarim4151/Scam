@@ -1575,7 +1575,19 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _vintageBokehProfile.value = profile.bokehProfile
         _zeroDceNightEnabled.value = profile.enableZeroDce
         _neuralWbEnabled.value = profile.enableNeuralWb
-        _lensOpticalConfig.value = _lensOpticalConfig.value.copy(enabled = profile.enableLensCorrection)
+        val curLens = _lensOpticalConfig.value
+        _lensOpticalConfig.value = if (profile.enableLensCorrection &&
+            curLens.distK1 == 0f && curLens.tcaRed == 1f && curLens.tcaBlue == 1f && curLens.vignetteK1 == 0f
+        ) {
+            curLens.copy(
+                enabled = true,
+                tcaRed = 1.0015f,
+                tcaBlue = 0.9985f,
+                vignetteK1 = 0.14f,
+            )
+        } else {
+            curLens.copy(enabled = profile.enableLensCorrection)
+        }
         _macroModeState.value = _macroModeState.value.copy(enabled = profile.enableMacro)
         if (_focusPeakingEnabled.value != profile.enableFocusPeaking) {
             _focusPeakingEnabled.value = profile.enableFocusPeaking

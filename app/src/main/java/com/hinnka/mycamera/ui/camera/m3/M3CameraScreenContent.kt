@@ -497,10 +497,12 @@ internal fun M3CameraLayout(
 
         val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
+        var showSceneModesSheet by remember { mutableStateOf(false) }
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = vLightStudioOpen || moreBentoOpen || engineFilmStripOpen) {
+        BackHandler(enabled = vLightStudioOpen || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet) {
             when {
+                showSceneModesSheet -> showSceneModesSheet = false
                 vLightStudioOpen -> viewModel.setVirtualLightingStudioOpen(false)
                 moreBentoOpen -> moreBentoOpen = false
                 engineFilmStripOpen -> engineFilmStripOpen = false
@@ -1090,7 +1092,6 @@ internal fun M3CameraLayout(
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
         var showAiModelCatalog by remember { mutableStateOf(false) }
-        var showSceneModesSheet by remember { mutableStateOf(false) }
         val activeSoulProfileId by viewModel.activeSoulProfileId.collectAsState()
         val keepManualEngineOnModeSwitch by viewModel.keepManualEngineOnModeSwitch.collectAsState()
         var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
