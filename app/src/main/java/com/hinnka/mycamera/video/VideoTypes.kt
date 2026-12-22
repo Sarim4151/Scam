@@ -121,7 +121,10 @@ enum class VideoLogProfile(
     LOGC4_ARRI4("LogC4", TransferCurve.LOGC4, ColorSpace.ARRI4),
     LOG3G10_RED("Log3G10", TransferCurve.LOG3G10, ColorSpace.RED),
     LLOG_BT2020("L-Log", TransferCurve.LLOG, ColorSpace.BT2020),
-    CLOG3_CINEMA("C-Log3", TransferCurve.CLOG3, ColorSpace.CanonCinemaGamut);
+    CLOG3_CINEMA("C-Log3", TransferCurve.CLOG3, ColorSpace.CanonCinemaGamut),
+    SLOG3_SGAMUT3_CINE("S-Log3", TransferCurve.SLOG3, ColorSpace.S_GAMUT3_CINE),
+    ACES_CCT("ACEScct", TransferCurve.ACES_CCT, ColorSpace.ACES_AP1),
+    HLG_BT2020("HLG HDR", TransferCurve.HLG, ColorSpace.BT2020);
 
     val isEnabled: Boolean
         get() = this != OFF

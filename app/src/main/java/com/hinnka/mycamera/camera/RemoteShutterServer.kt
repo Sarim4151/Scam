@@ -37,6 +37,12 @@ class RemoteShutterServer(
     private val runningFlag = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var executor = Executors.newCachedThreadPool()
+    @Volatile
+    private var latestJpegFrame: ByteArray? = null
+
+    fun updatePreviewFrame(jpegBytes: ByteArray) {
+        latestJpegFrame = jpegBytes
+    }
 
     fun start(context: Context) {
         if (!runningFlag.compareAndSet(false, true)) return
@@ -87,6 +93,10 @@ class RemoteShutterServer(
             val reader = BufferedReader(InputStreamReader(s.getInputStream()))
             val reqLine = reader.readLine() ?: return
             val path = reqLine.split(" ").getOrNull(1) ?: "/"
+            if (path.startsWith("/stream")) {
+                serveMjpegStream(s)
+                return
+            }
             val (contentType, body) = when {
                 path.startsWith("/shutter") -> {
                     onTriggerShutter()
@@ -122,14 +132,16 @@ class RemoteShutterServer(
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Scam Remote Shutter</title>
         <style>
-          body{margin:0;background:#0d0f14;color:#f5f7fa;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:18px;padding:24px;}
-          h1{font-size:20px;margin:0;letter-spacing:.5px;}
+          body{margin:0;background:#0d0f14;color:#f5f7fa;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px;padding:18px;}
+          h1{font-size:19px;margin:0;letter-spacing:.5px;}
           #st{color:#9ca8b8;font-size:13px;}
-          button{width:240px;padding:18px;border-radius:16px;border:none;font-size:17px;font-weight:700;cursor:pointer;}
+          img{max-width:340px;width:100%;border-radius:12px;border:1px solid #2b3038;background:#000;}
+          button{width:240px;padding:16px;border-radius:16px;border:none;font-size:16px;font-weight:700;cursor:pointer;}
           .sh{background:#ff4d36;color:#fff;}
           .vd{background:#1f2937;color:#7be495;border:1px solid #374151;}
         </style></head><body>
           <h1>SCAM REMOTE SHUTTER</h1>
+          <img src="/stream" alt="Live View (starts when frames arrive)" />
           <div id="st">$status</div>
           <button class="sh" onclick="send('/shutter')">TAKE PHOTO</button>
           <button class="vd" onclick="send('/video')">START / STOP VIDEO</button>
@@ -141,6 +153,33 @@ class RemoteShutterServer(
           </script>
         </body></html>
     """.trimIndent()
+
+    private fun serveMjpegStream(socket: Socket) {
+        runCatching {
+            val out = socket.getOutputStream()
+            val header = (
+                "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n" +
+                    "Cache-Control: no-cache\r\n" +
+                    "Connection: close\r\n\r\n"
+                ).toByteArray(Charsets.UTF_8)
+            out.write(header)
+            out.flush()
+            while (runningFlag.get() && !socket.isClosed) {
+                val frame = latestJpegFrame
+                if (frame != null && frame.isNotEmpty()) {
+                    val partHeader = (
+                        "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.size}\r\n\r\n"
+                        ).toByteArray(Charsets.UTF_8)
+                    out.write(partHeader)
+                    out.write(frame)
+                    out.write("\r\n".toByteArray(Charsets.UTF_8))
+                    out.flush()
+                }
+                Thread.sleep(160L)
+            }
+        }
+    }
 
     private fun findLocalIpv4(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces()?.toList()

@@ -1785,7 +1785,28 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             imageSavedEvent.collect { id ->
                 if (!id.isNullOrBlank()) {
                     lastSavedPhotoId = id
+                    com.hinnka.mycamera.camera.Lab23Store.recordPhotoId(id)
                     com.hinnka.mycamera.camera.ProLabStore.attachLastFocusPointToPhoto(id)
+                    if (com.hinnka.mycamera.camera.Lab23Store.state.value.orbitActive) {
+                        com.hinnka.mycamera.camera.Lab23Store.update {
+                            it.copy(orbitFramesCaptured = it.orbitFramesCaptured + 1)
+                        }
+                    }
+                    if (remoteShutterServer.state.value.running) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            runCatching {
+                                val f = resolvePhotoFile(id)
+                                val bmp = android.graphics.BitmapFactory.decodeFile(
+                                    f.absolutePath,
+                                    android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 },
+                                ) ?: return@runCatching
+                                val baos = java.io.ByteArrayOutputStream()
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, baos)
+                                bmp.recycle()
+                                remoteShutterServer.updatePreviewFrame(baos.toByteArray())
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1855,6 +1876,164 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             ?: GalleryManager.getPhotoFile(app, id)
         com.hinnka.mycamera.utils.ProLabPhotoRenderer.renderTiltShiftToGallery(app, file, cfg, id)
     }
+
+    // --- Extended Lab 23 Suite (Creative, HDR, Stacking, 3D Orbit, Triggers, DSP) ---
+    private val clapTrigger = com.hinnka.mycamera.camera.ClapShutterTrigger {
+        viewModelScope.launch {
+            PLog.i(TAG, "Clap trigger fired shutter")
+            capture()
+        }
+    }
+
+    fun toggleClapTrigger(): Boolean {
+        val next = !com.hinnka.mycamera.camera.Lab23Store.state.value.clapTriggerEnabled
+        val active = if (next) clapTrigger.start(getApplication()) else { clapTrigger.stop(); false }
+        com.hinnka.mycamera.camera.Lab23Store.update { it.copy(clapTriggerEnabled = active) }
+        return active
+    }
+
+    private fun resolvePhotoFile(photoId: String): java.io.File {
+        val app = getApplication<android.app.Application>()
+        return GalleryManager.getHighQualityPhotoFile(app, photoId).takeIf { it.exists() && it.length() > 0L }
+            ?: GalleryManager.getPhotoFile(app, photoId)
+    }
+
+    suspend fun applyDateStampAndLeakLast(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val st = com.hinnka.mycamera.camera.Lab23Store.state.value
+        com.hinnka.mycamera.utils.CreativeLabProcessors.renderDateStampAndLeak(
+            getApplication(), resolvePhotoFile(id),
+            dateStamp = st.dateStampEnabled || st.lightLeakStyle == com.hinnka.mycamera.utils.LightLeakStyle.OFF,
+            leakStyle = st.lightLeakStyle,
+            photoId = id,
+        )
+    }
+
+    suspend fun mergeLastTwoAnaglyph(): String? = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(2)
+        if (ids.size < 2) return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.renderAnaglyph(
+            getApplication(),
+            resolvePhotoFile(ids[0]),
+            resolvePhotoFile(ids[1]),
+            com.hinnka.mycamera.camera.Lab23Store.state.value.anaglyphMode,
+            ids[1],
+        )
+    }
+
+    suspend fun invertLastFilmNegative(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.invertFilmNegative(
+            getApplication(), resolvePhotoFile(id), id,
+        )
+    }
+
+    suspend fun mergeLastFocusStack(): String? = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(4)
+        if (ids.size < 2) return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.mergeFocusStack(
+            getApplication(), ids.map(::resolvePhotoFile), ids.last().take(6),
+        )
+    }
+
+    suspend fun mergeLastLuckyImaging(): Pair<String?, String> = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(8)
+        if (ids.size < 2) return@withContext null to "Take at least 2 photos first"
+        com.hinnka.mycamera.utils.CreativeLabProcessors.mergeLuckyImaging(
+            getApplication(), ids.map(::resolvePhotoFile), ids.last().take(6),
+        )
+    }
+
+    suspend fun scanLastDocument(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.renderDocumentScan(
+            getApplication(), resolvePhotoFile(id),
+            com.hinnka.mycamera.camera.Lab23Store.state.value.documentScanStyle, id,
+        )
+    }
+
+    suspend fun mergeLastMertensHdr(): String? = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(3)
+        if (ids.size < 2) return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.mergeMertensHdr(
+            getApplication(), ids.map(::resolvePhotoFile), ids.last().take(6),
+        )
+    }
+
+    suspend fun stitchLastPanorama(): String? = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(4)
+        if (ids.size < 2) return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.stitchPanorama(
+            getApplication(), ids.map(::resolvePhotoFile), ids.last().take(6),
+        )
+    }
+
+    suspend fun applyBilateralLtmLast(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.renderBilateralLtm(
+            getApplication(), resolvePhotoFile(id),
+            com.hinnka.mycamera.camera.Lab23Store.state.value.bilateralLtmStrength, id,
+        )
+    }
+
+    suspend fun synthesizeMidFrameLastTwo(): String? = withContext(Dispatchers.IO) {
+        val ids = com.hinnka.mycamera.camera.Lab23Store.getLastNPhotoIds(2)
+        if (ids.size < 2) return@withContext null
+        com.hinnka.mycamera.utils.CreativeLabProcessors.synthesizeMidFrame(
+            getApplication(), resolvePhotoFile(ids[0]), resolvePhotoFile(ids[1]), ids[1].take(6),
+        )
+    }
+
+    suspend fun calibrateColorCheckerLast(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val file = resolvePhotoFile(id)
+        if (!file.exists()) return@withContext null
+        val bmp = android.graphics.BitmapFactory.decodeFile(
+            file.absolutePath,
+            android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 },
+        ) ?: return@withContext null
+        val cx = bmp.width / 2; val cy = bmp.height / 2
+        val patch = android.graphics.Bitmap.createBitmap(
+            bmp, (cx - 20).coerceAtLeast(0), (cy - 20).coerceAtLeast(0),
+            40.coerceAtMost(bmp.width), 40.coerceAtMost(bmp.height),
+        )
+        bmp.recycle()
+        val px = IntArray(patch.width * patch.height)
+        patch.getPixels(px, 0, patch.width, 0, 0, patch.width, patch.height)
+        patch.recycle()
+        var sr = 0.0; var sg = 0.0; var sb = 0.0
+        for (c in px) {
+            sr += ((c shr 16) and 0xFF) / 255.0
+            sg += ((c shr 8) and 0xFF) / 255.0
+            sb += (c and 0xFF) / 255.0
+        }
+        val n = px.size.coerceAtLeast(1)
+        val cal = com.hinnka.mycamera.camera.computeColorCheckerGains((sr / n).toFloat(), (sg / n).toFloat(), (sb / n).toFloat())
+        com.hinnka.mycamera.camera.Lab23Store.update { it.copy(colorChecker = cal) }
+        "Gains R=%.2f G=1.00 B=%.2f".format(java.util.Locale.US, cal.gainR, cal.gainB)
+    }
+
+    suspend fun sampleColorPickerLast(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val file = resolvePhotoFile(id)
+        if (!file.exists()) return@withContext null
+        val bmp = android.graphics.BitmapFactory.decodeFile(
+            file.absolutePath,
+            android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 },
+        ) ?: return@withContext null
+        val c = bmp.getPixel(bmp.width / 2, bmp.height / 2)
+        bmp.recycle()
+        val r = (c shr 16) and 0xFF
+        val g = (c shr 8) and 0xFF
+        val b = c and 0xFF
+        val hex = "#%02X%02X%02X".format(java.util.Locale.US, r, g, b)
+        val k = com.hinnka.mycamera.utils.CreativeLabProcessors.estimateKelvinFromRgb(r, g, b)
+        com.hinnka.mycamera.camera.Lab23Store.update { it.copy(colorPickerLoupeEnabled = true, pickedHex = hex, pickedKelvin = k) }
+        "$hex • ${k}K"
+    }
+
+    fun exportGaussianSplatOrbit(): String? =
+        com.hinnka.mycamera.camera.Lab23Store.exportGaussianSplatTransforms(getApplication())
 
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val dismissedModelSuggestions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -8202,6 +8381,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
+        clapTrigger.stop()
         remoteShutterServer.destroy()
         gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeCapture.reset()

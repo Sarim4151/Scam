@@ -690,7 +690,7 @@ fun RangefinderMoreBentoSheet(
                     Modifier.weight(1f),
                 )
                 BentoCell(
-                    "Pro Lab (20)",
+                    "Pro Lab (43)",
                     if (proLabActiveCount > 0) "$proLabActiveCount ON" else "Open",
                     proLabActiveCount > 0,
                     accentColor,

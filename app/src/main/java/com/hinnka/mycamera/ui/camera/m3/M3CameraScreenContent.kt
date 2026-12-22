@@ -502,6 +502,7 @@ internal fun M3CameraLayout(
         var showSceneModesSheet by remember { mutableStateOf(false) }
         var showProLabSheet by remember { mutableStateOf(false) }
         val proLabState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+        val lab23State by com.hinnka.mycamera.camera.Lab23Store.state.collectAsState()
         val coachHudState by viewModel.compositionCoach.state.collectAsState()
         val gyroHudState by viewModel.gyroflowLogger.state.collectAsState()
         val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
@@ -1857,6 +1858,15 @@ internal fun M3CameraLayout(
                         coachHudState.enabled,
                         gyroHudState.enabled,
                         remoteHudState.running,
+                        lab23State.dateStampEnabled,
+                        lab23State.lightLeakStyle.ordinal != 0,
+                        lab23State.colorPickerLoupeEnabled,
+                        lab23State.clapTriggerEnabled,
+                        lab23State.motionTriggerEnabled,
+                        lab23State.palmTimerEnabled,
+                        lab23State.orbitActive,
+                        lab23State.temporalVideoDenoiseEnabled,
+                        lab23State.voiceWindFilter.ordinal != 0,
                     ).count { it },
                     onProLabClick = {
                         moreBentoOpen = false
@@ -1981,6 +1991,142 @@ internal fun M3CameraLayout(
                             ).show()
                         }
                     },
+                    onApplyDateStampLeakLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.applyDateStampAndLeakLast()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Retro: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onMergeAnaglyphLastTwo = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.mergeLastTwoAnaglyph()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved 3D: $saved" else "Take 2 photos first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onInvertFilmNegativeLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.invertLastFilmNegative()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved 35mm Scan: $saved" else "Take a photo of a negative first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onMergeFocusStackLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.mergeLastFocusStack()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Focus Stack: $saved" else "Take 2-4 bracketed photos first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onMergeLuckyImagingLast = {
+                        aiRestoreScope.launch {
+                            val (saved, msg) = viewModel.mergeLastLuckyImaging()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "$msg → $saved" else msg,
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onScanDocumentLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.scanLastDocument()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Scan: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onMergeMertensHdrLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.mergeLastMertensHdr()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved HDR Fusion: $saved" else "Take 2-3 bracketed photos first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onStitchPanoramaLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.stitchLastPanorama()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Panorama: $saved" else "Take 2-4 overlapping photos first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onApplyBilateralLtmLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.applyBilateralLtmLast()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved LTM: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onSynthesizeMidFrameLastTwo = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.synthesizeMidFrameLastTwo()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Mid-Frame: $saved" else "Take 2 photos first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onCalibrateColorCheckerLast = {
+                        aiRestoreScope.launch {
+                            val msg = viewModel.calibrateColorCheckerLast()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                msg?.let { "ColorChecker: $it" } ?: "Photograph neutral chart first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onSampleColorPickerLast = {
+                        aiRestoreScope.launch {
+                            val msg = viewModel.sampleColorPickerLast()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                msg?.let { "Picked $it" } ?: "Take a photo first",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    onExportGaussianSplatOrbit = {
+                        val saved = viewModel.exportGaussianSplatOrbit()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            saved?.let { "Saved transforms.json: $it" } ?: "Export failed",
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                    onToggleClapTrigger = {
+                        val on = viewModel.toggleClapTrigger()
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (on) "Clap trigger armed — clap to shoot" else "Clap trigger off",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     onStartSlitScan = {
                         showProLabSheet = false
                         viewModel.startSlitScanSweep()
@@ -1993,6 +2139,10 @@ internal fun M3CameraLayout(
                             if (st.running) "Remote UI: ${st.url}" else "Remote shutter stopped",
                             android.widget.Toast.LENGTH_LONG,
                         ).show()
+                    },
+                    onOpenAiModels = {
+                        showProLabSheet = false
+                        showAiModelCatalog = true
                     },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier

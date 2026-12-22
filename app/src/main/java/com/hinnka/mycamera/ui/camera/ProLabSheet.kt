@@ -6,6 +6,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.CompositionCoach
+import com.hinnka.mycamera.camera.Lab23Store
 import com.hinnka.mycamera.camera.LiveCompositeCapture
 import com.hinnka.mycamera.camera.ProLabStore
 import com.hinnka.mycamera.camera.RemoteShutterServer
@@ -52,8 +54,23 @@ fun ProLabSheet(
     onPrivacySafeShareLast: () -> Unit,
     onApplyPolaroidLast: () -> Unit,
     onApplyTiltShiftLast: () -> Unit,
+    onApplyDateStampLeakLast: () -> Unit,
+    onMergeAnaglyphLastTwo: () -> Unit,
+    onInvertFilmNegativeLast: () -> Unit,
+    onMergeFocusStackLast: () -> Unit,
+    onMergeLuckyImagingLast: () -> Unit,
+    onScanDocumentLast: () -> Unit,
+    onMergeMertensHdrLast: () -> Unit,
+    onStitchPanoramaLast: () -> Unit,
+    onApplyBilateralLtmLast: () -> Unit,
+    onSynthesizeMidFrameLastTwo: () -> Unit,
+    onCalibrateColorCheckerLast: () -> Unit,
+    onSampleColorPickerLast: () -> Unit,
+    onExportGaussianSplatOrbit: () -> Unit,
+    onToggleClapTrigger: () -> Unit,
     onStartSlitScan: () -> Unit,
     onToggleRemoteServer: () -> Unit,
+    onOpenAiModels: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,19 +81,20 @@ fun ProLabSheet(
         modifier = modifier,
     ) {
         val lab by ProLabStore.state.collectAsState()
+        val ext by Lab23Store.state.collectAsState()
         val coach by compositionCoach.state.collectAsState()
         val gyro by gyroflowLogger.state.collectAsState()
         val remote by remoteShutterServer.state.collectAsState()
         val liveComp by liveCompositeCapture.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video & Rig", "Assist", "Export")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export")
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
+                .heightIn(max = 540.dp)
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(Color(0xF5111317))
+                .background(Color(0xF7111317))
                 .border(1.dp, Color(0xFF2B3038), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -87,7 +105,7 @@ fun ProLabSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "PRO LAB (20 TOOLS)",
+                    text = "PRO LAB (43 TOOLS)",
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -105,7 +123,9 @@ fun ProLabSheet(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 tabs.forEachIndexed { idx, label ->
@@ -116,12 +136,10 @@ fun ProLabSheet(
                         fontSize = 11.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier
-                            .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (active) accentColor else Color(0xFF1E222A))
                             .clickable { tabIndex = idx }
-                            .padding(vertical = 7.dp)
-                            .padding(horizontal = 4.dp),
+                            .padding(vertical = 7.dp, horizontal = 12.dp),
                         maxLines = 1,
                     )
                 }
@@ -136,205 +154,154 @@ fun ProLabSheet(
                 when (tabIndex) {
                     0 -> {
                         LabToggleRow(
-                            title = "Tilt-Shift Miniature Lens",
-                            subtitle = if (lab.tiltShift.enabled) "ON • Band ${(lab.tiltShift.bandWidth * 100).toInt()}% • ${lab.tiltShift.angleDeg.toInt()}°" else "OFF",
-                            active = lab.tiltShift.enabled,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update { it.copy(tiltShift = it.tiltShift.copy(enabled = !it.tiltShift.enabled)) }
-                            },
-                        )
+                            "Tilt-Shift Miniature Lens",
+                            if (lab.tiltShift.enabled) "ON • Band ${(lab.tiltShift.bandWidth * 100).toInt()}%" else "OFF",
+                            lab.tiltShift.enabled, accentColor,
+                        ) { ProLabStore.update { it.copy(tiltShift = it.tiltShift.copy(enabled = !it.tiltShift.enabled)) } }
                         if (lab.tiltShift.enabled) {
-                            LabSliderRow(
-                                label = "Tilt-Shift Band Width",
-                                value = lab.tiltShift.bandWidth,
-                                onChange = { v -> ProLabStore.update { it.copy(tiltShift = it.tiltShift.copy(bandWidth = v.coerceIn(0.10f, 0.50f))) } },
-                                range = 0.10f..0.50f,
-                                accent = accentColor,
-                            )
+                            LabSliderRow("Tilt-Shift Band Width", lab.tiltShift.bandWidth, { v ->
+                                ProLabStore.update { it.copy(tiltShift = it.tiltShift.copy(bandWidth = v.coerceIn(0.10f, 0.50f))) }
+                            }, 0.10f..0.50f, accentColor)
                         }
+                        LabToggleRow("Save Last Photo with Tilt-Shift Blur", "Saves to DCIM/Scam/SCAM_*_TILTSHIFT.jpg", false, accentColor, onApplyTiltShiftLast)
                         LabToggleRow(
-                            title = "Slit-Scan / Time-Warp",
-                            subtitle = "${lab.slitScan.direction.label} • ${lab.slitScan.durationSec}s (tap to start)",
-                            active = lab.slitScan.enabled || lab.slitScan.isScanning,
-                            accent = accentColor,
-                            onClick = {
-                                if (!lab.slitScan.enabled) {
-                                    ProLabStore.update { it.copy(slitScan = it.slitScan.copy(enabled = true)) }
-                                } else {
-                                    onStartSlitScan()
-                                }
-                            },
-                        )
+                            "Slit-Scan / Time-Warp",
+                            "${lab.slitScan.direction.label} • ${lab.slitScan.durationSec}s (tap to run)",
+                            lab.slitScan.enabled || lab.slitScan.isScanning, accentColor,
+                        ) {
+                            if (!lab.slitScan.enabled) ProLabStore.update { it.copy(slitScan = it.slitScan.copy(enabled = true)) }
+                            else onStartSlitScan()
+                        }
+                        LabSliderRow("Adaptive RAW Pre-Sharpen: ${(lab.rawDetailSharpen * 100).toInt()}%", lab.rawDetailSharpen, { v ->
+                            ProLabStore.update { it.copy(rawDetailSharpen = v) }
+                        }, 0f..1f, accentColor)
+                        LabSliderRow("Bilateral LTM Strength: ${(ext.bilateralLtmStrength * 100).toInt()}%", ext.bilateralLtmStrength, { v ->
+                            Lab23Store.update { it.copy(bilateralLtmStrength = v) }
+                        }, 0f..1f, accentColor)
+                        LabToggleRow("Apply Bilateral LTM (HDRNet) to Last Photo", "Halo-free linear shadow/highlight balance", false, accentColor, onApplyBilateralLtmLast)
+                        LabToggleRow("Live Color Picker & Kelvin Loupe", "Last: ${ext.pickedHex} • ${ext.pickedKelvin}K (tap to sample)", ext.colorPickerLoupeEnabled, accentColor, onSampleColorPickerLast)
                         LabToggleRow(
-                            title = "Polaroid / Instant Film",
-                            subtitle = lab.instantFilm.profile.label,
-                            active = lab.instantFilm.profile.ordinal != 0,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update {
-                                    it.copy(instantFilm = it.instantFilm.copy(profile = it.instantFilm.profile.next(), developingProgress = 1f))
-                                }
-                            },
-                        )
-                        LabSliderRow(
-                            label = "Adaptive RAW Pre-Sharpen (raw_detail): ${(lab.rawDetailSharpen * 100).toInt()}%",
-                            value = lab.rawDetailSharpen,
-                            onChange = { v -> ProLabStore.update { it.copy(rawDetailSharpen = v) } },
-                            range = 0f..1f,
-                            accent = accentColor,
-                        )
-                        LabToggleRow(
-                            title = "Schwarzschild Reciprocity",
-                            subtitle = "${lab.reciprocity.label} • ${lab.reciprocity.colorShiftHint}",
-                            active = lab.reciprocity.ordinal != 0,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update { it.copy(reciprocity = it.reciprocity.next()) }
-                            },
-                        )
-                        LabToggleRow(
-                            title = "Save Last Photo as Polaroid Print",
-                            subtitle = "Bakes ${if (lab.instantFilm.profile.ordinal != 0) lab.instantFilm.profile.label else "SX-70 Fresh"} border & tint to DCIM/Scam/",
-                            active = false,
-                            accent = accentColor,
-                            onClick = onApplyPolaroidLast,
-                        )
-                        LabToggleRow(
-                            title = "Save Last Photo with Tilt-Shift Blur",
-                            subtitle = "Renders miniature focus band to DCIM/Scam/",
-                            active = false,
-                            accent = accentColor,
-                            onClick = onApplyTiltShiftLast,
+                            "ColorChecker Auto-Calibration",
+                            "R=${"%.2f".format(Locale.US, ext.colorChecker.gainR)} G=1.00 B=${"%.2f".format(Locale.US, ext.colorChecker.gainB)} (center patch)",
+                            ext.colorChecker.calibratedAtMs > 0L, accentColor, onCalibrateColorCheckerLast,
                         )
                     }
                     1 -> {
                         LabToggleRow(
-                            title = "Gyroflow IMU (.gcsv) Logger",
-                            subtitle = buildString {
+                            "Gyroflow IMU (.gcsv) Logger",
+                            buildString {
                                 append(if (gyro.enabled) "ON" else "OFF")
                                 if (gyro.isRecording) append(" • REC ${gyro.sampleCount}")
                                 gyro.lastSavedPath?.let { append(" • Saved") }
                             },
-                            active = gyro.enabled,
-                            accent = accentColor,
-                            onClick = { gyroflowLogger.setEnabled(!gyro.enabled) },
-                        )
-                        LabToggleRow(
-                            title = "True CFR Video Lock",
-                            subtitle = if (lab.cfrVideoLockEnabled) "ON • Locked [fps, fps]" else "OFF • Variable allowed",
-                            active = lab.cfrVideoLockEnabled,
-                            accent = accentColor,
-                            onClick = { ProLabStore.update { it.copy(cfrVideoLockEnabled = !it.cfrVideoLockEnabled) } },
-                        )
-                        LabToggleRow(
-                            title = "Wi-Fi Remote Shutter UI",
-                            subtitle = if (remote.running) "${remote.url} (${remote.lastCommand ?: "Ready"})" else "OFF • Tap to start :8088",
-                            active = remote.running,
-                            accent = accentColor,
-                            onClick = onToggleRemoteServer,
-                        )
-                        LabToggleRow(
-                            title = "Dual-Camera PiP",
-                            subtitle = if (lab.dualPip.enabled) "ON • ${lab.dualPip.corner.label}${if (lab.dualPip.swapMain) " (Swapped)" else ""}" else "OFF",
-                            active = lab.dualPip.enabled,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update {
-                                    if (!it.dualPip.enabled) {
-                                        it.copy(dualPip = it.dualPip.copy(enabled = true))
-                                    } else {
-                                        val nextCorner = it.dualPip.corner.next()
-                                        it.copy(dualPip = it.dualPip.copy(enabled = nextCorner.ordinal != 0, corner = nextCorner))
-                                    }
-                                }
-                            },
-                        )
-                        LabToggleRow(
-                            title = "Motion Photo (Rolling Clip)",
-                            subtitle = if (lab.motionPhotoEnabled) "ON • 1.5s living buffer" else "OFF",
-                            active = lab.motionPhotoEnabled,
-                            accent = accentColor,
-                            onClick = { ProLabStore.update { it.copy(motionPhotoEnabled = !it.motionPhotoEnabled) } },
-                        )
+                            gyro.enabled, accentColor,
+                        ) { gyroflowLogger.setEnabled(!gyro.enabled) }
+                        LabToggleRow("True CFR Video Lock", if (lab.cfrVideoLockEnabled) "ON • Locked SENSOR_FRAME_DURATION" else "OFF", lab.cfrVideoLockEnabled, accentColor) {
+                            ProLabStore.update { it.copy(cfrVideoLockEnabled = !it.cfrVideoLockEnabled) }
+                        }
+                        LabToggleRow("Motion-Aware Temporal Video Denoise", if (ext.temporalVideoDenoiseEnabled) "ON • ${(ext.temporalDenoiseStrength * 100).toInt()}%" else "OFF", ext.temporalVideoDenoiseEnabled, accentColor) {
+                            Lab23Store.update { it.copy(temporalVideoDenoiseEnabled = !it.temporalVideoDenoiseEnabled) }
+                        }
+                        LabToggleRow("Voice & Wind Audio Filter", ext.voiceWindFilter.label, ext.voiceWindFilter.ordinal != 0, accentColor) {
+                            Lab23Store.update { it.copy(voiceWindFilter = it.voiceWindFilter.next()) }
+                        }
+                        LabToggleRow("Wi-Fi Remote Shutter + MJPEG Stream", if (remote.running) "${remote.url} (/stream live)" else "OFF • Tap to start :8088", remote.running, accentColor, onToggleRemoteServer)
+                        LabToggleRow("Dual-Camera PiP", if (lab.dualPip.enabled) "ON • ${lab.dualPip.corner.label}" else "OFF", lab.dualPip.enabled, accentColor) {
+                            ProLabStore.update {
+                                val next = it.dualPip.corner.next()
+                                if (!it.dualPip.enabled) it.copy(dualPip = it.dualPip.copy(enabled = true))
+                                else it.copy(dualPip = it.dualPip.copy(enabled = next.ordinal != 0, corner = next))
+                            }
+                        }
+                        LabToggleRow("Synthesize Slow-Mo Mid-Frame (Last 2)", "Linear optical-blend intermediate frame (30→60)", false, accentColor, onSynthesizeMidFrameLastTwo)
+                        LabToggleRow("Motion Photo (Rolling Clip)", if (lab.motionPhotoEnabled) "ON • 1.5s buffer" else "OFF", lab.motionPhotoEnabled, accentColor) {
+                            ProLabStore.update { it.copy(motionPhotoEnabled = !it.motionPhotoEnabled) }
+                        }
+                        LabToggleRow("Cinema Log Profiles (Video Menu)", "Now includes S-Log3, ACEScct, HLG HDR, LogC4, V-Log, C-Log3, Apple-Log2", true, accentColor, onClose)
                     }
                     2 -> {
+                        LabToggleRow("Polaroid / Instant Film Profile", lab.instantFilm.profile.label, lab.instantFilm.profile.ordinal != 0, accentColor) {
+                            ProLabStore.update { it.copy(instantFilm = it.instantFilm.copy(profile = it.instantFilm.profile.next())) }
+                        }
+                        LabToggleRow("Save Last Photo as Polaroid Print", "Border + authentic film tint to DCIM/Scam/", false, accentColor, onApplyPolaroidLast)
+                        LabToggleRow("Quartz Date-Stamp ('YY MM DD)", if (ext.dateStampEnabled) "ON • Burnt-orange LCD" else "OFF", ext.dateStampEnabled, accentColor) {
+                            Lab23Store.update { it.copy(dateStampEnabled = !it.dateStampEnabled) }
+                        }
+                        LabToggleRow("Film Light-Leak Overlay", ext.lightLeakStyle.label, ext.lightLeakStyle.ordinal != 0, accentColor) {
+                            Lab23Store.update { it.copy(lightLeakStyle = it.lightLeakStyle.next()) }
+                        }
+                        LabToggleRow("Apply Date-Stamp / Light Leak to Last Photo", "Screen-blended retro print to DCIM/Scam/", false, accentColor, onApplyDateStampLeakLast)
+                        LabToggleRow("35mm Film Negative Inverter (Scan)", "Removes orange mask & stretches black/white points", false, accentColor, onInvertFilmNegativeLast)
+                        LabToggleRow("Schwarzschild Reciprocity Failure", "${lab.reciprocity.label} • ${lab.reciprocity.colorShiftHint}", lab.reciprocity.ordinal != 0, accentColor) {
+                            ProLabStore.update { it.copy(reciprocity = it.reciprocity.next()) }
+                        }
+                        LabToggleRow("Document Scan Style", ext.documentScanStyle.label, true, accentColor) {
+                            Lab23Store.update { it.copy(documentScanStyle = it.documentScanStyle.next()) }
+                        }
+                        LabToggleRow("Scan Last Photo as Document / Receipt", "High-contrast flat page export to DCIM/Scam/", false, accentColor, onScanDocumentLast)
+                    }
+                    3 -> {
+                        LabToggleRow("Mertens Exposure-Fusion HDR (Last 3)", "Halo-free linear HDR JPEG merge", false, accentColor, onMergeMertensHdrLast)
+                        LabToggleRow("Focus Stacking Merger (Last 4)", "Laplacian sharpness-weighted macro stack", false, accentColor, onMergeFocusStackLast)
+                        LabToggleRow("Lucky-Imaging Moon Stacker (Last 8)", "Drops blurry frames, averages sharpest top 45%", false, accentColor, onMergeLuckyImagingLast)
+                        LabToggleRow("Panorama Strip Stitcher (Last 4)", "Cosine-feathered horizontal panorama blend", false, accentColor, onStitchPanoramaLast)
+                        LabToggleRow("3D Anaglyph Mode", ext.anaglyphMode.label, true, accentColor) {
+                            Lab23Store.update { it.copy(anaglyphMode = it.anaglyphMode.next()) }
+                        }
+                        LabToggleRow("Create 3D Anaglyph / Stereo (Last 2)", "Red/Cyan Dubois 3D or Side-by-Side stereo pair", false, accentColor, onMergeAnaglyphLastTwo)
                         LabToggleRow(
-                            title = "AI Composition Coach",
-                            subtitle = if (coach.enabled) "ON • Score ${coach.score}/100 • ${coach.hint}" else "OFF • Zero extra model RAM",
-                            active = coach.enabled,
-                            accent = accentColor,
-                            onClick = { compositionCoach.setEnabled(!coach.enabled) },
-                        )
+                            "3D Orbit / Gaussian Splat Guide",
+                            if (ext.orbitActive) "RECORDING ${ext.orbitFramesCaptured}/${ext.orbitTargetFrames} frames" else "Tap to start 20-shot AE-locked orbit",
+                            ext.orbitActive, accentColor,
+                        ) {
+                            Lab23Store.update { it.copy(orbitActive = !it.orbitActive, orbitFramesCaptured = if (!it.orbitActive) 0 else it.orbitFramesCaptured) }
+                        }
+                        LabToggleRow("Export Nerfstudio / Splat transforms.json", "Saves camera poses to Downloads/Scam_Logs/", false, accentColor, onExportGaussianSplatOrbit)
+                        LabToggleRow("Light-Painting Blend Mode", "${liveComp.blendMode.label}${if (liveComp.isActive) " • ACTIVE" else ""}", liveComp.isActive || liveComp.blendMode.ordinal != 0, accentColor) {
+                            liveCompositeCapture.cycleBlendMode()
+                        }
+                    }
+                    4 -> {
                         LabToggleRow(
-                            title = "Lens Sharpness Heatmap",
-                            subtitle = if (lab.sharpnessHeatmap.enabled) "ON • Center/Edge contrast grid" else "OFF",
-                            active = lab.sharpnessHeatmap.enabled,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update { it.copy(sharpnessHeatmap = it.sharpnessHeatmap.copy(enabled = !it.sharpnessHeatmap.enabled)) }
-                            },
+                            "Clap / Sound-Spike Shutter",
+                            if (ext.clapTriggerEnabled) "ON • Mic >= ${ext.clapThresholdDb.toInt()} dBFS" else "OFF • Hands-free group/tripod shutter",
+                            ext.clapTriggerEnabled, accentColor, onToggleClapTrigger,
                         )
-                        LabToggleRow(
-                            title = "AF Focus-Point Overlay",
-                            subtitle = if (lab.afFocusOverlayEnabled) "ON • Shows saved focus box" else "OFF",
-                            active = lab.afFocusOverlayEnabled,
-                            accent = accentColor,
-                            onClick = { ProLabStore.update { it.copy(afFocusOverlayEnabled = !it.afFocusOverlayEnabled) } },
-                        )
-                        LabToggleRow(
-                            title = "Holy Grail Timelapse EV Ramp",
-                            subtitle = if (lab.holyGrail.enabled) "ON • Smoothed EV ${"%.2f".format(Locale.US, lab.holyGrail.smoothedEv)} (${lab.holyGrail.frameCount}f)" else "OFF",
-                            active = lab.holyGrail.enabled,
-                            accent = accentColor,
-                            onClick = {
-                                ProLabStore.update { it.copy(holyGrail = it.holyGrail.copy(enabled = !it.holyGrail.enabled)) }
-                            },
-                        )
-                        LabToggleRow(
-                            title = "Light-Painting Blend Mode",
-                            subtitle = "${liveComp.blendMode.label}${if (liveComp.isActive) " • ACTIVE" else ""}",
-                            active = liveComp.isActive || liveComp.blendMode.ordinal != 0,
-                            accent = accentColor,
-                            onClick = { liveCompositeCapture.cycleBlendMode() },
-                        )
-                        LabSliderRow(
-                            label = "Highlight Recovery Burst: ${(lab.highlightRecoveryStrength * 100).toInt()}%",
-                            value = lab.highlightRecoveryStrength,
-                            onChange = { v -> ProLabStore.update { it.copy(highlightRecoveryStrength = v) } },
-                            range = 0f..1f,
-                            accent = accentColor,
-                        )
-                        LabToggleRow(
-                            title = "Native Ultra HDR (JPEG_R)",
-                            subtitle = if (lab.ultraHdrJpegREnabled) "ON • Hardware HDR gainmap" else "OFF • Standard SDR",
-                            active = lab.ultraHdrJpegREnabled,
-                            accent = accentColor,
-                            onClick = { ProLabStore.update { it.copy(ultraHdrJpegREnabled = !it.ultraHdrJpegREnabled) } },
-                        )
+                        LabSliderRow("Clap Mic Sensitivity: ${ext.clapThresholdDb.toInt()} dBFS", ext.clapThresholdDb, { v ->
+                            Lab23Store.update { it.copy(clapThresholdDb = v) }
+                        }, -28f..-2f, accentColor)
+                        LabToggleRow("Motion / Lightning-Flash Trigger", if (ext.motionTriggerEnabled) "ON • Delta watch active" else "OFF", ext.motionTriggerEnabled, accentColor) {
+                            Lab23Store.update { it.copy(motionTriggerEnabled = !it.motionTriggerEnabled) }
+                        }
+                        LabToggleRow("Palm / Hand-Gesture 3s Timer", if (ext.palmTimerEnabled) "ON • Uses live subject mask" else "OFF", ext.palmTimerEnabled, accentColor) {
+                            Lab23Store.update { it.copy(palmTimerEnabled = !it.palmTimerEnabled) }
+                        }
+                        LabToggleRow("AI Composition Coach", if (coach.enabled) "ON • ${coach.score}/100 • ${coach.hint}" else "OFF • Zero extra model RAM", coach.enabled, accentColor) {
+                            compositionCoach.setEnabled(!coach.enabled)
+                        }
+                        LabToggleRow("Lens Sharpness Heatmap", if (lab.sharpnessHeatmap.enabled) "ON" else "OFF", lab.sharpnessHeatmap.enabled, accentColor) {
+                            ProLabStore.update { it.copy(sharpnessHeatmap = it.sharpnessHeatmap.copy(enabled = !it.sharpnessHeatmap.enabled)) }
+                        }
+                        LabToggleRow("AF Focus-Point Overlay", if (lab.afFocusOverlayEnabled) "ON • Recorded on tap-focus" else "OFF", lab.afFocusOverlayEnabled, accentColor) {
+                            ProLabStore.update { it.copy(afFocusOverlayEnabled = !it.afFocusOverlayEnabled) }
+                        }
+                        LabToggleRow("Holy Grail Timelapse EV Ramp", if (lab.holyGrail.enabled) "ON • EV ${"%.2f".format(Locale.US, lab.holyGrail.smoothedEv)}" else "OFF", lab.holyGrail.enabled, accentColor) {
+                            ProLabStore.update { it.copy(holyGrail = it.holyGrail.copy(enabled = !it.holyGrail.enabled)) }
+                        }
+                        LabSliderRow("Highlight Recovery Burst: ${(lab.highlightRecoveryStrength * 100).toInt()}%", lab.highlightRecoveryStrength, { v ->
+                            ProLabStore.update { it.copy(highlightRecoveryStrength = v) }
+                        }, 0f..1f, accentColor)
                     }
                     else -> {
-                        LabToggleRow(
-                            title = "Export Last Photo as 16-Bit TIFF",
-                            subtitle = "Saves uncompressed RGB16 to Downloads/Scam_TIFFs/",
-                            active = false,
-                            accent = accentColor,
-                            onClick = onExportLastTiff16,
-                        )
-                        LabToggleRow(
-                            title = "Privacy-Safe Share (No EXIF/GPS)",
-                            subtitle = "Strips GPS, device info & timestamp before sharing",
-                            active = false,
-                            accent = accentColor,
-                            onClick = onPrivacySafeShareLast,
-                        )
-                        LabToggleRow(
-                            title = "Volume Key Action",
-                            subtitle = "Current: ${lab.volumeKeyAction.label} (tap to cycle)",
-                            active = lab.volumeKeyAction.ordinal != 0,
-                            accent = accentColor,
-                            onClick = { ProLabStore.update { it.copy(volumeKeyAction = it.volumeKeyAction.next()) } },
-                        )
+                        LabToggleRow("Export Last Photo as 16-Bit TIFF", "Uncompressed RGB16 300 DPI → Downloads/Scam_TIFFs/", false, accentColor, onExportLastTiff16)
+                        LabToggleRow("Privacy-Safe Share (No EXIF/GPS)", "Strips GPS, device info & timestamp before sharing", false, accentColor, onPrivacySafeShareLast)
+                        LabToggleRow("Volume Key Action", "Current: ${lab.volumeKeyAction.label} (tap to cycle)", lab.volumeKeyAction.ordinal != 0, accentColor) {
+                            ProLabStore.update { it.copy(volumeKeyAction = it.volumeKeyAction.next()) }
+                        }
+                        LabToggleRow("Native Ultra HDR (JPEG_R)", if (lab.ultraHdrJpegREnabled) "ON • Hardware HDR gainmap" else "OFF • Standard SDR", lab.ultraHdrJpegREnabled, accentColor) {
+                            ProLabStore.update { it.copy(ultraHdrJpegREnabled = !it.ultraHdrJpegREnabled) }
+                        }
+                        LabToggleRow("AI Models & Denoise Importer", "Manage/import TFLite SR, Depth, Detection & Denoise", false, accentColor, onOpenAiModels)
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -367,7 +334,7 @@ private fun LabToggleRow(
             Text(text = subtitle, color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
         }
         Text(
-            text = if (active) "ON" else "TAP",
+            text = if (active) "ON" else "RUN",
             color = if (active) accent else Color.White.copy(alpha = 0.55f),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
