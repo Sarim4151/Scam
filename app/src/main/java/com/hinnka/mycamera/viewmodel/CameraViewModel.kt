@@ -1855,90 +1855,112 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         proLabMonitorJob = viewModelScope.launch {
+            // Wait until CameraViewModel.<init>() completes so Compose delegates (e.g. previewGlSurfaceView)
+            // declared later in the class body are guaranteed initialized before first read.
+            kotlinx.coroutines.delay(800L)
             var prevMotionLuma: FloatArray? = null
             var lastMotionTriggerMs = 0L
             var lastUltraHdrPref: Boolean? = null
             while (isActive) {
-                val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
-                val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
-                val ultra = lab.ultraHdrJpegREnabled
-                if (lastUltraHdrPref != null && lastUltraHdrPref != ultra) {
-                    userPreferencesRepository.update { applyUltraHDR = ultra }
-                }
-                lastUltraHdrPref = ultra
-
-                val view = glSurfaceView
-                if (view != null && (ext.motionTriggerEnabled || lab.sharpnessHeatmap.enabled)) {
-                    val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
-                    view.capturePreviewFrame(128) { bmp -> frameDeferred.complete(bmp) }
-                    val bmp = withTimeoutOrNull(350L) { frameDeferred.await() }
-                    if (bmp != null && !bmp.isRecycled) {
-                        val w = bmp.width
-                        val h = bmp.height
-                        val px = IntArray(w * h)
-                        bmp.getPixels(px, 0, w, 0, 0, w, h)
-                        bmp.recycle()
-                        val luma = FloatArray(px.size) { idx ->
-                            val c = px[idx]
-                            (0.2126f * ((c shr 16) and 0xFF) +
-                                0.7152f * ((c shr 8) and 0xFF) +
-                                0.0722f * (c and 0xFF)) / 255f
-                        }
-
-                        if (ext.motionTriggerEnabled) {
-                            val prev = prevMotionLuma
-                            if (prev != null && prev.size == luma.size) {
-                                var diffSum = 0f
-                                for (i in luma.indices) diffSum += kotlin.math.abs(luma[i] - prev[i])
-                                val meanDelta = diffSum / luma.size
-                                val now = System.currentTimeMillis()
-                                if (meanDelta >= 0.14f && now - lastMotionTriggerMs > 2000L) {
-                                    lastMotionTriggerMs = now
-                                    PLog.i(TAG, "Motion/flash trigger fired (delta=$meanDelta)")
-                                    capture()
-                                }
-                            }
-                            prevMotionLuma = luma
-                        } else {
-                            prevMotionLuma = null
-                        }
-
-                        if (lab.sharpnessHeatmap.enabled && w >= 8 && h >= 8) {
-                            var ctrSum = 0f
-                            var ctrCnt = 0
-                            var edgeSum = 0f
-                            var edgeCnt = 0
-                            val cx0 = w / 4
-                            val cx1 = (w * 3) / 4
-                            val cy0 = h / 4
-                            val cy1 = (h * 3) / 4
-                            for (y in 1 until h - 1) {
-                                val row = y * w
-                                for (x in 1 until w - 1) {
-                                    val i = row + x
-                                    val lap = kotlin.math.abs(
-                                        4f * luma[i] - luma[i - 1] - luma[i + 1] - luma[i - w] - luma[i + w]
-                                    )
-                                    if (x in cx0 until cx1 && y in cy0 until cy1) {
-                                        ctrSum += lap
-                                        ctrCnt++
-                                    } else {
-                                        edgeSum += lap
-                                        edgeCnt++
-                                    }
-                                }
-                            }
-                            val ctrScore = ((ctrSum / ctrCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
-                            val edgeScore = ((edgeSum / edgeCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
-                            com.hinnka.mycamera.camera.ProLabStore.update {
-                                it.copy(sharpnessHeatmap = it.sharpnessHeatmap.copy(centerScore = ctrScore, edgeScore = edgeScore))
-                            }
-                        }
+                try {
+                    val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
+                    val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
+                    val ultra = lab.ultraHdrJpegREnabled
+                    if (lastUltraHdrPref != null && lastUltraHdrPref != ultra) {
+                        userPreferencesRepository.update { applyUltraHDR = ultra }
                     }
-                    kotlinx.coroutines.delay(320L)
-                } else {
-                    prevMotionLuma = null
-                    kotlinx.coroutines.delay(500L)
+                    lastUltraHdrPref = ultra
+
+                    val view = glSurfaceView
+                    if (view != null && (ext.motionTriggerEnabled || lab.sharpnessHeatmap.enabled)) {
+                        val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
+                        view.capturePreviewFrame(128) { bmp -> frameDeferred.complete(bmp) }
+                        val bmp = withTimeoutOrNull(350L) { frameDeferred.await() }
+                        if (bmp != null && !bmp.isRecycled) {
+                            val result = withContext(Dispatchers.Default) {
+                                val w = bmp.width
+                                val h = bmp.height
+                                val px = IntArray(w * h)
+                                bmp.getPixels(px, 0, w, 0, 0, w, h)
+                                bmp.recycle()
+                                val luma = FloatArray(px.size) { idx ->
+                                    val c = px[idx]
+                                    (0.2126f * ((c shr 16) and 0xFF) +
+                                        0.7152f * ((c shr 8) and 0xFF) +
+                                        0.0722f * (c and 0xFF)) / 255f
+                                }
+
+                                var fireMotion = false
+                                var motionDelta = 0f
+                                if (ext.motionTriggerEnabled) {
+                                    val prev = prevMotionLuma
+                                    if (prev != null && prev.size == luma.size) {
+                                        var diffSum = 0f
+                                        for (i in luma.indices) diffSum += kotlin.math.abs(luma[i] - prev[i])
+                                        motionDelta = diffSum / luma.size
+                                        val now = System.currentTimeMillis()
+                                        if (motionDelta >= 0.14f && now - lastMotionTriggerMs > 2000L) {
+                                            lastMotionTriggerMs = now
+                                            fireMotion = true
+                                        }
+                                    }
+                                    prevMotionLuma = luma
+                                } else {
+                                    prevMotionLuma = null
+                                }
+
+                                var sharpPair: Pair<Int, Int>? = null
+                                if (lab.sharpnessHeatmap.enabled && w >= 8 && h >= 8) {
+                                    var ctrSum = 0f
+                                    var ctrCnt = 0
+                                    var edgeSum = 0f
+                                    var edgeCnt = 0
+                                    val cx0 = w / 4
+                                    val cx1 = (w * 3) / 4
+                                    val cy0 = h / 4
+                                    val cy1 = (h * 3) / 4
+                                    for (y in 1 until h - 1) {
+                                        val row = y * w
+                                        for (x in 1 until w - 1) {
+                                            val i = row + x
+                                            val lap = kotlin.math.abs(
+                                                4f * luma[i] - luma[i - 1] - luma[i + 1] - luma[i - w] - luma[i + w]
+                                            )
+                                            if (x in cx0 until cx1 && y in cy0 until cy1) {
+                                                ctrSum += lap
+                                                ctrCnt++
+                                            } else {
+                                                edgeSum += lap
+                                                edgeCnt++
+                                            }
+                                        }
+                                    }
+                                    val ctrScore = ((ctrSum / ctrCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
+                                    val edgeScore = ((edgeSum / edgeCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
+                                    sharpPair = ctrScore to edgeScore
+                                }
+                                Triple(fireMotion, motionDelta, sharpPair)
+                            }
+                            if (result.first) {
+                                PLog.i(TAG, "Motion/flash trigger fired (delta=${result.second})")
+                                capture()
+                            }
+                            result.third?.let { (ctrScore, edgeScore) ->
+                                com.hinnka.mycamera.camera.ProLabStore.update {
+                                    it.copy(sharpnessHeatmap = it.sharpnessHeatmap.copy(centerScore = ctrScore, edgeScore = edgeScore))
+                                }
+                            }
+                        }
+                        kotlinx.coroutines.delay(320L)
+                    } else {
+                        prevMotionLuma = null
+                        kotlinx.coroutines.delay(500L)
+                    }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    PLog.w(TAG, "proLabMonitorJob recovered from error: ${t.message}")
+                    kotlinx.coroutines.delay(1000L)
                 }
             }
         }
