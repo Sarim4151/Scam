@@ -7,7 +7,6 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -79,7 +78,7 @@ object Tiff16Exporter {
         val h = bitmap.height
         val rowBytes = w * 6 // 3 channels * 2 bytes (uint16)
         val stripByteCount = rowBytes * h
-        val numEntries = 10
+        val numEntries = 12
         val ifdOffset = 8
         val ifdSize = 2 + numEntries * 12 + 4
         val bpsOffset = ifdOffset + ifdSize // 3 shorts = 6 bytes
@@ -109,6 +108,8 @@ object Tiff16Exporter {
         entry(278, 4, 1, h)                  // RowsPerStrip
         entry(279, 4, 1, stripByteCount)     // StripByteCounts
         entry(282, 5, 1, xResOffset)         // XResolution (RATIONAL)
+        entry(283, 5, 1, yResOffset)         // YResolution (RATIONAL)
+        entry(296, 3, 1, 2)                  // ResolutionUnit = inches
         header.putInt(0) // next IFD = 0
 
         // BitsPerSample: 16, 16, 16

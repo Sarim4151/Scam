@@ -5584,6 +5584,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
      * 点击对焦
      */
     fun focusOnPoint(x: Float, y: Float, viewWidth: Int, viewHeight: Int) {
+        if (viewWidth > 0 && viewHeight > 0) {
+            com.hinnka.mycamera.camera.ProLabStore.recordTapFocus(x / viewWidth, y / viewHeight)
+        }
         cameraController.focusOnPoint(x, y, viewWidth, viewHeight)
     }
 
@@ -8092,6 +8095,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
+        remoteShutterServer.stop()
+        gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()

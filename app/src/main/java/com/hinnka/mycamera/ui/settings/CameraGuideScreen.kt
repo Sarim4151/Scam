@@ -446,6 +446,20 @@ fun CameraGuideScreen(
             )
 
             GuideCard(
+                title = "Pro Lab (20 New Tools)",
+                accent = Color(0xFFFF4D36),
+                items = listOf(
+                    "Where to open" to "Camera → MORE → Pro Lab (20) opens 4 tabs: Optics, Video & Rig, Assist, and Export.",
+                    "Optics tab" to "Tilt-Shift miniature lens (adjustable band), Slit-Scan / Time-Warp sweep, Polaroid / Instant Film chemistry profiles, Adaptive RAW Pre-Sharpen (raw_detail), and Schwarzschild Reciprocity Failure for long exposures.",
+                    "Video & Rig tab" to "Gyroflow IMU (.gcsv) logger (auto-saves to Downloads/Scam_Logs/scam_gyro_*.gcsv when recording video), True CFR Video Lock, Wi-Fi Remote Shutter UI (http://<phone-ip>:8088 for browser shutter/video control), Dual-Camera PiP layout badge, and Motion Photo buffer toggle.",
+                    "Assist tab" to "Offline AI Composition Coach (score + framing hint, zero extra RAM), Lens Sharpness Heatmap grid, AF Focus-Point overlay (records every tap-to-focus coordinate), Holy Grail Timelapse EV ramping, Light-Painting blend modes (Peak Light / Comet Fade / Smooth Water), Highlight Recovery Burst slider, and Native Ultra HDR (JPEG_R) toggle.",
+                    "Export tab & Quick Tile" to "Export Last Photo as uncompressed 16-bit RGB TIFF (Downloads/Scam_TIFFs/), Privacy-Safe Share (strips GPS/EXIF/timestamp before sharing), Volume Key Action mapping (Shutter / Zoom / ±EV / AE-AF Lock), and the Scam Camera pull-down Quick Settings tile.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            GuideCard(
                 title = "Gallery, Public Exports & Diagnostics",
                 accent = Color(0xFF94A3B8),
                 items = listOf(

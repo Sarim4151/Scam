@@ -1,7 +1,6 @@
 package com.hinnka.mycamera.camera
 
 import android.content.Context
-import android.net.wifi.WifiManager
 import com.hinnka.mycamera.utils.PLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -46,7 +46,10 @@ class RemoteShutterServer(
         if (executor.isShutdown) executor = Executors.newCachedThreadPool()
         executor.execute {
             try {
-                val ss = ServerSocket(port)
+                val ss = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(port))
+                }
                 serverSocket = ss
                 PLog.i(TAG, "Remote shutter server listening at $url")
                 while (runningFlag.get()) {
