@@ -1639,6 +1639,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             override fun isUseRawCapture(): Boolean = userPreferences.value.useRaw
             override fun setShootingMode(mode: CaptureMode, useRaw: Boolean?) =
                 this@CameraViewModel.setShootingMode(mode, useRaw)
+            override fun isAutoSuperResEnabled(): Boolean = userPreferencesRepository.current.autoSuperResCaptureEnabled
+            override fun setAutoSuperResEnabled(enabled: Boolean) {
+                userPreferencesRepository.updateAsync {
+                    autoSuperResCaptureEnabled = enabled
+                }
+            }
             override fun getActiveSoulProfileId(): String? = _activeSoulProfileId.value
             override fun applySoulProfile(profile: com.hinnka.mycamera.camera.CameraSoulProfile) =
                 this@CameraViewModel.applySoulProfile(profile)

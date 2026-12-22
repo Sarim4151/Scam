@@ -58,6 +58,8 @@ data class BenchmarkReport(
     val finishedAtMs: Long,
     val deviceSummary: String,
     val results: List<BenchmarkStepResult>,
+    val engineColorRows: List<String>,
+    val modeColorRows: List<String>,
     val newWarningLogs: List<String>,
     val newErrorLogs: List<String>,
     val savedPath: String? = null,
@@ -93,6 +95,16 @@ data class BenchmarkReport(
             }
         }
         appendLine()
+        if (engineColorRows.isNotEmpty()) {
+            appendLine("--- RENDERING ENGINE PHOTO COLOR AUDIT (${engineColorRows.size}) ---")
+            engineColorRows.forEach { appendLine(it) }
+            appendLine()
+        }
+        if (modeColorRows.isNotEmpty()) {
+            appendLine("--- PRO SCENE MODE PHOTO COLOR AUDIT (${modeColorRows.size}) ---")
+            modeColorRows.forEach { appendLine(it) }
+            appendLine()
+        }
         if (newErrorLogs.isNotEmpty()) {
             appendLine("--- NEW ERROR LOGS DURING RUN (${newErrorLogs.size}) ---")
             newErrorLogs.take(80).forEach { appendLine(it) }
@@ -134,6 +146,8 @@ interface CameraBenchmarkHost {
     fun setRawColorEngine(engine: RawRenderingEngine)
     fun isUseRawCapture(): Boolean
     fun setShootingMode(mode: CaptureMode, useRaw: Boolean?)
+    fun isAutoSuperResEnabled(): Boolean
+    fun setAutoSuperResEnabled(enabled: Boolean)
     fun getActiveSoulProfileId(): String?
     fun applySoulProfile(profile: CameraSoulProfile)
     fun resetSoulProfile()
@@ -201,11 +215,14 @@ object CameraBenchmarkRunner {
         val startedAt = System.currentTimeMillis()
         val deviceSummary = "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}) | Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
         val results = mutableListOf<BenchmarkStepResult>()
+        val engineColorRows = mutableListOf<String>()
+        val modeColorRows = mutableListOf<String>()
         val baselineLogs = PLog.getAllLogs()
         val baselineTs = baselineLogs.maxOfOrNull { it.timestamp } ?: startedAt
 
         val origMode = host.getCaptureMode()
         val origUseRaw = host.isUseRawCapture()
+        val origAutoSr = host.isAutoSuperResEnabled()
         val origEngine = host.getCurrentRawEngine()
         val origAspectRatio = host.getAspectRatio()
         val origZoom = host.getZoomRatio()
@@ -214,6 +231,16 @@ object CameraBenchmarkRunner {
         val origFlags = host.snapshotCreativeFlags()
 
         val totalSteps = 12
+
+        fun updateSubLabel(stepIdx: Int, label: String) {
+            _state.value = BenchmarkUiState(
+                status = BenchmarkStatus.RUNNING,
+                currentStepLabel = label,
+                stepIndex = stepIdx,
+                totalSteps = totalSteps,
+                lastReport = lastSavedReport,
+            )
+        }
 
         suspend fun runStep(
             index: Int,
@@ -301,45 +328,103 @@ object CameraBenchmarkRunner {
                 ok to "surfaceStart=$hasSurface, surfaceEnd=$stillHasSurface"
             }
 
-            // 4. All 21 Rendering Engines Sweep
-            runStep(4, "Color Engines", "Sweep All ${RawRenderingEngine.entries.size} Rendering Engines") {
+            // 4. All 21 Rendering Engines — WAIT & CAPTURE REAL PHOTO ON EACH
+            runStep(4, "Color Engines", "Capture Photo on All ${RawRenderingEngine.entries.size} Engines") {
+                if (origAutoSr) {
+                    host.setAutoSuperResEnabled(false)
+                }
+                host.setShootingMode(CaptureMode.PHOTO, useRaw = false)
+                delay(500L)
                 val engines = RawRenderingEngine.entries
                 val failed = mutableListOf<String>()
-                engines.forEach { engine ->
+                var warnCount = 0
+                var standardLuma: Double? = null
+                engines.forEachIndexed { idx, engine ->
+                    updateSubLabel(4, "Engine ${idx + 1}/${engines.size}: ${engine.name} (settling & capturing...)")
                     val tsBefore = PLog.getAllLogs().maxOfOrNull { it.timestamp } ?: 0L
                     host.setRawColorEngine(engine)
-                    delay(120L)
+                    delay(650L)
+                    val tShot = System.currentTimeMillis()
+                    val photoId = coroutineScope {
+                        val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 25_000L) }
+                        delay(40L)
+                        host.triggerCapture()
+                        waiter.await()
+                    }
+                    val dtShot = System.currentTimeMillis() - tShot
                     val newErrs = PLog.getAllLogs().count { it.timestamp > tsBefore && it.level == PLog.LogLevel.ERROR }
-                    if (newErrs > 0) failed.add(engine.name)
+                    if (photoId.isNullOrBlank()) {
+                        failed.add("${engine.name}(timeout)")
+                        engineColorRows.add("  ${engine.name.padEnd(20)} | FAIL timeout (${dtShot}ms) E=$newErrs")
+                    } else {
+                        val stats = analyzeSavedPhotoDetail(context, photoId)
+                        if (engine == RawRenderingEngine.Standard) {
+                            standardLuma = stats.meanLuma
+                        }
+                        val deltaStr = standardLuma?.let { base ->
+                            val d = stats.meanLuma - base
+                            " dY=${"%+.1f".format(Locale.US, d)}"
+                        } ?: ""
+                        if (stats.warningFlag.isNotEmpty()) {
+                            warnCount++
+                            PLog.w(TAG, "Engine ${engine.name}: ${stats.summary}$deltaStr")
+                        }
+                        if (newErrs > 0) failed.add("${engine.name}(E=$newErrs)")
+                        engineColorRows.add("  ${engine.name.padEnd(20)} | ${dtShot}ms | ${stats.summary}$deltaStr")
+                    }
+                    delay(280L)
                 }
                 host.setRawColorEngine(origEngine)
                 val detail = if (failed.isEmpty()) {
-                    "All ${engines.size} engines switched with 0 new errors"
+                    "Captured all ${engines.size}/${engines.size} engines (color warnings=$warnCount, AutoSR paused)"
                 } else {
-                    "Errors during: ${failed.joinToString()}"
+                    "Issues: ${failed.joinToString()} (warnings=$warnCount)"
                 }
                 failed.isEmpty() to detail
             }
 
-            // 5. All Pro Scene Modes Sweep (every defined profile)
-            runStep(5, "Scene Modes", "Test All ${CameraSoulProfile.ALL.size} Pro Scene Modes") {
+            // 5. All Pro Scene Modes — WAIT & CAPTURE REAL PHOTO ON EACH
+            runStep(5, "Scene Modes", "Capture Photo on All ${CameraSoulProfile.ALL.size} Pro Scene Modes") {
+                host.setShootingMode(CaptureMode.PHOTO, useRaw = false)
+                delay(400L)
                 val bad = mutableListOf<String>()
-                val errorModes = mutableListOf<String>()
-                CameraSoulProfile.ALL.forEach { mode ->
+                var warnCount = 0
+                CameraSoulProfile.ALL.forEachIndexed { idx, mode ->
+                    updateSubLabel(5, "Mode ${idx + 1}/${CameraSoulProfile.ALL.size}: ${mode.name} (settling & capturing...)")
                     val tsBefore = PLog.getAllLogs().maxOfOrNull { it.timestamp } ?: 0L
                     host.applySoulProfile(mode)
-                    delay(90L)
-                    if (host.getActiveSoulProfileId() != mode.id) bad.add(mode.name)
+                    if (host.getActiveSoulProfileId() != mode.id) bad.add("${mode.id}(not_active)")
+                    delay(700L)
+                    val tShot = System.currentTimeMillis()
+                    val photoId = coroutineScope {
+                        val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 25_000L) }
+                        delay(40L)
+                        host.triggerCapture()
+                        waiter.await()
+                    }
+                    val dtShot = System.currentTimeMillis() - tShot
                     val newErrs = PLog.getAllLogs().count { it.timestamp > tsBefore && it.level == PLog.LogLevel.ERROR }
-                    if (newErrs > 0) errorModes.add(mode.id)
+                    if (photoId.isNullOrBlank()) {
+                        bad.add("${mode.id}(timeout)")
+                        modeColorRows.add("  ${mode.id.padEnd(22)} | FAIL timeout (${dtShot}ms) E=$newErrs")
+                    } else {
+                        val stats = analyzeSavedPhotoDetail(context, photoId)
+                        if (stats.warningFlag.isNotEmpty()) {
+                            warnCount++
+                            PLog.w(TAG, "Mode ${mode.id}: ${stats.summary}")
+                        }
+                        if (newErrs > 0) bad.add("${mode.id}(E=$newErrs)")
+                        modeColorRows.add("  ${mode.id.padEnd(22)} | ${dtShot}ms | ${stats.summary}")
+                    }
+                    delay(280L)
                 }
                 host.resetSoulProfile()
                 host.setAspectRatio(origAspectRatio)
-                val ok = bad.isEmpty() && errorModes.isEmpty()
+                val ok = bad.isEmpty()
                 val detail = if (ok) {
-                    "All ${CameraSoulProfile.ALL.size} modes activated cleanly with 0 new errors"
+                    "Captured all ${CameraSoulProfile.ALL.size}/${CameraSoulProfile.ALL.size} scene modes (color warnings=$warnCount)"
                 } else {
-                    "Failed=${bad.joinToString()} | Errors=${errorModes.joinToString()}"
+                    "Issues: ${bad.joinToString()} (warnings=$warnCount)"
                 }
                 ok to detail
             }
@@ -427,17 +512,17 @@ object CameraBenchmarkRunner {
             // 11. Real RAW Photo Capture + Pixel Exposure/Color Audit
             runStep(11, "Photo RAW", "Capture Pro RAW Photo + Exposure Audit") {
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = true)
-                delay(900L)
+                delay(1500L)
                 val t0 = System.currentTimeMillis()
                 val photoId = coroutineScope {
-                    val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 20_000L) }
-                    delay(40L)
+                    val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 35_000L) }
+                    delay(60L)
                     host.triggerCapture()
                     waiter.await()
                 }
                 val dt = System.currentTimeMillis() - t0
                 if (photoId.isNullOrBlank()) {
-                    false to "Timed out waiting for RAW save (${dt}ms)"
+                    false to "Timed out waiting for RAW save (${dt}ms, useRaw=${host.isUseRawCapture()})"
                 } else {
                     val stats = analyzeSavedPhoto(context, photoId)
                     if ("[WARN:" in stats) PLog.w(TAG, "RAW exposure/color warning: $stats")
@@ -486,6 +571,8 @@ object CameraBenchmarkRunner {
                 deviceSummary = deviceSummary,
                 baselineTs = baselineTs,
                 results = results,
+                engineColorRows = engineColorRows,
+                modeColorRows = modeColorRows,
             )
             _state.value = BenchmarkUiState(
                 status = BenchmarkStatus.CANCELLED,
@@ -504,6 +591,7 @@ object CameraBenchmarkRunner {
                         delay(500L)
                     }
                     host.setShootingMode(origMode, useRaw = origUseRaw)
+                    host.setAutoSuperResEnabled(origAutoSr)
                     host.setRawColorEngine(origEngine)
                     host.setAspectRatio(origAspectRatio)
                     host.setZoomRatio(origZoom)
@@ -527,6 +615,8 @@ object CameraBenchmarkRunner {
             deviceSummary = deviceSummary,
             baselineTs = baselineTs,
             results = results,
+            engineColorRows = engineColorRows,
+            modeColorRows = modeColorRows,
         )
         _state.value = BenchmarkUiState(
             status = BenchmarkStatus.DONE,
@@ -544,6 +634,8 @@ object CameraBenchmarkRunner {
         deviceSummary: String,
         baselineTs: Long,
         results: List<BenchmarkStepResult>,
+        engineColorRows: List<String>,
+        modeColorRows: List<String>,
     ): BenchmarkReport {
         val finishedAt = System.currentTimeMillis()
         val newLogs = PLog.getAllLogs().filter { it.timestamp > baselineTs }
@@ -554,6 +646,8 @@ object CameraBenchmarkRunner {
             finishedAtMs = finishedAt,
             deviceSummary = deviceSummary,
             results = results,
+            engineColorRows = engineColorRows,
+            modeColorRows = modeColorRows,
             newWarningLogs = newWarns,
             newErrorLogs = newErrs,
         )
@@ -570,17 +664,26 @@ object CameraBenchmarkRunner {
         return finalReport
     }
 
+    private data class PhotoColorStats(
+        val meanLuma: Double,
+        val warningFlag: String,
+        val summary: String,
+    )
+
+    private suspend fun analyzeSavedPhoto(context: Context, photoId: String): String =
+        analyzeSavedPhotoDetail(context, photoId).summary
+
     /**
      * Decodes a tiny downsampled copy of a saved photo to report average brightness,
      * shadow/highlight clipping %, and R/G & B/G color cast ratios.
      */
-    private suspend fun analyzeSavedPhoto(context: Context, photoId: String): String =
+    private suspend fun analyzeSavedPhotoDetail(context: Context, photoId: String): PhotoColorStats =
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = GalleryManager.getHighQualityPhotoFile(context, photoId).takeIf { it.exists() && it.length() > 0L }
                     ?: GalleryManager.getPhotoFile(context, photoId)
                 if (!file.exists() || file.length() <= 0L) {
-                    return@withContext "file_missing"
+                    return@withContext PhotoColorStats(0.0, "[WARN:MISSING]", "file_missing")
                 }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -591,7 +694,7 @@ object CameraBenchmarkRunner {
                 val bmp: Bitmap = BitmapFactory.decodeFile(
                     file.absolutePath,
                     BitmapFactory.Options().apply { inSampleSize = sample },
-                ) ?: return@withContext "decode_failed (${file.length() / 1024}KB)"
+                ) ?: return@withContext PhotoColorStats(0.0, "[WARN:DECODE]", "decode_failed (${file.length() / 1024}KB)")
                 val w = bmp.width
                 val h = bmp.height
                 val pixels = IntArray(w * h)
@@ -626,10 +729,14 @@ object CameraBenchmarkRunner {
                     else -> ""
                 }
                 val sizeKb = file.length() / 1024L
-                "${bounds.outWidth}x${bounds.outHeight} ${sizeKb}KB | " +
-                    "Luma=${"%.1f".format(Locale.US, mY)}/255 | " +
-                    "Shad=${"%.1f".format(Locale.US, sPct)}% Hi=${"%.1f".format(Locale.US, hPct)}% | " +
-                    "R/G=${"%.2f".format(Locale.US, mR / mG)} B/G=${"%.2f".format(Locale.US, mB / mG)}$flag"
-            }.getOrElse { err -> "stats_err:${err.message}" }
+                PhotoColorStats(
+                    meanLuma = mY,
+                    warningFlag = flag,
+                    summary = "${bounds.outWidth}x${bounds.outHeight} ${sizeKb}KB | " +
+                        "Luma=${"%.1f".format(Locale.US, mY)}/255 | " +
+                        "Shad=${"%.1f".format(Locale.US, sPct)}% Hi=${"%.1f".format(Locale.US, hPct)}% | " +
+                        "R/G=${"%.2f".format(Locale.US, mR / mG)} B/G=${"%.2f".format(Locale.US, mB / mG)}$flag",
+                )
+            }.getOrElse { err -> PhotoColorStats(0.0, "[WARN:ERR]", "stats_err:${err.message}") }
         }
 }
