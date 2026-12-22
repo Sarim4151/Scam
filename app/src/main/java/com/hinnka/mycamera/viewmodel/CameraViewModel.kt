@@ -1836,6 +1836,26 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.utils.PrivacySafeShareHelper.shareWithoutExif(app, file)
     }
 
+    suspend fun exportLastPhotoPolaroid(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val profile = com.hinnka.mycamera.camera.ProLabStore.state.value.instantFilm.profile
+            .takeIf { it != com.hinnka.mycamera.camera.InstantFilmProfile.OFF }
+            ?: com.hinnka.mycamera.camera.InstantFilmProfile.FRESH_SX70
+        val app = getApplication<android.app.Application>()
+        val file = GalleryManager.getHighQualityPhotoFile(app, id).takeIf { it.exists() && it.length() > 0L }
+            ?: GalleryManager.getPhotoFile(app, id)
+        com.hinnka.mycamera.utils.ProLabPhotoRenderer.renderPolaroidToGallery(app, file, profile, id)
+    }
+
+    suspend fun exportLastPhotoTiltShift(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val cfg = com.hinnka.mycamera.camera.ProLabStore.state.value.tiltShift
+        val app = getApplication<android.app.Application>()
+        val file = GalleryManager.getHighQualityPhotoFile(app, id).takeIf { it.exists() && it.length() > 0L }
+            ?: GalleryManager.getPhotoFile(app, id)
+        com.hinnka.mycamera.utils.ProLabPhotoRenderer.renderTiltShiftToGallery(app, file, cfg, id)
+    }
+
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val dismissedModelSuggestions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val _pendingModelSuggestion = MutableStateFlow<com.hinnka.mycamera.ml.CatalogModelEntry?>(null)
@@ -6522,10 +6542,34 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
      * @return 是否消费了该事件
      */
     fun handleVolumeKey(isUp: Boolean): Boolean {
+        val proAction = com.hinnka.mycamera.camera.ProLabStore.state.value.volumeKeyAction
+        val currentTime = System.currentTimeMillis()
+        if (proAction != com.hinnka.mycamera.camera.VolumeKeyAction.SHUTTER) {
+            if (currentTime - lastVolumeKeyEventTime < VOLUME_KEY_DEBOUNCE_TIME) return true
+            lastVolumeKeyEventTime = currentTime
+            return when (proAction) {
+                com.hinnka.mycamera.camera.VolumeKeyAction.ZOOM -> {
+                    handleVolumeZoom(isUp)
+                    true
+                }
+                com.hinnka.mycamera.camera.VolumeKeyAction.EXPOSURE_COMP -> {
+                    val currentEV = state.value.exposureCompensation
+                    val range = state.value.getExposureCompensationRange()
+                    if (range.lower == 0 && range.upper == 0) return true
+                    if (isUp && currentEV < range.upper) setExposureCompensation(currentEV + 1)
+                    else if (!isUp && currentEV > range.lower) setExposureCompensation(currentEV - 1)
+                    true
+                }
+                com.hinnka.mycamera.camera.VolumeKeyAction.AE_AF_LOCK -> {
+                    setAutoFocus(!state.value.isAutoFocus)
+                    true
+                }
+                com.hinnka.mycamera.camera.VolumeKeyAction.SHUTTER -> false
+            }
+        }
         val action = userPreferencesRepository.current.volumeKeyAction
         if (action == VolumeKeyAction.NONE) return false
 
-        val currentTime = System.currentTimeMillis()
         if (currentTime - lastVolumeKeyEventTime < VOLUME_KEY_DEBOUNCE_TIME) {
             return true // 还在冷却时间内，消费事件但不做处理
         }

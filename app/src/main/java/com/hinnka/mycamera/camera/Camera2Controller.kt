@@ -5932,6 +5932,15 @@ class Camera2Controller(private val context: Context) {
             forced
         }
         builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, resolvedRange)
+        if (ProLabStore.state.value.cfrVideoLockEnabled && targetFps > 0 && _state.value.isAutoExposure) {
+            val frameDurationNs = 1_000_000_000L / targetFps.toLong()
+            val maxDuration = characteristics.readMetadataOrNull(
+                CameraCharacteristics.SENSOR_INFO_MAX_FRAME_DURATION
+            ) ?: frameDurationNs
+            val clamped = frameDurationNs.coerceAtMost(maxDuration)
+            builder.set(CaptureRequest.SENSOR_FRAME_DURATION, clamped)
+            PLog.d(TAG, "CFR video lock active: fps=$targetFps, range=$resolvedRange, frameDurationNs=$clamped")
+        }
     }
 
     private fun findSupportedHighSpeedFpsRange(

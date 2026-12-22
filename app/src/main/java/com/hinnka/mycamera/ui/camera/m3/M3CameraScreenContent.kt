@@ -1961,6 +1961,26 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
+                    onApplyPolaroidLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.exportLastPhotoPolaroid()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Polaroid: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onApplyTiltShiftLast = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.exportLastPhotoTiltShift()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved Tilt-Shift: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
                     onStartSlitScan = {
                         showProLabSheet = false
                         viewModel.startSlitScanSweep()

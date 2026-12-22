@@ -50,6 +50,8 @@ fun ProLabSheet(
     liveCompositeCapture: LiveCompositeCapture,
     onExportLastTiff16: () -> Unit,
     onPrivacySafeShareLast: () -> Unit,
+    onApplyPolaroidLast: () -> Unit,
+    onApplyTiltShiftLast: () -> Unit,
     onStartSlitScan: () -> Unit,
     onToggleRemoteServer: () -> Unit,
     onClose: () -> Unit,
@@ -190,6 +192,20 @@ fun ProLabSheet(
                             onClick = {
                                 ProLabStore.update { it.copy(reciprocity = it.reciprocity.next()) }
                             },
+                        )
+                        LabToggleRow(
+                            title = "Save Last Photo as Polaroid Print",
+                            subtitle = "Bakes ${if (lab.instantFilm.profile.ordinal != 0) lab.instantFilm.profile.label else "SX-70 Fresh"} border & tint to DCIM/Scam/",
+                            active = false,
+                            accent = accentColor,
+                            onClick = onApplyPolaroidLast,
+                        )
+                        LabToggleRow(
+                            title = "Save Last Photo with Tilt-Shift Blur",
+                            subtitle = "Renders miniature focus band to DCIM/Scam/",
+                            active = false,
+                            accent = accentColor,
+                            onClick = onApplyTiltShiftLast,
                         )
                     }
                     1 -> {
