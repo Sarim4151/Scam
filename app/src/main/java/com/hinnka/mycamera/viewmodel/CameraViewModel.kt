@@ -4561,6 +4561,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
         if (yuvEnginePreviewPlan === plan) return
         yuvEnginePreviewPlan = plan
+        PLog.d(TAG, "YUV engine preview active: engine=${plan?.engine} restoration=${plan?.restoration}")
         glSurfaceView?.setYuvEnginePreview(plan)
     }
 
@@ -4586,6 +4587,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             if (resolver.needsCameraMetadata) {
+                // Publish an immediate neutral fallback plan so Leica/Canon/Lumix/HNCS never
+                // stay blank while waiting for the first frame's Camera2 WB metadata.
+                resolve(session.source.value)
                 // StateFlow conflates frame metadata while resolving so Auto WB changes cannot starve plan generation.
                 session.source.map { if (settings.engine.isLumix) it else it?.copy(iso = 100) }
                     .distinctUntilChanged().collect { resolve(it) }
@@ -7452,8 +7456,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
             // Non-RAW JPEG saves previously bypassed the active RawRenderingEngine entirely,
-            // making every engine output identical photos. Apply the exact live preview atlas.
-            val activeEnginePlan = yuvEnginePreviewPlan
+            // making every engine output identical photos. Apply the exact live preview atlas
+            // (and lazily resolve a fallback plan if the user switched engines right before capture).
+            val activeEnginePlan = yuvEnginePreviewPlan ?: if (!isRawCapture) {
+                currentEnginePreviewSettings.value?.let { previewSettings ->
+                    withContext(Dispatchers.Default) {
+                        runCatching {
+                            RawEnginePreviewResolver(context, previewSettings).resolve(null)
+                        }.getOrNull()
+                    }
+                }
+            } else null
             if (!isRawCapture && activeEnginePlan != null) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {

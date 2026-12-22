@@ -119,7 +119,8 @@ internal class RawEnginePreviewAssets(private val context: Context, val settings
     ): RawEngineColorResources {
         val cct = engineWhite?.let(DngSdkColorSpec::colorTemperatureForXy)
         val hncs = hncsManager?.let {
-            requireNotNull(it.resolveLutRenderPlan(cct, settings.hncsFilmCurve)) { "Unable to resolve HNCS preview at CCT=$cct" }
+            val hncsCct = cct ?: 5500f
+            requireNotNull(it.resolveLutRenderPlan(hncsCct, settings.hncsFilmCurve)) { "Unable to resolve HNCS preview at CCT=$hncsCct" }
         }
         val lumix = if (engine.isLumix) LumixProfile.createRenderPlan(
             context, tone.lumixPhotoStyle, cct, iso = iso,
@@ -147,8 +148,9 @@ class RawEnginePreviewResolver(private val context: Context, val settings: RawEn
     val needsCameraMetadata: Boolean = (dcp?.hasCameraCalibration == true) || target != null
 
     fun resolve(source: RawEnginePreviewSource?): RawEnginePreviewPlan? {
-        if (needsCameraMetadata && source == null) return null
-        val camera = source?.takeIf { needsCameraMetadata }?.let(::resolveCamera)
+        val camera = source?.takeIf { needsCameraMetadata }?.let {
+            runCatching { resolveCamera(it) }.getOrNull()
+        }
         var restoration = RawPreviewRestoration.SceneLinearSrgb
         var restore = RawToneMappingGl.identityMatrix3x3()
         var input = RawToneMappingGl.computeWorkingToOutputTransform(ColorSpace.SRGB, engine.workingColorSpace)
@@ -156,8 +158,8 @@ class RawEnginePreviewResolver(private val context: Context, val settings: RawEn
         var profile: DcpRenderPlan? = null
         var engineWhite = camera?.metadata?.whitePointXy
 
-        if (dcp != null && dcp.hasCameraCalibration) {
-            val resolvedCamera = requireNotNull(camera)
+        if (dcp != null && dcp.hasCameraCalibration && camera != null) {
+            val resolvedCamera = camera
             restoration = RawPreviewRestoration.SourceCameraRgb
             restore = resolvedCamera.srgbToCamera
             profile = requireNotNull(DcpProfileParser.resolveRenderPlan(dcp, resolvedCamera.metadata, ColorSpace.ProPhoto))
@@ -179,7 +181,7 @@ class RawEnginePreviewResolver(private val context: Context, val settings: RawEn
                 convertToGrayscale = dcp.convertToGrayscale,
                 profileGainTableMap = dcp.profileGainTableMap?.takeIf { it.isValid },
             )
-        } else if (target != null) {
+        } else if (target != null && camera != null) {
             val resolvedCamera = requireNotNull(camera)
             val metadata = resolvedCamera.metadata
             if (tone.colorMatchingEnabled(engine)) {

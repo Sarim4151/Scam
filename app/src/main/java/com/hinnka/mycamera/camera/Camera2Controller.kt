@@ -887,7 +887,18 @@ class Camera2Controller(private val context: Context) {
         val characteristics = getCameraCharacteristicsOrNull(cameraId, "Engine preview") ?: return null
         val gains = frame.get(CaptureResult.COLOR_CORRECTION_GAINS)
             ?: result.get(CaptureResult.COLOR_CORRECTION_GAINS)
-        if (gains == null) return null
+        val wbList = if (gains != null &&
+            gains.red.isFinite() && gains.red > 0f &&
+            gains.greenEven.isFinite() && gains.greenEven > 0f &&
+            gains.greenOdd.isFinite() && gains.greenOdd > 0f &&
+            gains.blue.isFinite() && gains.blue > 0f
+        ) {
+            listOf(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
+        } else {
+            // Fall back to neutral unit gains so ISP YUV preview engines (Leica/Canon/Lumix/HNCS)
+            // still render instead of silently going blank when a HAL omits COLOR_CORRECTION_GAINS.
+            listOf(1f, 1f, 1f, 1f)
+        }
         val calibrationMode = RawColorCalibrationPolicy.mode
         if (enginePreviewCharacteristics !== characteristics || enginePreviewCalibrationMode != calibrationMode) {
             enginePreviewCalibration = RawColorCalibrationPolicy.fromCharacteristics(characteristics).toRawCalibration()
@@ -905,7 +916,7 @@ class Camera2Controller(private val context: Context) {
             cameraId = cameraId,
             iso = frame.get(CaptureResult.SENSOR_SENSITIVITY) ?: result.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100,
             calibration = requireNotNull(enginePreviewCalibration),
-            whiteBalanceGains = listOf(gains.red, gains.greenEven, gains.greenOdd, gains.blue),
+            whiteBalanceGains = wbList,
             camera2Transform = transform?.let { matrix ->
                 List(9) { index -> matrix.getElement(index % 3, index / 3).toFloat() }
             },
