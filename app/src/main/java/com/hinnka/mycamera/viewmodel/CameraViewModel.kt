@@ -1636,7 +1636,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             override fun switchCamera() = this@CameraViewModel.switchCamera()
             override fun getCurrentRawEngine(): RawRenderingEngine = userPreferences.value.rawRenderingEngine
             override fun setRawColorEngine(engine: RawRenderingEngine) = this@CameraViewModel.setRawColorEngine(engine)
-            override fun isUseRawCapture(): Boolean = userPreferences.value.useRaw
+            override fun isUseRawCapture(): Boolean = state.value.useRaw || userPreferences.value.useRaw
             override fun setShootingMode(mode: CaptureMode, useRaw: Boolean?) =
                 this@CameraViewModel.setShootingMode(mode, useRaw)
             override fun isAutoSuperResEnabled(): Boolean = userPreferencesRepository.current.autoSuperResCaptureEnabled

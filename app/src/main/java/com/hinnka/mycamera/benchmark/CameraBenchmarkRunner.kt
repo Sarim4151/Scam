@@ -370,7 +370,7 @@ object CameraBenchmarkRunner {
                             PLog.w(TAG, "Engine ${engine.name}: ${stats.summary}$deltaStr")
                         }
                         if (newErrs > 0) failed.add("${engine.name}(E=$newErrs)")
-                        engineColorRows.add("  ${engine.name.padEnd(20)} | ${dtShot}ms | ${stats.summary}$deltaStr")
+                        engineColorRows.add("  ${engine.name.padEnd(20)} | id=${photoId.take(6)} | ${dtShot}ms | ${stats.summary}$deltaStr")
                     }
                     delay(280L)
                 }
@@ -414,7 +414,7 @@ object CameraBenchmarkRunner {
                             PLog.w(TAG, "Mode ${mode.id}: ${stats.summary}")
                         }
                         if (newErrs > 0) bad.add("${mode.id}(E=$newErrs)")
-                        modeColorRows.add("  ${mode.id.padEnd(22)} | ${dtShot}ms | ${stats.summary}")
+                        modeColorRows.add("  ${mode.id.padEnd(22)} | ${mode.engine.name.padEnd(18)} | id=${photoId.take(6)} | ${dtShot}ms | ${stats.summary}")
                     }
                     delay(280L)
                 }
@@ -487,10 +487,13 @@ object CameraBenchmarkRunner {
                 (changed && restored) to "start=$startId -> switched=$switchedId -> restored=$endId"
             }
 
-            // 10. Real Standard Photo Capture + Pixel Exposure/Color Audit
+            // 10. Real Standard Photo Capture + Pixel Exposure/Color Audit (with user's Auto ESRGAN state)
             runStep(10, "Photo", "Capture Standard Photo + Exposure Audit") {
+                if (origAutoSr) {
+                    host.setAutoSuperResEnabled(true)
+                }
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = false)
-                delay(450L)
+                delay(550L)
                 val t0 = System.currentTimeMillis()
                 val photoId = coroutineScope {
                     val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 15_000L) }
@@ -512,7 +515,12 @@ object CameraBenchmarkRunner {
             // 11. Real RAW Photo Capture + Pixel Exposure/Color Audit
             runStep(11, "Photo RAW", "Capture Pro RAW Photo + Exposure Audit") {
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = true)
-                delay(1500L)
+                var waited = 0L
+                while (!host.isUseRawCapture() && waited < 3_000L) {
+                    delay(100L)
+                    waited += 100L
+                }
+                delay(1200L)
                 val t0 = System.currentTimeMillis()
                 val photoId = coroutineScope {
                     val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 35_000L) }

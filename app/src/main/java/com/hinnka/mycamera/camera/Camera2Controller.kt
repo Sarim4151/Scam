@@ -3061,7 +3061,7 @@ class Camera2Controller(private val context: Context) {
                     enhancedInput == null -> "missing YUV output for the selected resolution"
                     else -> "requested stabilization mode unavailable"
                 }
-                PLog.e(TAG, "EIS+ capability rejected: resolution=${resolvedConfig.resolution.displayName}, " +
+                PLog.w(TAG, "EIS+ capability unavailable (fallback active): resolution=${resolvedConfig.resolution.displayName}, " +
                     "fps=${resolvedConfig.fps.fps}, yuvInput=$enhancedInput, reason=$reason")
             }
         }
