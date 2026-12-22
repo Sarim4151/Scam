@@ -2282,35 +2282,73 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         updateVirtualLighting(preset.config.copy(enabled = true))
     }
 
+    private var macroPreviousCameraId: String? = null
+
     fun setQuickShotEnabled(enabled: Boolean) {
-        _quickShotState.value = _quickShotState.value.copy(enabled = enabled)
+        val current = _quickShotState.value.copy(enabled = enabled)
+        _quickShotState.value = current
+        if (enabled) {
+            setZoomRatio(current.focalPreset.zoomFrom24mm)
+            val diopters = current.snapDistance.meters?.let { 1f / it } ?: 0f
+            setFocusDistance(diopters)
+            setAutoFocus(false)
+        } else {
+            setAutoFocus(true)
+        }
     }
 
     fun setStreetFocalPreset(preset: com.hinnka.mycamera.camera.StreetFocalPreset) {
         _quickShotState.value = _quickShotState.value.copy(focalPreset = preset)
+        if (_quickShotState.value.enabled) {
+            setZoomRatio(preset.zoomFrom24mm)
+        }
     }
 
     fun setStreetSnapDistance(distance: com.hinnka.mycamera.camera.SnapFocusDistance) {
         _quickShotState.value = _quickShotState.value.copy(snapDistance = distance)
+        if (_quickShotState.value.enabled) {
+            val diopters = distance.meters?.let { 1f / it } ?: 0f
+            setFocusDistance(diopters)
+            setAutoFocus(false)
+        }
     }
 
     fun setMacroModeEnabled(enabled: Boolean) {
         val closest = if (enabled) com.hinnka.mycamera.camera.MacroModeController.selectClosestFocusLens() else null
+        val prevPreset = _macroModeState.value.preset
         _macroModeState.value = _macroModeState.value.copy(
             enabled = enabled,
             selectedCameraId = closest?.cameraId,
         )
-        if (enabled && closest != null) {
-            PLog.d(TAG, "Macro mode selected closest-focus lens=${closest.cameraId}")
+        if (enabled) {
+            if (macroPreviousCameraId == null) {
+                macroPreviousCameraId = state.value.currentCameraId
+            }
+            if (closest != null && closest.cameraId != state.value.currentCameraId) {
+                PLog.d(TAG, "Macro mode switching to closest-focus lens=${closest.cameraId}")
+                cameraController.switchToCameraId(closest.cameraId)
+            }
+            setExposureCompensation((prevPreset.exposureBiasEv * 3f).roundToInt())
+        } else {
+            val restoreId = macroPreviousCameraId
+            macroPreviousCameraId = null
+            if (restoreId != null && restoreId != state.value.currentCameraId) {
+                cameraController.switchToCameraId(restoreId)
+            }
+            setExposureCompensation(0)
         }
     }
 
     fun setMacroPreset(preset: com.hinnka.mycamera.camera.MacroPreset) {
         _macroModeState.value = _macroModeState.value.copy(preset = preset)
+        if (_macroModeState.value.enabled) {
+            setExposureCompensation((preset.exposureBiasEv * 3f).roundToInt())
+        }
     }
 
     fun setScenePreset(preset: com.hinnka.mycamera.camera.ScenePreset) {
         _scenePreset.value = preset
+        setExposureCompensation((preset.evBias * 3f).roundToInt())
     }
 
     fun updateSceneAdvisorHint(avgLuma: Float, highlightRatio: Float, shadowRatio: Float) {
@@ -2326,6 +2364,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             preset = preset,
             virtualAperture = preset.defaultAperture,
         )
+        if (preset == com.hinnka.mycamera.camera.PortraitLightingPreset.NATURAL) {
+            updateVirtualLighting(_virtualLightingConfig.value.copy(enabled = false))
+        } else {
+            updateVirtualLighting(
+                _virtualLightingConfig.value.copy(
+                    enabled = true,
+                    intensity = preset.keyFillStrength.coerceIn(0.15f, 1.0f),
+                )
+            )
+        }
     }
 
     fun setPortraitFrontFill(enabled: Boolean) {

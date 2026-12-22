@@ -18,17 +18,17 @@ internal object Aces2ToneShader {
             ${OklabGamutMapGlsl.GLSL_FUNCTIONS}
 
             float aces2Tonescale(float y) {
-                // ACES 2.0 parametric Michaelis-Menten-inspired tonescale (SDR 100-nit target)
-                // Mathematically anchored: 0.18 linear -> 0.18 linear (0.460 sRGB), 1.0 -> 0.955 sRGB.
+                // ACES 2.0 parametric Michaelis-Menten tonescale with exact asymptote 1.000
+                // Anchored: 0.18 -> 0.1800 linear (0.461 sRGB); smooth 6.5+ EV highlight rolloff (no hard clip).
                 const float n = 1.18;
                 const float t1 = 0.009;
-                const float s2 = 1.26;
+                const float s2 = 0.574810;
                 if (y <= 1e-6) return 0.0;
                 float num = pow(y, n);
                 float ts = num / (num + s2);
                 float toe = (ts * ts) / (ts + t1);
                 if (toe <= 1e-6) return 0.0;
-                return clamp(toe * 2.075, 0.0, 1.0);
+                return clamp(toe * (1.0 + t1), 0.0, 1.0);
             }
 
             vec3 applyAces2(vec3 rec2020) {

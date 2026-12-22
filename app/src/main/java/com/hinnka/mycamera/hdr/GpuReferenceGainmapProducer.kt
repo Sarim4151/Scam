@@ -24,9 +24,49 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
 class GpuReferenceGainmapProducer : GainmapProducer {
-    private val dispatcher = Executors.newSingleThreadExecutor { runnable ->
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "GpuReferenceGainmapProducer-GL").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
+    }
+    private val dispatcher = executor.asCoroutineDispatcher()
+
+    fun release() {
+        runCatching {
+            executor.execute {
+                runCatching {
+                    if (isInitialized || eglContext != EGL14.EGL_NO_CONTEXT) {
+                        colorPrograms.release()
+                        if (rawLumaResidualProgram != 0) {
+                            GLES30.glDeleteProgram(rawLumaResidualProgram)
+                            rawLumaResidualProgram = 0
+                        }
+                        if (sidecarResidualProgram != 0) {
+                            GLES30.glDeleteProgram(sidecarResidualProgram)
+                            sidecarResidualProgram = 0
+                        }
+                        if (packGainmapProgram != 0) {
+                            GLES30.glDeleteProgram(packGainmapProgram)
+                            packGainmapProgram = 0
+                        }
+                        if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                            EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                            if (eglSurface != EGL14.EGL_NO_SURFACE) {
+                                EGL14.eglDestroySurface(eglDisplay, eglSurface)
+                                eglSurface = EGL14.EGL_NO_SURFACE
+                            }
+                            if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                                EGL14.eglDestroyContext(eglDisplay, eglContext)
+                                eglContext = EGL14.EGL_NO_CONTEXT
+                            }
+                            EGL14.eglTerminate(eglDisplay)
+                            eglDisplay = EGL14.EGL_NO_DISPLAY
+                        }
+                        isInitialized = false
+                    }
+                }
+            }
+        }
+        runCatching { executor.shutdown() }
+    }
 
     private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT

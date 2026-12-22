@@ -15,4 +15,12 @@ class UnifiedGainmapProducer(
         }
         return null
     }
+
+    fun release() {
+        for (producer in producers) {
+            if (producer is GpuReferenceGainmapProducer) {
+                producer.release()
+            }
+        }
+    }
 }

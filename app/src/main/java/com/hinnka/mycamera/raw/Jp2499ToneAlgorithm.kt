@@ -35,14 +35,14 @@ internal object Jp2499ToneShader {
                 float luma = dot(inset, vec3(0.2627, 0.6780, 0.0593));
                 float norm = max(mix(luma, maxCh, 0.35), 1e-6);
 
-                // Rich filmic S-curve anchored at exact middle gray (0.18 -> 0.459 sRGB)
-                // with deep blacks, punchy midtones, and crisp white ceiling (~0.955 sRGB).
-                const float contrast = 1.28;
-                const float pivot = 0.82;
-                const float toeStrength = 0.014;
+                // Rich filmic S-curve with exact asymptote 1.000 anchored at middle gray (0.18 -> 0.461 sRGB),
+                // deep blacks, punchy midtones, and smooth 6.5+ EV highlight rolloff (no hard clip).
+                const float contrast = 1.32;
+                const float pivot = 0.439719;
+                const float toeStrength = 0.015;
                 float nPow = pow(norm, contrast);
                 float base = nPow / (nPow + pivot);
-                float curved = clamp(((base * base) / (base + toeStrength)) * 1.680, 0.0, 1.0);
+                float curved = clamp(((base * base) / (base + toeStrength)) * (1.0 + toeStrength), 0.0, 1.0);
 
                 // 4. Purity attenuation (graceful highlight rolloff while keeping rich skin/foliage midtones)
                 vec3 ratio = inset / norm;

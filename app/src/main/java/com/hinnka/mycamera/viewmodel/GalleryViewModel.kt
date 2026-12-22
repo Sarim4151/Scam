@@ -5507,6 +5507,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         super.onCleared()
         DeviceCapabilityProfile.unregisterTrimMemoryListener(trimMemoryListener)
         AestheticScoreRepository.cancelAll()
+        detailGainmapProducer.release()
     }
 
     /**
