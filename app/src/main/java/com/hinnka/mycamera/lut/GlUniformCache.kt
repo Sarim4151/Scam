@@ -32,4 +32,10 @@ object GlUniformCache {
             cache.values.forEach { it.remove(program) }
         }
     }
+
+    fun invalidateContext(contextHandle: Long) {
+        if (contextHandle != 0L) {
+            cache.remove(contextHandle)
+        }
+    }
 }

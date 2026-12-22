@@ -683,18 +683,22 @@ internal abstract class RawRenderingEngineToneAlgorithm(
     fun release() {
         uniformLocations.clear()
         if (program != 0) {
+            com.hinnka.mycamera.lut.GlUniformCache.invalidate(program)
             GLES30.glDeleteProgram(program)
             program = 0
         }
         if (hdrReferenceProgram != 0) {
+            com.hinnka.mycamera.lut.GlUniformCache.invalidate(hdrReferenceProgram)
             GLES30.glDeleteProgram(hdrReferenceProgram)
             hdrReferenceProgram = 0
         }
         if (hdrBaseCurveProgram != 0) {
+            com.hinnka.mycamera.lut.GlUniformCache.invalidate(hdrBaseCurveProgram)
             GLES30.glDeleteProgram(hdrBaseCurveProgram)
             hdrBaseCurveProgram = 0
         }
         if (hdrDroAlignmentProgram != 0) {
+            com.hinnka.mycamera.lut.GlUniformCache.invalidate(hdrDroAlignmentProgram)
             GLES30.glDeleteProgram(hdrDroAlignmentProgram)
             hdrDroAlignmentProgram = 0
         }

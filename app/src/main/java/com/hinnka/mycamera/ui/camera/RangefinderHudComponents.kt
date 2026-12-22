@@ -468,6 +468,8 @@ fun RangefinderSplitCompareCurtain(
     if (!visible) return
     var containerWidth by remember { mutableFloatStateOf(1080f) }
     val clamped = splitFraction.coerceIn(0.08f, 0.92f)
+    val latestClamped by androidx.compose.runtime.rememberUpdatedState(clamped)
+    val latestOnSplitChange by androidx.compose.runtime.rememberUpdatedState(onSplitChange)
 
     Box(
         modifier = modifier
@@ -476,7 +478,7 @@ fun RangefinderSplitCompareCurtain(
             .pointerInput(Unit) {
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
-                    onSplitChange((clamped + dragAmount / containerWidth).coerceIn(0.08f, 0.92f))
+                    latestOnSplitChange((latestClamped + dragAmount / containerWidth).coerceIn(0.08f, 0.92f))
                 }
             },
     ) {

@@ -79,6 +79,7 @@ class RemoteShutterServer(
         }
         runCatching { serverSocket?.close() }
         serverSocket = null
+        latestJpegFrame = null
         _state.value = RemoteState(running = false)
         PLog.i(TAG, "Remote shutter server stopped")
     }
@@ -128,7 +129,16 @@ class RemoteShutterServer(
         }
     }
 
-    private fun buildHtmlPage(status: String): String = """
+    private fun escapeHtml(raw: String): String =
+        raw.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
+
+    private fun buildHtmlPage(status: String): String {
+        val safeStatus = escapeHtml(status)
+        return """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Scam Remote Shutter</title>
         <style>
@@ -142,7 +152,7 @@ class RemoteShutterServer(
         </style></head><body>
           <h1>SCAM REMOTE SHUTTER</h1>
           <img src="/stream" alt="Live View (starts when frames arrive)" />
-          <div id="st">$status</div>
+          <div id="st">$safeStatus</div>
           <button class="sh" onclick="send('/shutter')">TAKE PHOTO</button>
           <button class="vd" onclick="send('/video')">START / STOP VIDEO</button>
           <script>
@@ -153,6 +163,7 @@ class RemoteShutterServer(
           </script>
         </body></html>
     """.trimIndent()
+    }
 
     private fun serveMjpegStream(socket: Socket) {
         runCatching {

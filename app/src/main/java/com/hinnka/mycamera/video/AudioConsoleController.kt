@@ -168,6 +168,11 @@ class AudioConsoleController(private val context: Context) {
         meterJob?.cancel()
         meterJob = null
     }
+
+    fun release() {
+        stopMetering()
+        scope.cancel()
+    }
 }
 
 @Composable

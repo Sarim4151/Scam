@@ -48,7 +48,7 @@ internal object ApplePhotonicToneShader {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
 
                 // Crisp Photonic Engine tone anchored at 0.18 (rich true blacks, subtle lift only in deep toe)
-                float y0 = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+                float y0 = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
                 if (y0 > 1e-5) {
                     float shaped = 0.18 * pow(y0 / 0.18, 1.03) * (1.0 + 0.035 * (1.0 - smoothstep(0.0, 0.18, y0)));
                     rgb *= shaped / y0;

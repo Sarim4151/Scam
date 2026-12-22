@@ -246,30 +246,43 @@ object ModelCatalog {
             }
             val isDirectTflite = entry.downloadUrl.substringBefore('?').endsWith(".tflite", ignoreCase = true)
             val targetFile = if (isDirectTflite) File(dir, "${entry.id}.tflite") else File(dir, "${entry.id}.zip")
+            val partFile = File(dir, "${targetFile.name}.part")
             val conn = (URL(entry.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
             }
-            conn.connect()
-            if (conn.responseCode !in 200..299) {
-                error("HTTP ${conn.responseCode} downloading ${entry.title}")
-            }
-            val totalBytes = conn.contentLengthLong
-            conn.inputStream.use { input ->
-                FileOutputStream(targetFile).use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var downloaded = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        out.write(buf, 0, n)
-                        downloaded += n
-                        if (totalBytes > 0) {
-                            onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite) 0.99f else 0.95f))
+            try {
+                conn.connect()
+                if (conn.responseCode !in 200..299) {
+                    error("HTTP ${conn.responseCode} downloading ${entry.title}")
+                }
+                val totalBytes = conn.contentLengthLong
+                conn.inputStream.use { input ->
+                    FileOutputStream(partFile).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var downloaded = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            downloaded += n
+                            if (totalBytes > 0) {
+                                onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite) 0.99f else 0.95f))
+                            }
                         }
                     }
                 }
+                if (targetFile.exists()) targetFile.delete()
+                if (!partFile.renameTo(targetFile)) {
+                    partFile.copyTo(targetFile, overwrite = true)
+                    partFile.delete()
+                }
+            } catch (e: Throwable) {
+                partFile.delete()
+                throw e
+            } finally {
+                conn.disconnect()
             }
 
             if (isDirectTflite) {

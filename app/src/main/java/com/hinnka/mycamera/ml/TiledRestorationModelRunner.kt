@@ -107,20 +107,15 @@ class TiledRestorationModelRunner(private val context: Context) {
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
         }
         val isQuantized = name.contains("w8a8", ignoreCase = true) || name.contains("int8", ignoreCase = true)
-        if (!isQuantized) {
-            gpuModel = NpuDelegateHelper.tryCreateLiteRtGpuModel(file)
-        }
         val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = isQuantized)
         val built = runCatching {
             Interpreter(mapped, opt.options).also { it.allocateTensors() }
         }
         if (built.isSuccess) {
             interpreter = built.getOrNull()
-            activeBackend = if (gpuModel != null) NpuDelegateHelper.Backend.LITERT_GPU else opt.backend
+            activeBackend = opt.backend
         } else {
             PLog.w(TAG, "Preferred backend ${opt.backend.label} failed for $name, falling back to XNNPACK CPU: ${built.exceptionOrNull()?.message}")
-            runCatching { gpuModel?.close() }
-            gpuModel = null
             val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(2)
             interpreter = Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
             activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
@@ -138,6 +133,8 @@ class TiledRestorationModelRunner(private val context: Context) {
     fun enhanceBitmap(bitmap: Bitmap, maxOutputLongEdge: Int = DEFAULT_MAX_OUTPUT_EDGE): Bitmap = synchronized(lock) {
         val interp = interpreter ?: return@synchronized bitmap
         if (bitmap.isRecycled) return@synchronized bitmap
+        var workingBitmap: Bitmap? = null
+        var outBmp: Bitmap? = null
         try {
             val inTensor = interp.getInputTensor(0)
             val outTensor = interp.getOutputTensor(0)
@@ -157,7 +154,7 @@ class TiledRestorationModelRunner(private val context: Context) {
             val maxScale = maxOf(scaleX, scaleY)
             val maxInEdge = (maxOutputLongEdge / maxScale).toInt().coerceAtLeast(tileW)
             val srcLong = maxOf(bitmap.width, bitmap.height)
-            val workingBitmap = if (srcLong > maxInEdge) {
+            val workBmp = if (srcLong > maxInEdge) {
                 val r = maxInEdge.toFloat() / srcLong
                 Bitmap.createScaledBitmap(
                     bitmap,
@@ -168,10 +165,12 @@ class TiledRestorationModelRunner(private val context: Context) {
             } else {
                 bitmap
             }
+            workingBitmap = workBmp
 
-            val outW = (workingBitmap.width * scaleX).toInt().coerceAtLeast(1)
-            val outH = (workingBitmap.height * scaleY).toInt().coerceAtLeast(1)
-            val outBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val outW = (workBmp.width * scaleX).toInt().coerceAtLeast(1)
+            val outH = (workBmp.height * scaleY).toInt().coerceAtLeast(1)
+            val dstBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            outBmp = dstBmp
 
             val inType = inTensor.dataType()
             val outType = outTensor.dataType()
@@ -220,12 +219,12 @@ class TiledRestorationModelRunner(private val context: Context) {
             }
 
             var y = 0
-            while (y < workingBitmap.height) {
+            while (y < workBmp.height) {
                 var x = 0
-                while (x < workingBitmap.width) {
-                    val cw = (workingBitmap.width - x).coerceAtMost(tileW)
-                    val ch = (workingBitmap.height - y).coerceAtMost(tileH)
-                    workingBitmap.getPixels(pixels, 0, tileW, x, y, cw, ch)
+                while (x < workBmp.width) {
+                    val cw = (workBmp.width - x).coerceAtMost(tileW)
+                    val ch = (workBmp.height - y).coerceAtMost(tileH)
+                    workBmp.getPixels(pixels, 0, tileW, x, y, cw, ch)
                     // Replicate edge pixels on partial tiles to avoid dark seam halos.
                     if (cw < tileW || ch < tileH) {
                         for (py in 0 until tileH) {
@@ -279,21 +278,24 @@ class TiledRestorationModelRunner(private val context: Context) {
                     val oy = (y * scaleY).toInt()
                     val ocw = (cw * scaleX).toInt().coerceAtMost(outW - ox)
                     val och = (ch * scaleY).toInt().coerceAtMost(outH - oy)
-                    outBmp.setPixels(outPixels, 0, rawOutW, ox, oy, ocw, och)
+                    dstBmp.setPixels(outPixels, 0, rawOutW, ox, oy, ocw, och)
                     x += tileW
                 }
                 y += tileH
             }
-            if (workingBitmap !== bitmap && !workingBitmap.isRecycled) {
-                workingBitmap.recycle()
-            }
-            outBmp
+            dstBmp
         } catch (oom: OutOfMemoryError) {
+            outBmp?.let { if (!it.isRecycled) it.recycle() }
             PLog.w(TAG, "OOM skipped during tiled restoration: ${oom.message}")
             bitmap
         } catch (err: Exception) {
+            outBmp?.let { if (!it.isRecycled) it.recycle() }
             PLog.w(TAG, "Tiled restoration failed, returning original: ${err.message}")
             bitmap
+        } finally {
+            if (workingBitmap != null && workingBitmap !== bitmap && !workingBitmap.isRecycled) {
+                workingBitmap.recycle()
+            }
         }
     }
 

@@ -37,7 +37,7 @@ import com.hinnka.mycamera.camera.CameraSoulProfile
 import com.hinnka.mycamera.camera.SoulProfileCategory
 
 /**
- * Opaque dark modal picker exposing all 26 calibrated pro photography scene modes.
+ * Opaque dark modal picker exposing all 31 calibrated pro photography scene modes.
  * Honors [keepSelectedEngine]: when ON, selecting any mode keeps the user's current
  * rendering engine while applying every scene-specific setting automatically.
  */

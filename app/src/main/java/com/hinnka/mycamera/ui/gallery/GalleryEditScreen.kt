@@ -1193,15 +1193,17 @@ fun GalleryEditScreen(
                                     if (!swipeDecided && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                                         swipeDecided = true
                                         val nextLut = viewModel.peekNextLut()
+                                        val prevLut = viewModel.peekPreviousLut()
+                                        val targetLut = if (dx > 0f) prevLut else nextLut
                                         // 先确认以横向为主，竖向/斜向手势不触发切换
                                         val horizontal = abs(dx) > abs(dy) * 1.5f
-                                        if (horizontal && nextLut != null && nextLut.id != (editLook.lutId ?: "none")) {
+                                        if (horizontal && targetLut != null && targetLut.id != (editLook.lutId ?: "none")) {
                                             swipeTracking = true
                                             lutSwipeState.begin(
                                                 width = size.width,
                                                 threshold = switchThreshold,
-                                                previousName = viewModel.peekPreviousLut()?.getName(),
-                                                nextName = nextLut.getName(),
+                                                previousName = prevLut?.getName(),
+                                                nextName = nextLut?.getName(),
                                             )
                                         } else {
                                             break

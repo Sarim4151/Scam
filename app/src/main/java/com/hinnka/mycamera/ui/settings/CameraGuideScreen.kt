@@ -341,7 +341,7 @@ fun CameraGuideScreen(
                 title = "Every MORE Menu (Bento) Option Explained",
                 accent = Color(0xFFA78BFA),
                 items = listOf(
-                    "Scene Modes (26 Pro Presets)" to "Open MORE → Scene Modes for Street Candid, Street B&W, XPan, Architecture, Rainy Street, Landscape Pro, Golden Hour, Blue Hour, Sunset HDR, Fog & Mist, Beach & Snow, Botanical, Portrait Studio, Soft Window Portrait, Pet & Wildlife, Macro, Food & Cafe, Product Clean, Night City, Neon Cyberpunk, Night Noir, Concert & Stage, Astro/Milky Way, Cine 65mm, Vintage 70s, and True HDR. Turn ON 'Keep Selected Engine' to use your own rendering engine while auto-applying all mode settings.",
+                    "Scene Modes (31 Pro Presets)" to "Open MORE → Scene Modes for all 31 calibrated presets across Street, Landscape, Portrait, Macro, Food, Night, Astro, Cinema, and True HDR. Turn ON 'Keep Selected Engine' to use your own rendering engine while auto-applying all mode settings.",
                     "Lighting Studio" to "Opens the 3D Virtual Lighting Studio (25 styles, draggable orb, View/Mask/Norm overlay, dual-gel & gobo effects).",
                     "Focus Peaking" to "Highlights crisp in-focus edges live in the viewfinder for accurate manual focus.",
                     "Priority + Hyperfocal" to "Cycles AE priority mode (Manual / Shutter / Aperture) alongside live hyperfocal distance readout.",

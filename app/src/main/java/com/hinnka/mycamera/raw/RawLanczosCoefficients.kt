@@ -58,8 +58,22 @@ internal class RawLanczosCoefficients(geometry: RawOutputGeometry) {
                 fixedSum += weight
                 if (abs(weight) > abs(packedWeights[strongest])) strongest = i
             }
-            // V25 corrects the largest quantized tap so every phase has unit DC gain.
-            packedWeights[strongest] += 64 - fixedSum
+            // V25 corrects the largest quantized tap so every phase has unit DC gain,
+            // distributing any residual beyond signed-byte range [-128, 127] to avoid wrap.
+            var residual = 64 - fixedSum
+            if (residual != 0) {
+                val updated = (packedWeights[strongest] + residual).coerceIn(-128, 127)
+                residual -= (updated - packedWeights[strongest])
+                packedWeights[strongest] = updated
+                if (residual != 0) {
+                    for (i in first..last) {
+                        if (i == strongest || residual == 0) continue
+                        val next = (packedWeights[i] + residual).coerceIn(-128, 127)
+                        residual -= (next - packedWeights[i])
+                        packedWeights[i] = next
+                    }
+                }
+            }
 
             var even = 0
             var odd = 0

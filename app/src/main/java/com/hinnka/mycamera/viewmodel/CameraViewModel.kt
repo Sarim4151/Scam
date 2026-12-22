@@ -5116,10 +5116,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val flashHoldActive = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun submitPhotoCapture() {
+        if (flashHoldActive.get()) return
         val currentState = state.value
         if (currentState.captureMode != CaptureMode.VIDEO &&
-            currentState.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE &&
-            !flashHoldActive.get()
+            currentState.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE
         ) {
             if (!flashHoldActive.compareAndSet(false, true)) return
             viewModelScope.launch {
@@ -8459,12 +8459,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         nightSightPipeline.stopGyroMonitoring()
         clapTrigger.stop()
         remoteShutterServer.destroy()
-        gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
+        gyroflowLogger.stopAndExportAsync(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()
         virtualNdCapture.reset()
-        audioConsoleController.stopMetering()
+        audioConsoleController.release()
         cameraController.onEnhancedStabilizationUnavailable = null
         cameraController.onRawPreviewFallback = null
         cameraReopenJob?.cancel()

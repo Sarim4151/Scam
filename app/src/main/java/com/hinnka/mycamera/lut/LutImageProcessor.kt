@@ -3201,6 +3201,7 @@ void main() {
         if (shaderProgram != 0) {
             GlUniformCache.invalidate(shaderProgram)
             GLES30.glDeleteProgram(shaderProgram)
+            shaderProgram = 0
         }
         releaseImageRenderTargets()
         if (lutTextureId != 0) {

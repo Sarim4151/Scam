@@ -93,9 +93,38 @@ class GyroflowCsvLogger {
         }
     }
 
+    fun stopAndExportAsync(context: Context, fps: Int = 30) {
+        if (!_state.value.isRecording) return
+        val appContext = context.applicationContext
+        val (n, tCopy, gxCopy, gyCopy, gzCopy) = detachSamples()
+        if (n == 0) return
+        Thread {
+            writeCsv(appContext, fps, n, tCopy, gxCopy, gyCopy, gzCopy)
+        }.apply {
+            name = "ScamGyroExport"
+            isDaemon = true
+            start()
+        }
+    }
+
     fun stopAndExport(context: Context, fps: Int = 30): String? {
         if (!_state.value.isRecording) return null
+        val (n, tCopy, gxCopy, gyCopy, gzCopy) = detachSamples()
+        if (n == 0) return null
+        return writeCsv(context, fps, n, tCopy, gxCopy, gyCopy, gzCopy)
+    }
+
+    private data class DetachedSamples(
+        val n: Int,
+        val t: LongArray,
+        val gx: FloatArray,
+        val gy: FloatArray,
+        val gz: FloatArray,
+    )
+
+    private fun detachSamples(): DetachedSamples {
         sensorManager?.unregisterListener(listener)
+        sensorManager = null
 
         val n: Int
         val tCopy: LongArray
@@ -112,8 +141,18 @@ class GyroflowCsvLogger {
             startNs = 0L
         }
         _state.value = _state.value.copy(isRecording = false, sampleCount = n)
-        if (n == 0) return null
+        return DetachedSamples(n, tCopy, gxCopy, gyCopy, gzCopy)
+    }
 
+    private fun writeCsv(
+        context: Context,
+        fps: Int,
+        n: Int,
+        tCopy: LongArray,
+        gxCopy: FloatArray,
+        gyCopy: FloatArray,
+        gzCopy: FloatArray,
+    ): String? {
         val content = buildString(capacity = 160 + n * 36) {
             appendLine("GYROFLOW IMU LOG")
             appendLine("version,1.3")

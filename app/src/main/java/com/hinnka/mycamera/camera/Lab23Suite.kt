@@ -123,14 +123,15 @@ object Lab23Store {
 class ClapShutterTrigger(
     private val onClapDetected: () -> Unit,
 ) {
+    private val lifecycleLock = Any()
     private val running = AtomicBoolean(false)
     private var worker: Thread? = null
     @Volatile
     private var lastTriggerMs = 0L
 
     @SuppressLint("MissingPermission")
-    fun start(context: Context): Boolean {
-        if (!running.compareAndSet(false, true)) return true
+    fun start(context: Context): Boolean = synchronized(lifecycleLock) {
+        if (!running.compareAndSet(false, true)) return@synchronized true
         val sampleRate = 16000
         val minBuf = AudioRecord.getMinBufferSize(
             sampleRate,
@@ -139,7 +140,7 @@ class ClapShutterTrigger(
         )
         if (minBuf <= 0) {
             running.set(false)
-            return false
+            return@synchronized false
         }
         val rec = runCatching {
             AudioRecord(
@@ -152,12 +153,12 @@ class ClapShutterTrigger(
         }.getOrNull() ?: run {
             running.set(false)
             PLog.w("ClapTrigger", "AudioRecord unavailable (mic permission?)")
-            return false
+            return@synchronized false
         }
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release()
             running.set(false)
-            return false
+            return@synchronized false
         }
         worker = Thread {
             val buf = ShortArray(1024)
@@ -188,11 +189,15 @@ class ClapShutterTrigger(
                 runCatching { rec.release() }
             }
         }.apply { name = "ScamClapTrigger"; isDaemon = true; start() }
-        return true
+        return@synchronized true
     }
 
-    fun stop() {
+    fun stop() = synchronized(lifecycleLock) {
         running.set(false)
+        val t = worker
+        if (t != null && t !== Thread.currentThread()) {
+            runCatching { t.join(350L) }
+        }
         worker = null
     }
 }
