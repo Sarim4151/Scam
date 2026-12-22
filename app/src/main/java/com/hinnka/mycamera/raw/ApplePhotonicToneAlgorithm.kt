@@ -24,9 +24,9 @@ internal object ApplePhotonicToneShader {
     const val DCP_ASSET_PATH = "dcp/Apple iPhone18,2 back camera Adobe Standard.dcp"
 
     private val FALLBACK_MATRIX = floatArrayOf(
-        1.02f, -0.02f, 0.00f,
-        -0.01f, 1.01f, 0.00f,
-        0.00f, -0.01f, 1.01f,
+        1.035f, -0.025f, -0.010f,
+        -0.012f, 1.012f, 0.000f,
+        -0.005f, -0.020f, 0.990f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp =
@@ -47,10 +47,12 @@ internal object ApplePhotonicToneShader {
             vec3 applyApplePhotonic(vec3 linearSrgb) {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
 
-                // Subtle Photonic Engine shadow lift preserving crisp true blacks
+                // Crisp Photonic Engine tone anchored at 0.18 (rich true blacks, subtle lift only in deep toe)
                 float y0 = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-                float shadowLift = 1.0 + 0.08 * (1.0 - smoothstep(0.0, 0.25, y0));
-                rgb *= shadowLift;
+                if (y0 > 1e-5) {
+                    float shaped = 0.18 * pow(y0 / 0.18, 1.03) * (1.0 + 0.035 * (1.0 - smoothstep(0.0, 0.18, y0)));
+                    rgb *= shaped / y0;
+                }
 
                 // Clean highlight rolloff: preserves bright whites up to 0.80 linear,
                 // then smoothly compresses speculars & HDR > 1.0 without hard clipping.

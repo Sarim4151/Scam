@@ -19,17 +19,16 @@ internal object Aces2ToneShader {
 
             float aces2Tonescale(float y) {
                 // ACES 2.0 parametric Michaelis-Menten-inspired tonescale (SDR 100-nit target)
-                // Normalized so shadows stay deep (~0.12 sRGB) and white reaches ~0.96 sRGB.
-                const float n = 1.22;
-                const float t1 = 0.010;
-                const float s2 = 0.55;
+                // Mathematically anchored: 0.18 linear -> 0.18 linear (0.460 sRGB), 1.0 -> 0.955 sRGB.
+                const float n = 1.18;
+                const float t1 = 0.009;
+                const float s2 = 1.26;
                 if (y <= 1e-6) return 0.0;
                 float num = pow(y, n);
                 float ts = num / (num + s2);
-                // Clean shadow flare toe (deep true blacks with smooth micro-contrast)
                 float toe = (ts * ts) / (ts + t1);
                 if (toe <= 1e-6) return 0.0;
-                return clamp(toe * 1.45, 0.0, 1.0);
+                return clamp(toe * 2.075, 0.0, 1.0);
             }
 
             vec3 applyAces2(vec3 rec2020) {

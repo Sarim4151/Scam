@@ -3611,12 +3611,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     Triple(
                         camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
                         camera.isRawMaxEnabled,
-                        camera.isRawCaptureEnabled,
+                        camera.captureMode.isPhoto,
                     )
                 }.distinctUntilChanged(),
-            ) { prefs, dcps, (lens, isLinearRawCapture, isRawCapture) ->
+            ) { prefs, dcps, (lens, isLinearRawCapture, isPhotoPreview) ->
                 val (lensId, sensorSizeGroup) = lens
-                val settings = if (prefs.phantomMode || !isRawCapture) null else {
+                val settings = if (prefs.phantomMode || !isPhotoPreview) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
                     val engine = resolveCaptureRawRenderingEngine(prefs)
                     val tone = resolveCaptureRawToneMappingParameters(prefs, lensId, sensorSizeGroup)
@@ -7272,6 +7272,65 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
+            // Non-RAW JPEG saves previously bypassed the active RawRenderingEngine entirely,
+            // making every engine output identical photos. Apply the exact live preview atlas.
+            val activeEnginePlan = yuvEnginePreviewPlan
+            if (!isRawCapture && activeEnginePlan != null) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                if (photoFile.exists() && photoFile.length() > 0L) {
+                    runCatching {
+                        val (srcExif, decoded) = withContext(Dispatchers.IO) {
+                            androidx.exifinterface.media.ExifInterface(photoFile.absolutePath) to
+                                android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath)
+                        }
+                        if (decoded != null) {
+                            val rendered = try {
+                                contentRepository.imageProcessor.applyPreviewEngine(
+                                    bitmap = decoded,
+                                    plan = activeEnginePlan,
+                                    sceneLinearSource = false,
+                                )
+                            } finally {
+                                decoded.recycle()
+                            }
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    photoFile.outputStream().use { os ->
+                                        rendered.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, os)
+                                        os.flush()
+                                    }
+                                    val dstExif = androidx.exifinterface.media.ExifInterface(photoFile.absolutePath)
+                                    val tags = listOf(
+                                        androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                        androidx.exifinterface.media.ExifInterface.TAG_MAKE,
+                                        androidx.exifinterface.media.ExifInterface.TAG_MODEL,
+                                        androidx.exifinterface.media.ExifInterface.TAG_DATETIME,
+                                        androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,
+                                        androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME,
+                                        androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER,
+                                        androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+                                        androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH,
+                                        androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+                                        androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE,
+                                        androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF,
+                                        androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE,
+                                        androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE_REF,
+                                    )
+                                    tags.forEach { tag ->
+                                        srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+                                    }
+                                    dstExif.saveAttributes()
+                                }
+                            } finally {
+                                rendered.recycle()
+                            }
+                            PLog.d(TAG, "Applied engine ${activeEnginePlan.engine} to non-RAW photo $photoId")
+                        }
+                    }.onFailure { err ->
+                        PLog.w(TAG, "Failed to apply engine ${activeEnginePlan.engine} to JPEG $photoId: ${err.message}")
+                    }
+                }
+            }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
                 (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
             if (shouldRunAutoSr) {

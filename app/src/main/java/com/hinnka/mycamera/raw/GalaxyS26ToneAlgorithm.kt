@@ -12,9 +12,9 @@ internal object GalaxyS26ToneShader {
     const val DCP_ASSET_PATH = "dcp/Samsung Galaxy S26 Ultra Rear Wide Camera Adobe Standard.dcp"
 
     private val FALLBACK_MATRIX = floatArrayOf(
-        1.01f, -0.01f, 0.00f,
-        0.00f, 0.99f, 0.01f,
-        0.00f, -0.01f, 1.01f,
+        0.995f, -0.010f, 0.015f,
+        -0.005f, 0.990f, 0.015f,
+        -0.005f, -0.025f, 1.045f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp =
@@ -36,8 +36,8 @@ internal object GalaxyS26ToneShader {
                 vec3 rgb = max(uGalaxyS26DcpMatrix * linearSrgb, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 
-                // Lifted clean shadows (Samsung ProRAW / ExpertRAW style shadow recovery)
-                float lift = 1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.25, clamp(y, 0.0, 1.0)));
+                // Clean balanced shadow recovery (trimmed from 0.14 so blacks stay accurate)
+                float lift = 1.0 + 0.07 * (1.0 - smoothstep(0.0, 0.22, clamp(y, 0.0, 1.0)));
                 rgb *= lift;
 
                 // Tame hyper-saturated foliage greens & protect skin tones

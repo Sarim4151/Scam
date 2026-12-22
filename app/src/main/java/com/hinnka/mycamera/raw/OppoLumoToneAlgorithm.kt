@@ -13,9 +13,9 @@ internal object OppoLumoToneShader {
     const val HASSELBLAD_DCP_ASSET_PATH = "dcp/Hasselblad X1D-50 Adobe Standard.dcp"
 
     private val FALLBACK_MATRIX = floatArrayOf(
-        1.03f, -0.02f, -0.01f,
-        -0.01f, 1.02f, -0.01f,
-        0.00f, -0.02f, 1.02f,
+        1.055f, -0.035f, -0.020f,
+        -0.018f, 1.028f, -0.010f,
+        -0.008f, -0.030f, 1.038f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp {
@@ -52,11 +52,17 @@ internal object OppoLumoToneShader {
                 vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
-                // Velvety Hasselblad shadow toe + natural midtone micro-contrast anchored at 0.18
+                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.10 contrast around 0.18
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 0.96) * (1.0 - 0.04 * exp(-y * 6.0));
+                    float shaped = 0.18 * pow(y / 0.18, 1.10) * (1.0 - 0.09 * exp(-y * 7.5));
                     rgb *= shaped / y;
                 }
+                // Subtle cool shadow / rich amber midtone split characteristic of Hasselblad HNCS
+                float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
+                float shW = (1.0 - smoothstep(0.0, 0.28, ySplit));
+                float mdW = 4.0 * ySplit * (1.0 - ySplit);
+                rgb += vec3(-0.004, 0.0, 0.007) * shW + vec3(0.008, 0.002, -0.007) * mdW;
+                rgb = max(rgb, vec3(0.0));
 
                 // Clean Hasselblad shoulder rolloff: preserves bright whites up to 0.78 linear
                 // while smoothly compressing speculars & HDR > 1.0 without hard clipping.
