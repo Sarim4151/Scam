@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.PowerManager
 import com.hinnka.mycamera.BuildConfig
+import com.hinnka.mycamera.camera.AspectRatio
 import com.hinnka.mycamera.camera.CameraSoulProfile
 import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.camera.VirtualLightingPreset
@@ -22,6 +23,7 @@ import com.hinnka.mycamera.utils.PublicExportHelper
 import com.hinnka.mycamera.video.CaptureMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -123,6 +125,8 @@ interface CameraBenchmarkHost {
     fun getCaptureMode(): CaptureMode
     fun setCaptureMode(mode: CaptureMode)
     fun getCurrentCameraId(): String
+    fun getAspectRatio(): AspectRatio
+    fun setAspectRatio(ratio: AspectRatio)
     fun getZoomRatio(): Float
     fun setZoomRatio(ratio: Float)
     fun switchCamera()
@@ -203,6 +207,7 @@ object CameraBenchmarkRunner {
         val origMode = host.getCaptureMode()
         val origUseRaw = host.isUseRawCapture()
         val origEngine = host.getCurrentRawEngine()
+        val origAspectRatio = host.getAspectRatio()
         val origZoom = host.getZoomRatio()
         val origCameraId = host.getCurrentCameraId()
         val origSoulId = host.getActiveSoulProfileId()
@@ -301,11 +306,11 @@ object CameraBenchmarkRunner {
                 val engines = RawRenderingEngine.entries
                 val failed = mutableListOf<String>()
                 engines.forEach { engine ->
-                    val errBefore = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
+                    val tsBefore = PLog.getAllLogs().maxOfOrNull { it.timestamp } ?: 0L
                     host.setRawColorEngine(engine)
                     delay(120L)
-                    val errAfter = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
-                    if (errAfter > errBefore) failed.add(engine.name)
+                    val newErrs = PLog.getAllLogs().count { it.timestamp > tsBefore && it.level == PLog.LogLevel.ERROR }
+                    if (newErrs > 0) failed.add(engine.name)
                 }
                 host.setRawColorEngine(origEngine)
                 val detail = if (failed.isEmpty()) {
@@ -321,14 +326,15 @@ object CameraBenchmarkRunner {
                 val bad = mutableListOf<String>()
                 val errorModes = mutableListOf<String>()
                 CameraSoulProfile.ALL.forEach { mode ->
-                    val errBefore = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
+                    val tsBefore = PLog.getAllLogs().maxOfOrNull { it.timestamp } ?: 0L
                     host.applySoulProfile(mode)
                     delay(90L)
                     if (host.getActiveSoulProfileId() != mode.id) bad.add(mode.name)
-                    val errAfter = PLog.getAllLogs().count { it.level == PLog.LogLevel.ERROR }
-                    if (errAfter > errBefore) errorModes.add(mode.id)
+                    val newErrs = PLog.getAllLogs().count { it.timestamp > tsBefore && it.level == PLog.LogLevel.ERROR }
+                    if (newErrs > 0) errorModes.add(mode.id)
                 }
                 host.resetSoulProfile()
+                host.setAspectRatio(origAspectRatio)
                 val ok = bad.isEmpty() && errorModes.isEmpty()
                 val detail = if (ok) {
                     "All ${CameraSoulProfile.ALL.size} modes activated cleanly with 0 new errors"
@@ -412,6 +418,7 @@ object CameraBenchmarkRunner {
                     false to "Timed out waiting for saved photo (${dt}ms)"
                 } else {
                     val stats = analyzeSavedPhoto(context, photoId)
+                    if ("[WARN:" in stats) PLog.w(TAG, "Standard photo exposure/color warning: $stats")
                     val detail = "Saved photoId=$photoId in ${dt}ms | $stats"
                     true to detail
                 }
@@ -420,7 +427,7 @@ object CameraBenchmarkRunner {
             // 11. Real RAW Photo Capture + Pixel Exposure/Color Audit
             runStep(11, "Photo RAW", "Capture Pro RAW Photo + Exposure Audit") {
                 host.setShootingMode(CaptureMode.PHOTO, useRaw = true)
-                delay(500L)
+                delay(900L)
                 val t0 = System.currentTimeMillis()
                 val photoId = coroutineScope {
                     val waiter = async { host.awaitNextSavedPhoto(timeoutMs = 20_000L) }
@@ -433,6 +440,7 @@ object CameraBenchmarkRunner {
                     false to "Timed out waiting for RAW save (${dt}ms)"
                 } else {
                     val stats = analyzeSavedPhoto(context, photoId)
+                    if ("[WARN:" in stats) PLog.w(TAG, "RAW exposure/color warning: $stats")
                     val detail = "Saved RAW photoId=$photoId in ${dt}ms | $stats"
                     true to detail
                 }
@@ -488,24 +496,28 @@ object CameraBenchmarkRunner {
             )
             throw ce
         } finally {
-            // Always restore user's original state cleanly
-            runCatching {
-                if (host.isVideoRecording()) {
-                    host.triggerCapture()
-                    delay(500L)
+            // Always restore user's original state cleanly even if cancelled mid-run
+            withContext(NonCancellable) {
+                runCatching {
+                    if (host.isVideoRecording()) {
+                        host.triggerCapture()
+                        delay(500L)
+                    }
+                    host.setShootingMode(origMode, useRaw = origUseRaw)
+                    host.setRawColorEngine(origEngine)
+                    host.setAspectRatio(origAspectRatio)
+                    host.setZoomRatio(origZoom)
+                    if (host.getCurrentCameraId() != origCameraId) {
+                        host.switchCamera()
+                    }
+                    if (origSoulId != null) {
+                        CameraSoulProfile.ALL.firstOrNull { it.id == origSoulId }?.let { host.applySoulProfile(it) }
+                    } else {
+                        host.resetSoulProfile()
+                    }
+                    host.setAspectRatio(origAspectRatio)
+                    host.restoreCreativeFlags(origFlags)
                 }
-                host.setShootingMode(origMode, useRaw = origUseRaw)
-                host.setRawColorEngine(origEngine)
-                host.setZoomRatio(origZoom)
-                if (host.getCurrentCameraId() != origCameraId) {
-                    host.switchCamera()
-                }
-                if (origSoulId != null) {
-                    CameraSoulProfile.ALL.firstOrNull { it.id == origSoulId }?.let { host.applySoulProfile(it) }
-                } else {
-                    host.resetSoulProfile()
-                }
-                host.restoreCreativeFlags(origFlags)
             }
         }
 

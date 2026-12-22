@@ -1629,6 +1629,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             override fun getCaptureMode(): CaptureMode = state.value.captureMode
             override fun setCaptureMode(mode: CaptureMode) = this@CameraViewModel.setCaptureMode(mode)
             override fun getCurrentCameraId(): String = state.value.currentCameraId
+            override fun getAspectRatio(): AspectRatio = state.value.aspectRatio
+            override fun setAspectRatio(ratio: AspectRatio) = this@CameraViewModel.setAspectRatio(ratio)
             override fun getZoomRatio(): Float = state.value.zoomRatio
             override fun setZoomRatio(ratio: Float) = this@CameraViewModel.setZoomRatio(ratio)
             override fun switchCamera() = this@CameraViewModel.switchCamera()
