@@ -96,7 +96,8 @@ object CreativeLabProcessors {
         leakStyle: LightLeakStyle,
         photoId: String,
     ): String? {
-        val src = decodeSafe(sourceFile) ?: return null
+        val maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 1)
+        val src = decodeSafe(sourceFile, maxEdge) ?: return null
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         src.recycle()
         return try {
@@ -155,8 +156,9 @@ object CreativeLabProcessors {
         mode: AnaglyphMode,
         photoId: String,
     ): String? {
-        val left = decodeSafe(leftFile, maxEdge = 2048) ?: return null
-        val rightRaw = decodeSafe(rightFile, maxEdge = 2048) ?: run { left.recycle(); return null }
+        val maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 2)
+        val left = decodeSafe(leftFile, maxEdge = maxEdge) ?: return null
+        val rightRaw = decodeSafe(rightFile, maxEdge = maxEdge) ?: run { left.recycle(); return null }
         val right = if (rightRaw.width != left.width || rightRaw.height != left.height) {
             Bitmap.createScaledBitmap(rightRaw, left.width, left.height, true).also { rightRaw.recycle() }
         } else rightRaw
@@ -217,7 +219,7 @@ object CreativeLabProcessors {
 
     // #3 35mm Film Negative Inverter (orange-mask removal + linear inversion + percentile stretch)
     fun invertFilmNegative(context: Context, sourceFile: File, photoId: String): String? {
-        val src = decodeSafe(sourceFile, maxEdge = 2560) ?: return null
+        val src = decodeSafe(sourceFile, maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 1)) ?: return null
         val w = src.width
         val h = src.height
         val px = IntArray(w * h)
@@ -282,7 +284,8 @@ object CreativeLabProcessors {
     // #4 Laplacian Focus Stacking Merger (combines 2+ frames into one tack-sharp result)
     fun mergeFocusStack(context: Context, files: List<File>, label: String): String? {
         if (files.size < 2) return null
-        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = 2048) }
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size)
+        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = edge) }
         if (bitmaps.size < 2) { bitmaps.forEach { it.recycle() }; return null }
         val w = bitmaps[0].width
         val h = bitmaps[0].height
@@ -339,8 +342,9 @@ object CreativeLabProcessors {
     // #5 Lucky-Imaging Sharpness Stacker (drops blurry 60%, averages sharpest top 40%)
     fun mergeLuckyImaging(context: Context, files: List<File>, label: String): Pair<String?, String> {
         if (files.size < 2) return null to "Need at least 2 photos"
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size)
         val scored = files.mapNotNull { f ->
-            val b = decodeSafe(f, maxEdge = 1600) ?: return@mapNotNull null
+            val b = decodeSafe(f, maxEdge = edge) ?: return@mapNotNull null
             Triple(f, b, computeSharpnessScore(b))
         }.sortedByDescending { it.third }
         if (scored.size < 2) { scored.forEach { it.second.recycle() }; return null to "Decode failed" }
@@ -404,7 +408,7 @@ object CreativeLabProcessors {
         style: DocumentScanStyle,
         photoId: String,
     ): String? {
-        val src = decodeSafe(sourceFile, maxEdge = 2560) ?: return null
+        val src = decodeSafe(sourceFile, maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 1)) ?: return null
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -442,7 +446,8 @@ object CreativeLabProcessors {
     // #13 / #19 Mertens Exposure-Fusion HDR (linear-space contrast * sat * well-exposedness)
     fun mergeMertensHdr(context: Context, files: List<File>, label: String): String? {
         if (files.size < 2) return null
-        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = 2048) }
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size)
+        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = edge) }
         if (bitmaps.size < 2) { bitmaps.forEach { it.recycle() }; return null }
         val w = bitmaps[0].width
         val h = bitmaps[0].height
@@ -505,7 +510,8 @@ object CreativeLabProcessors {
     // #14 Panorama Horizontal Feathered Stitcher (cosine blend across 22% overlap, 1280px cap for low RAM)
     fun stitchPanorama(context: Context, files: List<File>, label: String): String? {
         if (files.size < 2) return null
-        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = 1280) }
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, files.size)
+        val bitmaps = files.mapNotNull { decodeSafe(it, maxEdge = edge) }
         if (bitmaps.size < 2) { bitmaps.forEach { it.recycle() }; return null }
         val tileW = bitmaps[0].width
         val tileH = bitmaps[0].height
@@ -556,7 +562,7 @@ object CreativeLabProcessors {
         strength: Float,
         photoId: String,
     ): String? {
-        val src = decodeSafe(sourceFile, maxEdge = 2560) ?: return null
+        val src = decodeSafe(sourceFile, maxEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 1)) ?: return null
         val w = src.width
         val h = src.height
         val s = strength.coerceIn(0f, 1f)
@@ -603,8 +609,9 @@ object CreativeLabProcessors {
 
     // #23 Optical-Flow-Weighted Intermediate Frame Synthesis (30 -> 60 fps helper)
     fun synthesizeMidFrame(context: Context, fileA: File, fileB: File, label: String): String? {
-        val a = decodeSafe(fileA, maxEdge = 2048) ?: return null
-        val bRaw = decodeSafe(fileB, maxEdge = 2048) ?: run { a.recycle(); return null }
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedProcessingEdge(context, 2)
+        val a = decodeSafe(fileA, maxEdge = edge) ?: return null
+        val bRaw = decodeSafe(fileB, maxEdge = edge) ?: run { a.recycle(); return null }
         val b = if (bRaw.width != a.width || bRaw.height != a.height) {
             Bitmap.createScaledBitmap(bRaw, a.width, a.height, true).also { bRaw.recycle() }
         } else bRaw

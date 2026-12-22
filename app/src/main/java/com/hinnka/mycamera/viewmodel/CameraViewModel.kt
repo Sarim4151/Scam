@@ -7519,9 +7519,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     val enhanced = withContext(Dispatchers.IO) {
                         val loaded = tiledRestorationRunner.ensureLoaded(modelFile)
                         if (loaded) {
+                            val dynamicEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedMaxOutputEdge(context)
                             val ok = tiledRestorationRunner.enhancePhotoFileInPlace(
                                 photoFile = photoFile,
                                 jpegQuality = photoQualityValue,
+                                maxOutputLongEdge = dynamicEdge,
                             )
                             if (ok && shouldAutoSave) {
                                 com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(
