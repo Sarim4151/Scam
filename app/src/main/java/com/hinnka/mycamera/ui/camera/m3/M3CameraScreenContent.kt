@@ -2243,7 +2243,19 @@ internal fun M3CameraLayout(
                     .padding(48.dp)
                     .zIndex(5f)
                     .border(1.dp, Color(0x667BE495), RoundedCornerShape(12.dp)),
-            )
+            ) {
+                Text(
+                    text = "SHARP CTR ${proLabState.sharpnessHeatmap.centerScore} · EDGE ${proLabState.sharpnessHeatmap.edgeScore}",
+                    color = Color(0xFF7BE495),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .background(Color(0xB810141A), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
         }
         if (proLabState.dualPip.enabled) {
             val pipAlign = when (proLabState.dualPip.corner) {

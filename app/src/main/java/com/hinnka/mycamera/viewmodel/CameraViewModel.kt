@@ -1851,6 +1851,173 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private var liveCompositeJob: kotlinx.coroutines.Job? = null
+    private var proLabMonitorJob: kotlinx.coroutines.Job? = null
+
+    init {
+        proLabMonitorJob = viewModelScope.launch {
+            var prevMotionLuma: FloatArray? = null
+            var lastMotionTriggerMs = 0L
+            var lastUltraHdrPref: Boolean? = null
+            while (isActive) {
+                val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
+                val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
+                val ultra = lab.ultraHdrJpegREnabled
+                if (lastUltraHdrPref != null && lastUltraHdrPref != ultra) {
+                    userPreferencesRepository.update { applyUltraHDR = ultra }
+                }
+                lastUltraHdrPref = ultra
+
+                val view = glSurfaceView
+                if (view != null && (ext.motionTriggerEnabled || lab.sharpnessHeatmap.enabled)) {
+                    val frameDeferred = CompletableDeferred<android.graphics.Bitmap?>()
+                    view.capturePreviewFrame(128) { bmp -> frameDeferred.complete(bmp) }
+                    val bmp = withTimeoutOrNull(350L) { frameDeferred.await() }
+                    if (bmp != null && !bmp.isRecycled) {
+                        val w = bmp.width
+                        val h = bmp.height
+                        val px = IntArray(w * h)
+                        bmp.getPixels(px, 0, w, 0, 0, w, h)
+                        bmp.recycle()
+                        val luma = FloatArray(px.size) { idx ->
+                            val c = px[idx]
+                            (0.2126f * ((c shr 16) and 0xFF) +
+                                0.7152f * ((c shr 8) and 0xFF) +
+                                0.0722f * (c and 0xFF)) / 255f
+                        }
+
+                        if (ext.motionTriggerEnabled) {
+                            val prev = prevMotionLuma
+                            if (prev != null && prev.size == luma.size) {
+                                var diffSum = 0f
+                                for (i in luma.indices) diffSum += kotlin.math.abs(luma[i] - prev[i])
+                                val meanDelta = diffSum / luma.size
+                                val now = System.currentTimeMillis()
+                                if (meanDelta >= 0.14f && now - lastMotionTriggerMs > 2000L) {
+                                    lastMotionTriggerMs = now
+                                    PLog.i(TAG, "Motion/flash trigger fired (delta=$meanDelta)")
+                                    capture()
+                                }
+                            }
+                            prevMotionLuma = luma
+                        } else {
+                            prevMotionLuma = null
+                        }
+
+                        if (lab.sharpnessHeatmap.enabled && w >= 8 && h >= 8) {
+                            var ctrSum = 0f
+                            var ctrCnt = 0
+                            var edgeSum = 0f
+                            var edgeCnt = 0
+                            val cx0 = w / 4
+                            val cx1 = (w * 3) / 4
+                            val cy0 = h / 4
+                            val cy1 = (h * 3) / 4
+                            for (y in 1 until h - 1) {
+                                val row = y * w
+                                for (x in 1 until w - 1) {
+                                    val i = row + x
+                                    val lap = kotlin.math.abs(
+                                        4f * luma[i] - luma[i - 1] - luma[i + 1] - luma[i - w] - luma[i + w]
+                                    )
+                                    if (x in cx0 until cx1 && y in cy0 until cy1) {
+                                        ctrSum += lap
+                                        ctrCnt++
+                                    } else {
+                                        edgeSum += lap
+                                        edgeCnt++
+                                    }
+                                }
+                            }
+                            val ctrScore = ((ctrSum / ctrCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
+                            val edgeScore = ((edgeSum / edgeCnt.coerceAtLeast(1)) * 900f).roundToInt().coerceIn(0, 100)
+                            com.hinnka.mycamera.camera.ProLabStore.update {
+                                it.copy(sharpnessHeatmap = it.sharpnessHeatmap.copy(centerScore = ctrScore, edgeScore = edgeScore))
+                            }
+                        }
+                    }
+                    kotlinx.coroutines.delay(320L)
+                } else {
+                    prevMotionLuma = null
+                    kotlinx.coroutines.delay(500L)
+                }
+            }
+        }
+    }
+
+    private fun runVirtualNdCapture(ndStop: com.hinnka.mycamera.camera.VirtualNdStop) {
+        val view = glSurfaceView ?: return
+        val target = ndStop.targetFrames.coerceIn(2, 16)
+        viewModelScope.launch {
+            var initialized = false
+            var lastAvg: FloatArray? = null
+            var w = 0
+            var h = 0
+            try {
+                for (i in 0 until target) {
+                    val d = CompletableDeferred<android.graphics.Bitmap?>()
+                    view.capturePreviewFrame(720) { bmp -> d.complete(bmp) }
+                    val frame = withTimeoutOrNull(400L) { d.await() } ?: continue
+                    if (frame.isRecycled) continue
+                    w = frame.width
+                    h = frame.height
+                    val px = IntArray(w * h)
+                    frame.getPixels(px, 0, w, 0, 0, w, h)
+                    frame.recycle()
+                    val lin = FloatArray(w * h * 3)
+                    for (idx in px.indices) {
+                        val c = px[idx]
+                        val r = ((c shr 16) and 0xFF) / 255f
+                        val g = ((c shr 8) and 0xFF) / 255f
+                        val b = (c and 0xFF) / 255f
+                        val p = idx * 3
+                        lin[p] = r * r
+                        lin[p + 1] = g * g
+                        lin[p + 2] = b * b
+                    }
+                    if (!initialized) {
+                        virtualNdCapture.start(ndStop, w, h)
+                        initialized = true
+                    }
+                    lastAvg = virtualNdCapture.accumulateLinearFrame(lin)
+                    kotlinx.coroutines.delay(70L)
+                }
+                val avg = lastAvg ?: virtualNdCapture.snapshotAverage()
+                if (avg != null && w > 0 && h > 0 && avg.size == w * h * 3) {
+                    withContext(Dispatchers.IO) {
+                        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        val outPx = IntArray(w * h)
+                        for (idx in outPx.indices) {
+                            val p = idx * 3
+                            val r = (kotlin.math.sqrt(avg[p].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val g = (kotlin.math.sqrt(avg[p + 1].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val b = (kotlin.math.sqrt(avg[p + 2].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            outPx[idx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        }
+                        bmp.setPixels(outPx, 0, w, 0, 0, w, h)
+                        val app = getApplication<android.app.Application>()
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                            .format(java.util.Date())
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "scam_nd_${ndStop.label}_$stamp.jpg")
+                            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
+                        }
+                        val resolver = app.contentResolver
+                        val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        uri?.also { targetUri ->
+                            resolver.openOutputStream(targetUri)?.use { os ->
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, os)
+                            }
+                        }
+                        bmp.recycle()
+                        PLog.i(TAG, "Saved Virtual ND (${ndStop.label}, $target frames): $uri")
+                    }
+                }
+            } finally {
+                virtualNdCapture.reset()
+            }
+        }
+    }
 
     fun toggleLiveCompositeCapture() {
         val current = liveCompositeCapture.state.value
@@ -5361,7 +5528,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
         val ndStop = settings.preferences.virtualNdStop
         if (ndStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
-            virtualNdCapture.start(ndStop, 1, 1)
+            runVirtualNdCapture(ndStop)
         }
         val zoomPolicy = com.hinnka.mycamera.raw.ZoomSuperResShader.evaluate(
             zoomRatio = zoomRatioByMain,
@@ -8663,6 +8830,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         remoteShutterServer.destroy()
         gyroflowLogger.stopAndExportAsync(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeJob?.cancel()
+        proLabMonitorJob?.cancel()
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()
