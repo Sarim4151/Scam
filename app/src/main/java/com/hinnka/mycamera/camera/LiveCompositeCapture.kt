@@ -5,10 +5,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.max
 
+enum class LiveCompositeBlendMode(val label: String) {
+    PEAK("Peak Light"),
+    COMET_FADE("Comet Fade"),
+    SMOOTH_AVERAGE("Smooth Water"),
+    ;
+
+    fun next(): LiveCompositeBlendMode {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
 /**
- * Olympus/OM-System-style Live Composite:
- * Locks a base exposure and continuously blends `max(accumulated, newFrame)` in linear space
- * so fireworks, car light trails, and star trails paint live without overexposing the background.
+ * Olympus/OM-System-style Live Composite with Star-Trails Peak, Comet Fade, and
+ * Smooth Water Average blending modes in linear space.
  */
 class LiveCompositeCapture {
     data class CompositeState(
@@ -16,6 +27,8 @@ class LiveCompositeCapture {
         val framesBlended: Int = 0,
         val width: Int = 0,
         val height: Int = 0,
+        val blendMode: LiveCompositeBlendMode = LiveCompositeBlendMode.PEAK,
+        val startedAtMs: Long = 0L,
     )
 
     private val _state = MutableStateFlow(CompositeState())
@@ -23,26 +36,48 @@ class LiveCompositeCapture {
 
     private var accumulated: FloatArray? = null
 
+    fun setBlendMode(mode: LiveCompositeBlendMode) {
+        _state.value = _state.value.copy(blendMode = mode)
+    }
+
+    fun cycleBlendMode(): LiveCompositeBlendMode {
+        val next = _state.value.blendMode.next()
+        setBlendMode(next)
+        return next
+    }
+
     @Synchronized
     fun start(baseLinearRgb: FloatArray, width: Int, height: Int) {
         accumulated = baseLinearRgb.copyOf()
-        _state.value = CompositeState(
+        _state.value = _state.value.copy(
             isActive = true,
             framesBlended = 1,
             width = width,
             height = height,
+            startedAtMs = System.currentTimeMillis(),
         )
     }
 
-    /** Linear-space max-lighten composite: only brighter pixels update the accumulated buffer. */
     @Synchronized
     fun accumulateFrame(newLinearRgb: FloatArray): FloatArray? {
         val acc = accumulated ?: return null
-        if (!_state.value.isActive || newLinearRgb.size != acc.size) return acc
-        for (i in acc.indices) {
-            acc[i] = max(acc[i], newLinearRgb[i])
+        val cur = _state.value
+        if (!cur.isActive || newLinearRgb.size != acc.size) return acc
+        val n = (cur.framesBlended + 1).toFloat()
+        when (cur.blendMode) {
+            LiveCompositeBlendMode.PEAK -> {
+                for (i in acc.indices) acc[i] = max(acc[i], newLinearRgb[i])
+            }
+            LiveCompositeBlendMode.COMET_FADE -> {
+                for (i in acc.indices) acc[i] = max(acc[i] * 0.94f, newLinearRgb[i])
+            }
+            LiveCompositeBlendMode.SMOOTH_AVERAGE -> {
+                val wOld = (n - 1f) / n
+                val wNew = 1f / n
+                for (i in acc.indices) acc[i] = acc[i] * wOld + newLinearRgb[i] * wNew
+            }
         }
-        _state.value = _state.value.copy(framesBlended = _state.value.framesBlended + 1)
+        _state.value = cur.copy(framesBlended = cur.framesBlended + 1)
         return acc.copyOf()
     }
 
@@ -56,6 +91,6 @@ class LiveCompositeCapture {
     @Synchronized
     fun reset() {
         accumulated = null
-        _state.value = CompositeState()
+        _state.value = CompositeState(blendMode = _state.value.blendMode)
     }
 }

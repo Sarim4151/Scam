@@ -555,6 +555,8 @@ fun RangefinderMoreBentoSheet(
     benchmarkLastSummary: String = "No run yet",
     onBenchmarkClick: () -> Unit = {},
     onExportBenchmarkClick: () -> Unit = {},
+    proLabActiveCount: Int = 0,
+    onProLabClick: () -> Unit = {},
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -685,6 +687,14 @@ fun RangefinderMoreBentoSheet(
                     false,
                     accentColor,
                     onExportBenchmarkClick,
+                    Modifier.weight(1f),
+                )
+                BentoCell(
+                    "Pro Lab (20)",
+                    if (proLabActiveCount > 0) "$proLabActiveCount ON" else "Open",
+                    proLabActiveCount > 0,
+                    accentColor,
+                    onProLabClick,
                     Modifier.weight(1f),
                 )
             }

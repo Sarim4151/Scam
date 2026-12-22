@@ -500,10 +500,16 @@ internal fun M3CameraLayout(
         val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
         var showSceneModesSheet by remember { mutableStateOf(false) }
+        var showProLabSheet by remember { mutableStateOf(false) }
+        val proLabState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+        val coachHudState by viewModel.compositionCoach.state.collectAsState()
+        val gyroHudState by viewModel.gyroflowLogger.state.collectAsState()
+        val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = vLightStudioOpen || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet) {
+        BackHandler(enabled = vLightStudioOpen || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet || showProLabSheet) {
             when {
+                showProLabSheet -> showProLabSheet = false
                 showSceneModesSheet -> showSceneModesSheet = false
                 vLightStudioOpen -> viewModel.setVirtualLightingStudioOpen(false)
                 moreBentoOpen -> moreBentoOpen = false
@@ -1837,6 +1843,25 @@ internal fun M3CameraLayout(
                             android.widget.Toast.LENGTH_LONG,
                         ).show()
                     },
+                    proLabActiveCount = listOf(
+                        proLabState.tiltShift.enabled,
+                        proLabState.slitScan.enabled,
+                        proLabState.instantFilm.profile.ordinal != 0,
+                        proLabState.cfrVideoLockEnabled,
+                        proLabState.dualPip.enabled,
+                        proLabState.motionPhotoEnabled,
+                        proLabState.ultraHdrJpegREnabled,
+                        proLabState.reciprocity.ordinal != 0,
+                        proLabState.sharpnessHeatmap.enabled,
+                        proLabState.holyGrail.enabled,
+                        coachHudState.enabled,
+                        gyroHudState.enabled,
+                        remoteHudState.running,
+                    ).count { it },
+                    onProLabClick = {
+                        moreBentoOpen = false
+                        showProLabSheet = true
+                    },
                     onClose = { moreBentoOpen = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1894,6 +1919,139 @@ internal fun M3CameraLayout(
                         .navigationBarsPadding(),
                 )
             }
+        }
+        if (showProLabSheet) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(26f)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showProLabSheet = false },
+                    ),
+            ) {
+                com.hinnka.mycamera.ui.camera.ProLabSheet(
+                    visible = true,
+                    accentColor = Color(0xFFFF4D36),
+                    compositionCoach = viewModel.compositionCoach,
+                    gyroflowLogger = viewModel.gyroflowLogger,
+                    remoteShutterServer = viewModel.remoteShutterServer,
+                    liveCompositeCapture = viewModel.liveCompositeCapture,
+                    onExportLastTiff16 = {
+                        aiRestoreScope.launch {
+                            val saved = viewModel.exportLastPhotoTiff16()
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (saved != null) "Saved 16-bit TIFF: $saved" else "Take a photo first",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    onPrivacySafeShareLast = {
+                        aiRestoreScope.launch {
+                            val ok = viewModel.privacySafeShareLastPhoto()
+                            if (!ok) {
+                                android.widget.Toast.makeText(
+                                    contextForToast,
+                                    "Take a photo first to share cleanly",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
+                    onStartSlitScan = {
+                        showProLabSheet = false
+                        viewModel.startSlitScanSweep()
+                    },
+                    onToggleRemoteServer = {
+                        viewModel.toggleRemoteShutterServer()
+                        val st = viewModel.remoteShutterServer.state.value
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            if (st.running) "Remote UI: ${st.url}" else "Remote shutter stopped",
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                    onClose = { showProLabSheet = false },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                )
+            }
+        }
+        // Subtle live viewfinder badges & guides for active Pro Lab tools
+        if (coachHudState.enabled) {
+            Text(
+                text = "Coach ${coachHudState.score} • ${coachHudState.hint}",
+                color = if (coachHudState.isBalanced) Color(0xFF7BE495) else Color(0xFFFFD166),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 116.dp)
+                    .zIndex(12f)
+                    .background(Color(0xA6101216), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+        if (proLabState.tiltShift.enabled) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .height((proLabState.tiltShift.bandWidth * 360f).dp)
+                    .zIndex(5f)
+                    .border(1.dp, Color(0x88FFD166)),
+            )
+        }
+        if (proLabState.sharpnessHeatmap.enabled) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxSize()
+                    .padding(48.dp)
+                    .zIndex(5f)
+                    .border(1.dp, Color(0x667BE495), RoundedCornerShape(12.dp)),
+            )
+        }
+        if (proLabState.dualPip.enabled) {
+            val pipAlign = when (proLabState.dualPip.corner) {
+                com.hinnka.mycamera.camera.DualPipCorner.TOP_RIGHT -> Alignment.TopEnd
+                com.hinnka.mycamera.camera.DualPipCorner.TOP_LEFT -> Alignment.TopStart
+                com.hinnka.mycamera.camera.DualPipCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
+                com.hinnka.mycamera.camera.DualPipCorner.BOTTOM_LEFT -> Alignment.BottomStart
+            }
+            Text(
+                text = if (proLabState.dualPip.swapMain) "BACK PiP" else "FRONT PiP",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(pipAlign)
+                    .padding(horizontal = 16.dp, vertical = 140.dp)
+                    .zIndex(12f)
+                    .background(Color(0xB810141A), RoundedCornerShape(8.dp))
+                    .border(1.dp, Color(0x88FFFFFF), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+        if (proLabState.slitScan.isScanning) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .align(Alignment.Center)
+                    .zIndex(15f)
+                    .background(Color(0xFFFF4D36)),
+            )
         }
         if (benchmarkUiState.status != com.hinnka.mycamera.benchmark.BenchmarkStatus.IDLE) {
             val isRunning = benchmarkUiState.status == com.hinnka.mycamera.benchmark.BenchmarkStatus.RUNNING

@@ -1750,6 +1750,92 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.benchmark.CameraBenchmarkRunner.dismissBanner()
     }
 
+    // --- Pro Lab (20-Tool Suite) ---
+    val compositionCoach = com.hinnka.mycamera.camera.CompositionCoach()
+    val gyroflowLogger = com.hinnka.mycamera.video.GyroflowCsvLogger()
+    val remoteShutterServer = com.hinnka.mycamera.camera.RemoteShutterServer(
+        onTriggerShutter = {
+            viewModelScope.launch {
+                if (state.value.captureMode == CaptureMode.VIDEO) {
+                    setCaptureMode(CaptureMode.PHOTO)
+                    kotlinx.coroutines.delay(300L)
+                }
+                capture()
+            }
+        },
+        onToggleVideo = {
+            viewModelScope.launch {
+                if (state.value.captureMode != CaptureMode.VIDEO) {
+                    setCaptureMode(CaptureMode.VIDEO)
+                    kotlinx.coroutines.delay(400L)
+                }
+                capture()
+            }
+        },
+        statusProvider = {
+            "Mode=${state.value.captureMode.name} | Engine=${userPreferences.value.rawRenderingEngine.name} | Rec=${state.value.videoRecordingState.isRecording}"
+        },
+    )
+
+    @Volatile
+    private var lastSavedPhotoId: String? = null
+
+    init {
+        viewModelScope.launch {
+            imageSavedEvent.collect { id ->
+                if (!id.isNullOrBlank()) {
+                    lastSavedPhotoId = id
+                    com.hinnka.mycamera.camera.ProLabStore.attachLastFocusPointToPhoto(id)
+                }
+            }
+        }
+    }
+
+    fun toggleRemoteShutterServer() {
+        if (remoteShutterServer.state.value.running) {
+            remoteShutterServer.stop()
+        } else {
+            remoteShutterServer.start(getApplication())
+        }
+    }
+
+    fun startSlitScanSweep() {
+        val dur = com.hinnka.mycamera.camera.ProLabStore.state.value.slitScan.durationSec.coerceIn(2, 6)
+        viewModelScope.launch {
+            com.hinnka.mycamera.camera.ProLabStore.update {
+                it.copy(slitScan = it.slitScan.copy(enabled = true, isScanning = true, progress = 0f))
+            }
+            val steps = 30
+            val stepDelay = (dur * 1000L) / steps
+            for (i in 1..steps) {
+                kotlinx.coroutines.delay(stepDelay)
+                com.hinnka.mycamera.camera.ProLabStore.update {
+                    it.copy(slitScan = it.slitScan.copy(progress = i.toFloat() / steps))
+                }
+            }
+            capture()
+            com.hinnka.mycamera.camera.ProLabStore.update {
+                it.copy(slitScan = it.slitScan.copy(isScanning = false, progress = 0f))
+            }
+        }
+    }
+
+    suspend fun exportLastPhotoTiff16(): String? = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext null
+        val app = getApplication<android.app.Application>()
+        val file = GalleryManager.getHighQualityPhotoFile(app, id).takeIf { it.exists() && it.length() > 0L }
+            ?: GalleryManager.getPhotoFile(app, id)
+        com.hinnka.mycamera.utils.Tiff16Exporter.exportPhotoFileToTiff16(app, file, "SCAM_${id.take(6)}")
+    }
+
+    suspend fun privacySafeShareLastPhoto(): Boolean = withContext(Dispatchers.IO) {
+        val id = lastSavedPhotoId ?: return@withContext false
+        val app = getApplication<android.app.Application>()
+        val file = GalleryManager.getHighQualityPhotoFile(app, id).takeIf { it.exists() && it.length() > 0L }
+            ?: GalleryManager.getPhotoFile(app, id)
+        com.hinnka.mycamera.utils.PrivacySafeShareHelper.shareWithoutExif(app, file)
+    }
+
     private val autoModelDownloadInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val dismissedModelSuggestions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val _pendingModelSuggestion = MutableStateFlow<com.hinnka.mycamera.ml.CatalogModelEntry?>(null)
@@ -4708,6 +4794,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 return
             }
             if (state.value.videoRecordingState.isRecording) {
+                gyroflowLogger.stopAndExport(getApplication(), state.value.videoConfig.fps.fps)
                 cameraController.stopVideoRecording()
             } else {
                 val currentState = state.value
@@ -4715,6 +4802,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val orientationOffset = userPreferences.value.cameraOrientationOffsets[
                     currentState.currentCameraId
                 ] ?: 0
+                gyroflowLogger.startRecording(getApplication())
                 cameraController.startVideoRecording(
                     creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
                     creativeRecipeParams = look.recipe,
