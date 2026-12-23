@@ -64,14 +64,16 @@ internal object OppoLumoToneShader {
                 rgb += vec3(-0.004, 0.0, 0.007) * shW + vec3(0.008, 0.002, -0.007) * mdW;
                 rgb = max(rgb, vec3(0.0));
 
-                // Clean Hasselblad shoulder rolloff: preserves bright whites up to 0.78 linear
-                // while smoothly compressing speculars & HDR > 1.0 without hard clipping.
+                // Natural Hasselblad shoulder rolloff: preserves midtones up to 0.52 linear,
+                // then smoothly compresses whites/clouds/HDR so whites never look emissive or clipped.
                 float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                const float knee = 0.78;
+                const float knee = 0.52;
+                const float ceiling = 0.96;
                 if (lumaPost > knee) {
                     float excess = lumaPost - knee;
-                    float rolled = knee + (1.0 - knee) * (excess / (excess + (1.0 - knee) * 0.45));
-                    float desat = smoothstep(0.82, 1.0, rolled) * 0.24;
+                    float head = ceiling - knee;
+                    float rolled = knee + head * (excess / (excess + head * 0.58));
+                    float desat = smoothstep(0.58, 0.95, rolled) * 0.28;
                     vec3 chromaDir = rgb / max(lumaPost, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }

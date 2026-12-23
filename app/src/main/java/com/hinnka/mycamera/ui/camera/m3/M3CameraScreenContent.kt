@@ -527,42 +527,8 @@ internal fun M3CameraLayout(
             accentColor = GlassAmber,
         )
 
-        // Smooth viewfinder horizontal swipe to switch LUTs (only active when no sheet/overlay is open)
-        if (!moreBentoOpen && !vLightStudioOpen && !engineFilmStripOpen && !showSceneModesSheet && !showProLabSheet && !splitCompareVisible) {
-            val lutSwipeToastContext = androidx.compose.ui.platform.LocalContext.current
-            var swipeAccumPx by remember { mutableFloatStateOf(0f) }
-            val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .height(280.dp)
-                    .zIndex(2f)
-                    .pointerInput(filterPanelVisible) {
-                        if (filterPanelVisible) return@pointerInput
-                        detectHorizontalDragGestures(
-                            onDragStart = { swipeAccumPx = 0f },
-                            onHorizontalDrag = { _, dragAmount -> swipeAccumPx += dragAmount },
-                            onDragCancel = { swipeAccumPx = 0f },
-                            onDragEnd = {
-                                val selected = when {
-                                    swipeAccumPx <= -swipeThresholdPx -> viewModel.switchToNextLut()
-                                    swipeAccumPx >= swipeThresholdPx -> viewModel.switchToPreviousLut()
-                                    else -> null
-                                }
-                                swipeAccumPx = 0f
-                                selected?.let { lut ->
-                                    android.widget.Toast.makeText(
-                                        lutSwipeToastContext,
-                                        "LUT: ${lut.getName()}",
-                                        android.widget.Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            },
-                        )
-                    },
-            )
-        }
+        // NOTE: Do NOT place a pointerInput overlay over the center viewfinder — it intercepts
+        // ACTION_DOWN and blocks tap-to-focus, AF/AE lock, and pinch-to-zoom on CameraPreview.
 
         // Purely visual horizon level (ZERO pointerInput here so viewfinder tap-to-focus & pinch-zoom work 100%)
         if (showLevelIndicator || horizonLockHudState.enabled) {

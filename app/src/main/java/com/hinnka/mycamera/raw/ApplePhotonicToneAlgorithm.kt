@@ -54,14 +54,16 @@ internal object ApplePhotonicToneShader {
                     rgb *= shaped / y0;
                 }
 
-                // Clean highlight rolloff: preserves bright whites up to 0.80 linear,
-                // then smoothly compresses speculars & HDR > 1.0 without hard clipping.
+                // Natural photographic highlight rolloff: preserves midtones/skin up to 0.52 linear,
+                // then smoothly rolls off whites/clouds/HDR so whites look natural instead of glowing.
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                const float knee = 0.80;
+                const float knee = 0.52;
+                const float ceiling = 0.96;
                 if (luma > knee) {
                     float excess = luma - knee;
-                    float rolled = knee + (1.0 - knee) * (excess / (excess + (1.0 - knee) * 0.45));
-                    float desat = smoothstep(0.84, 1.0, rolled) * 0.22;
+                    float head = ceiling - knee;
+                    float rolled = knee + head * (excess / (excess + head * 0.58));
+                    float desat = smoothstep(0.58, 0.95, rolled) * 0.28;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
