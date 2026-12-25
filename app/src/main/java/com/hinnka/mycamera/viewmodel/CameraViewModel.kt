@@ -1842,6 +1842,53 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun triggerAddMeStep() {
+        val cur = com.hinnka.mycamera.camera.AiDirectorStore.state.value.addMe
+        val view = glSurfaceView ?: return
+        val app = getApplication<android.app.Application>()
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
+        viewModelScope.launch {
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(700L) { d.await() } ?: return@launch
+            if (shot.isRecycled) return@launch
+
+            if (cur.phase == com.hinnka.mycamera.camera.AddMePhase.IDLE || cur.ghostBitmap == null || cur.ghostBitmap.isRecycled) {
+                com.hinnka.mycamera.camera.AiDirectorStore.update {
+                    it.copy(
+                        addMe = it.addMe.copy(
+                            phase = com.hinnka.mycamera.camera.AddMePhase.ALIGN_SECOND_SHOT,
+                            ghostBitmap = shot,
+                        ),
+                    )
+                }
+                PLog.i(TAG, "Add Me step 1 captured (${shot.width}x${shot.height}) — align ghost & capture step 2")
+            } else {
+                val base = cur.ghostBitmap
+                com.hinnka.mycamera.camera.AiDirectorStore.update {
+                    it.copy(addMe = it.addMe.copy(phase = com.hinnka.mycamera.camera.AddMePhase.MERGING))
+                }
+                val savedUri = withContext(Dispatchers.Default) {
+                    com.hinnka.mycamera.utils.AddMeCompositor.mergeAndSave(app, base, shot)
+                }
+                if (!shot.isRecycled) shot.recycle()
+                com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
+                com.hinnka.mycamera.camera.AiDirectorStore.update {
+                    it.copy(addMe = it.addMe.copy(lastMergedUri = savedUri))
+                }
+                PLog.i(TAG, "Add Me merged & saved: $savedUri")
+            }
+        }
+    }
+
+    fun applySmartAutoFrame() {
+        val sub = subjectAwareLightingEngine.state.value
+        val advice = com.hinnka.mycamera.camera.AiDirectorStore.evaluateFraming(sub.bounds, sub.centroidX, sub.centroidY)
+        com.hinnka.mycamera.camera.AiDirectorStore.update { it.copy(advice = advice) }
+        setZoomRatio(advice.suggestedZoom)
+        PLog.i(TAG, "Smart Auto-Frame zoomed to ${advice.suggestedFocalMm}mm (${advice.suggestedZoom}x)")
+    }
+
     fun toggleRemoteShutterServer() {
         if (remoteShutterServer.state.value.running) {
             remoteShutterServer.stop()
@@ -1865,6 +1912,21 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
                     val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
+                    val aiDir = com.hinnka.mycamera.camera.AiDirectorStore.state.value
+                    if (aiDir.directorEnabled || aiDir.trackingEnabled) {
+                        val sub = subjectAwareLightingEngine.state.value
+                        if (aiDir.directorEnabled) {
+                            val advice = com.hinnka.mycamera.camera.AiDirectorStore.evaluateFraming(
+                                bounds = sub.bounds,
+                                cx = sub.centroidX,
+                                cy = sub.centroidY,
+                            )
+                            com.hinnka.mycamera.camera.AiDirectorStore.update { it.copy(advice = advice) }
+                        }
+                        if (aiDir.trackingEnabled) {
+                            com.hinnka.mycamera.camera.AiDirectorStore.updateTrack(sub.bounds)
+                        }
+                    }
                     val ultra = lab.ultraHdrJpegREnabled
                     if (lastUltraHdrPref != null && lastUltraHdrPref != ultra) {
                         userPreferencesRepository.update { applyUltraHDR = ultra }

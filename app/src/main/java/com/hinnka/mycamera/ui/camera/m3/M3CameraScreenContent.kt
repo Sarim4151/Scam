@@ -521,9 +521,15 @@ internal fun M3CameraLayout(
         }
 
         val cineGuide by viewModel.cinemaFramingGuide.collectAsState()
+        val aiDirectorState by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         // Purely visual cinema framing guide overlay (zero touch interception)
         com.hinnka.mycamera.ui.camera.CinemaFramingGuideOverlay(
             guide = cineGuide,
+            accentColor = GlassAmber,
+        )
+        // Purely visual AI Director & Pixel "Add Me" ghost overlay (zero touch interception)
+        com.hinnka.mycamera.ui.camera.AiDirectorViewfinderOverlay(
+            state = aiDirectorState,
             accentColor = GlassAmber,
         )
 
@@ -2163,6 +2169,16 @@ internal fun M3CameraLayout(
                     },
                     onCycleMaskModel = {
                         viewModel.cycleSubjectMaskBackend()
+                    },
+                    onTriggerAddMe = {
+                        viewModel.triggerAddMeStep()
+                        showProLabSheet = false
+                    },
+                    onCancelAddMe = {
+                        com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
+                    },
+                    onSmartAutoFrame = {
+                        viewModel.applySmartAutoFrame()
                     },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier

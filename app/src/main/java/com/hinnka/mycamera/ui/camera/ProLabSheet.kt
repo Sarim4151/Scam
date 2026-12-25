@@ -77,6 +77,9 @@ fun ProLabSheet(
     onCycleLiveDepthModel: () -> Unit,
     onCycleSceneModel: () -> Unit,
     onCycleMaskModel: () -> Unit,
+    onTriggerAddMe: () -> Unit = {},
+    onCancelAddMe: () -> Unit = {},
+    onSmartAutoFrame: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -92,6 +95,7 @@ fun ProLabSheet(
         val gyro by gyroflowLogger.state.collectAsState()
         val remote by remoteShutterServer.state.collectAsState()
         val liveComp by liveCompositeCapture.state.collectAsState()
+        val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
         val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export")
 
@@ -247,6 +251,43 @@ fun ProLabSheet(
                         LabToggleRow("Scan Last Photo as Document / Receipt", "High-contrast flat page export to DCIM/Scam/", false, accentColor, onScanDocumentLast)
                     }
                     3 -> {
+                        LabToggleRow(
+                            "Add Me (Pixel Dual-Shot Merge)",
+                            when (aiDir.addMe.phase) {
+                                com.hinnka.mycamera.camera.AddMePhase.IDLE -> "Step 1: Shoot scene → step in → align ghost & merge"
+                                com.hinnka.mycamera.camera.AddMePhase.ALIGN_SECOND_SHOT -> "Step 2 READY: Tap to merge with ghost & save"
+                                com.hinnka.mycamera.camera.AddMePhase.MERGING -> "Merging both shots…"
+                            },
+                            aiDir.addMe.phase != com.hinnka.mycamera.camera.AddMePhase.IDLE,
+                            accentColor,
+                            onTriggerAddMe,
+                        )
+                        if (aiDir.addMe.phase == com.hinnka.mycamera.camera.AddMePhase.ALIGN_SECOND_SHOT) {
+                            LabToggleRow("Cancel Add Me", "Discard Shot #1 ghost overlay", false, accentColor, onCancelAddMe)
+                        }
+                        LabToggleRow(
+                            "Live Pose & Framing Director",
+                            if (aiDir.directorEnabled) "ON • ${aiDir.advice.score}/100 • ${aiDir.advice.hint}" else "OFF • Real-time thirds & headroom hints",
+                            aiDir.directorEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.AiDirectorStore.toggleDirector()
+                        }
+                        LabToggleRow(
+                            "Smart Auto-Frame Zoom",
+                            "Auto-picks 24/28/35/50mm from subject size",
+                            false,
+                            accentColor,
+                            onSmartAutoFrame,
+                        )
+                        LabToggleRow(
+                            "Subject Lock Tracking (ByteTrack-lite)",
+                            if (aiDir.trackingEnabled) "ON • Locks box through brief occlusion" else "OFF • Single-target tracking reticle",
+                            aiDir.trackingEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.AiDirectorStore.toggleTracking()
+                        }
                         LabToggleRow("Mertens Exposure-Fusion HDR (Last 3)", "Halo-free linear HDR JPEG merge", false, accentColor, onMergeMertensHdrLast)
                         LabToggleRow("Focus Stacking Merger (Last 4)", "Laplacian sharpness-weighted macro stack", false, accentColor, onMergeFocusStackLast)
                         LabToggleRow("Lucky-Imaging Moon Stacker (Last 8)", "Drops blurry frames, averages sharpest top 45%", false, accentColor, onMergeLuckyImagingLast)
