@@ -5972,10 +5972,13 @@ object GalleryManager {
             val bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
 
             if (bitmap != null) {
-                FileOutputStream(targetFile).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                try {
+                    FileOutputStream(targetFile).use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                    }
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
                 }
-                bitmap.recycle()
             }
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to generate thumbnail", e)

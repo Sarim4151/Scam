@@ -814,12 +814,13 @@ internal fun GlassProParameterDeck(
             (log2(isoRange.upper.coerceAtLeast(100).toFloat()) - log2(isoRange.lower.coerceAtLeast(50).toFloat())).coerceAtLeast(0.1f)
     }.coerceIn(0f, 1f)
 
-    val shutterText = if (state.isShutterSpeedAuto) {
-        formatShutterNs(state.shutterSpeed)
-    } else {
-        formatShutterNs(state.shutterSpeed)
+    val shutterText = formatShutterNs(state.shutterSpeed)
+    val shutterProgress = run {
+        val ns = state.shutterSpeed.coerceIn(125_000L, 1_000_000_000L).toFloat()
+        val lo = log2(125_000f)
+        val hi = log2(1_000_000_000f)
+        ((log2(ns) - lo) / (hi - lo)).coerceIn(0f, 1f)
     }
-    val shutterProgress = if (state.isShutterSpeedAuto) 0.45f else 0.55f
 
     val isWbAuto = state.awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO
     val wbTemp = if (isWbAuto) (state.actualAwbTemperature ?: 5600) else state.awbTemperature

@@ -608,6 +608,7 @@ fun BurstDetailScreen(
                                 val bitmap = BitmapFactory.decodeFile(it.path)
                                 val suffix = "burst${pagerState.currentPage + 1}"
                                 viewModel.exportPhoto(photoData, bitmap, suffix = suffix, bitmapIsBurstFrame = true) { success ->
+                                    if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
                                     isSaving = false
                                     if (success) {
                                         Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show()
@@ -654,6 +655,7 @@ fun BurstDetailScreen(
                                         val bitmap = BitmapFactory.decodeFile(file.path)
                                         val suffix = "burst${index + 1}"
                                         viewModel.exportPhoto(photoData, bitmap, suffix = suffix, bitmapIsBurstFrame = true) { result ->
+                                            if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
                                             continuation.resume(result)
                                         }
                                     }
