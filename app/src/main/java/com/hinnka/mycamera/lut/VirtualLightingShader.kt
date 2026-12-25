@@ -260,7 +260,6 @@ internal object VirtualLightingShader {
         }
         GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightPrimaryTint"), p0, p1, p2)
         GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightSecondaryTint"), s0, s1, s2)
-        )
         GLES30.glUniform1f(
             GlUniformCache.loc(program, "uVLightDualGel"),
             if (config.dualGelEnabled) 1f else 0f,
