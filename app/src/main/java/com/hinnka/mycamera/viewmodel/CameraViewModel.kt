@@ -2094,7 +2094,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     setShutterSpeedAuto(true)
                     onDone("Shutter Angle: Auto")
                 } else {
-                    val fps = 30
+                    val fps = state.value.videoConfig.fps.fps.coerceIn(15, 240)
                     val ns = com.hinnka.mycamera.video.CinemaProKit.shutterExposureNs(next, fps)
                     setShutterSpeedAuto(false)
                     setShutterSpeed(ns)
@@ -2182,7 +2182,40 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.actionModeEnabled
                 com.hinnka.mycamera.video.CinemaProKit.update { it.copy(actionModeEnabled = next) }
                 syncCinemaHorizonSensor(next || com.hinnka.mycamera.video.CinemaProKit.state.value.horizonGuideEnabled)
-                onDone(if (next) "Action Mode Stability Meter ON" else "Action Mode OFF")
+                setVideoStabilizationMode(
+                    if (next) com.hinnka.mycamera.video.VideoStabilizationMode.ENHANCED
+                    else com.hinnka.mycamera.video.VideoStabilizationMode.OIS
+                )
+                onDone(if (next) "Action Mode (EIS+) ON" else "Action Mode OFF")
+            }
+            "cycle_audio_mix" -> {
+                val next = com.hinnka.mycamera.video.CinemaProKit.state.value.audioMixProfile.next()
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioMixProfile = next) }
+                val filterMode = when (next) {
+                    com.hinnka.mycamera.video.AudioMixProfile.STANDARD ->
+                        com.hinnka.mycamera.camera.VoiceWindFilterMode.OFF
+                    com.hinnka.mycamera.video.AudioMixProfile.IN_FRAME,
+                    com.hinnka.mycamera.video.AudioMixProfile.STUDIO ->
+                        com.hinnka.mycamera.camera.VoiceWindFilterMode.VOICE_BOOST
+                    com.hinnka.mycamera.video.AudioMixProfile.CINEMATIC ->
+                        com.hinnka.mycamera.camera.VoiceWindFilterMode.OUTDOOR_CLEAN
+                }
+                com.hinnka.mycamera.camera.Lab23Store.update { it.copy(voiceWindFilter = filterMode) }
+                onDone("Audio Mix: ${next.label}")
+            }
+            "toggle_audio_eraser" -> {
+                val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.audioEraserEnabled
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioEraserEnabled = next) }
+                com.hinnka.mycamera.camera.Lab23Store.update {
+                    it.copy(
+                        voiceWindFilter = if (next) {
+                            com.hinnka.mycamera.camera.VoiceWindFilterMode.WIND_HPF
+                        } else {
+                            com.hinnka.mycamera.camera.VoiceWindFilterMode.OFF
+                        }
+                    )
+                }
+                onDone(if (next) "Audio Eraser / Wind Cut ON" else "Audio Eraser OFF")
             }
             "toggle_telemetry" -> {
                 val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.telemetryBarEnabled
@@ -2225,7 +2258,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
         val app = getApplication<android.app.Application>()
         val isSheet = actionId == "contact_sheet"
-        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isSheet)
+        val rawEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isSheet)
+        val edge = if (isSheet) minOf(rawEdge, 480) else rawEdge
         viewModelScope.launch {
             if (isSheet) {
                 val frames = mutableListOf<android.graphics.Bitmap>()
@@ -9399,11 +9433,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
+        com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
         com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
             getApplication(),
             externalMicCallback,
         )
-        super.onCleared()
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(zslTrimListener)
         horizonLockStabilizer.release()
         subjectAwareLightingEngine.close()
@@ -9444,6 +9478,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         burstImageCount = 0
         multipleExposureState.previewBitmap?.recycle()
         multipleExposureState.sessionId?.let { GalleryManager.clearMultipleExposureSession(getApplication(), it) }
+        super.onCleared()
     }
 
     /**

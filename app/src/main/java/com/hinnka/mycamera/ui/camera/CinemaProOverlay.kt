@@ -193,11 +193,11 @@ fun CinemaProOverlay(
                         }
                     }
                 }
-                if (state.actionModeEnabled || state.vertigoActive) {
-                    val badgeText = if (state.vertigoActive) {
-                        "DOLLY-ZOOM ACTIVE • Step backward smoothly"
-                    } else {
-                        "ACTION STEADY • Stability ${state.stabilityScore}%"
+                if (state.actionModeEnabled || state.vertigoActive || state.desqueeze != com.hinnka.mycamera.video.AnamorphicDesqueeze.OFF) {
+                    val badgeText = when {
+                        state.vertigoActive -> "DOLLY-ZOOM ACTIVE • Step backward smoothly"
+                        state.actionModeEnabled -> "ACTION STEADY (EIS+) • Stability ${state.stabilityScore}%"
+                        else -> "DESQUEEZE ${state.desqueeze.label}"
                     }
                     Text(
                         text = badgeText,

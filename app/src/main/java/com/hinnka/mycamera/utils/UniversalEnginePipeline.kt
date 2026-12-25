@@ -148,7 +148,33 @@ object UniversalEnginePipeline {
         if (!photoFile.exists() || photoFile.length() == 0L) return false
 
         val srcExif = runCatching { ExifInterface(photoFile.absolutePath) }.getOrNull()
-        val decoded = BitmapFactory.decodeFile(photoFile.absolutePath) ?: return false
+        val orientation = srcExif?.getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL,
+        ) ?: ExifInterface.ORIENTATION_NORMAL
+        val isRotated90or270 = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+            orientation == ExifInterface.ORIENTATION_ROTATE_270
+
+        // Guard against OOM on 48MP/50MP+ photos by computing a safe inSampleSize from heap budget
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photoFile.absolutePath, boundsOpts)
+        val rawW = boundsOpts.outWidth
+        val rawH = boundsOpts.outHeight
+        if (rawW <= 0 || rawH <= 0) return false
+        val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
+        val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
+            .coerceAtLeast(32L * 1024L * 1024L)
+        // Reserve room for Bitmap + IntArray + optional scratch IntArray (~16 bytes/px worst case)
+        val safeMaxPixels = (freeHeap / 24L).coerceIn(2_000_000L, 16_000_000L)
+        var sample = 1
+        while ((rawW.toLong() / sample) * (rawH.toLong() / sample) > safeMaxPixels && sample < 8) {
+            sample *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeFile(photoFile.absolutePath, decodeOpts) ?: return false
         var w = decoded.width
         var h = decoded.height
         if (w <= 0 || h <= 0) {
@@ -335,38 +361,64 @@ object UniversalEnginePipeline {
             }
         }
 
-        // 7. Anamorphic Horizontal Flare Streaks
+        // 7. Anamorphic Horizontal Flare Streaks (half-resolution buffer for 4x lower RAM, orientation-aware)
         if (cfg.anamorphicStreaks) {
             val (tr, tg, tb) = when (cfg.anamorphicTint) {
                 AnamorphicTint.BLUE -> Triple(0.28f, 0.72f, 1.0f)
                 AnamorphicTint.AMBER -> Triple(1.0f, 0.68f, 0.26f)
             }
-            val streak = FloatArray(w * h)
-            val decay = 0.962f
-            for (y in 0 until h) {
-                val row = y * w
-                var carry = 0f
-                for (x in 0 until w) {
-                    val yL = luma(px[row + x])
-                    carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
-                    streak[row + x] = carry
+            val hw = max(1, w / 2)
+            val hh = max(1, h / 2)
+            val streak = FloatArray(hw * hh)
+            val decay = 0.926f
+            if (!isRotated90or270) {
+                for (y in 0 until hh) {
+                    val sy = min(h - 1, y * 2) * w
+                    val row = y * hw
+                    var carry = 0f
+                    for (x in 0 until hw) {
+                        val yL = luma(px[sy + min(w - 1, x * 2)])
+                        carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                        streak[row + x] = carry
+                    }
+                    carry = 0f
+                    for (x in hw - 1 downTo 0) {
+                        val yL = luma(px[sy + min(w - 1, x * 2)])
+                        carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                        streak[row + x] = max(streak[row + x], carry)
+                    }
                 }
-                carry = 0f
-                for (x in w - 1 downTo 0) {
-                    val yL = luma(px[row + x])
-                    carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
-                    streak[row + x] = max(streak[row + x], carry)
+            } else {
+                // Displayed image is rotated 90°/270°, so true horizontal runs along buffer Y axis
+                for (x in 0 until hw) {
+                    val sx = min(w - 1, x * 2)
+                    var carry = 0f
+                    for (y in 0 until hh) {
+                        val yL = luma(px[min(h - 1, y * 2) * w + sx])
+                        carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                        streak[y * hw + x] = carry
+                    }
+                    carry = 0f
+                    for (y in hh - 1 downTo 0) {
+                        val yL = luma(px[min(h - 1, y * 2) * w + sx])
+                        carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                        streak[y * hw + x] = max(streak[y * hw + x], carry)
+                    }
                 }
             }
-            for (i in px.indices) {
-                val st = streak[i] * 0.54f
-                if (st <= 0.005f) continue
-                val c = px[i]
-                px[i] = pack(
-                    screen(((c shr 16) and 0xFF) / 255f, st * tr),
-                    screen(((c shr 8) and 0xFF) / 255f, st * tg),
-                    screen((c and 0xFF) / 255f, st * tb),
-                )
+            for (y in 0 until h) {
+                val by = min(hh - 1, y / 2) * hw
+                val row = y * w
+                for (x in 0 until w) {
+                    val st = streak[by + min(hw - 1, x / 2)] * 0.54f
+                    if (st <= 0.005f) continue
+                    val c = px[row + x]
+                    px[row + x] = pack(
+                        screen(((c shr 16) and 0xFF) / 255f, st * tr),
+                        screen(((c shr 8) and 0xFF) / 255f, st * tg),
+                        screen((c and 0xFF) / 255f, st * tb),
+                    )
+                }
             }
         }
 
@@ -399,9 +451,9 @@ object UniversalEnginePipeline {
         var outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         outBmp.setPixels(px, 0, w, 0, 0, w, h)
 
-        // 9. Optional Hasselblad XPan 65:24 Panorama Crop + Gate Frame
+        // 9. Optional Hasselblad XPan 65:24 Panorama Crop + Gate Frame (EXIF orientation-aware)
         if (cfg.xpan65x24Crop) {
-            val targetAspect = 65f / 24f
+            val targetAspect = if (isRotated90or270) 24f / 65f else 65f / 24f
             val cropW: Int
             val cropH: Int
             if (w.toFloat() / h.toFloat() > targetAspect) {

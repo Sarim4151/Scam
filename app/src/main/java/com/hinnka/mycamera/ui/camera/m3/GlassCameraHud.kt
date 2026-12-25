@@ -50,6 +50,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -665,6 +666,10 @@ internal fun GlassZoomCapsule(
     val currentMinRef = rememberUpdatedState(minZoom)
     val currentMaxRef = rememberUpdatedState(maxZoom)
 
+    LaunchedEffect(zoomRatio, currentCameraId) {
+        if (!isScrubbing) scrubZoom = zoomRatio
+    }
+
     fun zoomTickBucket(z: Float): Int = when {
         z < 3f -> (z * 10f).toInt()
         z < 6f -> 30 + ((z - 3f) * 5f).toInt()
@@ -672,7 +677,8 @@ internal fun GlassZoomCapsule(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedVisibility(
@@ -699,8 +705,7 @@ internal fun GlassZoomCapsule(
         Row(
             modifier = Modifier
                 .frostedGlassSurface(RoundedCornerShape(50))
-                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-                .pointerInput(minZoom, maxZoom) {
+                .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = {
                             isScrubbing = true

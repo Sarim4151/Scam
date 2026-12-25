@@ -328,7 +328,9 @@ fun CameraGuideScreen(
                 accent = Color(0xFFF59E0B),
                 items = listOf(
                     "RAW / P3 / HDR Badges" to "Shows active capture format (RAW/JPEG), Display P3 wide-gamut color, and UltraHDR gainmap status.",
-                    "Rendering Engine Picker" to "Switches between all 21 calibrated RAW rendering engines live in the viewfinder and on final saved photos.",
+                    "Rendering Engine Picker" to "Switches between all ${com.hinnka.mycamera.raw.RawRenderingEngine.entries.size} calibrated RAW rendering engines live in the viewfinder and on final saved photos.",
+                    "Bottom Modes & Pro Lab Pills" to "Scroll the bottom mode strip to access the frosted-glass Modes and Pro Lab shortcut pills right next to Photo/Pro/Night/Video.",
+                    "Smooth Haptic Zoom Scrubbing" to "Tap focal pills to jump, or drag horizontally across the zoom capsule for smooth logarithmic zooming with haptic tick detents.",
                     "Aspect Ratio Pill" to "Cycles through 4:3, 16:9, 1:1, and 21:9 (XPan-style wide) across Photo modes.",
                     "A/B Split Compare" to "Divides the viewfinder to compare your active engine/LUT against the clean baseline in real time.",
                     "Histogram & Scopes" to "Tap Histogram (or Vectorscope in Video) to toggle live luminance/color exposure monitoring; tap again or ✕ to close.",
@@ -341,7 +343,7 @@ fun CameraGuideScreen(
                 title = "Every MORE Menu (Bento) Option Explained",
                 accent = Color(0xFFA78BFA),
                 items = listOf(
-                    "Scene Modes (31 Pro Presets)" to "Open MORE → Scene Modes for all 31 calibrated presets across Street, Landscape, Portrait, Macro, Food, Night, Astro, Cinema, and True HDR. Turn ON 'Keep Selected Engine' to use your own rendering engine while auto-applying all mode settings.",
+                    "Scene Modes (${com.hinnka.mycamera.camera.CameraSoulProfile.ALL.size} Pro Presets)" to "Open Modes pill (or MORE → Scene Modes) for all ${com.hinnka.mycamera.camera.CameraSoulProfile.ALL.size} calibrated presets across Street, Landscape, Portrait, Macro, Food, Night, Astro, Cinema, and True HDR. Turn ON 'Keep Selected Engine' to use your own rendering engine while auto-applying all mode settings.",
                     "Lighting Studio" to "Opens the 3D Virtual Lighting Studio (25 styles, draggable orb, View/Mask/Norm overlay, dual-gel & gobo effects).",
                     "Focus Peaking" to "Highlights crisp in-focus edges live in the viewfinder for accurate manual focus.",
                     "Priority + Hyperfocal" to "Cycles AE priority mode (Manual / Shutter / Aperture) alongside live hyperfocal distance readout.",
@@ -400,11 +402,12 @@ fun CameraGuideScreen(
             )
 
             GuideCard(
-                title = "All 21 RAW Rendering Engines",
+                title = "All ${com.hinnka.mycamera.raw.RawRenderingEngine.entries.size} RAW Rendering Engines",
                 accent = Color(0xFFFF7A00),
                 items = listOf(
                     "ACES 2.0 / JP2499 / OpenDRT" to "Flagship cinema display transforms with ACES Reference Gamut Compression (stops neon/LED magenta clipping) and OkLCh hue-locked gamut mapping.",
                     "Leica / HNCS / Canon / Lumix" to "True camera-inspired colorimetric profiles calibrated for rangefinder micro-contrast, medium-format smoothness, flattering skin, or crisp hybrid video.",
+                    "Samsung Ivory" to "Natural skin tones, warm ivory highlights, soft contrast curve, and balanced everyday color science.",
                     "Oppo LUMO×H / Oppo Master / Apple Photonic / Galaxy S26 / Sony" to "Flagship smartphone color science with velvety shadows, skin protection, and restrained foliage greens.",
                     "Spektrafilm / Fotufilm / AgX / Sigmoid / Filmic" to "Physical film & scene-referred darkroom curves (with RGC neon protection on AgX/Sigmoid/Filmic).",
                     "Neutral / Soft Portrait / Silver Monochrome / Standard" to "Reference neutral, gentle portrait tones, true high-contrast B&W, and Adobe DCP baseline.",
@@ -507,6 +510,32 @@ fun CameraGuideScreen(
                     "3D Anaglyph Mode & Create 3D (Last 2)" to "Fuses left/right shots into Optimized Dubois 3D, True Red/Cyan, Mono 3D, or Side-by-Side Stereo → DCIM/Scam/SCAM_*_3D.jpg.",
                     "3D Orbit / Gaussian Splat Guide" to "Tracks a 20-shot orbit capture around an object and exports Nerfstudio-compatible transforms.json to Downloads/Scam_Logs/scam_3d_transforms_*.json.",
                     "Light-Painting Blend Mode" to "Cycles Peak Light, Comet Fade, and Smooth Water linear blending for Live Composite.",
+                    "Add Me (Dual-Shot Merge)" to "Pixel-style dual-shot capture: take scene 1, swap places using the ghost overlay, and merge both shots seamlessly → DCIM/Scam/scam_addme_*.jpg.",
+                    "Live Pose Director & Smart Auto-Frame" to "Real-time rule-of-thirds framing advice, 1-tap focal length auto-zoom, and IoU-smoothed Subject Lock tracking reticle.",
+                    "Samsung Moon Zoom AI Enhancer" to "Auto-detects the lunar disc, recovers blown highlights, boosts crater micro-contrast, and deepens midnight sky → DCIM/Scam/scam_moon_ai_*.jpg.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — AI Lab, Cinema FX & Street Tabs",
+                accent = Color(0xFF38BDF8),
+                items = listOf(
+                    "AI Lab (8 Zero-Download Tools)" to "Adaptive Scene 3D LUT, Deep WB Rescue (Auto/Shade/Cloudy/Tungsten/Fluorescent), Multi-Scale Exposure Rescue, DeepLPF local filters, Time-of-Day Relight (Golden/Blue/Sunset/Twilight), DarkIR Low-Light Deblur, Astro Dark-Frame Capture/Subtract, and RawLens EV & Clipping Meter.",
+                    "Cinema FX (8 Flagship Tools)" to "Optical Halation & Bloom, Anamorphic Flare Streaks (Blue/Amber), Multi-Tier Organic Film Grain (Superfine–Coarse), Auto Best Take (4-frame blink-fixer), ZEISS Multifocal Bokeh (Distagon/Planar/Sonnar/Biotar), Super Stage (-1.0 EV + anti-purple-fringe), Lightning Snap (5-frame action burst), and AI Telescope Boost (3×–10×).",
+                    "Street & Optics (8 Classic Tools)" to "Ricoh GR Snap Focus (1.0m/1.5m/2.5m/5.0m/∞), Highlight Diffusion Filter (HDF Black Mist), Hasselblad XPan 65:24 Panorama + gate border, Action Pan motion blur, Glass Reflection Reducer, ZEISS APO Fringe Cleaner, Hypermicro 3.4:1 Texture Polish, and 3×3 Film Contact Sheet strip.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
+                title = "Pro Lab — All Engines & Cinema Pro (Video) Tabs",
+                accent = Color(0xFFF472B6),
+                items = listOf(
+                    "All Engines (Universal Normal-Photo Finishes)" to "Optional toggles (all OFF by default) applied in one EXIF-preserving decode/encode pass after ANY rendering engine: APO Fringe Cleaner, Auto AI Telescope (≥3× only), Hypermicro Polish, Exposure Rescue, Reflection Reducer, Adaptive Scene Balance, Halation, HDF Black Mist, Anamorphic Streaks, Organic Film Grain, and XPan 65:24 Crop.",
+                    "Cinema Pro (16 Pro Video Tools)" to "Shutter Angle Rule lock (45°–360° synced to active FPS), Cubic-Eased Rack Focus A→B, Smooth Zoom A→B, Vertigo Dolly-Zoom, Frame & Social Safe Guides (2.39:1 / 1.85:1 / 9:16 Reels / 4:3 / Action Safe), Anamorphic Desqueeze badge, Digital Film Slate + 1kHz sync beep, GOOD/NG CSV Shot Logger (scam_shot_log.csv), Audio Mix Profiles & Audio Eraser (linked to Voice/Wind filter), Speed-Ramp Markers, 360° Horizon Level Guide, Action Mode EIS+ Stability Meter, Timecode HUD, Storage/Thermal Guard Bar, and Non-Interrupting Still Frame Grab.",
                 ),
             )
 
@@ -555,7 +584,7 @@ fun CameraGuideScreen(
                     "Downloads/Scam_LUTs/" to "All exported .cube 3D LUTs and photo-matched looks save straight to public Downloads/Scam_LUTs/.",
                     "DCIM/Scam/SCAM_*_SR.jpg" to "When Auto ESRGAN or Auto Zoom SR (>3×) runs, the enhanced EXIF-preserved JPEG is copied losslessly to DCIM/Scam.",
                     "50MP / Max-Resolution HAL Probe" to "Settings → Device Profile → Run 50MP HAL Probe checks every camera ID for Android 12+ MAXIMUM_RESOLUTION streams, high-res sizes, and vendor remosaic keys.",
-                    "Auto Benchmark (12-Step Deep Audit)" to "Camera → MORE → Auto Benchmark tests preview, all 21 rendering engines, all 31 Pro Scene Modes, all creative/Bento/video scope toggles, zoom, front/back switch, real Standard + RAW photo capture (with exposure/highlight/color cast stats), and 2.5s video recording, then saves a full report to Downloads/Scam_Logs/scam_benchmark_*.txt.",
+                    "Auto Benchmark (12-Step Deep Audit)" to "Camera → MORE → Auto Benchmark tests preview, all ${com.hinnka.mycamera.raw.RawRenderingEngine.entries.size} rendering engines, all ${com.hinnka.mycamera.camera.CameraSoulProfile.ALL.size} Pro Scene Modes, all creative/Bento/video scope toggles, zoom, front/back switch, real Standard + RAW photo capture (with exposure/highlight/color cast stats), and 2.5s video recording, then saves a full report to Downloads/Scam_Logs/scam_benchmark_*.txt.",
                 ),
             )
 

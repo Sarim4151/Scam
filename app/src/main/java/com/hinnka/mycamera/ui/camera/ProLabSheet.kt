@@ -129,7 +129,7 @@ fun ProLabSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "PRO LAB (43 TOOLS)",
+                    text = "PRO LAB • ${tabs.size} TABS",
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -563,11 +563,11 @@ fun ProLabSheet(
                         LabToggleRow("Log Take: NG × (CSV)", "Logs rejected take to scam_shot_log.csv", false, accentColor) {
                             onCinemaProAction("log_ng")
                         }
-                        LabToggleRow("Audio Mix Profile: ${cPro.audioMixProfile.label}", "Standard / In-Frame / Studio / Cinematic", cPro.audioMixProfile.ordinal != 0, accentColor) {
-                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioMixProfile = it.audioMixProfile.next()) }
+                        LabToggleRow("Audio Mix Profile: ${cPro.audioMixProfile.label}", "Standard / In-Frame / Studio / Cinematic (linked to Audio Filter)", cPro.audioMixProfile.ordinal != 0, accentColor) {
+                            onCinemaProAction("cycle_audio_mix")
                         }
                         LabToggleRow("Live Audio Eraser / Wind Cut", if (cPro.audioEraserEnabled) "ON • Wind & rumble suppression active" else "OFF", cPro.audioEraserEnabled, accentColor) {
-                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioEraserEnabled = !it.audioEraserEnabled) }
+                            onCinemaProAction("toggle_audio_eraser")
                         }
                         LabToggleRow("Speed-Ramp Marker: ${cPro.speedRamp.label}", "Tap to cycle 0.5x / 1.0x / 2.0x / 4.0x", cPro.speedRamp.ordinal != 1, accentColor) {
                             com.hinnka.mycamera.video.CinemaProKit.update { it.copy(speedRamp = it.speedRamp.next()) }

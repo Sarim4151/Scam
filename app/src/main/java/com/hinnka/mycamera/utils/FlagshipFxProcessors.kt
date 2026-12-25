@@ -208,7 +208,7 @@ object FlagshipFxProcessors {
         out
     }
 
-    /** #2 Anamorphic Horizontal Flare Streaks (cinema blue/amber horizontal streaks on bright lights). */
+    /** #2 Anamorphic Horizontal Flare Streaks (half-res buffer for 4x lower RAM). */
     fun applyAnamorphicStreaks(
         context: Context,
         source: Bitmap,
@@ -218,40 +218,48 @@ object FlagshipFxProcessors {
             AnamorphicTint.BLUE -> Triple(0.28f, 0.72f, 1.0f)
             AnamorphicTint.AMBER -> Triple(1.0f, 0.68f, 0.26f)
         }
-        val streak = FloatArray(w * h)
-        val decay = 0.962f
+        val hw = max(1, w / 2)
+        val hh = max(1, h / 2)
+        val streak = FloatArray(hw * hh)
+        val decay = 0.926f
         val thresh = 0.86f
-        for (y in 0 until h) {
-            val row = y * w
+        for (y in 0 until hh) {
+            val sy = min(h - 1, y * 2) * w
+            val row = y * hw
             var carry = 0f
             // Left -> right pass
-            for (x in 0 until w) {
-                val yL = luma(px[row + x])
+            for (x in 0 until hw) {
+                val yL = luma(px[sy + min(w - 1, x * 2)])
                 val seed = if (yL > thresh) ((yL - thresh) / (1f - thresh)) else 0f
                 carry = max(seed, carry * decay)
                 streak[row + x] = carry
             }
             // Right -> left pass
             carry = 0f
-            for (x in w - 1 downTo 0) {
-                val yL = luma(px[row + x])
+            for (x in hw - 1 downTo 0) {
+                val yL = luma(px[sy + min(w - 1, x * 2)])
                 val seed = if (yL > thresh) ((yL - thresh) / (1f - thresh)) else 0f
                 carry = max(seed, carry * decay)
                 streak[row + x] = max(streak[row + x], carry)
             }
         }
         val out = IntArray(px.size)
-        for (i in px.indices) {
-            val c = px[i]
-            val r = ((c shr 16) and 0xFF) / 255f
-            val g = ((c shr 8) and 0xFF) / 255f
-            val b = (c and 0xFF) / 255f
-            val st = streak[i] * 0.62f
-            out[i] = pack(
-                screen(r, st * tr),
-                screen(g, st * tg),
-                screen(b, st * tb),
-            )
+        for (y in 0 until h) {
+            val by = min(hh - 1, y / 2) * hw
+            val row = y * w
+            for (x in 0 until w) {
+                val i = row + x
+                val c = px[i]
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                val st = streak[by + min(hw - 1, x / 2)] * 0.62f
+                out[i] = pack(
+                    screen(r, st * tr),
+                    screen(g, st * tg),
+                    screen(b, st * tb),
+                )
+            }
         }
         out
     }
