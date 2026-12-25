@@ -1210,18 +1210,9 @@ class RawDemosaicProcessor {
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
             GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
             GLES30.glBindBuffer(GLES30.GL_PIXEL_UNPACK_BUFFER, 0)
-            if (demosaicFramebufferId != 0 && demosaicTextureId != 0) {
-                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, demosaicFramebufferId)
-                GLES30.glFramebufferTexture2D(
-                    GLES30.GL_FRAMEBUFFER,
-                    GLES30.GL_COLOR_ATTACHMENT0,
-                    GLES30.GL_TEXTURE_2D,
-                    demosaicTextureId,
-                    0,
-                )
-            }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+            releaseFullResFramebuffers()
             if (borrowedTexture) {
                 rawTextureId = 0
             }
@@ -3682,8 +3673,9 @@ class RawDemosaicProcessor {
 
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             checkGlError("After LinearRcdPass Swap")
-            // LinearRcdPass has consumed the camera-RGB denoise result.
+            // LinearRcdPass has consumed the camera-RGB denoise result and pre-swap buffer.
             releaseMgcDenoiseTarget()
+            releaseLinearOutputFramebuffer()
             // rawTextureId 已被 RCD populate 消费，提前释放 GPU 显存
             if (rawTextureId != 0) {
                 if (rawTextureId != borrowedGpuSource?.textureId) {
@@ -3845,16 +3837,12 @@ class RawDemosaicProcessor {
                 borrowedGpuSource?.stackCompletionTimeline,
             )
             PLog.d(TAG, "Sharpen Pass took: ${System.currentTimeMillis() - sharpenStart}ms")
-            // combinedTextureId 已被 sharpenPass 消费，提前释放
-            if (combinedTextureId != 0) {
-                GLES30.glDeleteTextures(1, intArrayOf(combinedTextureId), 0)
-                combinedTextureId = 0
+            // Release guided sharpen pool and tone intermediates before allocating Output/SSBO/Bitmap.
+            mgcSharpen.releaseBuffers()
+            releaseCombinedAndToneFramebuffers()
+            if (!renderHdrReference || hdrReferencePreparedFromCombinedInput) {
+                releaseFullResFramebuffers()
             }
-            if (combinedFramebufferId != 0) {
-                GLES30.glDeleteFramebuffers(1, intArrayOf(combinedFramebufferId), 0)
-                combinedFramebufferId = 0
-            }
-            combinedWidth = 0; combinedHeight = 0
 
             val sourceTextureForOutput = sharpenTextureId
 
@@ -3985,6 +3973,10 @@ class RawDemosaicProcessor {
                 "RAW output schedule stage=SDR_BITMAP_COMPLETE size=" +
                     "${finalBitmap.width}x${finalBitmap.height}",
             )
+            // Free the full-res readback SSBO before allocating full-res hdrReferenceTextureId.
+            if (!renderHdrReference || renderHdrSidecar) {
+                releaseOutputTransfers()
+            }
 
             // Keep the exact finalized HDR color through the gainmap grid sampling point.
             var hdrSidecarTexture: RawHdrSidecarTexture? = null
@@ -4012,6 +4004,7 @@ class RawDemosaicProcessor {
                             applyProfileGainTableMap = hasProfileGainTableMap,
                             applyDcpHueSatMap = deferDcpHueSatUntilAfterPgtm,
                         )
+                        releaseFullResFramebuffers()
                     }
                     if (raisrApplied) {
                         // The HDR gain reference is resampled on the GPU from the
@@ -4109,8 +4102,18 @@ class RawDemosaicProcessor {
                 hdrSidecarTexture = hdrSidecarTexture,
             )
         } finally {
+            mgcSharpen.releaseBuffers()
+            releaseMgcDenoiseTarget()
             releaseSharpenFramebuffer()
-            if (rawTextureId == borrowedGpuSource?.textureId) {
+            releaseHdrReferenceFramebuffer()
+            releaseOutputFramebuffer()
+            releaseOutputTransfers()
+            releaseCombinedAndToneFramebuffers()
+            releaseFullResFramebuffers()
+            if (rawTextureId != 0) {
+                if (rawTextureId != borrowedGpuSource?.textureId) {
+                    GLES30.glDeleteTextures(1, intArrayOf(rawTextureId), 0)
+                }
                 rawTextureId = 0
             }
             embeddedDngJpegPreview?.takeIf { !it.isRecycled }?.recycle()
@@ -4865,30 +4868,42 @@ class RawDemosaicProcessor {
         }
         rawTileTextureWidth = 0
         rawTileTextureHeight = 0
-        if (demosaicTextureId != 0 || linearOutputTextureId != 0) {
-            GLES30.glDeleteTextures(
-                2,
-                intArrayOf(demosaicTextureId, linearOutputTextureId),
-                0,
-            )
-        }
-        if (demosaicFramebufferId != 0 || linearOutputFramebufferId != 0) {
-            GLES30.glDeleteFramebuffers(
-                2,
-                intArrayOf(demosaicFramebufferId, linearOutputFramebufferId),
-                0,
-            )
-        }
-        demosaicTextureId = 0
-        linearOutputTextureId = 0
-        demosaicFramebufferId = 0
-        linearOutputFramebufferId = 0
-        demosaicWidth = 0
-        demosaicHeight = 0
-
+        releaseFullResFramebuffers()
         releaseMgcDenoiseTarget()
         releaseHdrReferenceFramebuffer()
+        releaseCombinedAndToneFramebuffers()
+        releaseSharpenFramebuffer()
+        releaseOutputFramebuffer()
+        releaseOutputTransfers()
+        checkGlError("releaseTiledRenderFramebuffers")
+    }
 
+    private fun releaseLinearOutputFramebuffer() {
+        if (linearOutputTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(linearOutputTextureId), 0)
+            linearOutputTextureId = 0
+        }
+        if (linearOutputFramebufferId != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(linearOutputFramebufferId), 0)
+            linearOutputFramebufferId = 0
+        }
+    }
+
+    private fun releaseFullResFramebuffers() {
+        if (demosaicTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(demosaicTextureId), 0)
+            demosaicTextureId = 0
+        }
+        if (demosaicFramebufferId != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(demosaicFramebufferId), 0)
+            demosaicFramebufferId = 0
+        }
+        releaseLinearOutputFramebuffer()
+        demosaicWidth = 0
+        demosaicHeight = 0
+    }
+
+    private fun releaseCombinedAndToneFramebuffers() {
         if (combinedTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(combinedTextureId), 0)
         if (combinedFramebufferId != 0) {
             GLES30.glDeleteFramebuffers(1, intArrayOf(combinedFramebufferId), 0)
@@ -4915,25 +4930,11 @@ class RawDemosaicProcessor {
         adjustmentFramebufferId = 0
         adjustmentWidth = 0
         adjustmentHeight = 0
+    }
 
-        if (sharpenTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(sharpenTextureId), 0)
-        if (sharpenFramebufferId != 0) {
-            GLES30.glDeleteFramebuffers(1, intArrayOf(sharpenFramebufferId), 0)
-        }
-        sharpenTextureId = 0
-        sharpenFramebufferId = 0
-        sharpenWidth = 0
-        sharpenHeight = 0
-
-        if (outputTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(outputTextureId), 0)
-        if (outputFramebufferId != 0) {
-            GLES30.glDeleteFramebuffers(1, intArrayOf(outputFramebufferId), 0)
-        }
-        outputTextureId = 0
-        outputFramebufferId = 0
+    private fun releaseOutputTransfers() {
         outputTransfer.releaseBuffers()
         outputTransferAvailable = false
-        checkGlError("releaseTiledRenderFramebuffers")
     }
 
     private fun generateProfileGainTableMapOnGpu(
@@ -6245,23 +6246,13 @@ class RawDemosaicProcessor {
     }
 
     private fun setupFullResFramebuffer(width: Int, height: Int) {
-        if (demosaicFramebufferId != 0 && demosaicTextureId != 0) {
-            // Check if size matches, if not, recreate
-            if (demosaicWidth == width && demosaicHeight == height) {
-                return
-            }
-            // Size mismatch, destroy and recreate
-            GLES30.glDeleteTextures(2, intArrayOf(demosaicTextureId, linearOutputTextureId), 0)
-            GLES30.glDeleteFramebuffers(
-                2,
-                intArrayOf(demosaicFramebufferId, linearOutputFramebufferId),
-                0
-            )
-            demosaicTextureId = 0
-            linearOutputTextureId = 0
-            demosaicFramebufferId = 0
-            linearOutputFramebufferId = 0
+        if (demosaicFramebufferId != 0 && demosaicTextureId != 0 &&
+            linearOutputFramebufferId != 0 && linearOutputTextureId != 0 &&
+            demosaicWidth == width && demosaicHeight == height
+        ) {
+            return
         }
+        releaseFullResFramebuffers()
 
         demosaicWidth = width
         demosaicHeight = height

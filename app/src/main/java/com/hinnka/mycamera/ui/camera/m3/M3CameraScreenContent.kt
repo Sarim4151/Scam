@@ -1962,8 +1962,63 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(9f),
         )
+        var minimapWideBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var minimapWidePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var minimapLiveBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var minimapLivePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        DisposableEffect(Unit) {
+            onDispose {
+                minimapWideBitmap?.takeIf { !it.isRecycled }?.recycle()
+                minimapWideBitmap = null
+                minimapWidePendingRecycle?.takeIf { !it.isRecycled }?.recycle()
+                minimapWidePendingRecycle = null
+                minimapLiveBitmap?.takeIf { !it.isRecycled }?.recycle()
+                minimapLiveBitmap = null
+                minimapLivePendingRecycle?.takeIf { !it.isRecycled }?.recycle()
+                minimapLivePendingRecycle = null
+            }
+        }
+        val captureWideForMinimap = viewModel.zoomRatioByMain in 0.95f..1.85f
+        val captureLiveForMinimap = viewModel.zoomRatioByMain >= 2.0f
+        LaunchedEffect(captureWideForMinimap, captureLiveForMinimap) {
+            while (true) {
+                val view = viewModel.glSurfaceView
+                if (view != null) {
+                    if (captureWideForMinimap) {
+                        view.captureNextPreviewFrame(160) { bmp ->
+                            val toRecycle = minimapWidePendingRecycle
+                            minimapWidePendingRecycle = minimapWideBitmap
+                            minimapWideBitmap = bmp
+                            if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
+                                toRecycle.recycle()
+                            }
+                        }
+                        kotlinx.coroutines.delay(450L)
+                    } else if (captureLiveForMinimap) {
+                        view.captureNextPreviewFrame(160) { bmp ->
+                            val toRecycle = minimapLivePendingRecycle
+                            minimapLivePendingRecycle = minimapLiveBitmap
+                            minimapLiveBitmap = bmp
+                            if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
+                                toRecycle.recycle()
+                            }
+                        }
+                        kotlinx.coroutines.delay(250L)
+                    } else {
+                        kotlinx.coroutines.delay(500L)
+                    }
+                } else {
+                    kotlinx.coroutines.delay(500L)
+                }
+            }
+        }
+        val activeMinimapBitmap = minimapWideBitmap?.takeIf { !it.isRecycled }
+            ?: minimapLiveBitmap?.takeIf { !it.isRecycled }
+        val minimapIsLiveFallback = minimapWideBitmap?.let { it.isRecycled } ?: true
         com.hinnka.mycamera.ui.camera.ZoomMinimapOverlay(
             zoomRatio = viewModel.zoomRatioByMain,
+            previewBitmap = activeMinimapBitmap,
+            isLiveCroppedFallback = minimapIsLiveFallback,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 88.dp, end = 14.dp)
