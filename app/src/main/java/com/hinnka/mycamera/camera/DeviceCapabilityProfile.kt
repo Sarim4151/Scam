@@ -367,8 +367,8 @@ object DeviceCapabilityProfile {
         val state = resources ?: _profileFlow.value?.resources ?: return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
         val avail = state.availMemBytes
         if (avail <= 0L) return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
-        // Keep headroom for OS + GL + Bitmap buffers; never starve default HDR+ burst when RAM is healthy.
-        val usableBudget = ((avail * 0.55).toLong() - 128L * 1024L * 1024L).coerceAtLeast(frameBytes * 4L)
+        // Keep headroom for OS + GL + Bitmap buffers; scale generously when RAM is healthy.
+        val usableBudget = ((avail * 0.65).toLong() - 96L * 1024L * 1024L).coerceAtLeast(frameBytes * 4L)
         val rawCapacity = (usableBudget / frameBytes).toInt().coerceAtLeast(4)
         val scaled = (rawCapacity * state.backoffScale).toInt().coerceAtLeast(2)
         return if (!state.isMemoryPressure && !state.isThermalThrottled) {
@@ -433,10 +433,10 @@ object DeviceCapabilityProfile {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1100L && heapMb >= 512L -> 96
-            availMb >= 750L && heapMb >= 384L -> 64
-            availMb >= 450L -> 40
-            else -> 20
+            availMb >= 1400L && heapMb >= 512L -> 160
+            availMb >= 1000L && heapMb >= 384L -> 120
+            availMb >= 650L -> 72
+            else -> 36
         }
     }
 
@@ -447,10 +447,10 @@ object DeviceCapabilityProfile {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1100L && heapMb >= 512L -> 48
-            availMb >= 750L && heapMb >= 384L -> 32
-            availMb >= 450L -> 20
-            else -> 12
+            availMb >= 1400L && heapMb >= 512L -> 80
+            availMb >= 1000L && heapMb >= 384L -> 56
+            availMb >= 650L -> 36
+            else -> 20
         }
     }
 
@@ -461,10 +461,10 @@ object DeviceCapabilityProfile {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1100L && heapMb >= 512L -> 512
-            availMb >= 750L && heapMb >= 384L -> 256
-            availMb >= 450L -> 128
-            else -> 64
+            availMb >= 1400L && heapMb >= 512L -> 1024
+            availMb >= 1000L && heapMb >= 384L -> 512
+            availMb >= 650L -> 256
+            else -> 128
         }
     }
 
@@ -475,10 +475,10 @@ object DeviceCapabilityProfile {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1100L && heapMb >= 512L -> 6
-            availMb >= 750L && heapMb >= 384L -> 4
-            availMb >= 450L -> 3
-            else -> 2
+            availMb >= 1400L && heapMb >= 512L -> 10
+            availMb >= 1000L && heapMb >= 384L -> 7
+            availMb >= 650L -> 5
+            else -> 3
         }
     }
 

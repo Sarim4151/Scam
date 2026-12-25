@@ -413,7 +413,7 @@ internal object PreviewColorShader {
                     float dY = getLuma(samplePreviewSource(uvCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
                     vec3 vLit = applyVirtualLightingLinear(
                         srgbToLinear(max(color.rgb, vec3(0.0))),
-                        uvCoord,
+                        vTexCoord,
                         vec3(rY - cY, dY - cY, cY)
                     );
                     if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
