@@ -8,7 +8,6 @@ import android.graphics.Bitmap
 import android.os.BatteryManager
 import android.os.Environment
 import android.provider.MediaStore
-import android.speech.tts.TextToSpeech
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,14 +77,9 @@ object SmartLabStore {
  * 5. Post-Shot Sharpness & Blur Quality Score
  * 6. Star-Trail / Light-Pollution Sky-Glow Cut
  * 7. SHA-256 Capture Integrity Verification Stamp
- * 8. Spoken Exposure & Scene Assistant (Android TextToSpeech)
- * 9. Battery & Thermal-Aware Adaptive AI Guard
+ * 8. Battery & Thermal-Aware Adaptive AI Guard
  */
 object SmartLabSuite {
-
-    private var tts: TextToSpeech? = null
-    @Volatile
-    private var ttsReady = false
 
     private fun luma(c: Int): Float =
         0.2126f * (((c shr 16) and 0xFF) / 255f) +
@@ -297,33 +291,7 @@ object SmartLabSuite {
         }.getOrNull()
     }
 
-    /** #8 Accessibility Spoken Exposure & Scene Assistant (zero-download Android TextToSpeech). */
-    fun speakSummary(context: Context, text: String) {
-        runCatching {
-            val app = context.applicationContext
-            if (tts == null) {
-                tts = TextToSpeech(app) { status ->
-                    ttsReady = status == TextToSpeech.SUCCESS
-                    if (ttsReady) {
-                        runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "scam_assist") }
-                    }
-                }
-            } else if (ttsReady) {
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "scam_assist")
-            }
-        }
-    }
-
-    fun releaseTts() {
-        runCatching {
-            tts?.stop()
-            tts?.shutdown()
-        }
-        tts = null
-        ttsReady = false
-    }
-
-    /** #9 Battery & Thermal-Aware Adaptive AI Guard (universal across all Android phones). */
+    /** #8 Battery & Thermal-Aware Adaptive AI Guard (universal across all Android phones). */
     fun refreshPowerGuard(context: Context): String {
         val intent = runCatching {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

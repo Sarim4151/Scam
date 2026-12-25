@@ -2269,15 +2269,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 onDone("Power Guard: $msg")
                 return
             }
-            "speak_summary" -> {
-                val st = state.value
-                val sl = com.hinnka.mycamera.utils.SmartLabStore.state.value
-                val eng = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
-                val text = "${st.captureMode.name} mode, $eng engine, zoom ${String.format(java.util.Locale.US, "%.1f", zoomRatioByMain)} x, exposure ${st.exposureCompensation} steps, highlights clipped ${sl.clipHighlightPct.toInt()} percent."
-                com.hinnka.mycamera.utils.SmartLabSuite.speakSummary(app, text)
-                onDone("Speaking camera summary…")
-                return
-            }
         }
         val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
         val baseEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
@@ -9513,7 +9504,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
-        com.hinnka.mycamera.utils.SmartLabSuite.releaseTts()
         com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
         com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
             getApplication(),

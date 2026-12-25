@@ -615,9 +615,6 @@ fun ProLabSheet(
                         LabToggleRow("SHA-256 Capture Integrity Stamp", if (sLab.integrityHashEnabled) "ON • Last: ${sLab.lastIntegrityHash}" else "OFF • Verifiable unedited hash log", sLab.integrityHashEnabled, accentColor) {
                             com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(integrityHashEnabled = !it.integrityHashEnabled) }
                         }
-                        LabToggleRow("Speak Camera & Exposure Summary (TTS)", "Accessibility voice readout of mode, engine, zoom & EV", false, accentColor) {
-                            onSmartLabAction("speak_summary")
-                        }
                         LabToggleRow("Battery & Thermal AI Guard", "${sLab.powerModeLabel} • ${sLab.batteryPct}% • ${sLab.thermalCelsius.toInt()}°C", sLab.adaptiveThermalGuard, accentColor) {
                             onSmartLabAction("check_power_guard")
                         }
