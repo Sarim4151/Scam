@@ -8351,6 +8351,22 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
+            val universalCfg = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value
+            if (universalCfg.hasAnyActive(settings.state.zoomRatio)) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        com.hinnka.mycamera.utils.UniversalEnginePipeline.applyToPhotoFileInPlace(
+                            photoFile = photoFile,
+                            jpegQuality = photoQualityValue,
+                            zoomRatio = settings.state.zoomRatio,
+                            cfg = universalCfg,
+                        )
+                    }.onFailure { err ->
+                        PLog.w(TAG, "Universal engine FX skipped for $photoId: ${err.message}")
+                    }
+                }
+            }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
                 (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
             if (shouldRunAutoSr) {

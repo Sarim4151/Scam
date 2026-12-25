@@ -1,0 +1,442 @@
+package com.hinnka.mycamera.utils
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+
+/**
+ * Universal optical/color/texture finishes applied cleanly after ANY rendering engine during
+ * normal shutter capture. All toggles default to OFF so existing engines and photos remain
+ * 100% untouched unless the user enables a finish.
+ */
+data class UniversalEngineFxState(
+    val apoFringeClean: Boolean = false,
+    val telescopeAuto3x: Boolean = false,
+    val hypermicroPolish: Boolean = false,
+    val exposureRescue: Boolean = false,
+    val reflectionReducer: Boolean = false,
+    val adaptiveSceneBalance: Boolean = false,
+    val halationBloom: Boolean = false,
+    val hdfBlackMist: Boolean = false,
+    val anamorphicStreaks: Boolean = false,
+    val anamorphicTint: AnamorphicTint = AnamorphicTint.BLUE,
+    val organicGrain: Boolean = false,
+    val grainTier: GrainTier = GrainTier.FINE,
+    val xpan65x24Crop: Boolean = false,
+) {
+    fun hasAnyActive(zoomRatio: Float): Boolean =
+        apoFringeClean ||
+            (telescopeAuto3x && zoomRatio >= 3f) ||
+            hypermicroPolish ||
+            exposureRescue ||
+            reflectionReducer ||
+            adaptiveSceneBalance ||
+            halationBloom ||
+            hdfBlackMist ||
+            anamorphicStreaks ||
+            organicGrain ||
+            xpan65x24Crop
+}
+
+object UniversalEngineFxStore {
+    private val _state = MutableStateFlow(UniversalEngineFxState())
+    val state: StateFlow<UniversalEngineFxState> = _state.asStateFlow()
+
+    fun update(transform: (UniversalEngineFxState) -> UniversalEngineFxState) {
+        _state.value = transform(_state.value)
+    }
+}
+
+/**
+ * Single-decode, single-reencode, EXIF-preserving processor so enabling multiple universal
+ * finishes never compounds JPEG compression loss and never breaks any rendering engine's color.
+ */
+object UniversalEnginePipeline {
+
+    private val PRESERVED_EXIF_TAGS = listOf(
+        ExifInterface.TAG_ORIENTATION,
+        ExifInterface.TAG_MAKE,
+        ExifInterface.TAG_MODEL,
+        ExifInterface.TAG_DATETIME,
+        ExifInterface.TAG_DATETIME_ORIGINAL,
+        ExifInterface.TAG_EXPOSURE_TIME,
+        ExifInterface.TAG_F_NUMBER,
+        ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+        ExifInterface.TAG_FOCAL_LENGTH,
+        ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+        ExifInterface.TAG_WHITE_BALANCE,
+        ExifInterface.TAG_FLASH,
+        ExifInterface.TAG_GPS_LATITUDE,
+        ExifInterface.TAG_GPS_LATITUDE_REF,
+        ExifInterface.TAG_GPS_LONGITUDE,
+        ExifInterface.TAG_GPS_LONGITUDE_REF,
+    )
+
+    private fun pack(r: Float, g: Float, b: Float): Int {
+        val ri = (r.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val gi = (g.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val bi = (b.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+    }
+
+    private fun luma(c: Int): Float =
+        0.2126f * (((c shr 16) and 0xFF) / 255f) +
+            0.7152f * (((c shr 8) and 0xFF) / 255f) +
+            0.0722f * ((c and 0xFF) / 255f)
+
+    private fun screen(base: Float, glow: Float): Float =
+        1f - (1f - base.coerceIn(0f, 1f)) * (1f - glow.coerceIn(0f, 1f))
+
+    private fun boxBlurFloat(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+        val tmp = FloatArray(src.size)
+        val dst = FloatArray(src.size)
+        val r = radius.coerceIn(1, 20)
+        for (y in 0 until h) {
+            val row = y * w
+            var sum = 0f
+            var count = 0
+            for (x in 0 until min(w, r)) { sum += src[row + x]; count++ }
+            for (x in 0 until w) {
+                if (x + r < w) { sum += src[row + x + r]; count++ }
+                if (x - r - 1 >= 0) { sum -= src[row + x - r - 1]; count-- }
+                tmp[row + x] = if (count > 0) sum / count else 0f
+            }
+        }
+        for (x in 0 until w) {
+            var sum = 0f
+            var count = 0
+            for (y in 0 until min(h, r)) { sum += tmp[y * w + x]; count++ }
+            for (y in 0 until h) {
+                if (y + r < h) { sum += tmp[(y + r) * w + x]; count++ }
+                if (y - r - 1 >= 0) { sum -= tmp[(y - r - 1) * w + x]; count-- }
+                dst[y * w + x] = if (count > 0) sum / count else 0f
+            }
+        }
+        return dst
+    }
+
+    private fun hashNoise(x: Int, y: Int, seed: Int): Float {
+        var n = x * 374761393 + y * 668265263 + seed * 1442695041
+        n = (n xor (n ushr 13)) * 1274126177
+        n = n xor (n ushr 16)
+        return ((n and 0x7FFFFF).toFloat() / 0x3FFFFF.toFloat()) - 1f
+    }
+
+    /**
+     * Applies enabled universal finishes in-place to [photoFile] with a single decode/encode cycle
+     * and preserves EXIF metadata. Returns true if the file was updated.
+     */
+    fun applyToPhotoFileInPlace(
+        photoFile: File,
+        jpegQuality: Int,
+        zoomRatio: Float,
+        cfg: UniversalEngineFxState = UniversalEngineFxStore.state.value,
+    ): Boolean {
+        if (!cfg.hasAnyActive(zoomRatio)) return false
+        if (!photoFile.exists() || photoFile.length() == 0L) return false
+
+        val srcExif = runCatching { ExifInterface(photoFile.absolutePath) }.getOrNull()
+        val decoded = BitmapFactory.decodeFile(photoFile.absolutePath) ?: return false
+        var w = decoded.width
+        var h = decoded.height
+        if (w <= 0 || h <= 0) {
+            if (!decoded.isRecycled) decoded.recycle()
+            return false
+        }
+        var px = IntArray(w * h)
+        decoded.getPixels(px, 0, w, 0, 0, w, h)
+        if (!decoded.isRecycled) decoded.recycle()
+
+        // 1. Exposure Rescue (non-destructive highlight pull + shadow lift keeping hue ratio)
+        if (cfg.exposureRescue) {
+            for (i in px.indices) {
+                val c = px[i]
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                val y = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceAtLeast(1e-4f)
+                val lift = (1f - (y / 0.40f).coerceIn(0f, 1f)).pow(2f) * 0.20f
+                val pull = (((y - 0.66f) / 0.34f).coerceIn(0f, 1f)).pow(1.6f) * 0.12f
+                val sc = ((y + lift - pull) / y).coerceIn(0.75f, 1.85f)
+                px[i] = pack(r * sc, g * sc, b * sc)
+            }
+        }
+
+        // 2. Reflection Reducer (gentle glare veil removal without shifting engine palette)
+        if (cfg.reflectionReducer) {
+            var minY = 1f
+            val step = max(1, px.size / 4096)
+            var idx = 0
+            while (idx < px.size) {
+                val y = luma(px[idx])
+                if (y < minY) minY = y
+                idx += step
+            }
+            val veil = (minY * 0.65f).coerceIn(0f, 0.14f)
+            val sc = (1f / (1f - veil)).coerceIn(1f, 1.18f)
+            for (i in px.indices) {
+                val c = px[i]
+                var r = ((((c shr 16) and 0xFF) / 255f) - veil) * sc
+                var g = ((((c shr 8) and 0xFF) / 255f) - veil) * sc
+                var b = (((c and 0xFF) / 255f) - veil) * sc
+                val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                r = lum + (r - lum) * 1.08f
+                g = lum + (g - lum) * 1.08f
+                b = lum + (b - lum) * 1.08f
+                px[i] = pack(r, g, b)
+            }
+        }
+
+        // 3. Adaptive Scene Balance (subtle counterbalance against extreme color casts)
+        if (cfg.adaptiveSceneBalance) {
+            var sr = 0.0; var sb = 0.0
+            val step = max(1, px.size / 4096)
+            var cnt = 0
+            var idx = 0
+            while (idx < px.size) {
+                val c = px[idx]
+                sr += ((c shr 16) and 0xFF) / 255.0
+                sb += (c and 0xFF) / 255.0
+                cnt++
+                idx += step
+            }
+            if (cnt > 0) {
+                val cast = ((sr - sb) / cnt).toFloat()
+                val rg = (1f - cast * 0.16f).coerceIn(0.94f, 1.06f)
+                val bg = (1f + cast * 0.16f).coerceIn(0.94f, 1.06f)
+                for (i in px.indices) {
+                    val c = px[i]
+                    px[i] = pack(
+                        (((c shr 16) and 0xFF) / 255f) * rg,
+                        ((c shr 8) and 0xFF) / 255f,
+                        ((c and 0xFF) / 255f) * bg,
+                    )
+                }
+            }
+        }
+
+        // 4. ZEISS APO Long-Range Fringe Cleaner (high-contrast edges only)
+        if (cfg.apoFringeClean) {
+            val out = px.copyOf()
+            for (y in 1 until h - 1) {
+                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                for (x in 1 until w - 1) {
+                    val c = px[row + x]
+                    val edge = abs(luma(px[row + x + 1]) - luma(px[row + x - 1])) +
+                        abs(luma(px[yp + x]) - luma(px[ym + x]))
+                    if (edge <= 0.15f) continue
+                    var r = ((c shr 16) and 0xFF) / 255f
+                    var g = ((c shr 8) and 0xFF) / 255f
+                    var b = (c and 0xFF) / 255f
+                    val rbAvg = (r + b) * 0.5f
+                    val amt = ((edge - 0.15f) / 0.35f).coerceIn(0f, 1f) * 0.65f
+                    if (min(r, b) - g > 0.08f) {
+                        val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                        r += (lum - r) * amt
+                        b += (lum - b) * amt
+                        out[row + x] = pack(r, g, b)
+                    } else if (g - rbAvg > 0.09f) {
+                        g += (rbAvg - g) * amt * 0.7f
+                        out[row + x] = pack(r, g, b)
+                    }
+                }
+            }
+            px = out
+        }
+
+        // 5. Gentle Hypermicro / Auto Telescope (>=3x) Structural Clarity
+        val runTel = cfg.telescopeAuto3x && zoomRatio >= 3f
+        if (cfg.hypermicroPolish || runTel) {
+            val strength = when {
+                runTel && cfg.hypermicroPolish -> 0.68f
+                runTel -> 0.58f
+                else -> 0.36f
+            }
+            val out = px.copyOf()
+            for (y in 1 until h - 1) {
+                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                for (x in 1 until w - 1) {
+                    val c = px[row + x]
+                    val n = px[ym + x]; val s = px[yp + x]
+                    val l = px[row + x - 1]; val ri = px[row + x + 1]
+                    val edge = abs(luma(ri) - luma(l)) + abs(luma(s) - luma(n))
+                    val gain = (edge * 3.0f).coerceIn(0f, 1f) * strength
+                    if (gain <= 0.02f) continue
+                    fun sharp(shift: Int): Float {
+                        val cv = ((c shr shift) and 0xFF) / 255f
+                        val nv = ((n shr shift) and 0xFF) / 255f
+                        val sv = ((s shr shift) and 0xFF) / 255f
+                        val lv = ((l shr shift) and 0xFF) / 255f
+                        val rv = ((ri shr shift) and 0xFF) / 255f
+                        val avg = (nv + sv + lv + rv) * 0.25f
+                        val lo = min(cv, min(min(nv, sv), min(lv, rv)))
+                        val hi = max(cv, max(max(nv, sv), max(lv, rv)))
+                        return (cv + (cv - avg) * gain).coerceIn(lo, hi)
+                    }
+                    out[row + x] = pack(sharp(16), sharp(8), sharp(0))
+                }
+            }
+            px = out
+        }
+
+        // 6. Optical Halation &/or HDF Black Mist (single shared highlight blur pass!)
+        if (cfg.halationBloom || cfg.hdfBlackMist) {
+            val hw = max(1, w / 2)
+            val hh = max(1, h / 2)
+            val hiPlane = FloatArray(hw * hh)
+            for (y in 0 until hh) {
+                val sy = min(h - 1, y * 2) * w
+                val row = y * hw
+                for (x in 0 until hw) {
+                    val sx = min(w - 1, x * 2)
+                    val yL = luma(px[sy + sx])
+                    hiPlane[row + x] = if (yL > 0.74f) ((yL - 0.74f) / 0.26f).coerceIn(0f, 1f) else 0f
+                }
+            }
+            val radius = max(5, min(hw, hh) / 38)
+            val bloom = boxBlurFloat(boxBlurFloat(hiPlane, hw, hh, radius), hw, hh, max(2, radius / 2))
+            for (y in 0 until h) {
+                val by = min(hh - 1, y / 2) * hw
+                val row = y * w
+                for (x in 0 until w) {
+                    val bx = min(hw - 1, x / 2)
+                    val gVal = bloom[by + bx]
+                    if (gVal <= 0.005f) continue
+                    val c = px[row + x]
+                    var r = ((c shr 16) and 0xFF) / 255f
+                    var g = ((c shr 8) and 0xFF) / 255f
+                    var b = (c and 0xFF) / 255f
+                    if (cfg.halationBloom) {
+                        val hGlow = gVal * 0.50f
+                        r = screen(r, hGlow * 0.92f)
+                        g = screen(g, hGlow * 0.36f)
+                        b = screen(b, hGlow * 0.14f)
+                    }
+                    if (cfg.hdfBlackMist) {
+                        val mGlow = gVal * 0.38f
+                        r = screen(r, mGlow * 1.02f)
+                        g = screen(g, mGlow * 0.99f)
+                        b = screen(b, mGlow * 0.94f)
+                    }
+                    px[row + x] = pack(r, g, b)
+                }
+            }
+        }
+
+        // 7. Anamorphic Horizontal Flare Streaks
+        if (cfg.anamorphicStreaks) {
+            val (tr, tg, tb) = when (cfg.anamorphicTint) {
+                AnamorphicTint.BLUE -> Triple(0.28f, 0.72f, 1.0f)
+                AnamorphicTint.AMBER -> Triple(1.0f, 0.68f, 0.26f)
+            }
+            val streak = FloatArray(w * h)
+            val decay = 0.962f
+            for (y in 0 until h) {
+                val row = y * w
+                var carry = 0f
+                for (x in 0 until w) {
+                    val yL = luma(px[row + x])
+                    carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                    streak[row + x] = carry
+                }
+                carry = 0f
+                for (x in w - 1 downTo 0) {
+                    val yL = luma(px[row + x])
+                    carry = max(if (yL > 0.87f) (yL - 0.87f) / 0.13f else 0f, carry * decay)
+                    streak[row + x] = max(streak[row + x], carry)
+                }
+            }
+            for (i in px.indices) {
+                val st = streak[i] * 0.54f
+                if (st <= 0.005f) continue
+                val c = px[i]
+                px[i] = pack(
+                    screen(((c shr 16) and 0xFF) / 255f, st * tr),
+                    screen(((c shr 8) and 0xFF) / 255f, st * tg),
+                    screen((c and 0xFF) / 255f, st * tb),
+                )
+            }
+        }
+
+        // 8. Luminance-Weighted Organic Film Grain (always last so grain stays authentic!)
+        if (cfg.organicGrain) {
+            val cell = max(1, cfg.grainTier.cellSize)
+            val amp = cfg.grainTier.amplitude
+            val chromaAmp = amp * 0.30f
+            for (y in 0 until h) {
+                val row = y * w
+                val gy = y / cell
+                for (x in 0 until w) {
+                    val gx = x / cell
+                    val c = px[row + x]
+                    val r = ((c shr 16) and 0xFF) / 255f
+                    val g = ((c shr 8) and 0xFF) / 255f
+                    val b = (c and 0xFF) / 255f
+                    val yL = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(0f, 1f)
+                    val env = (sin(yL * PI.toFloat()) * (1f - yL * 0.45f)).coerceIn(0.08f, 1f)
+                    val n = hashNoise(gx, gy, 17) * amp * env
+                    px[row + x] = pack(
+                        r + n + hashNoise(gx, gy, 31) * chromaAmp * env,
+                        g + n + hashNoise(gx, gy, 53) * chromaAmp * env,
+                        b + n + hashNoise(gx, gy, 79) * chromaAmp * env,
+                    )
+                }
+            }
+        }
+
+        var outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        outBmp.setPixels(px, 0, w, 0, 0, w, h)
+
+        // 9. Optional Hasselblad XPan 65:24 Panorama Crop + Gate Frame
+        if (cfg.xpan65x24Crop) {
+            val targetAspect = 65f / 24f
+            val cropW: Int
+            val cropH: Int
+            if (w.toFloat() / h.toFloat() > targetAspect) {
+                cropH = h
+                cropW = (h * targetAspect).toInt().coerceIn(1, w)
+            } else {
+                cropW = w
+                cropH = (w / targetAspect).toInt().coerceIn(1, h)
+            }
+            val cropped = Bitmap.createBitmap(outBmp, (w - cropW) / 2, (h - cropH) / 2, cropW, cropH)
+            val pad = max(8, min(cropW, cropH) / 28)
+            val framed = Bitmap.createBitmap(cropW + pad * 2, cropH + pad * 2, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(framed)
+            canvas.drawColor(Color.rgb(12, 12, 13))
+            canvas.drawBitmap(cropped, pad.toFloat(), pad.toFloat(), null)
+            if (cropped !== outBmp && !cropped.isRecycled) cropped.recycle()
+            if (!outBmp.isRecycled) outBmp.recycle()
+            outBmp = framed
+        }
+
+        return try {
+            photoFile.outputStream().use { os ->
+                outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(75, 100), os)
+                os.flush()
+            }
+            if (srcExif != null) {
+                val dstExif = ExifInterface(photoFile.absolutePath)
+                for (tag in PRESERVED_EXIF_TAGS) {
+                    srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+                }
+                dstExif.saveAttributes()
+            }
+            true
+        } finally {
+            if (!outBmp.isRecycled) outBmp.recycle()
+        }
+    }
+}

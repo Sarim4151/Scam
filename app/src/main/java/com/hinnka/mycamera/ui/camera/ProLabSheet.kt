@@ -101,8 +101,9 @@ fun ProLabSheet(
         val remote by remoteShutterServer.state.collectAsState()
         val liveComp by liveCompositeCapture.state.collectAsState()
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
+        val ufx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines")
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
         var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
@@ -446,7 +447,7 @@ fun ProLabSheet(
                             onFlagshipFxAction("telescope_boost")
                         }
                     }
-                    else -> {
+                    8 -> {
                         LabToggleRow("Snap Focus Distance: ${snapPreset.label}", "Tap to cycle 1.0m / 1.5m / 2.5m / 5.0m / ∞", true, accentColor) {
                             snapPreset = snapPreset.next()
                             onStreetOpticsAction("cycle_snap:${snapPreset.name}")
@@ -474,6 +475,47 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Film Contact Sheet (3x3 Strip)", "Captures 9-frame analog strip w/ sprockets → DCIM/Scam/", false, accentColor) {
                             onStreetOpticsAction("contact_sheet")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("ZEISS APO Fringe Cleaner", "Auto-removes purple/green CA on every photo", ufx.apoFringeClean, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(apoFringeClean = !it.apoFringeClean) }
+                        }
+                        LabToggleRow("Auto AI Telescope Boost (≥ 3x)", "Only activates at 3x+ zoom — keeps 1x natural", ufx.telescopeAuto3x, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(telescopeAuto3x = !it.telescopeAuto3x) }
+                        }
+                        LabToggleRow("Hypermicro Texture Polish", "Gentle edge-preserving clarity on all engines", ufx.hypermicroPolish, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(hypermicroPolish = !it.hypermicroPolish) }
+                        }
+                        LabToggleRow("Multi-Scale Exposure Rescue", "Lifts dark shadows & tames highlights cleanly", ufx.exposureRescue, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(exposureRescue = !it.exposureRescue) }
+                        }
+                        LabToggleRow("Glass / Window Reflection Reducer", "Reduces glare veil through windows & glass", ufx.reflectionReducer, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(reflectionReducer = !it.reflectionReducer) }
+                        }
+                        LabToggleRow("Adaptive Scene Balance", "Subtle cast counterbalance (keeps engine look)", ufx.adaptiveSceneBalance, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(adaptiveSceneBalance = !it.adaptiveSceneBalance) }
+                        }
+                        LabToggleRow("Optical Halation & Bloom", "Warm red/amber glow around bright lights", ufx.halationBloom, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(halationBloom = !it.halationBloom) }
+                        }
+                        LabToggleRow("HDF Black Mist Diffusion", "Soft neutral specular glow on highlights", ufx.hdfBlackMist, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(hdfBlackMist = !it.hdfBlackMist) }
+                        }
+                        LabToggleRow("Anamorphic Flare Streaks", "Horizontal streaks (${ufx.anamorphicTint.label}) on lights", ufx.anamorphicStreaks, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(anamorphicStreaks = !it.anamorphicStreaks) }
+                        }
+                        LabToggleRow("Anamorphic Tint: ${ufx.anamorphicTint.label}", "Tap to switch Cinema Blue / Warm Amber", ufx.anamorphicStreaks, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(anamorphicTint = it.anamorphicTint.next()) }
+                        }
+                        LabToggleRow("Organic Film Grain", "Midtone/shadow grain (${ufx.grainTier.label}) on every shot", ufx.organicGrain, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(organicGrain = !it.organicGrain) }
+                        }
+                        LabToggleRow("Film Grain Tier: ${ufx.grainTier.label}", "Tap to cycle Superfine / Fine / Medium / Coarse", ufx.organicGrain, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(grainTier = it.grainTier.next()) }
+                        }
+                        LabToggleRow("XPan 65:24 Film Crop", "Crops normal shots to 65:24 with gate border", ufx.xpan65x24Crop, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(xpan65x24Crop = !it.xpan65x24Crop) }
                         }
                     }
                 }
