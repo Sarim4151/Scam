@@ -141,10 +141,11 @@ object Batch3LabProcessors {
     /** #3 Atmospheric Haze / Dehaze Filter (dark-channel-inspired airlight subtraction). */
     fun applyDehaze(context: Context, source: Bitmap): String? =
         transformAndSave(context, source, "scam_dehaze") { px, _, _ ->
-            var minDark = 1f
             var airR = 0.9f; var airG = 0.92f; var airB = 0.96f
             var maxAirLuma = 0f
-            val step = max(1, px.size / 4096)
+            val step = max(1, px.size / 1024)
+            val darkSamples = FloatArray((px.size / step) + 2)
+            var sCount = 0
             var idx = 0
             while (idx < px.size) {
                 val c = px[idx]
@@ -152,7 +153,7 @@ object Batch3LabProcessors {
                 val g = ((c shr 8) and 0xFF) / 255f
                 val b = (c and 0xFF) / 255f
                 val dc = min(r, min(g, b))
-                if (dc < minDark) minDark = dc
+                if (sCount < darkSamples.size) darkSamples[sCount++] = dc
                 val l = 0.2126f * r + 0.7152f * g + 0.0722f * b
                 if (l > maxAirLuma && l < 0.98f) {
                     maxAirLuma = l
@@ -160,7 +161,11 @@ object Batch3LabProcessors {
                 }
                 idx += step
             }
-            val hazeAmt = (minDark * 0.72f).coerceIn(0f, 0.28f)
+            val p2Dark = if (sCount > 0) {
+                darkSamples.sort(0, sCount)
+                darkSamples[(sCount * 0.02f).toInt().coerceIn(0, sCount - 1)]
+            } else 0f
+            val hazeAmt = (p2Dark * 0.72f).coerceIn(0f, 0.28f)
             val t = (1f - hazeAmt).coerceIn(0.68f, 1f)
             IntArray(px.size) { i ->
                 val c = px[i]

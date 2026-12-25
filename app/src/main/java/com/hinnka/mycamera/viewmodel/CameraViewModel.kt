@@ -3087,7 +3087,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val st = com.hinnka.mycamera.camera.Lab23Store.state.value
         com.hinnka.mycamera.utils.CreativeLabProcessors.renderDateStampAndLeak(
             getApplication(), resolvePhotoFile(id),
-            dateStamp = st.dateStampEnabled || st.lightLeakStyle == com.hinnka.mycamera.utils.LightLeakStyle.OFF,
+            dateStamp = st.dateStampEnabled,
             leakStyle = st.lightLeakStyle,
             photoId = id,
         )
@@ -3309,6 +3309,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         syncLiveDepthLoop()
         if (!enabled) {
             autoSceneClassifier.reset()
+            resetSoulProfile()
             return
         }
         autoSceneJob = viewModelScope.launch(Dispatchers.Default) {
@@ -8046,7 +8047,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     true
                 }
                 com.hinnka.mycamera.camera.VolumeKeyAction.AE_AF_LOCK -> {
-                    setAutoFocus(!state.value.isAutoFocus)
+                    val nextAuto = !state.value.isAutoFocus
+                    setAutoFocus(nextAuto)
+                    setAutoExposure(nextAuto)
                     true
                 }
                 com.hinnka.mycamera.camera.VolumeKeyAction.SHUTTER -> false

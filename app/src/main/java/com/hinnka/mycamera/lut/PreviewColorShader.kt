@@ -223,8 +223,9 @@ internal object PreviewColorShader {
                 // The vertex stage already applies crop and the SurfaceTexture transform.
                 // Only effects that change raw coordinates need a fragment-stage transform.
                 vec2 uvCoord = applyAnamorphicDesqueezeUv(applyHorizonLockUv(vTexCoord));
+                vec2 baseUv = uvCoord;
                 if (uLensCorrEnabled > 0.5) {
-                    uvCoord = lensCorrectedUv(uvCoord, 1.0);
+                    uvCoord = lensCorrectedUv(baseUv, 1.0);
                 }
                 if (${if (variant.recipeOps and RecipeOps.LOW_RES != 0) "uLowRes > 0.005" else "false"}) {
                     float blocksX = mix(512.0, 32.0, uLowRes);
@@ -254,11 +255,11 @@ internal object PreviewColorShader {
                 """ else """
                 vec4 color = samplePreviewSource(uvCoord);
                 if (uLensCorrEnabled > 0.5) {
-                    vec2 uvR = lensCorrectedUv(uvCoord, uLensTcaRed);
-                    vec2 uvB = lensCorrectedUv(uvCoord, uLensTcaBlue);
+                    vec2 uvR = lensCorrectedUv(baseUv, uLensTcaRed);
+                    vec2 uvB = lensCorrectedUv(baseUv, uLensTcaBlue);
                     color.r = samplePreviewSource(uvR).r;
                     color.b = samplePreviewSource(uvB).b;
-                    color.rgb *= lensVignetteGain(uvCoord);
+                    color.rgb *= lensVignetteGain(baseUv);
                 }
                 """}
 

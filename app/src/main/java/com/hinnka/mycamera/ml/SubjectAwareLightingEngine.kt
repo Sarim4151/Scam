@@ -247,6 +247,11 @@ class SubjectAwareLightingEngine {
             // Upload vertically flipped to match OpenGL's bottom-up (v=0 at bottom) UV space.
             val existing = latestMaskBytes
             val keepDepthNormals = latestMaskHasDepthNormals && existing != null && latestMaskW == w && latestMaskH == h
+            // Never let a lower-res ML Kit / DeepLab segmentation mask overwrite real Depth Model
+            // 3D normals & foreground object mask just because resolutions differ.
+            if (latestMaskHasDepthNormals && existing != null && (latestMaskW != w || latestMaskH != h)) {
+                return
+            }
             val rgba = obtainMaskBuffer(total * 4)
             val relief = 4.5f
             fun sampleConf(sx: Int, sy: Int): Float =

@@ -202,16 +202,20 @@ object UniversalEnginePipeline {
             }
         }
 
-        // 2. Reflection Reducer (gentle glare veil removal without shifting engine palette)
+        // 2. Reflection Reducer (2nd-percentile glare veil removal robust against single black pixels)
         if (cfg.reflectionReducer) {
-            var minY = 1f
-            val step = max(1, px.size / 4096)
+            val step = max(1, px.size / 1024)
+            val samples = FloatArray((px.size / step) + 2)
+            var sCount = 0
             var idx = 0
             while (idx < px.size) {
-                val y = luma(px[idx])
-                if (y < minY) minY = y
+                if (sCount < samples.size) samples[sCount++] = luma(px[idx])
                 idx += step
             }
+            val minY = if (sCount > 0) {
+                samples.sort(0, sCount)
+                samples[(sCount * 0.02f).toInt().coerceIn(0, sCount - 1)]
+            } else 0f
             val veil = (minY * 0.65f).coerceIn(0f, 0.14f)
             val sc = (1f / (1f - veil)).coerceIn(1f, 1.18f)
             for (i in px.indices) {

@@ -260,15 +260,19 @@ object StreetOpticsProcessors {
         context: Context,
         source: Bitmap,
     ): String? = transformAndSave(context, source, "scam_deglare") { px, _, _ ->
-        // Estimate global veil floor from low-percentile luminance
-        var minY = 1f
-        val step = max(1, px.size / 4096)
+        // Estimate global veil floor from 2nd-percentile luminance (robust against single black pixels)
+        val step = max(1, px.size / 1024)
+        val samples = FloatArray((px.size / step) + 2)
+        var sCount = 0
         var i = 0
         while (i < px.size) {
-            val y = luma(px[i])
-            if (y < minY) minY = y
+            if (sCount < samples.size) samples[sCount++] = luma(px[i])
             i += step
         }
+        val minY = if (sCount > 0) {
+            samples.sort(0, sCount)
+            samples[(sCount * 0.02f).toInt().coerceIn(0, sCount - 1)]
+        } else 0f
         val veil = (minY * 0.72f).coerceIn(0f, 0.18f)
         val scale = (1f / (1f - veil)).coerceIn(1f, 1.24f)
         IntArray(px.size) { idx ->

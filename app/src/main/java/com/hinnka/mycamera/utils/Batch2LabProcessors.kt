@@ -364,26 +364,50 @@ object Batch2LabProcessors {
             out
         }
 
-    /** #9 Gallery Duplicate & Blurry Photo Finder (scans latest 24 DCIM/Scam JPEGs safely). */
+    /** #9 Gallery Duplicate & Blurry Photo Finder (MediaStore-safe across Android 10–16 scoped storage). */
     fun scanGalleryDuplicatesAndBlurry(context: Context): String {
-        val dir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
-            "Scam",
-        )
-        val files = if (dir.exists() && dir.isDirectory) {
-            dir.listFiles { f -> f.isFile && f.extension.equals("jpg", ignoreCase = true) }
-                ?.sortedByDescending { it.lastModified() }
-                ?.take(24)
-                .orEmpty()
-        } else emptyList()
-        if (files.isEmpty()) return "No JPEGs found in DCIM/Scam (or grant storage access)"
+        val uris = mutableListOf<Pair<String, android.net.Uri>>()
+        runCatching {
+            val resolver = context.contentResolver
+            val projection = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.DISPLAY_NAME,
+            )
+            val selection = "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
+            val args = arrayOf("DCIM/Scam%")
+            val sortOrder = "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
+            resolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                args,
+                sortOrder,
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                while (cursor.moveToNext() && uris.size < 24) {
+                    val id = cursor.getLong(idCol)
+                    val name = cursor.getString(nameCol) ?: "img_$id.jpg"
+                    val uri = android.content.ContentUris.withAppendedId(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        id,
+                    )
+                    uris.add(name to uri)
+                }
+            }
+        }
+        if (uris.isEmpty()) return "No photos found in DCIM/Scam (grant media permission if needed)"
 
         val hashes = mutableListOf<Pair<String, Long>>()
         var blurryCount = 0
         var dupCount = 0
         val opts = BitmapFactory.Options().apply { inSampleSize = 16 }
-        for (f in files) {
-            val bmp = runCatching { BitmapFactory.decodeFile(f.absolutePath, opts) }.getOrNull() ?: continue
+        for ((name, uri) in uris) {
+            val bmp = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+            }.getOrNull() ?: continue
             try {
                 if (FlagshipFxProcessors.scoreSharpness(bmp) < 0.010) blurryCount++
                 val tiny = Bitmap.createScaledBitmap(bmp, 8, 8, true)
@@ -404,11 +428,11 @@ object Batch2LabProcessors {
                 }
                 val isDup = hashes.any { (_, h) -> java.lang.Long.bitCount(h xor bits) <= 5 }
                 if (isDup) dupCount++
-                hashes.add(f.name to bits)
+                hashes.add(name to bits)
             } finally {
                 if (!bmp.isRecycled) bmp.recycle()
             }
         }
-        return "Scanned ${files.size} photos • $dupCount similar • $blurryCount soft/blurry"
+        return "Scanned ${uris.size} photos • $dupCount similar • $blurryCount soft/blurry"
     }
 }
