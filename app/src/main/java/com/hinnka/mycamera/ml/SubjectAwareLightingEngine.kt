@@ -69,7 +69,6 @@ class SubjectAwareLightingEngine {
     @Volatile
     private var lastMlKitTimeMs = 0L
     @Volatile
-    @Volatile
     private var maskVersion = 0L
     private val uploadedMaskVersions = java.util.concurrent.ConcurrentHashMap<Int, Long>()
 

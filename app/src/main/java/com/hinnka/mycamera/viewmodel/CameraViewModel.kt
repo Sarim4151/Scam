@@ -9381,16 +9381,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 return
             }
-            val universalStackCfg = com.hinnka.mycamera.utils.UniversalEngineStore.config.value
+            val universalStackCfg = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value
             if (universalStackCfg.hasAnyActive(settings.state.zoomRatio)) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
                         com.hinnka.mycamera.utils.UniversalEnginePipeline.applyToPhotoFileInPlace(
-                            file = photoFile,
-                            cfg = universalStackCfg,
+                            photoFile = photoFile,
+                            jpegQuality = photoQualityValue,
                             zoomRatio = settings.state.zoomRatio,
-                            jpegQuality = photoQualityValue.coerceAtLeast(95),
+                            cfg = universalStackCfg,
                         )
                     }.onFailure { err ->
                         PLog.w(TAG, "Universal engine FX skipped for stacked photo $photoId: ${err.message}")
