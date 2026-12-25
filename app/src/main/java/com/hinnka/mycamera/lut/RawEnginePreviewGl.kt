@@ -53,7 +53,11 @@ internal class RawEnginePreviewGl {
         }
         if (program == 0 || !ensureTarget()) return false
         val fotufilm = plan.resources.fotufilm
-        if (fotufilm != null && !fotufilmBake.ensureTargets(ATLAS_WIDTH, ATLAS_HEIGHT)) return false
+        if (fotufilm != null) {
+            if (!fotufilmBake.ensureTargets(ATLAS_WIDTH, ATLAS_HEIGHT)) return false
+        } else {
+            fotufilmBake.release()
+        }
         GLES30.glUseProgram(program)
         if (!sceneLinearInput) {
             // Unit 4 is the RAW HDR reference curve's slot, unused by SDR engine resources.

@@ -47,19 +47,24 @@ internal class FotufilmPreviewBake(private val quad: RawFullscreenQuad) {
 
     /** Develops the scene atlas and writes the print, as linear sRGB, into [targetFramebuffer]. */
     fun bake(request: FotufilmRenderRequest, targetFramebuffer: Int, width: Int, height: Int): Boolean {
-        val built = FotufilmRuntime.buildFrame(
-            request.context, request.document, width, height, measureFlareOnDevice = false,
-        ).frame
-        val frame = built.copy(featureMask = built.featureMask and SPATIAL_STAGES.inv(), filmTiles = null, filmTilesKey = null)
-        if (!renderer.render(frame, sceneTexture, width, height, 0, 0, null, printFramebuffer, printTexture)) {
-            return false
+        val frame = request.flatPreviewFrame?.takeIf { it.frameWidth == width && it.frameHeight == height }
+            ?: FotufilmRuntime.buildFlatPreviewFrame(request.context, request.document, width, height)
+        val rendered = try {
+            renderer.render(frame, sceneTexture, width, height, 0, 0, null, printFramebuffer, printTexture)
+        } finally {
+            renderer.trimScratch()
         }
+        if (!rendered) return false
         if (program == 0) program = quad.createProgram(FINISH_SHADER, "fotufilmPreviewFinish")
         if (program == 0) return false
         GLES30.glUseProgram(program)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, targetFramebuffer)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, printTexture)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uPrint"), 0)
