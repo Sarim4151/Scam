@@ -1,6 +1,11 @@
 package com.hinnka.mycamera.ui.camera.m3
 
+import android.content.Context
 import android.hardware.camera2.CameraMetadata
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
@@ -656,9 +661,42 @@ internal fun GlassZoomCapsule(
         val rawMin = baseStops.minOrNull() ?: 1f
         if (rawMin < 1f) rawMin.coerceAtLeast(0.5f) else 1f
     }
-    val maxZoom = remember(baseStops) {
-        maxOf(baseStops.maxOrNull() ?: 2f, 10f).coerceAtMost(20f)
+    // Automatically detect true device optical + digital zoom ceiling (no hardcoded 20x limit!)
+    val maxZoom = remember(availableCameras, currentCamera, baseStops) {
+        val detected = if (currentCamera?.lensType == LensType.FRONT) {
+            currentCamera.maxZoom * currentCamera.displayIntrinsicZoomRatio.coerceAtLeast(1f)
+        } else {
+            val backMax = availableCameras
+                .filter { it.lensType != LensType.FRONT }
+                .maxOfOrNull { it.maxZoom * it.displayIntrinsicZoomRatio.coerceAtLeast(1f) }
+            maxOf(backMax ?: 10f, baseStops.maxOrNull() ?: 2f)
+        }
+        detected.coerceIn(2f, 100f)
     }
+    val vibrator = remember(hostView.context) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (hostView.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                hostView.context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        }.getOrNull()
+    }
+    fun fireTickHaptic() {
+        runCatching {
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                } else {
+                    vibrator.vibrate(VibrationEffect.createOneShot(8L, 110))
+                }
+            }
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubZoom by remember { mutableStateOf(zoomRatio) }
     var lastHapticTick by remember { mutableStateOf(-1) }
@@ -672,8 +710,8 @@ internal fun GlassZoomCapsule(
 
     fun zoomTickBucket(z: Float): Int = when {
         z < 3f -> (z * 10f).toInt()
-        z < 6f -> 30 + ((z - 3f) * 5f).toInt()
-        else -> 45 + ((z - 6f) * 2f).toInt()
+        z < 10f -> 30 + ((z - 3f) * 5f).toInt()
+        else -> 65 + ((z - 10f) * 2f).toInt()
     }
 
     Column(
@@ -686,19 +724,56 @@ internal fun GlassZoomCapsule(
             enter = fadeIn(tween(110)) + expandVertically(),
             exit = fadeOut(tween(160)) + shrinkVertically(),
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .padding(bottom = 6.dp)
-                    .frostedGlassSurface(RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .frostedGlassSurface(RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = String.format(Locale.US, "%.1fx", scrubZoom),
-                    color = Color.White,
-                    fontSize = 12.sp,
+                    text = String.format(Locale.US, "%.1fx  /  %.0fx", scrubZoom, maxZoom),
+                    color = Color(0xFFFFD54F),
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
+                Canvas(
+                    modifier = Modifier
+                        .width(210.dp)
+                        .height(18.dp),
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val cx = w / 2f
+                    val lo = kotlin.math.ln(minZoom.toDouble().coerceAtLeast(0.1))
+                    val hi = kotlin.math.ln(maxZoom.toDouble().coerceAtLeast(1.1))
+                    val cur = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
+                    val norm = ((cur - lo) / (hi - lo).coerceAtLeast(1e-4)).toFloat()
+                    val tickCount = 36
+                    val totalSpanPx = w * 1.4f
+                    val scrollOffset = norm * totalSpanPx
+                    for (i in 0..tickCount) {
+                        val tx = cx + (i.toFloat() / tickCount) * totalSpanPx - scrollOffset
+                        if (tx < 0f || tx > w) continue
+                        val isMajor = i % 6 == 0
+                        val tickH = if (isMajor) h * 0.85f else h * 0.45f
+                        drawLine(
+                            color = Color.White.copy(alpha = if (isMajor) 0.9f else 0.42f),
+                            start = Offset(tx, h - tickH),
+                            end = Offset(tx, h),
+                            strokeWidth = if (isMajor) 2.2f else 1.2f,
+                        )
+                    }
+                    // Center glowing needle
+                    drawLine(
+                        color = Color(0xFFFFB703),
+                        start = Offset(cx, 0f),
+                        end = Offset(cx, h),
+                        strokeWidth = 3f,
+                    )
+                }
             }
         }
 
@@ -711,7 +786,7 @@ internal fun GlassZoomCapsule(
                             isScrubbing = true
                             scrubZoom = currentZoomRef.value.coerceIn(currentMinRef.value, currentMaxRef.value)
                             lastHapticTick = zoomTickBucket(scrubZoom)
-                            hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            fireTickHaptic()
                         },
                         onDragEnd = {
                             isScrubbing = false
@@ -726,9 +801,9 @@ internal fun GlassZoomCapsule(
                             val lo = kotlin.math.ln(currentMinRef.value.toDouble().coerceAtLeast(0.1))
                             val hi = kotlin.math.ln(currentMaxRef.value.toDouble().coerceAtLeast(1.1))
                             val curLog = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
-                            // Full drag across ~240dp spans the entire zoom range logarithmically
-                            val sensitivity = (hi - lo) / (240.0 * density)
-                            val nextLog = (curLog + dragAmount * sensitivity).coerceIn(lo, hi)
+                            // Invert drag so pulling wheel left zooms IN, pulling right zooms OUT (like a real lens dial!)
+                            val sensitivity = (hi - lo) / (260.0 * density)
+                            val nextLog = (curLog - dragAmount * sensitivity).coerceIn(lo, hi)
                             val nextZoom = kotlin.math.exp(nextLog).toFloat()
                                 .coerceIn(currentMinRef.value, currentMaxRef.value)
                             scrubZoom = nextZoom
@@ -736,8 +811,7 @@ internal fun GlassZoomCapsule(
                             val tick = zoomTickBucket(nextZoom)
                             if (tick != lastHapticTick) {
                                 lastHapticTick = tick
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                fireTickHaptic()
                             }
                         },
                     )

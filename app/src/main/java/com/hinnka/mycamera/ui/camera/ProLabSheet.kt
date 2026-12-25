@@ -129,12 +129,12 @@ fun ProLabSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 540.dp)
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(Color(0xF7111317))
-                .border(1.dp, Color(0xFF2B3038), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .heightIn(max = 310.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(Color(0x9C0E1015))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

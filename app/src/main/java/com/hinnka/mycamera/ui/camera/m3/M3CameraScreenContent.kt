@@ -1962,13 +1962,19 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(9f),
         )
+        com.hinnka.mycamera.ui.camera.ZoomMinimapOverlay(
+            zoomRatio = viewModel.zoomRatioByMain,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 88.dp, end = 14.dp)
+                .zIndex(10f),
+        )
 
         if (showProLabSheet) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(26f)
-                    .background(Color.Black.copy(alpha = 0.55f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
