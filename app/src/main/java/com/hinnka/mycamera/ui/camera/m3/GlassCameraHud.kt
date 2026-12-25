@@ -918,13 +918,15 @@ private fun GlassProCell(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val currentOnClick = rememberUpdatedState(onClick)
+    val currentOnLongClick = rememberUpdatedState(onLongClick)
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .pointerInput(onClick, onLongClick) {
+            .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onClick() },
-                    onLongPress = { onLongClick?.invoke() },
+                    onTap = { currentOnClick.value() },
+                    onLongPress = { currentOnLongClick.value?.invoke() },
                 )
             }
             .padding(horizontal = 6.dp, vertical = 6.dp),

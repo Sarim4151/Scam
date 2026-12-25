@@ -1959,7 +1959,8 @@ class Camera2Controller(private val context: Context) {
                             aeState == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED))
                 pending.afReady = pending.afReady || !pending.triggerAf ||
                     (afMode == pending.afMode &&
-                        (afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED ||
+                        (afState == null ||
+                            afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED ||
                             afState == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED))
                 if (pending.aeReady && pending.afReady) {
                     completePrecapture(result, "AE converged and AF ready")

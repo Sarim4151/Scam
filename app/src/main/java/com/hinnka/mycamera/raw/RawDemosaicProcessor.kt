@@ -7429,6 +7429,9 @@ class RawDemosaicProcessor {
                         canonRenderPlan = canonRenderPlan,
                         leicaRenderPlan = leicaRenderPlan,
                         oppoFrame = oppoFrame,
+                        appleDcpMatrix = appleDcpMatrix,
+                        oppoLumoDcpMatrix = oppoLumoDcpMatrix,
+                        galaxyS26DcpMatrix = galaxyS26DcpMatrix,
                         bindProfileGainTable = { program ->
                             bindProfileGainTableMap(
                                 program = program,

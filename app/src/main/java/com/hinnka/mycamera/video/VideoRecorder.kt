@@ -1270,6 +1270,9 @@ class VideoRecorder(
                 } else ""
                 val message = "Failed to render dedicated recording frame. $diagnostic"
                 PLog.e(TAG, message, e)
+                synchronized(realtimeFrameLock) {
+                    renderLoopRunning = false
+                }
                 errorCallback?.invoke(message)
                 if (!stopRequested) {
                     forceStop()

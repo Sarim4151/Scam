@@ -252,6 +252,11 @@ fun ProLabSheet(
                             if (!lab.slitScan.enabled) ProLabStore.update { it.copy(slitScan = it.slitScan.copy(enabled = true)) }
                             else onStartSlitScan()
                         }
+                        if (lab.slitScan.enabled && !lab.slitScan.isScanning) {
+                            LabToggleRow("Disable Slit-Scan", "Turn off Slit-Scan / Time-Warp arm state", false, accentColor) {
+                                ProLabStore.update { it.copy(slitScan = it.slitScan.copy(enabled = false)) }
+                            }
+                        }
                         LabSliderRow("Adaptive RAW Pre-Sharpen: ${(lab.rawDetailSharpen * 100).toInt()}%", lab.rawDetailSharpen, { v ->
                             ProLabStore.update { it.copy(rawDetailSharpen = v) }
                         }, 0f..1f, accentColor)
