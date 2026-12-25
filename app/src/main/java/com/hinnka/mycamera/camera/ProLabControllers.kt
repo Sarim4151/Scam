@@ -120,6 +120,7 @@ data class ProLabState(
     val reciprocity: ReciprocityFilmStock = ReciprocityFilmStock.OFF, // #16
     val sharpnessHeatmap: SharpnessHeatmapState = SharpnessHeatmapState(), // #18
     val volumeKeyAction: VolumeKeyAction = VolumeKeyAction.SHUTTER, // #20
+    val universalDepthEnabled: Boolean = false,
 )
 
 /**

@@ -2420,6 +2420,7 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
+                    onToggleUniversalDepth = { viewModel.toggleUniversalDepthModel() },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

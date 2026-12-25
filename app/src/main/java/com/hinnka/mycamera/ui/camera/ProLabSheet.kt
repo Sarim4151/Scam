@@ -95,6 +95,7 @@ fun ProLabSheet(
     onSmartLabAction: (String) -> Unit = {},
     onBatch2Action: (String) -> Unit = {},
     onBatch3Action: (String) -> Unit = {},
+    onToggleUniversalDepth: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -541,6 +542,13 @@ fun ProLabSheet(
                         }
                     }
                     if (showAll || tabIndex == 9) {
+                        LabToggleRow(
+                            "Universal Depth Model (All Modes & Video)",
+                            if (lab.universalDepthEnabled) "ON • $activeLiveDepthLabel running on Photo, Pro, Night, Portrait & Video" else "OFF • Tap to run depth model everywhere",
+                            lab.universalDepthEnabled,
+                            accentColor,
+                            onToggleUniversalDepth,
+                        )
                         LabToggleRow("ZEISS APO Fringe Cleaner", "Auto-removes purple/green CA on every photo", ufx.apoFringeClean, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(apoFringeClean = !it.apoFringeClean) }
                         }

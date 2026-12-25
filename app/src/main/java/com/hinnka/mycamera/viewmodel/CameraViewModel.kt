@@ -1103,8 +1103,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private var liveDepthJob: Job? = null
 
+    fun toggleUniversalDepthModel() {
+        val next = !com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
+        com.hinnka.mycamera.camera.ProLabStore.update { it.copy(universalDepthEnabled = next) }
+        syncLiveDepthLoop()
+        syncCreativeShadersToRenderers()
+        val app = getApplication<android.app.Application>()
+        viewModelScope.launch(Dispatchers.Main) {
+            android.widget.Toast.makeText(
+                app,
+                if (next) "Universal Depth Model: ON (all modes & video)" else "Universal Depth Model: OFF",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
     private fun syncLiveDepthLoop() {
-        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value
+        val universalDepth = com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
@@ -1127,7 +1143,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value)) {
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled)) {
                     if (model == null && _liveDepthBackend.value != com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastModelRetryMs >= 4000L) {
@@ -1238,13 +1254,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     }
                                 }
                                 val activeModel = model
-                                if (activeModel != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
+                                val depthWanted = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
+                                if (activeModel != null && depthWanted) {
                                     val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
                                         appCtx,
                                         frame,
                                         activeModel,
                                     )
-                                    if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled)) {
+                                    if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled)) {
                                         subjectAwareLightingEngine.updateFromDepthMap(depth)
                                     }
                                 }
@@ -1444,7 +1461,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Refreshes full-frame object mask + 3D depth normals asynchronously for capture-time relighting/bokeh. */
     fun refreshDepthNormalsForCapture() {
-        if (!_virtualLightingConfig.value.enabled && !_liveDepthBokehEnabled.value) return
+        if (!_virtualLightingConfig.value.enabled && !_liveDepthBokehEnabled.value && !com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled) return
         val view = glSurfaceView ?: return
         viewModelScope.launch(Dispatchers.Default) {
             val model = com.hinnka.mycamera.ml.DepthModelManager.resolveBestEstimator(getApplication())
