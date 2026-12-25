@@ -75,9 +75,11 @@ internal object VirtualLightingShader {
                 return mix(linearRgb * 0.35, vec3(0.15, 0.85, 0.95), subjectMask * 0.72);
             }
             if (uVLightDebugMode == 2) {
+                vec3 nFallback = vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45);
+                float nFallbackLen = length(nFallback);
                 vec3 nVis = (uNormalMapEnabled > 0.5)
                     ? maskData.gba
-                    : normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45)) * 0.5 + 0.5;
+                    : ((nFallbackLen > 1e-5) ? (nFallback / nFallbackLen) : vec3(0.0, 0.0, 1.0)) * 0.5 + 0.5;
                 return clamp(nVis, 0.0, 1.0);
             }
 
@@ -85,9 +87,13 @@ internal object VirtualLightingShader {
             vec3 normal;
             if (uNormalMapEnabled > 0.5) {
                 vec3 depthNormal = maskData.gba * 2.0 - 1.0;
-                normal = normalize(depthNormal + vec3(-gradSampleLuma.x * 1.4, -gradSampleLuma.y * 1.4, 0.0));
+                vec3 nRaw = depthNormal + vec3(-gradSampleLuma.x * 1.4, -gradSampleLuma.y * 1.4, 0.0);
+                float nLen = length(nRaw);
+                normal = (nLen > 1e-5) ? (nRaw / nLen) : vec3(0.0, 0.0, 1.0);
             } else {
-                normal = normalize(vec3(-gradSampleLuma.x * 5.5, -gradSampleLuma.y * 5.5, 0.42));
+                vec3 nRaw = vec3(-gradSampleLuma.x * 5.5, -gradSampleLuma.y * 5.5, 0.42);
+                float nLen = length(nRaw);
+                normal = (nLen > 1e-5) ? (nRaw / nLen) : vec3(0.0, 0.0, 1.0);
             }
 
             vec3 lightDir = normalize(uVLightDir);
@@ -221,38 +227,39 @@ internal object VirtualLightingShader {
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightFill"), config.fillRatio)
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightRim"), config.rimIntensity)
 
-        if (config.kelvinTemp != lastKelvin ||
-            config.gelHue != lastGelHue ||
-            config.gelSaturation != lastGelSat ||
-            config.secondaryHue != lastSecHue ||
-            config.dualGelEnabled != lastDualGel
-        ) {
-            val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
-            val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
-            primaryTintBuf[0] = kelvinTint[0] * gelTint[0]
-            primaryTintBuf[1] = kelvinTint[1] * gelTint[1]
-            primaryTintBuf[2] = kelvinTint[2] * gelTint[2]
-            val sec = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
-            secondaryTintBuf[0] = sec[0]
-            secondaryTintBuf[1] = sec[1]
-            secondaryTintBuf[2] = sec[2]
-            lastKelvin = config.kelvinTemp
-            lastGelHue = config.gelHue
-            lastGelSat = config.gelSaturation
-            lastSecHue = config.secondaryHue
-            lastDualGel = config.dualGelEnabled
+        var p0: Float
+        var p1: Float
+        var p2: Float
+        var s0: Float
+        var s1: Float
+        var s2: Float
+        synchronized(this) {
+            if (config.kelvinTemp != lastKelvin ||
+                config.gelHue != lastGelHue ||
+                config.gelSaturation != lastGelSat ||
+                config.secondaryHue != lastSecHue ||
+                config.dualGelEnabled != lastDualGel
+            ) {
+                val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
+                val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
+                primaryTintBuf[0] = kelvinTint[0] * gelTint[0]
+                primaryTintBuf[1] = kelvinTint[1] * gelTint[1]
+                primaryTintBuf[2] = kelvinTint[2] * gelTint[2]
+                val sec = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
+                secondaryTintBuf[0] = sec[0]
+                secondaryTintBuf[1] = sec[1]
+                secondaryTintBuf[2] = sec[2]
+                lastKelvin = config.kelvinTemp
+                lastGelHue = config.gelHue
+                lastGelSat = config.gelSaturation
+                lastSecHue = config.secondaryHue
+                lastDualGel = config.dualGelEnabled
+            }
+            p0 = primaryTintBuf[0]; p1 = primaryTintBuf[1]; p2 = primaryTintBuf[2]
+            s0 = secondaryTintBuf[0]; s1 = secondaryTintBuf[1]; s2 = secondaryTintBuf[2]
         }
-        GLES30.glUniform3f(
-            GlUniformCache.loc(program, "uVLightPrimaryTint"),
-            primaryTintBuf[0],
-            primaryTintBuf[1],
-            primaryTintBuf[2],
-        )
-        GLES30.glUniform3f(
-            GlUniformCache.loc(program, "uVLightSecondaryTint"),
-            secondaryTintBuf[0],
-            secondaryTintBuf[1],
-            secondaryTintBuf[2],
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightPrimaryTint"), p0, p1, p2)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightSecondaryTint"), s0, s1, s2)
         )
         GLES30.glUniform1f(
             GlUniformCache.loc(program, "uVLightDualGel"),

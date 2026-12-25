@@ -243,14 +243,19 @@ internal object PreviewColorShader {
                     vec2 dir = rcCoord - center;
                     float dist = length(dir);
                     float offset = pow(max(dist, 1e-6), 1.5) * uChromaticAberration * 0.08;
-                    vec2 rCoord = (uSTMatrix * vec4(rcCoord + dir * offset, 0.0, 1.0)).xy;
-                    vec2 bCoord = (uSTMatrix * vec4(rcCoord - dir * offset, 0.0, 1.0)).xy;
+                    vec2 baseR = (uLensCorrEnabled > 0.5) ? lensCorrectedUv(baseUv, uLensTcaRed) : (rcCoord + dir * offset);
+                    vec2 baseB = (uLensCorrEnabled > 0.5) ? lensCorrectedUv(baseUv, uLensTcaBlue) : (rcCoord - dir * offset);
+                    vec2 rCoord = (uLensCorrEnabled > 0.5) ? baseR : (uSTMatrix * vec4(baseR, 0.0, 1.0)).xy;
+                    vec2 bCoord = (uLensCorrEnabled > 0.5) ? baseB : (uSTMatrix * vec4(baseB, 0.0, 1.0)).xy;
                     float r = samplePreviewSource(rCoord).r;
                     vec4 centerSample = samplePreviewSource(uvCoord);
                     float g = centerSample.g;
                     float b = samplePreviewSource(bCoord).b;
                     float a = centerSample.a;
                     color = vec4(r, g, b, a);
+                    if (uLensCorrEnabled > 0.5) {
+                        color.rgb *= lensVignetteGain(baseUv);
+                    }
                 }
                 """ else """
                 vec4 color = samplePreviewSource(uvCoord);
@@ -413,7 +418,7 @@ internal object PreviewColorShader {
                     float dY = getLuma(samplePreviewSource(uvCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
                     vec3 vLit = applyVirtualLightingLinear(
                         srgbToLinear(max(color.rgb, vec3(0.0))),
-                        vTexCoord,
+                        uvCoord,
                         vec3(rY - cY, dY - cY, cY)
                     );
                     if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {

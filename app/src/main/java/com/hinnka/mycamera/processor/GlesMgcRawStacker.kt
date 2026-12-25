@@ -8605,7 +8605,6 @@ internal class GlesMgcRawStacker(
         }
         hotPixelReference = null
         hotPixelMask = 0
-        hotPixelSparseCount = -1
         hotPixelStagingRaw.fill(0)
         hotPixelStagingSlot = 0
         packedRawStagingTexture = 0
@@ -9761,7 +9760,6 @@ internal class GlesMgcRawStacker(
         hotPixelSparseCount = -1
         hotPixelReference = null
         hotPixelMask = 0
-        hotPixelSparseCount = -1
         hotPixelStagingRaw.fill(0)
         hotPixelStagingSlot = 0
         unpackPackedRawProgram = 0

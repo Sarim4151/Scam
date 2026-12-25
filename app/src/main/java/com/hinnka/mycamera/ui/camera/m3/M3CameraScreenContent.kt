@@ -1967,8 +1967,11 @@ internal fun M3CameraLayout(
         var minimapWidePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
         var minimapLiveBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
         var minimapLivePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        val minimapDisposedRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
         DisposableEffect(Unit) {
+            minimapDisposedRef.set(false)
             onDispose {
+                minimapDisposedRef.set(true)
                 minimapWideBitmap?.takeIf { !it.isRecycled }?.recycle()
                 minimapWideBitmap = null
                 minimapWidePendingRecycle?.takeIf { !it.isRecycled }?.recycle()
@@ -1984,9 +1987,13 @@ internal fun M3CameraLayout(
         LaunchedEffect(captureWideForMinimap, captureLiveForMinimap) {
             while (true) {
                 val view = viewModel.glSurfaceView
-                if (view != null) {
+                if (view != null && !minimapDisposedRef.get()) {
                     if (captureWideForMinimap) {
                         view.captureNextPreviewFrame(160) { bmp ->
+                            if (minimapDisposedRef.get()) {
+                                if (!bmp.isRecycled) bmp.recycle()
+                                return@captureNextPreviewFrame
+                            }
                             val toRecycle = minimapWidePendingRecycle
                             minimapWidePendingRecycle = minimapWideBitmap
                             minimapWideBitmap = bmp
@@ -1997,6 +2004,10 @@ internal fun M3CameraLayout(
                         kotlinx.coroutines.delay(450L)
                     } else if (captureLiveForMinimap) {
                         view.captureNextPreviewFrame(160) { bmp ->
+                            if (minimapDisposedRef.get()) {
+                                if (!bmp.isRecycled) bmp.recycle()
+                                return@captureNextPreviewFrame
+                            }
                             val toRecycle = minimapLivePendingRecycle
                             minimapLivePendingRecycle = minimapLiveBitmap
                             minimapLiveBitmap = bmp

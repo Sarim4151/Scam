@@ -6336,6 +6336,7 @@ class Camera2Controller(private val context: Context) {
 
         if (shouldUseControlZoomRatio(zoomRatioRange)) {
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio)
+            builder.set(CaptureRequest.SCALER_CROP_REGION, null)
             return
         }
 
@@ -7254,7 +7255,15 @@ class Camera2Controller(private val context: Context) {
 
     fun setFlashMode(value: Int) {
         _state.value = _state.value.copy(flashMode = value)
+        val handler = cameraHandler
+        if (handler != null && handler.looper != android.os.Looper.myLooper()) {
+            handler.post { applyFlashModeOnCameraThread() }
+        } else {
+            applyFlashModeOnCameraThread()
+        }
+    }
 
+    private fun applyFlashModeOnCameraThread() {
         previewRequestBuilder?.apply {
             // 预览不发送预闪触发器；支持 ON_ALWAYS_FLASH 时由 AE 模式保留闪光会话配置，
             // 实际闪光仍只由静态拍摄/预闪序列触发。

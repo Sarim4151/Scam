@@ -49,7 +49,7 @@ object ZoomUpscaleEnhancer {
 
     /**
      * Upscales and edge-sharpens [photoFile] in-place up to 4000px long edge (~12MP for 4:3)
-     * when captured at high zoom (>= 2.5x) and saved small/low-res. Preserves EXIF metadata.
+     * when captured at zoom (>= 1.2x) and saved small/low-res. Preserves EXIF metadata.
      */
     fun ensureHighResZoomPhoto(
         photoFile: File,
@@ -71,8 +71,8 @@ object ZoomUpscaleEnhancer {
         val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
         val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
             .coerceAtLeast(32L * 1024L * 1024L)
-        // Reserve room for src Bitmap + dst Bitmap + IntArray (~12 bytes/px at target)
-        val maxSafePixels = (freeHeap / 16L).coerceIn(4_000_000L, 14_000_000L)
+        // Reserve room for src Bitmap + dst Bitmap + px IntArray + out IntArray (~24 bytes/px worst case)
+        val maxSafePixels = (freeHeap / 24L).coerceIn(2_000_000L, 14_000_000L)
         val aspect = srcW.toFloat() / srcH.toFloat()
         var dstLong = targetLongEdge
         var dstW = if (srcW >= srcH) dstLong else (dstLong * aspect).toInt()
@@ -93,53 +93,60 @@ object ZoomUpscaleEnhancer {
         ) ?: return false
 
         val upscaled = try {
-            if (needsUpscale) {
+            val candidate = if (needsUpscale) {
                 Bitmap.createScaledBitmap(src, max(1, dstW), max(1, dstH), true)
             } else {
-                src.copy(Bitmap.Config.ARGB_8888, true) ?: src
+                src.copy(Bitmap.Config.ARGB_8888, true) ?: return false
+            }
+            if (!candidate.isMutable) {
+                val mutable = candidate.copy(Bitmap.Config.ARGB_8888, true)
+                if (candidate !== src && !candidate.isRecycled) candidate.recycle()
+                mutable ?: return false
+            } else {
+                candidate
             }
         } finally {
-            if (!src.isRecycled && (needsUpscale)) src.recycle()
+            if (!src.isRecycled) src.recycle()
         }
 
         // Fast edge-aware structural detail sharpening (no halos / no blocky artifacts)
-        val w = upscaled.width
-        val h = upscaled.height
-        val px = IntArray(w * h)
-        upscaled.getPixels(px, 0, w, 0, 0, w, h)
-        val strength = when {
-            zoomRatio >= 8f -> 0.88f
-            zoomRatio >= 5f -> 0.72f
-            else -> 0.56f
-        }
-        val out = px.copyOf()
-        for (y in 1 until h - 1) {
-            val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
-            for (x in 1 until w - 1) {
-                val c = px[row + x]
-                val n = px[ym + x]; val s = px[yp + x]
-                val l = px[row + x - 1]; val ri = px[row + x + 1]
-                val edge = abs(luma(ri) - luma(l)) + abs(luma(s) - luma(n))
-                // Dampen flat noise regions while crisply rebuilding fine zoom structures
-                val gain = (edge * 3.6f).coerceIn(0f, 1f) * strength
-                if (gain <= 0.03f) continue
-                fun boost(shift: Int): Float {
-                    val cv = ((c shr shift) and 0xFF) / 255f
-                    val nv = ((n shr shift) and 0xFF) / 255f
-                    val sv = ((s shr shift) and 0xFF) / 255f
-                    val lv = ((l shr shift) and 0xFF) / 255f
-                    val rv = ((ri shr shift) and 0xFF) / 255f
-                    val avg = (nv + sv + lv + rv) * 0.25f
-                    val lo = min(cv, min(min(nv, sv), min(lv, rv)))
-                    val hi = max(cv, max(max(nv, sv), max(lv, rv)))
-                    return (cv + (cv - avg) * gain).coerceIn(lo, hi)
-                }
-                out[row + x] = pack(boost(16), boost(8), boost(0))
-            }
-        }
-        upscaled.setPixels(out, 0, w, 0, 0, w, h)
-
         return try {
+            val w = upscaled.width
+            val h = upscaled.height
+            val px = IntArray(w * h)
+            upscaled.getPixels(px, 0, w, 0, 0, w, h)
+            val strength = when {
+                zoomRatio >= 8f -> 0.88f
+                zoomRatio >= 5f -> 0.72f
+                else -> 0.56f
+            }
+            val out = px.copyOf()
+            for (y in 1 until h - 1) {
+                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                for (x in 1 until w - 1) {
+                    val c = px[row + x]
+                    val n = px[ym + x]; val s = px[yp + x]
+                    val l = px[row + x - 1]; val ri = px[row + x + 1]
+                    val edge = abs(luma(ri) - luma(l)) + abs(luma(s) - luma(n))
+                    // Dampen flat noise regions while crisply rebuilding fine zoom structures
+                    val gain = (edge * 3.6f).coerceIn(0f, 1f) * strength
+                    if (gain <= 0.03f) continue
+                    fun boost(shift: Int): Float {
+                        val cv = ((c shr shift) and 0xFF) / 255f
+                        val nv = ((n shr shift) and 0xFF) / 255f
+                        val sv = ((s shr shift) and 0xFF) / 255f
+                        val lv = ((l shr shift) and 0xFF) / 255f
+                        val rv = ((ri shr shift) and 0xFF) / 255f
+                        val avg = (nv + sv + lv + rv) * 0.25f
+                        val lo = min(cv, min(min(nv, sv), min(lv, rv)))
+                        val hi = max(cv, max(max(nv, sv), max(lv, rv)))
+                        return (cv + (cv - avg) * gain).coerceIn(lo, hi)
+                    }
+                    out[row + x] = pack(boost(16), boost(8), boost(0))
+                }
+            }
+            upscaled.setPixels(out, 0, w, 0, 0, w, h)
+
             val q = jpegQuality.coerceIn(92, 98)
             photoFile.outputStream().use { os ->
                 upscaled.compress(Bitmap.CompressFormat.JPEG, q, os)
@@ -155,7 +162,6 @@ object ZoomUpscaleEnhancer {
             true
         } finally {
             if (!upscaled.isRecycled) upscaled.recycle()
-            if (upscaled !== src && !src.isRecycled) src.recycle()
         }
     }
 }

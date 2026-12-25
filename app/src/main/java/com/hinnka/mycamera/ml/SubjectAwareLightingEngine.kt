@@ -69,7 +69,9 @@ class SubjectAwareLightingEngine {
     @Volatile
     private var lastMlKitTimeMs = 0L
     @Volatile
-    private var maskDirty = false
+    @Volatile
+    private var maskVersion = 0L
+    private val uploadedMaskVersions = java.util.concurrent.ConcurrentHashMap<Int, Long>()
 
     private fun obtainMaskBuffer(byteCount: Int): ByteBuffer {
         val existing = reusableMaskBuffer
@@ -308,7 +310,7 @@ class SubjectAwareLightingEngine {
             latestMaskW = w
             latestMaskH = h
             latestMaskHasNormals = true
-            maskDirty = true
+            maskVersion++
         }
         lastMlKitTimeMs = SystemClock.elapsedRealtime()
         if (sumW > 10.0) {
@@ -396,7 +398,7 @@ class SubjectAwareLightingEngine {
                 latestMaskH = h
                 latestMaskHasNormals = true
                 latestMaskHasDepthNormals = true
-                maskDirty = true
+                maskVersion++
             }
             val prev = _state.value
             _state.value = prev.copy(
@@ -420,7 +422,8 @@ class SubjectAwareLightingEngine {
             latestMaskH = 0
             latestMaskHasNormals = false
             latestMaskHasDepthNormals = false
-            maskDirty = false
+            maskVersion++
+            uploadedMaskVersions.clear()
         }
         _state.value = _state.value.copy(
             usingMlKitMask = false,
@@ -431,12 +434,14 @@ class SubjectAwareLightingEngine {
 
     /** Uploads latest foreground confidence mask into an `RGBA8` texture (`uSubjectMask`) on GL thread. */
     fun uploadMaskTextureIfDirty(textureId: Int): Boolean {
-        if (!maskDirty) return false
+        if (textureId == 0) return false
+        val version = maskVersion
+        if (version == 0L || uploadedMaskVersions[textureId] == version) return false
         synchronized(maskLock) {
             val bytes = latestMaskBytes ?: return false
             val w = latestMaskW
             val h = latestMaskH
-            if (w <= 0 || h <= 0 || textureId == 0) return false
+            if (w <= 0 || h <= 0) return false
             bytes.rewind()
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
@@ -448,7 +453,7 @@ class SubjectAwareLightingEngine {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-            maskDirty = false
+            uploadedMaskVersions[textureId] = version
             return true
         }
     }

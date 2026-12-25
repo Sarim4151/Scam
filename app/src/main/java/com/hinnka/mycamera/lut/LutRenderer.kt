@@ -711,6 +711,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         focusMagnifier.resetAfterContextLoss()
         cameraTextureId = 0
         currentCameraTextureId = 0
+        subjectMaskTextureId = 0
         currentCameraTextureSource = PreviewColorTextureSource.EXTERNAL_OES
         currentCameraTextureTarget = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
         currentCameraTextureMatrix = stMatrix

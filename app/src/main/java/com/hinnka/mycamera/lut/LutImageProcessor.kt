@@ -1963,7 +1963,10 @@ void main() {
         // 设置色散参数
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uChromaticAberration"), chromaticAberration)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uTexelSize"), 1.0f / width, 1.0f / height)
-        VirtualLightingShader.bind(program, virtualLightingConfig)
+        VirtualLightingShader.bind(
+            program,
+            if (virtualLightingConfig.debugOverlayMode != 0) virtualLightingConfig.copy(debugOverlayMode = 0) else virtualLightingConfig,
+        )
         ColorBalanceRgbShader.bind(program, colorBalanceParams)
         WaveletMicroContrastShader.bind(program, waveletParams)
         FilmEmulationShader.bind(program, filmEmulationParams)
@@ -3542,20 +3545,30 @@ void main() {
                     uvCoord = mix(vTexCoord, gridUV, 0.95);
                 }
 
-                // 采样图像 (应用色散效果)
+                // 采样图像 (应用镜头校正与色散效果 — 必须在色彩配方之前，避免覆盖分级结果)
                 vec4 color;
                 if (uChromaticAberration > 0.0) {
                     vec2 center = vec2(0.5);
                     vec2 dir = uvCoord - center;
                     float dist = length(dir);
-                    float offset = pow(dist, 1.5) * uChromaticAberration * 0.08;
-                    vec2 rUV = uvCoord + dir * offset;
-                    vec2 bUV = uvCoord - dir * offset;
-                    float r = sampleImage(rUV).r;
-                    float g = sampleImage(uvCoord).g;
-                    float b = sampleImage(bUV).b;
-                    float a = sampleImage(uvCoord).a;
-                    color = vec4(r, g, b, a);
+                    float offset = pow(max(dist, 1e-6), 1.5) * uChromaticAberration * 0.08;
+                    vec2 rUV = (uLensCorrEnabled > 0.5) ? lensCorrectedUv(uvCoord, uLensTcaRed) : (uvCoord + dir * offset);
+                    vec2 gUV = (uLensCorrEnabled > 0.5) ? lensCorrectedUv(uvCoord, 1.0) : uvCoord;
+                    vec2 bUV = (uLensCorrEnabled > 0.5) ? lensCorrectedUv(uvCoord, uLensTcaBlue) : (uvCoord - dir * offset);
+                    vec4 gSample = sampleImage(gUV);
+                    color = vec4(sampleImage(rUV).r, gSample.g, sampleImage(bUV).b, gSample.a);
+                    if (uLensCorrEnabled > 0.5) {
+                        color.rgb *= lensVignetteGain(gUV);
+                        color.rgb = sanitizeColor(color.rgb);
+                    }
+                } else if (uLensCorrEnabled > 0.5) {
+                    vec2 uvG = lensCorrectedUv(uvCoord, 1.0);
+                    vec2 uvR = lensCorrectedUv(uvCoord, uLensTcaRed);
+                    vec2 uvB = lensCorrectedUv(uvCoord, uLensTcaBlue);
+                    vec4 gSample = sampleImage(uvG);
+                    color = vec4(sampleImage(uvR).r, gSample.g, sampleImage(uvB).b, gSample.a);
+                    color.rgb *= lensVignetteGain(uvG);
+                    color.rgb = sanitizeColor(color.rgb);
                 } else {
                     color = sampleImage(uvCoord);
                 }
@@ -3704,19 +3717,8 @@ void main() {
                     color.rgb = sanitizeColor(color.rgb);
                 }
 
-                // Independent lens correction, lighting, bokeh, portrait texture, Zero-DCE, Neural WB &
+                // Independent lighting, bokeh, portrait texture, Zero-DCE, Neural WB &
                 // linear grading stages — must run even when color recipe sliders are at default (1:1 with preview).
-                if (uLensCorrEnabled > 0.5) {
-                    vec2 uvG = lensCorrectedUv(vTexCoord, 1.0);
-                    vec2 uvR = lensCorrectedUv(vTexCoord, uLensTcaRed);
-                    vec2 uvB = lensCorrectedUv(vTexCoord, uLensTcaBlue);
-                    color.r = sampleImage(uvR).r;
-                    color.g = sampleImage(uvG).g;
-                    color.b = sampleImage(uvB).b;
-                    color.rgb *= lensVignetteGain(uvG);
-                    color.rgb = sanitizeColor(color.rgb);
-                }
-
                 if (uVLightEnabled > 0.5) {
                     float cY = getLuma(color.rgb);
                     float rY = getLuma(sampleImage(vTexCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);

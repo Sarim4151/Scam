@@ -8888,15 +8888,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
-            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
-                val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
-                withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
-                }
-            }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
                 (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
+            var srEnhanced = false
             if (shouldRunAutoSr) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 val modelFile = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(context)
@@ -8920,6 +8914,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             ok
                         } else false
                     }
+                    srEnhanced = enhanced
                     PLog.i(TAG, "Auto ESRGAN/SRNet photo=$photoId model=${modelFile.name} enhanced=$enhanced")
                 } else if (modelFile == null) {
                     PLog.w(TAG, "Auto ESRGAN/SRNet enabled, but no restoration .tflite model is installed yet")
@@ -8927,7 +8922,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             // Built-in high-zoom upscaler: guarantees zoomed photos (1.2x+) are always crisp >= 12MP
             // (never tiny low-res crops) even without an external .tflite SR model installed.
-            if (settings.state.zoomRatio >= 1.2f) {
+            if (!srEnhanced && settings.state.zoomRatio >= 1.2f) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
@@ -8943,6 +8938,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }.onFailure { err ->
                         PLog.w(TAG, "Built-in zoom upscale skipped for $photoId: ${err.message}")
                     }
+                }
+            }
+            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                withContext(Dispatchers.IO) {
+                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
                 }
             }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
@@ -9379,6 +9381,22 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 return
             }
+            val universalStackCfg = com.hinnka.mycamera.utils.UniversalEngineStore.config.value
+            if (universalStackCfg.hasAnyActive(settings.state.zoomRatio)) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        com.hinnka.mycamera.utils.UniversalEnginePipeline.applyToPhotoFileInPlace(
+                            file = photoFile,
+                            cfg = universalStackCfg,
+                            zoomRatio = settings.state.zoomRatio,
+                            jpegQuality = photoQualityValue.coerceAtLeast(95),
+                        )
+                    }.onFailure { err ->
+                        PLog.w(TAG, "Universal engine FX skipped for stacked photo $photoId: ${err.message}")
+                    }
+                }
+            }
             if (settings.state.zoomRatio >= 1.2f) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
@@ -9395,6 +9413,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }.onFailure { err ->
                         PLog.w(TAG, "Built-in zoom upscale skipped for RAW burst $photoId: ${err.message}")
                     }
+                }
+            }
+            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                withContext(Dispatchers.IO) {
+                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
                 }
             }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
