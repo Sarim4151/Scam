@@ -6210,6 +6210,35 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun capture() {
+        val armedProLabMode = com.hinnka.mycamera.camera.ActiveProLabModeStore.active.value
+        if (armedProLabMode != null && state.value.captureMode != CaptureMode.VIDEO) {
+            val app = getApplication<android.app.Application>()
+            val notify: (String) -> Unit = { msg ->
+                viewModelScope.launch(Dispatchers.Main) {
+                    android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            when (armedProLabMode.group) {
+                com.hinnka.mycamera.camera.ProLabModeGroup.SPECIAL -> when (armedProLabMode) {
+                    com.hinnka.mycamera.camera.ProLabCaptureMode.ADD_ME -> captureAddMeStep()
+                    com.hinnka.mycamera.camera.ProLabCaptureMode.MOON_AI -> captureMoonZoomAiPhoto()
+                    else -> Unit
+                }
+                com.hinnka.mycamera.camera.ProLabModeGroup.AI_LAB ->
+                    runProColorLabAction(armedProLabMode.actionId, notify)
+                com.hinnka.mycamera.camera.ProLabModeGroup.CINEMA_FX ->
+                    runFlagshipFxAction(armedProLabMode.actionId, notify)
+                com.hinnka.mycamera.camera.ProLabModeGroup.STREET ->
+                    runStreetOpticsAction(armedProLabMode.actionId, notify)
+                com.hinnka.mycamera.camera.ProLabModeGroup.SMART_LAB ->
+                    runSmartLabAction(armedProLabMode.actionId, notify)
+                com.hinnka.mycamera.camera.ProLabModeGroup.STUDIO_2 ->
+                    runBatch2Action(armedProLabMode.actionId, notify)
+                com.hinnka.mycamera.camera.ProLabModeGroup.STUDIO_3 ->
+                    runBatch3Action(armedProLabMode.actionId, notify)
+            }
+            return
+        }
         if (state.value.captureMode != CaptureMode.VIDEO) {
             gyroMotionPsfEstimator.startWindow()
         }
@@ -9729,6 +9758,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
+        com.hinnka.mycamera.camera.ActiveProLabModeStore.clear()
         com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
         com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
             getApplication(),

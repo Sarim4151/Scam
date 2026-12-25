@@ -1969,6 +1969,12 @@ internal fun M3CameraLayout(
                 .padding(top = 88.dp, end = 14.dp)
                 .zIndex(10f),
         )
+        com.hinnka.mycamera.ui.camera.ActiveProLabModePill(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 88.dp)
+                .zIndex(11f),
+        )
 
         if (showProLabSheet) {
             Box(
@@ -2212,11 +2218,13 @@ internal fun M3CameraLayout(
                         viewModel.applySmartAutoFrame()
                     },
                     onCaptureMoonAi = {
-                        viewModel.captureMoonZoomAiPhoto()
+                        com.hinnka.mycamera.camera.ActiveProLabModeStore.select(
+                            com.hinnka.mycamera.camera.ProLabCaptureMode.MOON_AI
+                        )
                         showProLabSheet = false
                         android.widget.Toast.makeText(
                             contextForToast,
-                            "Moon Zoom AI: enhancing & saving to DCIM/Scam…",
+                            "Moon Zoom AI Mode ready — frame moon & tap shutter",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
@@ -2233,13 +2241,26 @@ internal fun M3CameraLayout(
                                     .getOrNull()?.let { viewModel.timeOfDayMood = it }
                             }
                             else -> {
-                                showProLabSheet = false
-                                viewModel.runProColorLabAction(actionId) { msg ->
+                                val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                                    com.hinnka.mycamera.camera.ProLabModeGroup.AI_LAB, actionId
+                                )
+                                if (mode != null) {
+                                    com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
+                                    showProLabSheet = false
                                     android.widget.Toast.makeText(
                                         contextForToast,
-                                        msg,
+                                        "${mode.title} Mode ready — tap shutter to capture",
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
+                                } else {
+                                    showProLabSheet = false
+                                    viewModel.runProColorLabAction(actionId) { msg ->
+                                        android.widget.Toast.makeText(
+                                            contextForToast,
+                                            msg,
+                                            android.widget.Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
                                 }
                             }
                         }
@@ -2262,13 +2283,26 @@ internal fun M3CameraLayout(
                                     .getOrNull()?.let { viewModel.zeissBokehStyle = it }
                             }
                             else -> {
-                                showProLabSheet = false
-                                viewModel.runFlagshipFxAction(actionId) { msg ->
+                                val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                                    com.hinnka.mycamera.camera.ProLabModeGroup.CINEMA_FX, actionId
+                                )
+                                if (mode != null) {
+                                    com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
+                                    showProLabSheet = false
                                     android.widget.Toast.makeText(
                                         contextForToast,
-                                        msg,
+                                        "${mode.title} Mode ready — tap shutter to capture",
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
+                                } else {
+                                    showProLabSheet = false
+                                    viewModel.runFlagshipFxAction(actionId) { msg ->
+                                        android.widget.Toast.makeText(
+                                            contextForToast,
+                                            msg,
+                                            android.widget.Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
                                 }
                             }
                         }
@@ -2279,13 +2313,26 @@ internal fun M3CameraLayout(
                             runCatching { com.hinnka.mycamera.utils.SnapFocusPreset.valueOf(name) }
                                 .getOrNull()?.let { viewModel.snapFocusPreset = it }
                         } else {
-                            showProLabSheet = false
-                            viewModel.runStreetOpticsAction(actionId) { msg ->
+                            val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                                com.hinnka.mycamera.camera.ProLabModeGroup.STREET, actionId
+                            )
+                            if (mode != null) {
+                                com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
+                                showProLabSheet = false
                                 android.widget.Toast.makeText(
                                     contextForToast,
-                                    msg,
+                                    "${mode.title} Mode ready — tap shutter to capture",
                                     android.widget.Toast.LENGTH_SHORT,
                                 ).show()
+                            } else {
+                                showProLabSheet = false
+                                viewModel.runStreetOpticsAction(actionId) { msg ->
+                                    android.widget.Toast.makeText(
+                                        contextForToast,
+                                        msg,
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
                         }
                     },
@@ -2302,27 +2349,19 @@ internal fun M3CameraLayout(
                         }
                     },
                     onSmartLabAction = { actionId ->
-                        if (actionId in setOf("skyglow_cut")) {
+                        val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                            com.hinnka.mycamera.camera.ProLabModeGroup.SMART_LAB, actionId
+                        )
+                        if (mode != null) {
+                            com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
                             showProLabSheet = false
-                        }
-                        viewModel.runSmartLabAction(actionId) { msg ->
                             android.widget.Toast.makeText(
                                 contextForToast,
-                                msg,
+                                "${mode.title} Mode ready — tap shutter to capture",
                                 android.widget.Toast.LENGTH_SHORT,
                             ).show()
-                        }
-                    },
-                    onBatch2Action = { actionId ->
-                        if (actionId.startsWith("cycle_emu:")) {
-                            val name = actionId.removePrefix("cycle_emu:")
-                            runCatching { com.hinnka.mycamera.utils.CreativeFilmEmulation.valueOf(name) }
-                                .getOrNull()?.let { viewModel.creativeFilmEmulation = it }
                         } else {
-                            if (actionId in setOf("apply_emu", "star_trails", "portrait_polish", "food_boost")) {
-                                showProLabSheet = false
-                            }
-                            viewModel.runBatch2Action(actionId) { msg ->
+                            viewModel.runSmartLabAction(actionId) { msg ->
                                 android.widget.Toast.makeText(
                                     contextForToast,
                                     msg,
@@ -2331,16 +2370,54 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
-                    onBatch3Action = { actionId ->
-                        if (actionId in setOf("silky_water", "traffic_trails", "dehaze", "landscape_sep", "product_polish")) {
-                            showProLabSheet = false
+                    onBatch2Action = { actionId ->
+                        if (actionId.startsWith("cycle_emu:")) {
+                            val name = actionId.removePrefix("cycle_emu:")
+                            runCatching { com.hinnka.mycamera.utils.CreativeFilmEmulation.valueOf(name) }
+                                .getOrNull()?.let { viewModel.creativeFilmEmulation = it }
+                        } else {
+                            val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                                com.hinnka.mycamera.camera.ProLabModeGroup.STUDIO_2, actionId
+                            )
+                            if (mode != null) {
+                                com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
+                                showProLabSheet = false
+                                android.widget.Toast.makeText(
+                                    contextForToast,
+                                    "${mode.title} Mode ready — tap shutter to capture",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                viewModel.runBatch2Action(actionId) { msg ->
+                                    android.widget.Toast.makeText(
+                                        contextForToast,
+                                        msg,
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
                         }
-                        viewModel.runBatch3Action(actionId) { msg ->
+                    },
+                    onBatch3Action = { actionId ->
+                        val mode = com.hinnka.mycamera.camera.ProLabCaptureMode.findByAction(
+                            com.hinnka.mycamera.camera.ProLabModeGroup.STUDIO_3, actionId
+                        )
+                        if (mode != null) {
+                            com.hinnka.mycamera.camera.ActiveProLabModeStore.select(mode)
+                            showProLabSheet = false
                             android.widget.Toast.makeText(
                                 contextForToast,
-                                msg,
+                                "${mode.title} Mode ready — tap shutter to capture",
                                 android.widget.Toast.LENGTH_SHORT,
                             ).show()
+                        } else {
+                            viewModel.runBatch3Action(actionId) { msg ->
+                                android.widget.Toast.makeText(
+                                    contextForToast,
+                                    msg,
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         }
                     },
                     onClose = { showProLabSheet = false },
