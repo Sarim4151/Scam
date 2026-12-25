@@ -1292,6 +1292,7 @@ private fun glassEngineShortName(engine: RawRenderingEngine): String = when (eng
     RawRenderingEngine.ApplePhotonic -> "APPLE"
     RawRenderingEngine.OppoLumoHasselblad -> "LUMO×H"
     RawRenderingEngine.GalaxyS26 -> "S26"
+    RawRenderingEngine.SamsungIvory -> "IVORY"
     RawRenderingEngine.Aces2 -> "ACES2"
     RawRenderingEngine.Jp2499 -> "JP2499"
 }

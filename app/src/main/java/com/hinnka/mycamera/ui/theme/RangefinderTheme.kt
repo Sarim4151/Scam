@@ -49,6 +49,7 @@ object RangefinderColors {
         RawRenderingEngine.SilverMonochrome -> BrushedSilver
         RawRenderingEngine.SonyInspiredNatural,
         RawRenderingEngine.GalaxyS26,
+        RawRenderingEngine.SamsungIvory,
         RawRenderingEngine.ApplePhotonic -> IceBlue
         else -> AnodizedVermilion
     }

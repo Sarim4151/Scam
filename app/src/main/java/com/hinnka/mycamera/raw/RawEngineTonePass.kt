@@ -97,6 +97,7 @@ internal class RawEngineTonePass(
     private val applePhotonicAlgorithm = ApplePhotonicToneAlgorithm(quad)
     private val oppoLumoAlgorithm = OppoLumoToneAlgorithm(quad)
     private val galaxyS26Algorithm = GalaxyS26ToneAlgorithm(quad)
+    private val samsungIvoryAlgorithm = SamsungIvoryToneAlgorithm(quad)
     private val aces2Algorithm = Aces2ToneAlgorithm(quad)
     private val jp2499Algorithm = Jp2499ToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
@@ -229,6 +230,7 @@ internal class RawEngineTonePass(
             RawRenderingEngine.ApplePhotonic -> applePhotonicAlgorithm
             RawRenderingEngine.OppoLumoHasselblad -> oppoLumoAlgorithm
             RawRenderingEngine.GalaxyS26 -> galaxyS26Algorithm
+            RawRenderingEngine.SamsungIvory -> samsungIvoryAlgorithm
             RawRenderingEngine.Aces2 -> aces2Algorithm
             RawRenderingEngine.Jp2499 -> jp2499Algorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
@@ -595,6 +597,7 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.ApplePhotonic -> ApplePhotonicToneShader.DEFINITION
                 RawRenderingEngine.OppoLumoHasselblad -> OppoLumoToneShader.DEFINITION
                 RawRenderingEngine.GalaxyS26 -> GalaxyS26ToneShader.DEFINITION
+                RawRenderingEngine.SamsungIvory -> SamsungIvoryToneShader.DEFINITION
                 RawRenderingEngine.Aces2 -> Aces2ToneShader.DEFINITION
                 RawRenderingEngine.Jp2499 -> Jp2499ToneShader.DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION

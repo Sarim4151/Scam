@@ -93,6 +93,14 @@ data class EngineIspProfile(
                 highlightClipThreshold = 0.96f,
             )
 
+            // Samsung Ivory (creamy skin tones, warm ivory highlights, soft velvety contrast)
+            RawRenderingEngine.SamsungIvory -> EngineIspProfile(
+                lumaDenoiseMultiplier = 1.02f,
+                chromaDenoiseMultiplier = 1.08f,
+                sharpeningMultiplier = 0.92f,
+                highlightClipThreshold = 0.95f,
+            )
+
             // Sony Inspired Natural (true-to-life optical texture, gentle chroma cleanup)
             RawRenderingEngine.SonyInspiredNatural -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.86f,

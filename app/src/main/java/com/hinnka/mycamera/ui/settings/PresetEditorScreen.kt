@@ -479,6 +479,7 @@ fun PresetEditorScreen(
                         RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic)
                         RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
                         RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
+                        RawRenderingEngine.SamsungIvory -> "Samsung Ivory"
                         RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
                         RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
                     }

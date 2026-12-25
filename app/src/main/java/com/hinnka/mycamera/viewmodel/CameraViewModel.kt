@@ -1889,6 +1889,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         PLog.i(TAG, "Smart Auto-Frame zoomed to ${advice.suggestedFocalMm}mm (${advice.suggestedZoom}x)")
     }
 
+    fun captureMoonZoomAiPhoto() {
+        val view = glSurfaceView ?: return
+        val app = getApplication<android.app.Application>()
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
+        setRawColorEngine(com.hinnka.mycamera.raw.RawRenderingEngine.SamsungIvory)
+        setAutoFocus(false)
+        setFocusDistance(0f)
+        setExposureCompensation(-3)
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(180L)
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: return@launch
+            if (shot.isRecycled) return@launch
+            val result = withContext(Dispatchers.Default) {
+                try {
+                    com.hinnka.mycamera.utils.MoonZoomEnhancer.enhanceAndSave(app, shot)
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            PLog.i(TAG, "Moon Zoom AI enhanced (found=${result.moonFound}): ${result.savedUri}")
+        }
+    }
+
     fun toggleRemoteShutterServer() {
         if (remoteShutterServer.state.value.running) {
             remoteShutterServer.stop()

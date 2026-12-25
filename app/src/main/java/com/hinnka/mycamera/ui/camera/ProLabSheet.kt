@@ -80,6 +80,7 @@ fun ProLabSheet(
     onTriggerAddMe: () -> Unit = {},
     onCancelAddMe: () -> Unit = {},
     onSmartAutoFrame: () -> Unit = {},
+    onCaptureMoonAi: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -288,6 +289,13 @@ fun ProLabSheet(
                         ) {
                             com.hinnka.mycamera.camera.AiDirectorStore.toggleTracking()
                         }
+                        LabToggleRow(
+                            "Samsung Moon Zoom AI Enhancer",
+                            "Warm ivory moon disc, crater boost & midnight sky → DCIM/Scam/",
+                            false,
+                            accentColor,
+                            onCaptureMoonAi,
+                        )
                         LabToggleRow("Mertens Exposure-Fusion HDR (Last 3)", "Halo-free linear HDR JPEG merge", false, accentColor, onMergeMertensHdrLast)
                         LabToggleRow("Focus Stacking Merger (Last 4)", "Laplacian sharpness-weighted macro stack", false, accentColor, onMergeFocusStackLast)
                         LabToggleRow("Lucky-Imaging Moon Stacker (Last 8)", "Drops blurry frames, averages sharpest top 45%", false, accentColor, onMergeLuckyImagingLast)

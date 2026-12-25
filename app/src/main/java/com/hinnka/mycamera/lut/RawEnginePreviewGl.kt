@@ -299,6 +299,7 @@ internal class RawEnginePreviewGl {
             val isDisplayLinearEngine = engine == RawRenderingEngine.ApplePhotonic ||
                 engine == RawRenderingEngine.OppoLumoHasselblad ||
                 engine == RawRenderingEngine.GalaxyS26 ||
+                engine == RawRenderingEngine.SamsungIvory ||
                 engine == RawRenderingEngine.NeutralTone ||
                 engine == RawRenderingEngine.SoftPortrait ||
                 engine == RawRenderingEngine.SilverMonochrome ||

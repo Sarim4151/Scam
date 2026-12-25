@@ -587,6 +587,7 @@ private fun engineColorDna(engine: RawRenderingEngine): List<Color> = when (engi
     RawRenderingEngine.SilverMonochrome -> listOf(Color(0xFF111111), Color(0xFF555555), Color(0xFFA8A8A8), Color(0xFFF2F2F2))
     RawRenderingEngine.SonyInspiredNatural -> listOf(Color(0xFF15181C), Color(0xFF4F6478), Color(0xFFD4A286), Color(0xFFF4F6F9))
     RawRenderingEngine.GalaxyS26 -> listOf(Color(0xFF121820), Color(0xFF3E6B89), Color(0xFFDBA78C), Color(0xFFF5F8FC))
+    RawRenderingEngine.SamsungIvory -> listOf(Color(0xFF16242E), Color(0xFF5D7682), Color(0xFFE7CEB5), Color(0xFFFAF3E6))
     RawRenderingEngine.Aces2 -> listOf(Color(0xFF111318), Color(0xFF47627E), Color(0xFFD9A386), Color(0xFFF8F7F4))
     RawRenderingEngine.Jp2499 -> listOf(Color(0xFF161312), Color(0xFF6B5349), Color(0xFFE0A485), Color(0xFFF7F2EA))
     RawRenderingEngine.ApplePhotonic -> listOf(Color(0xFF181615), Color(0xFF6C635C), Color(0xFFE2AE8F), Color(0xFFFAF6F0))
@@ -616,6 +617,7 @@ private fun engineShortLabel(engine: RawRenderingEngine): String = when (engine)
     RawRenderingEngine.ApplePhotonic -> "APPLE"
     RawRenderingEngine.OppoLumoHasselblad -> "LUMO×H"
     RawRenderingEngine.GalaxyS26 -> "S26"
+    RawRenderingEngine.SamsungIvory -> "IVORY"
     RawRenderingEngine.Aces2 -> "ACES2"
     RawRenderingEngine.Jp2499 -> "JP2499"
 }

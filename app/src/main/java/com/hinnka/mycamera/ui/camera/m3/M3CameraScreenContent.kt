@@ -2180,6 +2180,15 @@ internal fun M3CameraLayout(
                     onSmartAutoFrame = {
                         viewModel.applySmartAutoFrame()
                     },
+                    onCaptureMoonAi = {
+                        viewModel.captureMoonZoomAiPhoto()
+                        showProLabSheet = false
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Moon Zoom AI: enhancing & saving to DCIM/Scam…",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
