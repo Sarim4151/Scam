@@ -1041,7 +1041,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     val hdrDualExposureController = com.hinnka.mycamera.camera.HdrDualExposureController()
 
+    @Volatile
+    private var gyroMotionPsfEstimatorInitialized = false
+
     val gyroMotionPsfEstimator by lazy {
+        gyroMotionPsfEstimatorInitialized = true
         com.hinnka.mycamera.camera.GyroMotionPsfEstimator(getApplication())
     }
 
@@ -1286,7 +1290,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    @Volatile
+    private var tiledRestorationRunnerInitialized = false
+
     val tiledRestorationRunner by lazy {
+        tiledRestorationRunnerInitialized = true
         com.hinnka.mycamera.ml.TiledRestorationModelRunner(getApplication())
     }
 
@@ -1803,7 +1811,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
         },
         statusProvider = {
-            "Mode=${state.value.captureMode.name} | Engine=${userPreferences.value.rawRenderingEngine.name} | Rec=${state.value.videoRecordingState.isRecording}"
+            val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+            "Mode=${state.value.captureMode.name} | Engine=$engineName | Rec=${state.value.videoRecordingState.isRecording}"
         },
     )
 
@@ -9443,6 +9452,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         subjectAwareLightingEngine.close()
         autoSceneClassifier.close()
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
+        if (tiledRestorationRunnerInitialized) tiledRestorationRunner.close()
+        if (gyroMotionPsfEstimatorInitialized) gyroMotionPsfEstimator.release()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
         clapTrigger.stop()

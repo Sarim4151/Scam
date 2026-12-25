@@ -25,11 +25,30 @@ object Tiff16Exporter {
 
     fun exportPhotoFileToTiff16(context: Context, jpegFile: File, label: String = "SCAM"): String? {
         if (!jpegFile.exists() || jpegFile.length() <= 0L) return null
-        val bmp = BitmapFactory.decodeFile(jpegFile.absolutePath) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(jpegFile.absolutePath, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return null
+        val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
+        val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
+            .coerceAtLeast(32L * 1024L * 1024L)
+        val safeMaxPixels = (freeHeap / 16L).coerceIn(2_000_000L, 16_000_000L)
+        var sample = 1
+        while ((rawW.toLong() / sample) * (rawH.toLong() / sample) > safeMaxPixels && sample < 8) {
+            sample *= 2
+        }
+        val bmp = BitmapFactory.decodeFile(
+            jpegFile.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        ) ?: return null
         return try {
             exportBitmapToTiff16(context, bmp, label)
         } finally {
-            bmp.recycle()
+            if (!bmp.isRecycled) bmp.recycle()
         }
     }
 

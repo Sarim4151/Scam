@@ -56,5 +56,10 @@ class GyroMotionPsfEstimator(context: Context) : SensorEventListener {
         accumY += event.values[1] * dt
     }
 
+    fun release() {
+        isCapturing = false
+        runCatching { sensorManager?.unregisterListener(this) }
+    }
+
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }
