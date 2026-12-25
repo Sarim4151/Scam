@@ -253,7 +253,7 @@ private fun resolveEffectiveRawAutoExposure(
 private fun rawProcessingMetadataProperties(
     userPrefs: UserPreferences?,
 ): Map<String, String> =
-    RawDigitalZoomResampling.captureProperties(userPrefs?.rawDigitalZoomResamplingEnabled == true)
+    RawDigitalZoomResampling.captureProperties(userPrefs?.rawDigitalZoomResamplingEnabled != false)
 
 private fun resolveCaptureSharpening(
     isRawCapture: Boolean,
@@ -8925,9 +8925,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     PLog.w(TAG, "Auto ESRGAN/SRNet enabled, but no restoration .tflite model is installed yet")
                 }
             }
-            // Built-in high-zoom upscaler: guarantees 4x-10x+ zoomed photos are always crisp >= 12MP
-            // (never tiny 77KB low-res crops) even without an external .tflite SR model installed.
-            if (settings.state.zoomRatio >= 2.5f) {
+            // Built-in high-zoom upscaler: guarantees zoomed photos (1.2x+) are always crisp >= 12MP
+            // (never tiny low-res crops) even without an external .tflite SR model installed.
+            if (settings.state.zoomRatio >= 1.2f) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
@@ -9378,6 +9378,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     _ultraHighResolutionFailureEvent.emit(false)
                 }
                 return
+            }
+            if (settings.state.zoomRatio >= 1.2f) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val ok = com.hinnka.mycamera.utils.ZoomUpscaleEnhancer.ensureHighResZoomPhoto(
+                            photoFile = photoFile,
+                            zoomRatio = settings.state.zoomRatio,
+                            jpegQuality = photoQualityValue.coerceAtLeast(95),
+                            targetLongEdge = 4000,
+                        )
+                        if (ok) {
+                            PLog.i(TAG, "Upscaled RAW burst zoomed photo=$photoId (${settings.state.zoomRatio}x) to 12MP+ detailed JPEG")
+                        }
+                    }.onFailure { err ->
+                        PLog.w(TAG, "Built-in zoom upscale skipped for RAW burst $photoId: ${err.message}")
+                    }
+                }
             }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
             markCapturedThumbnailSaved(settings, photoId)

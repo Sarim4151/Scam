@@ -157,7 +157,7 @@ class UserPreferences internal constructor(
     var burstSoundFileName by nullableString("burst_sound_file_name")
     var zoomDisplayMode by string("zoom_display_mode", "FOCAL_LENGTH")
     var useMultipleExposure by bool("use_multiple_exposure", false)  // 是否启用多重曝光
-    var rawDigitalZoomResamplingEnabled by bool("raw_digital_zoom_resampling_enabled", false)
+    var rawDigitalZoomResamplingEnabled by bool("raw_digital_zoom_resampling_enabled", true)
     var useLivePhoto by bool("use_live_photo", false)  // 是否启用 Live Photo (Motion Photo)
     var livePhotoFormat by enum("live_photo_format", LivePhotoFormat.AUTO)
     var developAnimationStyle by enum("develop_animation_style", DevelopAnimationStyle.FILM)

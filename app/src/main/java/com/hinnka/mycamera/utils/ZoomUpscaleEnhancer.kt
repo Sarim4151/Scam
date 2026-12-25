@@ -57,7 +57,7 @@ object ZoomUpscaleEnhancer {
         jpegQuality: Int = 95,
         targetLongEdge: Int = 4000,
     ): Boolean {
-        if (zoomRatio < 2.5f) return false
+        if (zoomRatio < 1.2f) return false
         if (!photoFile.exists() || photoFile.length() <= 0L) return false
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
