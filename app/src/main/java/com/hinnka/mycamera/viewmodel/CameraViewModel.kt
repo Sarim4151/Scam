@@ -6220,7 +6220,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             when (armedProLabMode.group) {
                 com.hinnka.mycamera.camera.ProLabModeGroup.SPECIAL -> when (armedProLabMode) {
-                    com.hinnka.mycamera.camera.ProLabCaptureMode.ADD_ME -> captureAddMeStep()
+                    com.hinnka.mycamera.camera.ProLabCaptureMode.ADD_ME -> triggerAddMeStep()
                     com.hinnka.mycamera.camera.ProLabCaptureMode.MOON_AI -> captureMoonZoomAiPhoto()
                     else -> Unit
                 }
