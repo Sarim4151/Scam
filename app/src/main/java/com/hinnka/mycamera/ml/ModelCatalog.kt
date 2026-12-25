@@ -291,20 +291,28 @@ object ModelCatalog {
             }
 
             var extractedTflite: File? = null
-            ZipInputStream(targetFile.inputStream().buffered()).use { zis ->
-                while (true) {
-                    val ze = zis.nextEntry ?: break
-                    if (!ze.isDirectory && ze.name.endsWith(".tflite", ignoreCase = true)) {
-                        val outFile = File(dir, "${entry.id}.tflite")
-                        FileOutputStream(outFile).use { fos ->
-                            zis.copyTo(fos, bufferSize = 64 * 1024)
+            try {
+                ZipInputStream(targetFile.inputStream().buffered()).use { zis ->
+                    while (true) {
+                        val ze = zis.nextEntry ?: break
+                        if (!ze.isDirectory && ze.name.endsWith(".tflite", ignoreCase = true)) {
+                            val outFile = File(dir, "${entry.id}.tflite")
+                            try {
+                                FileOutputStream(outFile).use { fos ->
+                                    zis.copyTo(fos, bufferSize = 64 * 1024)
+                                }
+                                extractedTflite = outFile
+                            } catch (t: Throwable) {
+                                outFile.delete()
+                                throw t
+                            }
+                            break
                         }
-                        extractedTflite = outFile
-                        break
                     }
                 }
+            } finally {
+                targetFile.delete()
             }
-            targetFile.delete()
             onProgress(1f)
             extractedTflite ?: error("No .tflite file found in archive")
         }

@@ -1344,11 +1344,14 @@ class FrameRenderer(
             } else {
                 bitmap
             }
-
-            val drawX = if (leftToRight) (x + margin) else (x - bmpW - margin)
-            val drawY = centerY - bmpH / 2f
-
-            canvas.drawBitmap(drawnBitmap, drawX, drawY, null)
+            try {
+                val drawX = if (leftToRight) (x + margin) else (x - bmpW - margin)
+                val drawY = centerY - bmpH / 2f
+                canvas.drawBitmap(drawnBitmap, drawX, drawY, null)
+            } finally {
+                if (drawnBitmap !== bitmap && !drawnBitmap.isRecycled) drawnBitmap.recycle()
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
 
             return bmpW + margin * 2 + dimensions.elementSpacing
         } catch (e: Exception) {

@@ -182,6 +182,9 @@ internal class RawForwardPreviewEngineGl(
                     canonRenderPlan = resources.canonRenderPlan,
                     leicaRenderPlan = resources.leicaRenderPlan,
                     fotufilm = resources.fotufilm,
+                    appleDcpMatrix = resources.appleDcpMatrix,
+                    oppoLumoDcpMatrix = resources.oppoLumoDcpMatrix,
+                    galaxyS26DcpMatrix = resources.galaxyS26DcpMatrix,
                     bindProfileGainTable = gl::disableProfileGainTable,
                 ),
             )

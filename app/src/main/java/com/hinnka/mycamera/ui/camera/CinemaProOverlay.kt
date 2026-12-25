@@ -144,7 +144,7 @@ fun CinemaProOverlay(
         }
 
         // 3. Top Compact Telemetry / Timecode / Thermal Strip
-        if (state.timecodeEnabled || state.telemetryBarEnabled || state.actionModeEnabled || state.vertigoActive) {
+        if (state.timecodeEnabled || state.telemetryBarEnabled || state.actionModeEnabled || state.vertigoActive || state.desqueeze != com.hinnka.mycamera.video.AnamorphicDesqueeze.OFF) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

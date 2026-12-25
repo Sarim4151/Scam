@@ -203,6 +203,7 @@ internal class RawEngineTonePass(
         applePhotonicAlgorithm.release()
         oppoLumoAlgorithm.release()
         galaxyS26Algorithm.release()
+        samsungIvoryAlgorithm.release()
         aces2Algorithm.release()
         jp2499Algorithm.release()
         hncsAlgorithm.release()

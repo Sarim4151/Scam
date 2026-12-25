@@ -98,6 +98,16 @@ fun ProLabSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var tabIndex by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filmEmu by remember { mutableStateOf(com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE) }
+    var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
+    var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
+    var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
+    var grainTier by remember { mutableStateOf(com.hinnka.mycamera.utils.GrainTier.FINE) }
+    var zeissStyle by remember { mutableStateOf(com.hinnka.mycamera.utils.ZeissBokehStyle.PLANAR) }
+    var snapPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.SnapFocusPreset.M2_5) }
+
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically { it },
@@ -114,16 +124,7 @@ fun ProLabSheet(
         val ufx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
-        var tabIndex by remember { mutableIntStateOf(0) }
-        var searchQuery by remember { mutableStateOf("") }
         val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2", "Studio 3")
-        var filmEmu by remember { mutableStateOf(com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE) }
-        var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
-        var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
-        var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
-        var grainTier by remember { mutableStateOf(com.hinnka.mycamera.utils.GrainTier.FINE) }
-        var zeissStyle by remember { mutableStateOf(com.hinnka.mycamera.utils.ZeissBokehStyle.PLANAR) }
-        var snapPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.SnapFocusPreset.M2_5) }
 
         Column(
             modifier = Modifier
@@ -591,7 +592,7 @@ fun ProLabSheet(
                         LabToggleRow("Trigger Rack Focus A → B", "Smooth cubic-eased focus pull (${cPro.rackDurationMs / 1000f}s)", cPro.isPullingFocus, accentColor) {
                             onCinemaProAction("pull_focus")
                         }
-                        LabToggleRow("Smooth Zoom: Save A / Pull A → B", "A=${String.format(Locale.US, "%.1fx", cPro.zoomPointA)} → B=${String.format(Locale.US, "%.1fx", cPro.zoomPointB)} (tap to save A)", false, accentColor) {
+                        LabToggleRow("Smooth Zoom: Save Point A", "A=${String.format(Locale.US, "%.1fx", cPro.zoomPointA)} → B=${String.format(Locale.US, "%.1fx", cPro.zoomPointB)} (tap to save A)", false, accentColor) {
                             onCinemaProAction("save_zoom_a")
                         }
                         LabToggleRow("Smooth Zoom: Save Point B", "Tap at target focal length to set B", false, accentColor) {

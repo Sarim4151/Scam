@@ -6076,7 +6076,9 @@ class Camera2Controller(private val context: Context) {
             forced
         }
         builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, resolvedRange)
-        if (ProLabStore.state.value.cfrVideoLockEnabled && targetFps > 0 && _state.value.isAutoExposure) {
+        if (ProLabStore.state.value.cfrVideoLockEnabled && targetFps > 0 && !_state.value.isAutoExposure &&
+            characteristics.availableCaptureRequestKeys.any { it.name == CaptureRequest.SENSOR_FRAME_DURATION.name }
+        ) {
             val frameDurationNs = 1_000_000_000L / targetFps.toLong()
             val maxDuration = characteristics.readMetadataOrNull(
                 CameraCharacteristics.SENSOR_INFO_MAX_FRAME_DURATION

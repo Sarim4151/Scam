@@ -31,6 +31,7 @@ import java.nio.channels.FileChannel
  */
 class TiledRestorationModelRunner(private val context: Context) {
     private val lock = Any()
+    @Volatile
     private var interpreter: Interpreter? = null
     private var gpuModel: CompiledModel? = null
     private var activeBackend: NpuDelegateHelper.Backend = NpuDelegateHelper.Backend.XNNPACK_CPU
@@ -328,11 +329,14 @@ class TiledRestorationModelRunner(private val context: Context) {
                 return@runCatching false
             }
             val tmp = File(photoFile.parentFile, "${photoFile.name}.sr_tmp")
-            val written = FileOutputStream(tmp).use { out ->
-                enhanced.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(70, 100), out)
+            val written = try {
+                FileOutputStream(tmp).use { out ->
+                    enhanced.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(70, 100), out)
+                }
+            } finally {
+                if (!src.isRecycled) src.recycle()
+                if (enhanced !== src && !enhanced.isRecycled) enhanced.recycle()
             }
-            src.recycle()
-            enhanced.recycle()
             if (!written || tmp.length() <= 0L) {
                 tmp.delete()
                 return@runCatching false

@@ -234,8 +234,11 @@ object TfliteVisionModelRunner {
         val pixels = entry.pixelBuf?.takeIf { it.size == pixelCount } ?: IntArray(pixelCount).also {
             entry.pixelBuf = it
         }
-        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
-        if (scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+        try {
+            scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+        } finally {
+            if (scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+        }
 
         when (dataType) {
             DataType.UINT8 -> {

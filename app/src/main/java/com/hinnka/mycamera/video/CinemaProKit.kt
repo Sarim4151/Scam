@@ -157,10 +157,14 @@ object CinemaProKit {
     fun playClapperBeep() {
         runCatching {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    runCatching { tg.release() }
+                }, 220L)
+            } catch (t: Throwable) {
                 runCatching { tg.release() }
-            }, 220L)
+            }
         }
     }
 
@@ -219,13 +223,17 @@ object CinemaProKit {
             put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        uri?.also { target ->
-            resolver.openOutputStream(target)?.use { os ->
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        val ok = runCatching {
+            resolver.openOutputStream(uri)?.use { os ->
                 bmp.compress(Bitmap.CompressFormat.JPEG, 95, os)
-            }
+            } ?: false
+        }.getOrDefault(false)
+        if (!ok) {
+            runCatching { resolver.delete(uri, null, null) }
+            return null
         }
-        return uri?.toString()
+        return uri.toString()
     }
 
     /** Computes stability score (0..100) from frame-to-frame roll delta. */
