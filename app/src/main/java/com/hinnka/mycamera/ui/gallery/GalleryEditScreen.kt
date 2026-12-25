@@ -93,6 +93,12 @@ import com.hinnka.mycamera.ml.HfModelSource
 import com.hinnka.mycamera.ml.AiDenoiseModelManager
 import com.hinnka.mycamera.ml.HfModelState
 import com.hinnka.mycamera.raw.DcpRole
+import com.hinnka.mycamera.raw.RawMgcTuningSnr
+import com.hinnka.mycamera.data.LumaDenoiseScope
+import com.hinnka.mycamera.data.RawLumaDenoiseCurve
+import com.hinnka.mycamera.data.RawTuningConfiguration
+import com.hinnka.mycamera.data.RawTuningImagingCodec
+import com.hinnka.mycamera.ui.components.LumaDenoiseCurveDetailEditor
 import com.hinnka.mycamera.raw.SpectralFilmSelection
 import com.hinnka.mycamera.raw.DngEmbeddedProfile
 import com.hinnka.mycamera.processor.DenoiseStrength
@@ -397,6 +403,7 @@ fun GalleryEditScreen(
     val editSharpening by viewModel.editSharpening.collectAsState()
     val editNoiseReduction by viewModel.editNoiseReduction.collectAsState()
     val editChromaNoiseReduction by viewModel.editChromaNoiseReduction.collectAsState()
+    val editRawImagingTuningJson by viewModel.editRawImagingTuningJson.collectAsState()
     val editRawExposureCompensation by viewModel.editRawExposureCompensation.collectAsState()
     val editRawHighlightsAdjustment by viewModel.editRawHighlightsAdjustment.collectAsState()
     val editRawShadowsAdjustment by viewModel.editRawShadowsAdjustment.collectAsState()
@@ -2334,6 +2341,52 @@ fun GalleryEditScreen(
                                                 }
                                             }
                                         )
+                                        if (isRaw) {
+                                            val sourceCustomProps = currentEditSourcePhoto.metadata?.customProperties.orEmpty()
+                                            val mgcTuning = remember(sourceCustomProps) {
+                                                RawMgcTuningSnr.read(sourceCustomProps)
+                                            }
+                                            val photoLumaScope = LumaDenoiseScope.RAW_MAX
+                                            val photoDenoiseSnr = remember(sourceCustomProps) {
+                                                RawMgcTuningSnr.readDenoiseSnr(sourceCustomProps)
+                                            }
+                                            val photoSensorGroup = mgcTuning?.photonSensorSizeGroup
+                                            val defaultPhotoLumaCurve = remember(photoSensorGroup, photoLumaScope) {
+                                                RawLumaDenoiseCurve.fromProfile(
+                                                    RawTuningConfiguration.bundled.imagingForLens(null, photoSensorGroup).profile,
+                                                    photoLumaScope,
+                                                )
+                                            }
+                                            val currentPhotoLumaCurve = remember(
+                                                editRawImagingTuningJson,
+                                                photoSensorGroup,
+                                                photoLumaScope,
+                                            ) {
+                                                val profile = editRawImagingTuningJson?.let { json ->
+                                                    runCatching { RawTuningImagingCodec.parse(json) }.getOrNull()
+                                                } ?: RawTuningConfiguration.bundled.imagingForLens(null, photoSensorGroup).profile
+                                                RawLumaDenoiseCurve.fromProfile(profile, photoLumaScope)
+                                            }
+                                            LumaDenoiseCurveDetailEditor(
+                                                curve = currentPhotoLumaCurve,
+                                                defaultCurve = defaultPhotoLumaCurve,
+                                                activeSnr = photoDenoiseSnr,
+                                                stateKey = "${currentEditSourcePhoto.id}_$photoLumaScope",
+                                                enabled = isPurchased || !editAiDenoiseEnabled,
+                                                onCommitCurve = { updatedCurve ->
+                                                    val nextJson = RawLumaDenoiseCurve.patchPhotoImagingSnapshot(
+                                                        currentSnapshotJson = editRawImagingTuningJson,
+                                                        sensorSizeGroup = photoSensorGroup,
+                                                        scope = photoLumaScope,
+                                                        updatedCurve = updatedCurve,
+                                                    )
+                                                    viewModel.setRawImagingTuningJson(nextJson)
+                                                    viewModel.persistCurrentRawEditMetadata(currentEditSourcePhoto) { success ->
+                                                        if (success) requestRawPreviewRefresh()
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                     EDIT_TAB_RAW -> {
                                         RawEditPanel(

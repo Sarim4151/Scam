@@ -1838,4 +1838,15 @@
     <string name="shooting_street_help">1/250 s shutter, auto ISO and autofocus for walking subjects.</string>
     <string name="shooting_sunset">Sunset</string>
     <string name="shooting_sunset_help">Auto exposure and white balance with highlight-priority metering and supported compensation nearest to −0.3 EV. Requires metering-region support.</string>
+
+    <string name="luma_denoise_curve_details">Detail adjustments</string>
+    <string name="luma_denoise_curve_customized">Custom</string>
+    <string name="luma_denoise_curve_current_snr">Current SNR %1$.0f</string>
+    <string name="luma_denoise_curve_snr_label">SNR %1$d</string>
+    <string name="luma_denoise_curve_reset">Reset</string>
+    <string name="luma_denoise_curve_level_1">Finest (L1)</string>
+    <string name="luma_denoise_curve_level_2">Fine (L2)</string>
+    <string name="luma_denoise_curve_level_3">Medium (L3)</string>
+    <string name="luma_denoise_curve_level_4">Coarse (L4)</string>
+    <string name="luma_denoise_curve_level_5">Coarsest (L5)</string>
 </resources>

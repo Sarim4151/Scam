@@ -102,5 +102,22 @@ data class RawMgcTuningSnr(
                 sharpenUsesFinishSnr = finishSharpen != null,
             )
         }
+
+        fun writeImagingTuning(
+            properties: Map<String, String>,
+            imagingTuningJson: String?,
+        ): Map<String, String> {
+            val valid = imagingTuningJson?.takeIf(String::isNotBlank)
+            val current = properties[IMAGING_TUNING_PROPERTY]?.takeIf(String::isNotBlank)
+            if (valid == current) return properties
+            return properties.toMutableMap().apply {
+                if (valid == null) remove(IMAGING_TUNING_PROPERTY)
+                else put(IMAGING_TUNING_PROPERTY, valid)
+            }
+        }
+
+        fun readDenoiseSnr(properties: Map<String, String>): Float? {
+            return properties[DENOISE_PROPERTY]?.toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f }
+        }
     }
 }
