@@ -2051,6 +2051,168 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private var cinemaPullJob: kotlinx.coroutines.Job? = null
+    private var cinemaSensorRegistered = false
+    private val cinemaTiltListener = object : android.hardware.SensorEventListener {
+        private var lastRoll = 0f
+        override fun onSensorChanged(event: android.hardware.SensorEvent) {
+            val ax = event.values[0]
+            val ay = event.values[1]
+            val roll = Math.toDegrees(kotlin.math.atan2(ax.toDouble(), ay.toDouble())).toFloat()
+            val stability = com.hinnka.mycamera.video.CinemaProKit.computeStabilityScore(lastRoll, roll)
+            lastRoll = roll
+            com.hinnka.mycamera.video.CinemaProKit.update {
+                it.copy(rollDegrees = roll, stabilityScore = stability)
+            }
+        }
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+    }
+
+    fun syncCinemaHorizonSensor(enabled: Boolean) {
+        val app = getApplication<android.app.Application>()
+        val sm = app.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        if (enabled && !cinemaSensorRegistered) {
+            val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY)
+                ?: sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+            if (sensor != null) {
+                sm.registerListener(cinemaTiltListener, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+                cinemaSensorRegistered = true
+            }
+        } else if (!enabled && cinemaSensorRegistered) {
+            sm.unregisterListener(cinemaTiltListener)
+            cinemaSensorRegistered = false
+        }
+    }
+
+    fun runCinemaProAction(actionId: String, onDone: (String) -> Unit = {}) {
+        val app = getApplication<android.app.Application>()
+        when (actionId) {
+            "shutter_angle_next" -> {
+                val next = com.hinnka.mycamera.video.CinemaProKit.state.value.shutterAngle.next()
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(shutterAngle = next) }
+                if (next == com.hinnka.mycamera.video.ShutterAnglePreset.OFF) {
+                    setShutterSpeedAuto(true)
+                    onDone("Shutter Angle: Auto")
+                } else {
+                    val fps = 30
+                    val ns = com.hinnka.mycamera.video.CinemaProKit.shutterExposureNs(next, fps)
+                    setShutterSpeedAuto(false)
+                    setShutterSpeed(ns)
+                    onDone("Shutter locked: ${next.label} (${fps}fps)")
+                }
+            }
+            "save_focus_a" -> {
+                val cur = state.value.focusDistance
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(focusPointA = cur) }
+                onDone("Rack Focus Point A saved (${String.format(java.util.Locale.US, "%.2f", cur)}D)")
+            }
+            "save_focus_b" -> {
+                val cur = state.value.focusDistance
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(focusPointB = cur) }
+                onDone("Rack Focus Point B saved (${String.format(java.util.Locale.US, "%.2f", cur)}D)")
+            }
+            "pull_focus" -> {
+                val cfg = com.hinnka.mycamera.video.CinemaProKit.state.value
+                cinemaPullJob?.cancel()
+                cinemaPullJob = viewModelScope.launch {
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(isPullingFocus = true) }
+                    setAutoFocus(false)
+                    val steps = (cfg.rackDurationMs / 33L).toInt().coerceIn(10, 180)
+                    for (i in 0..steps) {
+                        val t = i.toFloat() / steps
+                        val ease = if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+                        setFocusDistance(cfg.focusPointA + (cfg.focusPointB - cfg.focusPointA) * ease)
+                        kotlinx.coroutines.delay(33L)
+                    }
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(isPullingFocus = false) }
+                }
+                onDone("Pulling Rack Focus A → B (${cfg.rackDurationMs / 1000f}s)")
+            }
+            "save_zoom_a" -> {
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(zoomPointA = zoomRatioByMain) }
+                onDone("Zoom Point A saved (${String.format(java.util.Locale.US, "%.1fx", zoomRatioByMain)})")
+            }
+            "save_zoom_b" -> {
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(zoomPointB = zoomRatioByMain) }
+                onDone("Zoom Point B saved (${String.format(java.util.Locale.US, "%.1fx", zoomRatioByMain)})")
+            }
+            "pull_zoom", "vertigo" -> {
+                val isVertigo = actionId == "vertigo"
+                val cfg = com.hinnka.mycamera.video.CinemaProKit.state.value
+                val startZ = if (isVertigo) maxOf(1f, zoomRatioByMain) else cfg.zoomPointA
+                val endZ = if (isVertigo) (startZ * 2.4f).coerceAtMost(8f) else cfg.zoomPointB
+                val dur = if (isVertigo) 3500L else cfg.zoomDurationMs
+                cinemaPullJob?.cancel()
+                cinemaPullJob = viewModelScope.launch {
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(isPullingZoom = true, vertigoActive = isVertigo) }
+                    val steps = (dur / 33L).toInt().coerceIn(10, 240)
+                    for (i in 0..steps) {
+                        val t = i.toFloat() / steps
+                        val ease = if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+                        setZoomRatio(startZ + (endZ - startZ) * ease)
+                        kotlinx.coroutines.delay(33L)
+                    }
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(isPullingZoom = false, vertigoActive = false) }
+                }
+                onDone(if (isVertigo) "Vertigo Dolly-Zoom started!" else "Smooth Zoom A → B started")
+            }
+            "slate_fire" -> {
+                com.hinnka.mycamera.video.CinemaProKit.playClapperBeep()
+                viewModelScope.launch {
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(slateFlashActive = true) }
+                    kotlinx.coroutines.delay(260L)
+                    com.hinnka.mycamera.video.CinemaProKit.update { it.copy(slateFlashActive = false) }
+                }
+                val s = com.hinnka.mycamera.video.CinemaProKit.state.value
+                onDone("Slate S${String.format(java.util.Locale.US, "%02d", s.slateScene)} • T${String.format(java.util.Locale.US, "%02d", s.slateTake)}")
+            }
+            "slate_next_scene" -> {
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(slateScene = it.slateScene + 1, slateTake = 1) }
+                onDone("Advanced to Scene ${com.hinnka.mycamera.video.CinemaProKit.state.value.slateScene}, Take 1")
+            }
+            "log_good" -> onDone("Logged: ${com.hinnka.mycamera.video.CinemaProKit.logTakeCsv(app, "GOOD ★")}")
+            "log_ng" -> onDone("Logged: ${com.hinnka.mycamera.video.CinemaProKit.logTakeCsv(app, "NG ×")}")
+            "toggle_horizon" -> {
+                val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.horizonGuideEnabled
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(horizonGuideEnabled = next) }
+                syncCinemaHorizonSensor(next || com.hinnka.mycamera.video.CinemaProKit.state.value.actionModeEnabled)
+                onDone(if (next) "Horizon Level Guide ON" else "Horizon Level Guide OFF")
+            }
+            "toggle_action_mode" -> {
+                val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.actionModeEnabled
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(actionModeEnabled = next) }
+                syncCinemaHorizonSensor(next || com.hinnka.mycamera.video.CinemaProKit.state.value.horizonGuideEnabled)
+                onDone(if (next) "Action Mode Stability Meter ON" else "Action Mode OFF")
+            }
+            "toggle_telemetry" -> {
+                val next = !com.hinnka.mycamera.video.CinemaProKit.state.value.telemetryBarEnabled
+                com.hinnka.mycamera.video.CinemaProKit.update { it.copy(telemetryBarEnabled = next) }
+                if (next) com.hinnka.mycamera.video.CinemaProKit.refreshDeviceTelemetry(app)
+                onDone(if (next) "Live Telemetry & Thermal Guard ON" else "Telemetry Bar OFF")
+            }
+            "grab_still" -> {
+                val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+                val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
+                viewModelScope.launch {
+                    val d = CompletableDeferred<android.graphics.Bitmap?>()
+                    view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+                    val shot = withTimeoutOrNull(700L) { d.await() } ?: run {
+                        onDone("Could not grab still frame")
+                        return@launch
+                    }
+                    val uri = withContext(Dispatchers.Default) {
+                        try {
+                            com.hinnka.mycamera.video.CinemaProKit.saveStillFrame(app, shot)
+                        } finally {
+                            if (!shot.isRecycled) shot.recycle()
+                        }
+                    }
+                    onDone(if (uri != null) "Still frame saved → DCIM/Scam" else "Failed")
+                }
+            }
+        }
+    }
+
     var snapFocusPreset: com.hinnka.mycamera.utils.SnapFocusPreset = com.hinnka.mycamera.utils.SnapFocusPreset.M2_5
 
     fun runStreetOpticsAction(actionId: String, onDone: (String) -> Unit = {}) {
@@ -2180,6 +2342,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
                     val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
+                    val cPro = com.hinnka.mycamera.video.CinemaProKit.state.value
+                    if (cPro.timecodeEnabled || cPro.telemetryBarEnabled) {
+                        com.hinnka.mycamera.video.CinemaProKit.update { it.copy(elapsedMs = it.elapsedMs + 500L) }
+                        if (cPro.telemetryBarEnabled && (cPro.elapsedMs % 4000L == 0L)) {
+                            com.hinnka.mycamera.video.CinemaProKit.refreshDeviceTelemetry(getApplication<android.app.Application>())
+                        }
+                    }
                     val aiDir = com.hinnka.mycamera.camera.AiDirectorStore.state.value
                     if (aiDir.directorEnabled || aiDir.trackingEnabled) {
                         val sub = subjectAwareLightingEngine.state.value
@@ -9228,6 +9397,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        syncCinemaHorizonSensor(false)
+        cinemaPullJob?.cancel()
         com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
             getApplication(),
             externalMicCallback,

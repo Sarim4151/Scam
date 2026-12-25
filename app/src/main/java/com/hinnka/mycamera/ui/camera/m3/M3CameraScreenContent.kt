@@ -1952,6 +1952,12 @@ internal fun M3CameraLayout(
                 )
             }
         }
+        com.hinnka.mycamera.ui.camera.CinemaProOverlay(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(8f),
+        )
+
         if (showProLabSheet) {
             Box(
                 modifier = Modifier
@@ -2270,6 +2276,18 @@ internal fun M3CameraLayout(
                                     android.widget.Toast.LENGTH_SHORT,
                                 ).show()
                             }
+                        }
+                    },
+                    onCinemaProAction = { actionId ->
+                        if (actionId in setOf("pull_focus", "pull_zoom", "vertigo", "slate_fire", "grab_still")) {
+                            showProLabSheet = false
+                        }
+                        viewModel.runCinemaProAction(actionId) { msg ->
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                msg,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                     onClose = { showProLabSheet = false },

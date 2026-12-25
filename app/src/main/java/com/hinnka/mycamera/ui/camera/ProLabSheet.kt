@@ -85,6 +85,7 @@ fun ProLabSheet(
     onAiLabAction: (String) -> Unit = {},
     onFlagshipFxAction: (String) -> Unit = {},
     onStreetOpticsAction: (String) -> Unit = {},
+    onCinemaProAction: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,8 +103,9 @@ fun ProLabSheet(
         val liveComp by liveCompositeCapture.state.collectAsState()
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         val ufx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
+        val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro")
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
         var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
@@ -477,7 +479,7 @@ fun ProLabSheet(
                             onStreetOpticsAction("contact_sheet")
                         }
                     }
-                    else -> {
+                    9 -> {
                         LabToggleRow("ZEISS APO Fringe Cleaner", "Auto-removes purple/green CA on every photo", ufx.apoFringeClean, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(apoFringeClean = !it.apoFringeClean) }
                         }
@@ -516,6 +518,74 @@ fun ProLabSheet(
                         }
                         LabToggleRow("XPan 65:24 Film Crop", "Crops normal shots to 65:24 with gate border", ufx.xpan65x24Crop, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(xpan65x24Crop = !it.xpan65x24Crop) }
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Shutter Angle Rule: ${cPro.shutterAngle.label}", "Tap to cycle Auto / 45° / 90° / 180° / 270° / 360°", cPro.shutterAngle.ordinal != 0, accentColor) {
+                            onCinemaProAction("shutter_angle_next")
+                        }
+                        LabToggleRow("Rack Focus: Save Point A", "Current A = ${String.format(Locale.US, "%.2fD", cPro.focusPointA)}", false, accentColor) {
+                            onCinemaProAction("save_focus_a")
+                        }
+                        LabToggleRow("Rack Focus: Save Point B", "Current B = ${String.format(Locale.US, "%.2fD", cPro.focusPointB)}", false, accentColor) {
+                            onCinemaProAction("save_focus_b")
+                        }
+                        LabToggleRow("Trigger Rack Focus A → B", "Smooth cubic-eased focus pull (${cPro.rackDurationMs / 1000f}s)", cPro.isPullingFocus, accentColor) {
+                            onCinemaProAction("pull_focus")
+                        }
+                        LabToggleRow("Smooth Zoom: Save A / Pull A → B", "A=${String.format(Locale.US, "%.1fx", cPro.zoomPointA)} → B=${String.format(Locale.US, "%.1fx", cPro.zoomPointB)} (tap to save A)", false, accentColor) {
+                            onCinemaProAction("save_zoom_a")
+                        }
+                        LabToggleRow("Smooth Zoom: Save Point B", "Tap at target focal length to set B", false, accentColor) {
+                            onCinemaProAction("save_zoom_b")
+                        }
+                        LabToggleRow("Trigger Smooth Zoom Push-In", "Steady automated zoom A → B", cPro.isPullingZoom, accentColor) {
+                            onCinemaProAction("pull_zoom")
+                        }
+                        LabToggleRow("Vertigo / Hitchcock Dolly-Zoom", "Automated zoom ramp + step-back cue", cPro.vertigoActive, accentColor) {
+                            onCinemaProAction("vertigo")
+                        }
+                        LabToggleRow("Frame Guide: ${cPro.frameGuide.label}", "Tap to cycle 2.39:1 / 1.85:1 / 9:16 Safe / 4:3 / Safe", cPro.frameGuide.ordinal != 0, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(frameGuide = it.frameGuide.next()) }
+                        }
+                        LabToggleRow("Anamorphic Desqueeze: ${cPro.desqueeze.label}", "Preview stretch for 1.33x / 1.55x / 2.0x lenses", cPro.desqueeze.ordinal != 0, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(desqueeze = it.desqueeze.next()) }
+                        }
+                        LabToggleRow("Digital Film Slate (S${cPro.slateScene} • T${cPro.slateTake})", "Flashes clapperboard + 1kHz sync beep", false, accentColor) {
+                            onCinemaProAction("slate_fire")
+                        }
+                        LabToggleRow("Next Scene (Reset Take to 1)", "Increments scene counter cleanly", false, accentColor) {
+                            onCinemaProAction("slate_next_scene")
+                        }
+                        LabToggleRow("Log Take: GOOD ★ (CSV)", "Last: ${cPro.lastTakeNote}", false, accentColor) {
+                            onCinemaProAction("log_good")
+                        }
+                        LabToggleRow("Log Take: NG × (CSV)", "Logs rejected take to scam_shot_log.csv", false, accentColor) {
+                            onCinemaProAction("log_ng")
+                        }
+                        LabToggleRow("Audio Mix Profile: ${cPro.audioMixProfile.label}", "Standard / In-Frame / Studio / Cinematic", cPro.audioMixProfile.ordinal != 0, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioMixProfile = it.audioMixProfile.next()) }
+                        }
+                        LabToggleRow("Live Audio Eraser / Wind Cut", if (cPro.audioEraserEnabled) "ON • Wind & rumble suppression active" else "OFF", cPro.audioEraserEnabled, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(audioEraserEnabled = !it.audioEraserEnabled) }
+                        }
+                        LabToggleRow("Speed-Ramp Marker: ${cPro.speedRamp.label}", "Tap to cycle 0.5x / 1.0x / 2.0x / 4.0x", cPro.speedRamp.ordinal != 1, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(speedRamp = it.speedRamp.next()) }
+                        }
+                        LabToggleRow("Horizon-Lock Level Guide (360°)", "Live gyro roll bar (turns green at 0°)", cPro.horizonGuideEnabled, accentColor) {
+                            onCinemaProAction("toggle_horizon")
+                        }
+                        LabToggleRow("Action Mode Stability Meter", "Live steadiness score (${cPro.stabilityScore}%)", cPro.actionModeEnabled, accentColor) {
+                            onCinemaProAction("toggle_action_mode")
+                        }
+                        LabToggleRow("Live Timecode HUD (HH:MM:SS:FF)", "Running cinema timecode overlay", cPro.timecodeEnabled, accentColor) {
+                            com.hinnka.mycamera.video.CinemaProKit.update { it.copy(timecodeEnabled = !it.timecodeEnabled) }
+                        }
+                        LabToggleRow("Telemetry & Thermal Guard Bar", "Storage, remaining mins & battery temp (${cPro.thermalLabel})", cPro.telemetryBarEnabled, accentColor) {
+                            onCinemaProAction("toggle_telemetry")
+                        }
+                        LabToggleRow("Grab Still Frame Now", "Saves clean frame → DCIM/Scam without interrupting", false, accentColor) {
+                            onCinemaProAction("grab_still")
                         }
                     }
                 }
