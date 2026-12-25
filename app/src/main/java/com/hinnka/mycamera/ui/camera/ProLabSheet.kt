@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,12 +18,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,6 +115,7 @@ fun ProLabSheet(
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
+        var searchQuery by remember { mutableStateOf("") }
         val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2", "Studio 3")
         var filmEmu by remember { mutableStateOf(com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE) }
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
@@ -154,23 +161,65 @@ fun ProLabSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1B1F27))
+                    .border(1.dp, Color(0xFF282D36), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                tabs.forEachIndexed { idx, label ->
-                    val active = idx == tabIndex
-                    Text(
-                        text = label,
-                        color = if (active) Color.Black else Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (active) accentColor else Color(0xFF1E222A))
-                            .clickable { tabIndex = idx }
-                            .padding(vertical = 7.dp, horizontal = 12.dp),
-                        maxLines = 1,
+                Box(modifier = Modifier.weight(1f)) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Search all tools (grain, moon, dehaze, horizon…)",
+                            color = Color.White.copy(alpha = 0.42f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
+                        cursorBrush = SolidColor(accentColor),
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                }
+                if (searchQuery.isNotEmpty()) {
+                    Text(
+                        text = "✕",
+                        color = accentColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable { searchQuery = "" }
+                            .padding(start = 8.dp),
+                    )
+                }
+            }
+
+            if (searchQuery.isBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    tabs.forEachIndexed { idx, label ->
+                        val active = idx == tabIndex
+                        Text(
+                            text = label,
+                            color = if (active) Color.Black else Color.White.copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) accentColor else Color(0xFF1E222A))
+                                .clickable { tabIndex = idx }
+                                .padding(vertical = 7.dp, horizontal = 12.dp),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 
@@ -180,8 +229,9 @@ fun ProLabSheet(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                when (tabIndex) {
-                    0 -> {
+                val showAll = searchQuery.isNotBlank()
+                CompositionLocalProvider(LocalProLabQuery provides searchQuery.trim()) {
+                    if (showAll || tabIndex == 0) {
                         LabToggleRow(
                             "Tilt-Shift Miniature Lens",
                             if (lab.tiltShift.enabled) "ON • Band ${(lab.tiltShift.bandWidth * 100).toInt()}%" else "OFF",
@@ -215,7 +265,7 @@ fun ProLabSheet(
                             ext.colorChecker.calibratedAtMs > 0L, accentColor, onCalibrateColorCheckerLast,
                         )
                     }
-                    1 -> {
+                    if (showAll || tabIndex == 1) {
                         LabToggleRow(
                             "Gyroflow IMU (.gcsv) Logger",
                             buildString {
@@ -248,7 +298,7 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Cinema Log Profiles (Video Menu)", "Now includes S-Log3, ACEScct, HLG HDR, LogC4, V-Log, C-Log3, Apple-Log2", true, accentColor, onClose)
                     }
-                    2 -> {
+                    if (showAll || tabIndex == 2) {
                         LabToggleRow("Polaroid / Instant Film Profile", lab.instantFilm.profile.label, lab.instantFilm.profile.ordinal != 0, accentColor) {
                             ProLabStore.update { it.copy(instantFilm = it.instantFilm.copy(profile = it.instantFilm.profile.next())) }
                         }
@@ -269,7 +319,7 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Scan Last Photo as Document / Receipt", "High-contrast flat page export to DCIM/Scam/", false, accentColor, onScanDocumentLast)
                     }
-                    3 -> {
+                    if (showAll || tabIndex == 3) {
                         LabToggleRow(
                             "Add Me (Pixel Dual-Shot Merge)",
                             when (aiDir.addMe.phase) {
@@ -334,7 +384,7 @@ fun ProLabSheet(
                             liveCompositeCapture.cycleBlendMode()
                         }
                     }
-                    4 -> {
+                    if (showAll || tabIndex == 4) {
                         LabToggleRow(
                             "Clap / Sound-Spike Shutter",
                             if (ext.clapTriggerEnabled) "ON • Mic >= ${ext.clapThresholdDb.toInt()} dBFS" else "OFF • Hands-free group/tripod shutter",
@@ -365,7 +415,7 @@ fun ProLabSheet(
                             ProLabStore.update { it.copy(highlightRecoveryStrength = v) }
                         }, 0f..1f, accentColor)
                     }
-                    5 -> {
+                    if (showAll || tabIndex == 5) {
                         LabToggleRow("Export Last Photo as 16-Bit TIFF", "Uncompressed RGB16 300 DPI → Downloads/Scam_TIFFs/", false, accentColor, onExportLastTiff16)
                         LabToggleRow("Privacy-Safe Share (No EXIF/GPS)", "Strips GPS, device info & timestamp before sharing", false, accentColor, onPrivacySafeShareLast)
                         LabToggleRow("Volume Key Action", "Current: ${lab.volumeKeyAction.label} (tap to cycle)", lab.volumeKeyAction.ordinal != 0, accentColor) {
@@ -379,7 +429,7 @@ fun ProLabSheet(
                         LabToggleRow("Segmentation Model (Saved)", "$activeMaskModelLabel (tap to cycle — never resets)", true, accentColor, onCycleMaskModel)
                         LabToggleRow("AI Models & Denoise Importer", "Manage/import TFLite SR, Depth, Detection & Denoise", false, accentColor, onOpenAiModels)
                     }
-                    6 -> {
+                    if (showAll || tabIndex == 6) {
                         LabToggleRow("Adaptive Scene 3D LUT", "Dynamic Daylight / Warm / Contrast blend → DCIM/Scam/", false, accentColor) {
                             onAiLabAction("adaptive_lut")
                         }
@@ -416,7 +466,7 @@ fun ProLabSheet(
                             onAiLabAction("ev_meter")
                         }
                     }
-                    7 -> {
+                    if (showAll || tabIndex == 7) {
                         LabToggleRow("Optical Halation & Highlight Bloom", "Red/amber film halation ring around lights → DCIM/Scam/", false, accentColor) {
                             onFlagshipFxAction("halation_bloom")
                         }
@@ -454,7 +504,7 @@ fun ProLabSheet(
                             onFlagshipFxAction("telescope_boost")
                         }
                     }
-                    8 -> {
+                    if (showAll || tabIndex == 8) {
                         LabToggleRow("Snap Focus Distance: ${snapPreset.label}", "Tap to cycle 1.0m / 1.5m / 2.5m / 5.0m / ∞", true, accentColor) {
                             snapPreset = snapPreset.next()
                             onStreetOpticsAction("cycle_snap:${snapPreset.name}")
@@ -484,7 +534,7 @@ fun ProLabSheet(
                             onStreetOpticsAction("contact_sheet")
                         }
                     }
-                    9 -> {
+                    if (showAll || tabIndex == 9) {
                         LabToggleRow("ZEISS APO Fringe Cleaner", "Auto-removes purple/green CA on every photo", ufx.apoFringeClean, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(apoFringeClean = !it.apoFringeClean) }
                         }
@@ -528,7 +578,7 @@ fun ProLabSheet(
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(xpan65x24Crop = !it.xpan65x24Crop) }
                         }
                     }
-                    10 -> {
+                    if (showAll || tabIndex == 10) {
                         LabToggleRow("Shutter Angle Rule: ${cPro.shutterAngle.label}", "Tap to cycle Auto / 45° / 90° / 180° / 270° / 360°", cPro.shutterAngle.ordinal != 0, accentColor) {
                             onCinemaProAction("shutter_angle_next")
                         }
@@ -596,7 +646,7 @@ fun ProLabSheet(
                             onCinemaProAction("grab_still")
                         }
                     }
-                    11 -> {
+                    if (showAll || tabIndex == 11) {
                         LabToggleRow("Scan Lens Clarity (Smudge/Haze)", sLab.lensClarityMessage, sLab.dirtyLensWarning, accentColor) {
                             onSmartLabAction("scan_lens")
                         }
@@ -622,7 +672,7 @@ fun ProLabSheet(
                             onSmartLabAction("check_power_guard")
                         }
                     }
-                    12 -> {
+                    if (showAll || tabIndex == 12) {
                         LabToggleRow("Film Emulation: ${filmEmu.label}", "Tap to cycle Teal & Orange / Cross-Process / Infrared / Fade", true, accentColor) {
                             filmEmu = filmEmu.next()
                             onBatch2Action("cycle_emu:${filmEmu.name}")
@@ -658,7 +708,7 @@ fun ProLabSheet(
                             onBatch2Action("scan_gallery")
                         }
                     }
-                    else -> {
+                    if (showAll || tabIndex == 13) {
                         LabToggleRow("Moving-Water Silky Blend (6 Frames)", "Linear average smooths waterfalls & waves → DCIM/Scam/", false, accentColor) {
                             onBatch3Action("silky_water")
                         }
@@ -688,6 +738,8 @@ fun ProLabSheet(
     }
 }
 
+private val LocalProLabQuery = compositionLocalOf { "" }
+
 @Composable
 private fun LabToggleRow(
     title: String,
@@ -696,6 +748,10 @@ private fun LabToggleRow(
     accent: Color,
     onClick: () -> Unit,
 ) {
+    val q = LocalProLabQuery.current
+    if (q.isNotBlank() && !title.contains(q, ignoreCase = true) && !subtitle.contains(q, ignoreCase = true)) {
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -728,6 +784,10 @@ private fun LabSliderRow(
     range: ClosedFloatingPointRange<Float>,
     accent: Color,
 ) {
+    val q = LocalProLabQuery.current
+    if (q.isNotBlank() && !label.contains(q, ignoreCase = true)) {
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
