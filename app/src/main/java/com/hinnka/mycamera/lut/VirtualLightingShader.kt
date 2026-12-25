@@ -50,11 +50,11 @@ internal object VirtualLightingShader {
         vec3 applyVirtualLightingLinear(vec3 linearRgb, vec2 uv, vec3 gradSampleLuma) {
             if (uVLightEnabled < 0.5) return linearRgb;
 
-            // Sample real ML Kit / DeepLab subject mask & depth-derived 3D surface normals
+            // Sample real Depth Model / ML subject mask & depth-derived 3D surface normals
             float hasMask = (uSubjectMaskEnabled > 0.5) ? 1.0 : 0.0;
+            float hasDepthNormals = (uNormalMapEnabled > 0.5) ? 1.0 : 0.0;
             vec4 maskData = (hasMask > 0.5) ? texture(uSubjectMask, uv) : vec4(0.0, 0.5, 0.5, 1.0);
-            // Tight focused-object fallback mask (NOT 0.65 everywhere!) so non-person objects
-            // (chargers, products, flowers, tabletop items) get clean subject isolation & mesh wrap.
+            // Tight focused-object fallback mask only when neither depth model nor ML mask is ready
             vec2 focusOffset = (uv - vec2(0.5, 0.5)) * vec2(1.0, 1.25);
             float focusDist = length(focusOffset);
             float edgeRelief = smoothstep(0.03, 0.18, gradSampleLuma.z);
@@ -63,7 +63,12 @@ internal object VirtualLightingShader {
                 0.0,
                 1.0
             );
-            float subjectMask = (hasMask > 0.5) ? smoothstep(0.28, 0.68, maskData.r) : fallbackObjectMask;
+            // When the Depth Model is active, threshold higher (0.42..0.76) so ONLY the closest
+            // foreground 3D object receives the mesh wrap & key light — keeping the background clean!
+            float depthObjectMask = smoothstep(0.42, 0.76, maskData.r);
+            float subjectMask = (hasMask > 0.5)
+                ? ((hasDepthNormals > 0.5) ? depthObjectMask : smoothstep(0.28, 0.68, maskData.r))
+                : fallbackObjectMask;
 
             // Debug visualizations: 1 = Mask, 2 = Normal Map
             if (uVLightDebugMode == 1) {

@@ -259,8 +259,12 @@ class SubjectAwareLightingEngine {
                     val srcRow = srcY * w
                     for (x in 0 until w) {
                         val idx = (glY * w + x) * 4
-                        val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255).toByte()
-                        rgba.put(mlC)
+                        val depthFg = existing.get(idx).toInt() and 0xFF
+                        val mlC = (confValues[srcRow + x] * 255f).toInt().coerceIn(0, 255)
+                        // Preserve Depth Model foreground mask for non-person 3D objects (charger, mug, flower)
+                        // while still honoring ML Kit / DeepLab person masks where confident.
+                        val combined = maxOf(mlC, depthFg).coerceIn(0, 255).toByte()
+                        rgba.put(combined)
                         rgba.put(existing.get(idx + 1))
                         rgba.put(existing.get(idx + 2))
                         rgba.put(existing.get(idx + 3))
