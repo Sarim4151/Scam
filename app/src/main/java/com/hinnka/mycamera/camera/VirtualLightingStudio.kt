@@ -38,8 +38,8 @@ data class VirtualLightingConfig(
     val secondaryHue: Float = 195f,
     val goboPattern: GoboPattern = GoboPattern.NONE,
     val mirrorLeftRight: Boolean = false,
-    /** 0 = Off, 1 = Subject Mask overlay, 2 = 3D Normal Map visualization */
-    val debugOverlayMode: Int = 0,
+    /** 0 = Off, 1 = Subject Mask, 2 = 3D Normal Map, 3 = Translucent White 3D Object Mesh */
+    val debugOverlayMode: Int = 3,
 ) {
     val effectiveAzimuthDeg: Float
         get() = if (mirrorLeftRight) (360f - azimuthDeg) % 360f else azimuthDeg

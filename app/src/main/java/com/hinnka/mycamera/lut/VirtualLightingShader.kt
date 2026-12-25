@@ -50,67 +50,107 @@ internal object VirtualLightingShader {
         vec3 applyVirtualLightingLinear(vec3 linearRgb, vec2 uv, vec3 gradSampleLuma) {
             if (uVLightEnabled < 0.5) return linearRgb;
 
-            // Optional real-time Subject Mask / 3D Normal visualization
+            // Sample real ML Kit / DeepLab subject mask & depth-derived 3D surface normals
+            float hasMask = (uSubjectMaskEnabled > 0.5) ? 1.0 : 0.0;
+            vec4 maskData = (hasMask > 0.5) ? texture(uSubjectMask, uv) : vec4(0.0, 0.5, 0.5, 1.0);
+            float subjectMask = (hasMask > 0.5) ? smoothstep(0.18, 0.65, maskData.r) : 0.65;
+
+            // Debug visualizations: 1 = Mask, 2 = Normal Map
             if (uVLightDebugMode == 1) {
-                float mask = (uSubjectMaskEnabled > 0.5) ? texture(uSubjectMask, uv).r : 0.0;
-                return mix(linearRgb * 0.35, vec3(0.15, 0.85, 0.95), mask * 0.72);
+                return mix(linearRgb * 0.35, vec3(0.15, 0.85, 0.95), subjectMask * 0.72);
             }
             if (uVLightDebugMode == 2) {
                 vec3 nVis = (uNormalMapEnabled > 0.5)
-                    ? texture(uSubjectMask, uv).gba
+                    ? maskData.gba
                     : normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45)) * 0.5 + 0.5;
                 return clamp(nVis, 0.0, 1.0);
             }
 
-            // Use real depth-derived 3D surface normals when available; fallback to luminance gradients
+            // Build true 3D surface normal from depth normals + micro-relief luminance gradients
             vec3 normal;
             if (uNormalMapEnabled > 0.5) {
-                vec3 depthNormal = texture(uSubjectMask, uv).gba * 2.0 - 1.0;
-                normal = normalize(depthNormal + vec3(-gradSampleLuma.x * 1.2, -gradSampleLuma.y * 1.2, 0.0));
+                vec3 depthNormal = maskData.gba * 2.0 - 1.0;
+                normal = normalize(depthNormal + vec3(-gradSampleLuma.x * 1.4, -gradSampleLuma.y * 1.4, 0.0));
             } else {
-                normal = normalize(vec3(-gradSampleLuma.x * 5.0, -gradSampleLuma.y * 5.0, 0.45));
+                normal = normalize(vec3(-gradSampleLuma.x * 5.5, -gradSampleLuma.y * 5.5, 0.42));
             }
 
             vec3 lightDir = normalize(uVLightDir);
             vec3 viewDir = vec3(0.0, 0.0, 1.0);
             float nDotL = dot(normal, lightDir);
 
-            // Half-Lambert wrapped diffuse (studio softbox feel around faces/shoulders)
-            float wrap = mix(0.08, 0.68, clamp(uVLightSoftness, 0.0, 1.0));
+            // Real directional shading: lit side catches key light, opposite side drops into shadow
+            float wrap = mix(0.04, 0.52, clamp(uVLightSoftness, 0.0, 1.0));
             float diffuse = clamp((nDotL + wrap) / (1.0 + wrap), 0.0, 1.0);
+            float shadowSide = pow(clamp(1.0 - diffuse, 0.0, 1.0), 1.35);
 
-            // Blinn-Phong subtle specular catchlight lobe for skin/eyes/objects
+            // Physically-inspired Blinn-Phong specular catchlight for eyes, skin & glossy objects
             vec3 halfVec = normalize(lightDir + viewDir);
-            float shininess = mix(36.0, 8.0, clamp(uVLightSoftness, 0.0, 1.0));
-            float spec = pow(max(dot(normal, halfVec), 1e-6), shininess) * mix(0.28, 0.10, clamp(uVLightSoftness, 0.0, 1.0));
+            float shininess = mix(42.0, 10.0, clamp(uVLightSoftness, 0.0, 1.0));
+            float spec = pow(max(dot(normal, halfVec), 1e-6), shininess) * mix(0.38, 0.12, clamp(uVLightSoftness, 0.0, 1.0));
 
-            // Radial distance & inverse-square falloff from orb position
+            // Inverse-square directional falloff centered on the virtual lamp position
             vec2 delta = uv - uVLightPos;
             float dist2 = dot(delta, delta);
-            float atten = 1.0 / (1.0 + dist2 * (2.6 / max(uVLightDistance * uVLightDistance, 0.15)));
+            float atten = 1.0 / (1.0 + dist2 * (3.2 / max(uVLightDistance * uVLightDistance, 0.18)));
 
             float gobo = virtualLightGoboMask(uv, uVLightGobo);
-            float keyGain = diffuse * atten * gobo * uVLightIntensity;
-            float specGain = spec * atten * gobo * uVLightIntensity;
+            float keyFactor = diffuse * atten * gobo * uVLightIntensity;
+            float specFactor = spec * atten * gobo * uVLightIntensity;
 
-            // Shadow fill + Fresnel rim kicker
-            float fillGain = uVLightFill * (1.0 - diffuse) * 0.45;
-            float fresnel = pow(max(1.0 - max(dot(normal, viewDir), 0.0), 1e-6), 2.4);
-            float rimMask = (uNormalMapEnabled > 0.5) ? smoothstep(0.18, 0.72, fresnel) : (fresnel * smoothstep(0.15, 0.85, gradSampleLuma.z));
-            float rimGain = rimMask * uVLightRim * 0.90;
+            // Shadow-side ambient fill + grazing Fresnel rim light wrapping behind the object edge
+            float ambientBase = mix(0.28, 0.85, clamp(uVLightFill, 0.0, 1.0));
+            float rimFresnel = pow(max(1.0 - max(dot(normal, viewDir), 0.0), 1e-6), 2.8);
+            float rimEdge = (uNormalMapEnabled > 0.5)
+                ? smoothstep(0.16, 0.70, rimFresnel)
+                : (rimFresnel * smoothstep(0.12, 0.78, gradSampleLuma.z));
+            float rimDirectional = 0.35 + 0.65 * clamp(-nDotL + 0.35, 0.0, 1.0);
+            float rimFactor = rimEdge * rimDirectional * uVLightRim * 1.15;
 
-            vec3 keyColor = uVLightPrimaryTint * (keyGain * 0.58);
-            vec3 oppColor = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel) * ((fillGain + rimGain) * 0.55);
-            vec3 lit = linearRgb * (0.82 + 0.35 * uVLightFill + keyColor + oppColor) + uVLightPrimaryTint * (specGain * 0.16);
+            // Apply realistic light & shadow separately to the detected object vs background
+            vec3 keyTint = uVLightPrimaryTint;
+            vec3 oppTint = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel);
+            vec3 subjectLight = vec3(ambientBase * (1.0 - 0.35 * shadowSide))
+                + keyTint * (keyFactor * 1.08)
+                + oppTint * (rimFactor * 0.92 + uVLightFill * shadowSide * 0.28);
+            vec3 subjectLit = linearRgb * subjectLight + keyTint * (specFactor * 0.24);
 
-            // Gentle highlight rolloff in linear working space
-            return lit / (1.0 + 0.12 * max(lit - vec3(0.85), vec3(0.0)));
+            // Background falls off smoothly behind the subject so the object pops naturally
+            float bgDim = mix(0.62, 0.96, clamp(uVLightFill, 0.0, 1.0));
+            vec3 bgLight = vec3(bgDim) + keyTint * (keyFactor * 0.24);
+            vec3 bgLit = linearRgb * bgLight;
+
+            vec3 lit = mix(bgLit, subjectLit, subjectMask);
+
+            // Gentle photographic highlight rolloff so whites stay textured instead of glowing
+            lit = lit / (1.0 + 0.28 * max(lit - vec3(0.68), vec3(0.0)));
+
+            // Mode 3: Sleek translucent white 3D topographic wireframe mesh locked to the detected object
+            if (uVLightDebugMode == 3 && subjectMask > 0.15) {
+                // Warp grid UV gently along the real surface normal so the mesh wraps the 3D object
+                vec2 warped = uv + normal.xy * 0.028;
+                vec2 cell = abs(fract(warped * 22.0 - 0.5) - 0.5);
+                float lineDist = min(cell.x, cell.y);
+                float wire = 1.0 - smoothstep(0.025, 0.075, lineDist);
+                // Brighten the mesh wireframe where the virtual light strikes the object
+                float litWire = 0.28 + 0.72 * diffuse;
+                float edgeContour = smoothstep(0.18, 0.34, subjectMask) * (1.0 - smoothstep(0.36, 0.58, subjectMask));
+                float meshAlpha = clamp((wire * litWire * 0.42 + edgeContour * 0.65) * subjectMask, 0.0, 0.75);
+                lit = mix(lit, vec3(0.96, 0.98, 1.0), meshAlpha);
+            }
+
+            return clamp(lit, vec3(0.0), vec3(1.0));
         }
     """.trimIndent()
 
-    // Pre-allocated scratch buffers to eliminate per-frame allocations at 120Hz
+    // Cached tint state & pre-allocated scratch buffers (zero allocations at 120Hz)
     private val primaryTintBuf = FloatArray(3)
     private val secondaryTintBuf = FloatArray(3)
+    private var lastKelvin = -1f
+    private var lastGelHue = -1f
+    private var lastGelSat = -1f
+    private var lastSecHue = -1f
+    private var lastDualGel = false
 
     fun bind(program: Int, config: VirtualLightingConfig, mirrorHorizontal: Boolean = false) {
         GLES30.glUniform1f(
@@ -140,15 +180,27 @@ internal object VirtualLightingShader {
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightFill"), config.fillRatio)
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightRim"), config.rimIntensity)
 
-        val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
-        val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
-        primaryTintBuf[0] = kelvinTint[0] * gelTint[0]
-        primaryTintBuf[1] = kelvinTint[1] * gelTint[1]
-        primaryTintBuf[2] = kelvinTint[2] * gelTint[2]
-        val sec = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
-        secondaryTintBuf[0] = sec[0]
-        secondaryTintBuf[1] = sec[1]
-        secondaryTintBuf[2] = sec[2]
+        if (config.kelvinTemp != lastKelvin ||
+            config.gelHue != lastGelHue ||
+            config.gelSaturation != lastGelSat ||
+            config.secondaryHue != lastSecHue ||
+            config.dualGelEnabled != lastDualGel
+        ) {
+            val kelvinTint = VirtualLightingStudio.kelvinToLinearRgb(config.kelvinTemp)
+            val gelTint = VirtualLightingStudio.hsvToLinearRgb(config.gelHue, config.gelSaturation)
+            primaryTintBuf[0] = kelvinTint[0] * gelTint[0]
+            primaryTintBuf[1] = kelvinTint[1] * gelTint[1]
+            primaryTintBuf[2] = kelvinTint[2] * gelTint[2]
+            val sec = VirtualLightingStudio.hsvToLinearRgb(config.secondaryHue, if (config.dualGelEnabled) 0.85f else 0f)
+            secondaryTintBuf[0] = sec[0]
+            secondaryTintBuf[1] = sec[1]
+            secondaryTintBuf[2] = sec[2]
+            lastKelvin = config.kelvinTemp
+            lastGelHue = config.gelHue
+            lastGelSat = config.gelSaturation
+            lastSecHue = config.secondaryHue
+            lastDualGel = config.dualGelEnabled
+        }
         GLES30.glUniform3f(
             GlUniformCache.loc(program, "uVLightPrimaryTint"),
             primaryTintBuf[0],
@@ -171,7 +223,7 @@ internal object VirtualLightingShader {
         )
         GLES30.glUniform1i(
             GlUniformCache.loc(program, "uVLightDebugMode"),
-            config.debugOverlayMode.coerceIn(0, 2),
+            config.debugOverlayMode.coerceIn(0, 3),
         )
     }
 }

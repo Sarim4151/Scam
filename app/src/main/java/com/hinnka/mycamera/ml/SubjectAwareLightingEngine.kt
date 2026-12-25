@@ -471,7 +471,7 @@ class SubjectAwareLightingEngine {
 
     companion object {
         private const val TAG = "SubjectAwareLighting"
-        private const val PREVIEW_THROTTLE_MS = 200L // ~5 Hz live preview
+        private const val PREVIEW_THROTTLE_MS = 320L // ~3 Hz live ML Kit (GPU renders mesh & lighting at full 60/120 Hz)
 
         val GLSL_UNIFORMS = """
             uniform sampler2D uSubjectMask;

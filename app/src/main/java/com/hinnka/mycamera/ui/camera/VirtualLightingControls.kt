@@ -136,51 +136,74 @@ fun VirtualLightingStudioPanel(
                     style = RangefinderTypography.TabularTelemetry,
                     color = RangefinderColors.MutedSecondary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (autoSubjectLightEnabled) "Auto Subject: ON" else "Auto Subject",
-                        style = RangefinderTypography.TabularTelemetry,
-                        color = if (autoSubjectLightEnabled) accentColor else RangefinderColors.PrimaryText,
-                        modifier = Modifier
-                            .rangefinderPillSurface(accentActive = autoSubjectLightEnabled, accentColor = accentColor)
-                            .clickable { onAutoSubjectLightToggle(!autoSubjectLightEnabled) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                    Text(
-                        text = if (config.mirrorLeftRight) "Flip L/R: ON" else "Flip L/R",
-                        style = RangefinderTypography.TabularTelemetry,
-                        color = if (config.mirrorLeftRight) accentColor else RangefinderColors.PrimaryText,
-                        modifier = Modifier
-                            .rangefinderPillSurface(accentActive = config.mirrorLeftRight, accentColor = accentColor)
-                            .clickable { onConfigChange(config.copy(mirrorLeftRight = !config.mirrorLeftRight)) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                    Text(
-                        text = if (fineTuneExpanded) "Hide Tune" else "Fine Tune",
-                        style = RangefinderTypography.TabularTelemetry,
-                        color = if (fineTuneExpanded) accentColor else RangefinderColors.PrimaryText,
-                        modifier = Modifier
-                            .rangefinderPillSurface(accentActive = fineTuneExpanded, accentColor = accentColor)
-                            .clickable { fineTuneExpanded = !fineTuneExpanded }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                    val debugLabel = when (config.debugOverlayMode) {
-                        1 -> "Mask"
-                        2 -> "Norm"
-                        else -> "View"
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        val meshActive = config.debugOverlayMode == 3
+                        Text(
+                            text = if (meshActive) "3D Mesh: ON" else "3D Mesh",
+                            style = RangefinderTypography.TabularTelemetry,
+                            color = if (meshActive) accentColor else RangefinderColors.PrimaryText,
+                            modifier = Modifier
+                                .rangefinderPillSurface(accentActive = meshActive, accentColor = accentColor)
+                                .clickable {
+                                    onConfigChange(config.copy(enabled = true, debugOverlayMode = if (meshActive) 0 else 3))
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
                     }
-                    Text(
-                        text = debugLabel,
-                        style = RangefinderTypography.TabularTelemetry,
-                        color = if (config.debugOverlayMode > 0) accentColor else RangefinderColors.PrimaryText,
-                        modifier = Modifier
-                            .rangefinderPillSurface(accentActive = config.debugOverlayMode > 0, accentColor = accentColor)
-                            .clickable {
-                                val nextMode = (config.debugOverlayMode + 1) % 3
-                                onConfigChange(config.copy(enabled = true, debugOverlayMode = nextMode))
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+                    item {
+                        Text(
+                            text = if (autoSubjectLightEnabled) "Auto Subject: ON" else "Auto Subject",
+                            style = RangefinderTypography.TabularTelemetry,
+                            color = if (autoSubjectLightEnabled) accentColor else RangefinderColors.PrimaryText,
+                            modifier = Modifier
+                                .rangefinderPillSurface(accentActive = autoSubjectLightEnabled, accentColor = accentColor)
+                                .clickable { onAutoSubjectLightToggle(!autoSubjectLightEnabled) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                    item {
+                        Text(
+                            text = if (config.mirrorLeftRight) "Flip L/R: ON" else "Flip L/R",
+                            style = RangefinderTypography.TabularTelemetry,
+                            color = if (config.mirrorLeftRight) accentColor else RangefinderColors.PrimaryText,
+                            modifier = Modifier
+                                .rangefinderPillSurface(accentActive = config.mirrorLeftRight, accentColor = accentColor)
+                                .clickable { onConfigChange(config.copy(mirrorLeftRight = !config.mirrorLeftRight)) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                    item {
+                        Text(
+                            text = if (fineTuneExpanded) "Hide Tune" else "Fine Tune",
+                            style = RangefinderTypography.TabularTelemetry,
+                            color = if (fineTuneExpanded) accentColor else RangefinderColors.PrimaryText,
+                            modifier = Modifier
+                                .rangefinderPillSurface(accentActive = fineTuneExpanded, accentColor = accentColor)
+                                .clickable { fineTuneExpanded = !fineTuneExpanded }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                    item {
+                        val debugLabel = when (config.debugOverlayMode) {
+                            1 -> "View: Mask"
+                            2 -> "View: Norm"
+                            3 -> "View: Mesh"
+                            else -> "View: Clean"
+                        }
+                        Text(
+                            text = debugLabel,
+                            style = RangefinderTypography.TabularTelemetry,
+                            color = if (config.debugOverlayMode > 0) accentColor else RangefinderColors.PrimaryText,
+                            modifier = Modifier
+                                .rangefinderPillSurface(accentActive = config.debugOverlayMode > 0, accentColor = accentColor)
+                                .clickable {
+                                    val nextMode = (config.debugOverlayMode + 1) % 4
+                                    onConfigChange(config.copy(enabled = true, debugOverlayMode = nextMode))
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }
