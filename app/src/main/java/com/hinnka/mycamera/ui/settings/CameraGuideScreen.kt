@@ -30,9 +30,9 @@ import com.hinnka.mycamera.ml.SceneDetectorBackend
 import com.hinnka.mycamera.ml.SubjectMaskBackend
 
 /**
- * Complete in-app reference guide explaining every camera mode, all 21 RAW rendering engines,
- * every AI/computational model (and what it does), Virtual Lighting Studio, noise/detail tech,
- * and Pro video tools.
+ * Complete in-app reference guide explaining every camera mode, all 22 RAW rendering engines,
+ * all 14 Pro Lab tabs (with instant live search), every AI/computational model, Virtual Lighting
+ * Studio, noise/detail tech, and Pro video tools.
  */
 @Composable
 fun CameraGuideScreen(
@@ -519,9 +519,23 @@ fun CameraGuideScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             GuideCard(
-                title = "Pro Lab — AI Lab, Cinema FX & Street Tabs",
+                title = "All Scene Modes (${com.hinnka.mycamera.camera.CameraSoulProfile.ALL.size} Presets + Auto)",
+                accent = Color(0xFFFB923C),
+                items = listOf(
+                    "Street & Architecture" to "Street Candid (Leica M9), Street B&W (Tri-X), XPan Panoramic, Architecture Clean, Rainy Street.",
+                    "Landscape & Nature" to "Landscape Pro, Golden Hour, Blue Hour, Sunset / Sunrise HDR, Fog & Moody Mist, Beach & Bright Snow, Botanical / Garden.",
+                    "Portrait, Pets & Macro" to "Portrait Studio, Soft Window Portrait, Pet & Wildlife, Macro Detail, Food & Cafe, Product Clean.",
+                    "Night, Stage & Astro" to "Night City, Neon Cyberpunk, Night Noir, Concert & Stage, Astro / Milky Way.",
+                    "Cinema, Film & HDR" to "Cine 65mm, Vintage 70s Film, True HDR.",
+                    "Auto Scene Targets" to "Portrait Auto, Night Auto, Pro Auto, Video Auto, Photo Auto (enable 'Keep Selected Engine' anytime to keep your chosen RAW engine).",
+                ),
+            )
+
+            GuideCard(
+                title = "Pro Lab — AI Lab, Cinema FX & Street Tabs (14 Tabs • Searchable)",
                 accent = Color(0xFF38BDF8),
                 items = listOf(
+                    "Instant Search Bar" to "Type any keyword (e.g. grain, moon, dehaze, horizon, nd, raw) at the top of Pro Lab to filter every tool across all 14 tabs live. Tap ✕ to clear.",
                     "AI Lab (8 Zero-Download Tools)" to "Adaptive Scene 3D LUT, Deep WB Rescue (Auto/Shade/Cloudy/Tungsten/Fluorescent), Multi-Scale Exposure Rescue, DeepLPF local filters, Time-of-Day Relight (Golden/Blue/Sunset/Twilight), DarkIR Low-Light Deblur, Astro Dark-Frame Capture/Subtract, and RawLens EV & Clipping Meter.",
                     "Cinema FX (8 Flagship Tools)" to "Optical Halation & Bloom, Anamorphic Flare Streaks (Blue/Amber), Multi-Tier Organic Film Grain (Superfine–Coarse), Auto Best Take (4-frame blink-fixer), ZEISS Multifocal Bokeh (Distagon/Planar/Sonnar/Biotar), Super Stage (-1.0 EV + anti-purple-fringe), Lightning Snap (5-frame action burst), and AI Telescope Boost (3×–10×).",
                     "Street & Optics (8 Classic Tools)" to "Ricoh GR Snap Focus (1.0m/1.5m/2.5m/5.0m/∞), Highlight Diffusion Filter (HDF Black Mist), Hasselblad XPan 65:24 Panorama + gate border, Action Pan motion blur, Glass Reflection Reducer, ZEISS APO Fringe Cleaner, Hypermicro 3.4:1 Texture Polish, and 3×3 Film Contact Sheet strip.",
@@ -571,7 +585,7 @@ fun CameraGuideScreen(
                     "Native Ultra HDR (JPEG_R)" to "Toggles Android 14+/16 hardware HDR gainmap capture preference.",
                     "Depth / Object ID / Segmentation Pickers (Saved)" to "All 3 model choices persist permanently across app restarts until you change them. Cycle quickly here or pick full cards above in Camera Guide.",
                     "AI Models & Denoise Importer" to "Opens the catalog to download, import (up to 2 GB mmap), or delete Depth, Detection, Segmentation, SR, and Denoise .tflite models.",
-                    "Quick Settings Tile & Gestures" to "Add the Scam Camera tile in Android Quick Settings for 1-tap launch. Swipe left/right on the viewfinder to switch LUTs instantly. Flash photos hold torch ON ~2.8s before capture to prevent black frames.",
+                    "Quick Settings Tile & Gestures" to "Add the Scam Camera tile in Android Quick Settings for 1-tap launch. Tap anywhere on the viewfinder to focus, long-press for AE/AF lock, drag horizontally across the zoom capsule for smooth logarithmic haptic zooming, and scroll the bottom bar for Modes & Pro Lab pills. Flash photos hold torch ON ~2.8s before capture to prevent black frames.",
                     "Dynamic RAM Scaling" to "Auto ESRGAN/SRNet (3072–8192 px), LUT Cache (20–96 LUTs), Burst Super-Res (up to 24 frames), and all CreativeLab processors automatically scale from live free RAM.",
                 ),
             )
