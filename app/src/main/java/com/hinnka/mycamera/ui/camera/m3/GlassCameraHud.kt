@@ -21,6 +21,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -898,13 +900,19 @@ internal fun GlassModeStrip(
     enabled: Boolean,
     onSelectTab: (GlassCameraTab) -> Unit,
     modifier: Modifier = Modifier,
+    modesOpen: Boolean = false,
+    proLabOpen: Boolean = false,
+    onModesClick: () -> Unit = {},
+    onProLabClick: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
+    val scrollState = rememberScrollState()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .horizontalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassCameraTab.entries.forEach { tab ->
@@ -943,7 +951,7 @@ internal fun GlassModeStrip(
                 Text(
                     text = tab.label,
                     color = textColor,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     letterSpacing = 0.2.sp,
                 )
@@ -956,6 +964,74 @@ internal fun GlassModeStrip(
                         .background(if (selected) GlassAmber else Color.Transparent),
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(16.dp)
+                .background(Color.White.copy(alpha = 0.22f)),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+
+        // Sleek frosted-glass shortcut pills for Scene Modes & Pro Lab
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (modesOpen) GlassAmber.copy(alpha = 0.22f) else GlassPillFill)
+                .border(
+                    width = 1.dp,
+                    color = if (modesOpen) GlassAmber else GlassHairline,
+                    shape = RoundedCornerShape(50),
+                )
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onModesClick()
+                }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = "Modes",
+                color = if (modesOpen) GlassAmber else Color.White.copy(alpha = 0.92f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (proLabOpen) Color(0x44FF4D36) else GlassPillFill)
+                .border(
+                    width = 1.dp,
+                    color = if (proLabOpen) Color(0xFFFF4D36) else GlassHairline,
+                    shape = RoundedCornerShape(50),
+                )
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onProLabClick()
+                }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = "Pro Lab",
+                color = if (proLabOpen) Color(0xFFFF7A66) else Color.White.copy(alpha = 0.92f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            )
         }
     }
 }

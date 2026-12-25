@@ -1402,10 +1402,24 @@ internal fun M3CameraLayout(
                 )
             }
 
-            // 5-Mode Floating Strip (Night • Video • Photo • Portrait • Pro)
+            // Floating Glass Strip (Night • Video • Photo • Portrait • Pro | Modes • Pro Lab)
             GlassModeStrip(
                 activeTab = activeGlassTab,
                 enabled = modeSwitchEnabled,
+                modesOpen = showSceneModesSheet,
+                proLabOpen = showProLabSheet,
+                onModesClick = {
+                    onCloseParameterRuler()
+                    moreBentoOpen = false
+                    showProLabSheet = false
+                    showSceneModesSheet = !showSceneModesSheet
+                },
+                onProLabClick = {
+                    onCloseParameterRuler()
+                    moreBentoOpen = false
+                    showSceneModesSheet = false
+                    showProLabSheet = !showProLabSheet
+                },
                 onSelectTab = { nextTab ->
                     onCloseParameterRuler()
                     activeGlassTab = nextTab
