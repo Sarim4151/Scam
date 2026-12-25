@@ -81,6 +81,7 @@ fun ProLabSheet(
     onCancelAddMe: () -> Unit = {},
     onSmartAutoFrame: () -> Unit = {},
     onCaptureMoonAi: () -> Unit = {},
+    onAiLabAction: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,7 +99,9 @@ fun ProLabSheet(
         val liveComp by liveCompositeCapture.state.collectAsState()
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab")
+        var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
+        var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
 
         Column(
             modifier = Modifier
@@ -347,7 +350,7 @@ fun ProLabSheet(
                             ProLabStore.update { it.copy(highlightRecoveryStrength = v) }
                         }, 0f..1f, accentColor)
                     }
-                    else -> {
+                    5 -> {
                         LabToggleRow("Export Last Photo as 16-Bit TIFF", "Uncompressed RGB16 300 DPI → Downloads/Scam_TIFFs/", false, accentColor, onExportLastTiff16)
                         LabToggleRow("Privacy-Safe Share (No EXIF/GPS)", "Strips GPS, device info & timestamp before sharing", false, accentColor, onPrivacySafeShareLast)
                         LabToggleRow("Volume Key Action", "Current: ${lab.volumeKeyAction.label} (tap to cycle)", lab.volumeKeyAction.ordinal != 0, accentColor) {
@@ -360,6 +363,43 @@ fun ProLabSheet(
                         LabToggleRow("Object ID Model (Saved)", "$activeSceneModelLabel (tap to cycle — never resets)", true, accentColor, onCycleSceneModel)
                         LabToggleRow("Segmentation Model (Saved)", "$activeMaskModelLabel (tap to cycle — never resets)", true, accentColor, onCycleMaskModel)
                         LabToggleRow("AI Models & Denoise Importer", "Manage/import TFLite SR, Depth, Detection & Denoise", false, accentColor, onOpenAiModels)
+                    }
+                    else -> {
+                        LabToggleRow("Adaptive Scene 3D LUT", "Dynamic Daylight / Warm / Contrast blend → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("adaptive_lut")
+                        }
+                        LabToggleRow("WB Rescue Preset: ${wbPreset.label}", "Tap to cycle Auto/Shade/Cloudy/Tungsten/Fluorescent", true, accentColor) {
+                            wbPreset = wbPreset.next()
+                            onAiLabAction("cycle_wb:${wbPreset.name}")
+                        }
+                        LabToggleRow("Apply White-Balance Rescue", "Fixes indoor/color casts even on JPEGs → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("wb_rescue")
+                        }
+                        LabToggleRow("Multi-Scale Exposure Rescue", "Lifts backlit subjects & recovers blown sky → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("exposure_rescue")
+                        }
+                        LabToggleRow("DeepLPF Graduated + Radial Filters", "Sky ND pull + subject spotlight → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("deeplpf")
+                        }
+                        LabToggleRow("Time-of-Day Mood: ${mood.label}", "Tap to cycle Golden/Blue/Sunset/Twilight", true, accentColor) {
+                            mood = mood.next()
+                            onAiLabAction("cycle_mood:${mood.name}")
+                        }
+                        LabToggleRow("Apply Time-of-Day Relight (HiDT)", "Height-aware sky & ground relight → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("relight_mood")
+                        }
+                        LabToggleRow("Low-Light Motion Deblur (DarkIR)", "Anti-ringing night deblur polish → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("deblur_night")
+                        }
+                        LabToggleRow("Astro: Capture Dark Reference Frame", "Cover lens once to record hot-pixel/amp-glow map", false, accentColor) {
+                            onAiLabAction("astro_dark_capture")
+                        }
+                        LabToggleRow("Astro: Subtract Dark Frame", "Removes sensor hot pixels & glow → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("astro_subtract")
+                        }
+                        LabToggleRow("Scene-Referred EV & Clipping Meter", "RawLens-style live EV + highlight clip readout", false, accentColor) {
+                            onAiLabAction("ev_meter")
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))

@@ -1889,6 +1889,76 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         PLog.i(TAG, "Smart Auto-Frame zoomed to ${advice.suggestedFocalMm}mm (${advice.suggestedZoom}x)")
     }
 
+    private var astroDarkFrameBitmap: android.graphics.Bitmap? = null
+    var wbRescuePreset: com.hinnka.mycamera.utils.WbRescuePreset = com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL
+    var timeOfDayMood: com.hinnka.mycamera.utils.TimeOfDayMood = com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR
+
+    fun runProColorLabAction(actionId: String, onDone: (String) -> Unit = {}) {
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val app = getApplication<android.app.Application>()
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
+        viewModelScope.launch {
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            if (actionId == "astro_dark_capture") {
+                astroDarkFrameBitmap?.let { if (!it.isRecycled) it.recycle() }
+                astroDarkFrameBitmap = shot
+                onDone("Dark frame stored — cover lens & shoot astro next")
+                return@launch
+            }
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    val sub = subjectAwareLightingEngine.state.value
+                    when (actionId) {
+                        "adaptive_lut" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyAdaptiveSceneLut(app, shot)
+                            if (uri != null) "Saved Adaptive 3D LUT → DCIM/Scam" else "Failed"
+                        }
+                        "wb_rescue" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyWhiteBalanceRescue(app, shot, wbRescuePreset)
+                            if (uri != null) "Saved WB Rescue (${wbRescuePreset.label}) → DCIM/Scam" else "Failed"
+                        }
+                        "exposure_rescue" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyMultiScaleExposureRescue(app, shot)
+                            if (uri != null) "Saved Exposure Rescue → DCIM/Scam" else "Failed"
+                        }
+                        "deeplpf" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyDeepLpfLocalFilters(app, shot, sub.centroidX, sub.centroidY)
+                            if (uri != null) "Saved DeepLPF Local Filters → DCIM/Scam" else "Failed"
+                        }
+                        "relight_mood" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyTimeOfDayRelight(app, shot, timeOfDayMood)
+                            if (uri != null) "Saved ${timeOfDayMood.label} → DCIM/Scam" else "Failed"
+                        }
+                        "deblur_night" -> {
+                            val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyLowLightMotionDeblur(app, shot)
+                            if (uri != null) "Saved Deblur Night → DCIM/Scam" else "Failed"
+                        }
+                        "astro_subtract" -> {
+                            val dark = astroDarkFrameBitmap
+                            if (dark == null || dark.isRecycled) {
+                                "Capture Dark Frame first"
+                            } else {
+                                val uri = com.hinnka.mycamera.utils.ProColorLabProcessors.applyAstroDarkFrameSubtract(app, shot, dark)
+                                if (uri != null) "Saved Dark-Subtracted Astro → DCIM/Scam" else "Failed"
+                            }
+                        }
+                        "ev_meter" -> com.hinnka.mycamera.utils.ProColorLabProcessors.computeSceneReferredEv(shot)
+                        else -> "Unknown action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     fun captureMoonZoomAiPhoto() {
         val view = glSurfaceView ?: return
         val app = getApplication<android.app.Application>()
@@ -8986,6 +9056,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         gyroflowLogger.stopAndExportAsync(getApplication(), state.value.videoConfig.fps.fps)
         liveCompositeJob?.cancel()
         proLabMonitorJob?.cancel()
+        astroDarkFrameBitmap?.let { if (!it.isRecycled) it.recycle() }
+        astroDarkFrameBitmap = null
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()

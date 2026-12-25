@@ -2203,6 +2203,30 @@ internal fun M3CameraLayout(
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
+                    onAiLabAction = { actionId ->
+                        when {
+                            actionId.startsWith("cycle_wb:") -> {
+                                val name = actionId.removePrefix("cycle_wb:")
+                                runCatching { com.hinnka.mycamera.utils.WbRescuePreset.valueOf(name) }
+                                    .getOrNull()?.let { viewModel.wbRescuePreset = it }
+                            }
+                            actionId.startsWith("cycle_mood:") -> {
+                                val name = actionId.removePrefix("cycle_mood:")
+                                runCatching { com.hinnka.mycamera.utils.TimeOfDayMood.valueOf(name) }
+                                    .getOrNull()?.let { viewModel.timeOfDayMood = it }
+                            }
+                            else -> {
+                                showProLabSheet = false
+                                viewModel.runProColorLabAction(actionId) { msg ->
+                                    android.widget.Toast.makeText(
+                                        contextForToast,
+                                        msg,
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
