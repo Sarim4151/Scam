@@ -88,6 +88,7 @@ fun ProLabSheet(
     onCinemaProAction: (String) -> Unit = {},
     onSmartLabAction: (String) -> Unit = {},
     onBatch2Action: (String) -> Unit = {},
+    onBatch3Action: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -108,7 +109,7 @@ fun ProLabSheet(
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2", "Studio 3")
         var filmEmu by remember { mutableStateOf(com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE) }
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
@@ -621,7 +622,7 @@ fun ProLabSheet(
                             onSmartLabAction("check_power_guard")
                         }
                     }
-                    else -> {
+                    12 -> {
                         LabToggleRow("Film Emulation: ${filmEmu.label}", "Tap to cycle Teal & Orange / Cross-Process / Infrared / Fade", true, accentColor) {
                             filmEmu = filmEmu.next()
                             onBatch2Action("cycle_emu:${filmEmu.name}")
@@ -655,6 +656,29 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Scan Gallery: Duplicates & Blurry", "Scans latest 24 DCIM/Scam JPEGs safely", false, accentColor) {
                             onBatch2Action("scan_gallery")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Moving-Water Silky Blend (6 Frames)", "Linear average smooths waterfalls & waves → DCIM/Scam/", false, accentColor) {
+                            onBatch3Action("silky_water")
+                        }
+                        LabToggleRow("Traffic Light-Trail Stack (8 Frames)", "Max-bright streaks keeping street sharp → DCIM/Scam/", false, accentColor) {
+                            onBatch3Action("traffic_trails")
+                        }
+                        LabToggleRow("Atmospheric Haze / Dehaze Filter", "Cuts smog/haze airlight for crisp contrast → DCIM/Scam/", false, accentColor) {
+                            onBatch3Action("dehaze")
+                        }
+                        LabToggleRow("Landscape Sky & Foliage Separation", "Deeper blue sky + natural greens → DCIM/Scam/", false, accentColor) {
+                            onBatch3Action("landscape_sep")
+                        }
+                        LabToggleRow("Product Studio Backdrop Polish", "Neutralizes white backdrop + crisp edges → DCIM/Scam/", false, accentColor) {
+                            onBatch3Action("product_polish")
+                        }
+                        LabToggleRow("Hyperfocal & Focus-Bracket Calc", "Distance + recommended macro bracket steps", false, accentColor) {
+                            onBatch3Action("hyperfocal_calc")
+                        }
+                        LabToggleRow("Offline Camera Diagnostics Card", "Active mode, engine, RAW status & handheld min shutter", false, accentColor) {
+                            onBatch3Action("cam_diagnostics")
                         }
                     }
                 }

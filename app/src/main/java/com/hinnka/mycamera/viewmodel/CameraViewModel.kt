@@ -2410,6 +2410,95 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun runBatch3Action(actionId: String, onDone: (String) -> Unit = {}) {
+        val app = getApplication<android.app.Application>()
+        when (actionId) {
+            "hyperfocal_calc" -> {
+                val eqMm = (24f * zoomRatioByMain).coerceIn(12f, 200f)
+                onDone(com.hinnka.mycamera.utils.Batch3LabProcessors.calculateHyperfocalAndBracket(eqMm, 1.8f))
+                return
+            }
+            "cam_diagnostics" -> {
+                val eng = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val rawOk = state.value.getCurrentCameraInfo()?.supportsRaw == true
+                onDone(
+                    com.hinnka.mycamera.utils.Batch3LabProcessors.buildCameraDiagnostics(
+                        modeName = state.value.captureMode.name,
+                        engineName = eng,
+                        zoomRatio = zoomRatioByMain,
+                        isRawSupported = rawOk,
+                        evSteps = state.value.exposureCompensation,
+                    )
+                )
+                return
+            }
+        }
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val isStack = actionId == "silky_water" || actionId == "traffic_trails"
+        val baseEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isStack)
+        val edge = com.hinnka.mycamera.utils.SmartLabSuite.safePreviewEdge(baseEdge)
+        viewModelScope.launch {
+            if (isStack) {
+                val count = if (actionId == "silky_water") 6 else 8
+                val gapMs = if (actionId == "silky_water") 180L else 220L
+                val frames = mutableListOf<android.graphics.Bitmap>()
+                try {
+                    repeat(count) { idx ->
+                        val d = CompletableDeferred<android.graphics.Bitmap?>()
+                        view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+                        val shot = withTimeoutOrNull(750L) { d.await() }
+                        if (shot != null && !shot.isRecycled) frames.add(shot)
+                        if (idx < count - 1) kotlinx.coroutines.delay(gapMs)
+                    }
+                    val msg = withContext(Dispatchers.Default) {
+                        val uri = if (actionId == "silky_water") {
+                            com.hinnka.mycamera.utils.Batch3LabProcessors.buildSilkyWaterBlend(app, frames)
+                        } else {
+                            com.hinnka.mycamera.utils.Batch3LabProcessors.buildTrafficLightTrails(app, frames)
+                        }
+                        val label = if (actionId == "silky_water") "Silky Water" else "Traffic Light-Trails"
+                        if (uri != null) "Saved $label (${frames.size} frames) → DCIM/Scam" else "Failed"
+                    }
+                    onDone(msg)
+                } finally {
+                    for (f in frames) {
+                        if (!f.isRecycled) f.recycle()
+                    }
+                }
+                return@launch
+            }
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    when (actionId) {
+                        "dehaze" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch3LabProcessors.applyDehaze(app, shot)
+                            if (uri != null) "Saved Dehaze → DCIM/Scam" else "Failed"
+                        }
+                        "landscape_sep" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch3LabProcessors.applyLandscapeSeparation(app, shot)
+                            if (uri != null) "Saved Landscape Separation → DCIM/Scam" else "Failed"
+                        }
+                        "product_polish" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch3LabProcessors.applyProductStudioPolish(app, shot)
+                            if (uri != null) "Saved Product Studio → DCIM/Scam" else "Failed"
+                        }
+                        else -> "Unknown Studio 3 action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     var snapFocusPreset: com.hinnka.mycamera.utils.SnapFocusPreset = com.hinnka.mycamera.utils.SnapFocusPreset.M2_5
 
     fun runStreetOpticsAction(actionId: String, onDone: (String) -> Unit = {}) {

@@ -2325,6 +2325,18 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
+                    onBatch3Action = { actionId ->
+                        if (actionId in setOf("silky_water", "traffic_trails", "dehaze", "landscape_sep", "product_polish")) {
+                            showProLabSheet = false
+                        }
+                        viewModel.runBatch3Action(actionId) { msg ->
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                msg,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
