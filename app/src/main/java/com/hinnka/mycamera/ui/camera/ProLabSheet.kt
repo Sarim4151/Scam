@@ -86,6 +86,7 @@ fun ProLabSheet(
     onFlagshipFxAction: (String) -> Unit = {},
     onStreetOpticsAction: (String) -> Unit = {},
     onCinemaProAction: (String) -> Unit = {},
+    onSmartLabAction: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -104,8 +105,9 @@ fun ProLabSheet(
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         val ufx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
+        val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab")
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
         var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
@@ -516,11 +518,14 @@ fun ProLabSheet(
                         LabToggleRow("Film Grain Tier: ${ufx.grainTier.label}", "Tap to cycle Superfine / Fine / Medium / Coarse", ufx.organicGrain, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(grainTier = it.grainTier.next()) }
                         }
+                        LabToggleRow("Color Moiré Reduction", "Smooths fine fabric/building chroma aliasing cleanly", ufx.colorMoireReduction, accentColor) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(colorMoireReduction = !it.colorMoireReduction) }
+                        }
                         LabToggleRow("XPan 65:24 Film Crop", "Crops normal shots to 65:24 with gate border", ufx.xpan65x24Crop, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(xpan65x24Crop = !it.xpan65x24Crop) }
                         }
                     }
-                    else -> {
+                    10 -> {
                         LabToggleRow("Shutter Angle Rule: ${cPro.shutterAngle.label}", "Tap to cycle Auto / 45° / 90° / 180° / 270° / 360°", cPro.shutterAngle.ordinal != 0, accentColor) {
                             onCinemaProAction("shutter_angle_next")
                         }
@@ -586,6 +591,35 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Grab Still Frame Now", "Saves clean frame → DCIM/Scam without interrupting", false, accentColor) {
                             onCinemaProAction("grab_still")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Scan Lens Clarity (Smudge/Haze)", sLab.lensClarityMessage, sLab.dirtyLensWarning, accentColor) {
+                            onSmartLabAction("scan_lens")
+                        }
+                        LabToggleRow("Clipping Predictor & Auto EV Fix", "Hi ${String.format(Locale.US, "%.1f%%", sLab.clipHighlightPct)} • Sh ${String.format(Locale.US, "%.1f%%", sLab.clipShadowPct)} (tap to scan + fix EV)", sLab.suggestedEvDelta != 0, accentColor) {
+                            onSmartLabAction("clip_auto_ev")
+                        }
+                        LabToggleRow("Composition Guide: ${sLab.compositionGuide.label}", "Tap to cycle Off / Golden Ratio / Symmetry / Diagonals", sLab.compositionGuide.ordinal != 0, accentColor) {
+                            com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(compositionGuide = it.compositionGuide.next()) }
+                        }
+                        LabToggleRow("ND-Filter Calculator: ${sLab.ndStop.label}", "Tap to compute shutter speed for ND8/16/64/1000", false, accentColor) {
+                            onSmartLabAction("nd_calc")
+                        }
+                        LabToggleRow("Check Live Sharpness / Blur Score", sLab.lastQualityLabel, sLab.lastQualityScore in 1..37, accentColor) {
+                            onSmartLabAction("quality_score")
+                        }
+                        LabToggleRow("Astro Sky-Glow / Light-Pollution Cut", "Reduces urban orange glow while keeping stars → DCIM/Scam/", false, accentColor) {
+                            onSmartLabAction("skyglow_cut")
+                        }
+                        LabToggleRow("SHA-256 Capture Integrity Stamp", if (sLab.integrityHashEnabled) "ON • Last: ${sLab.lastIntegrityHash}" else "OFF • Verifiable unedited hash log", sLab.integrityHashEnabled, accentColor) {
+                            com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(integrityHashEnabled = !it.integrityHashEnabled) }
+                        }
+                        LabToggleRow("Speak Camera & Exposure Summary (TTS)", "Accessibility voice readout of mode, engine, zoom & EV", false, accentColor) {
+                            onSmartLabAction("speak_summary")
+                        }
+                        LabToggleRow("Battery & Thermal AI Guard", "${sLab.powerModeLabel} • ${sLab.batteryPct}% • ${sLab.thermalCelsius.toInt()}°C", sLab.adaptiveThermalGuard, accentColor) {
+                            onSmartLabAction("check_power_guard")
                         }
                     }
                 }

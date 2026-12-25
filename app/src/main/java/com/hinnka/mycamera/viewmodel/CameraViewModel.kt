@@ -2255,6 +2255,70 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun runSmartLabAction(actionId: String, onDone: (String) -> Unit = {}) {
+        val app = getApplication<android.app.Application>()
+        when (actionId) {
+            "nd_calc" -> {
+                val next = com.hinnka.mycamera.utils.SmartLabStore.state.value.ndStop.next()
+                com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(ndStop = next) }
+                onDone(com.hinnka.mycamera.utils.SmartLabSuite.calculateNdShutter(1.0 / 60.0, next))
+                return
+            }
+            "check_power_guard" -> {
+                val msg = com.hinnka.mycamera.utils.SmartLabSuite.refreshPowerGuard(app)
+                onDone("Power Guard: $msg")
+                return
+            }
+            "speak_summary" -> {
+                val st = state.value
+                val sl = com.hinnka.mycamera.utils.SmartLabStore.state.value
+                val eng = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val text = "${st.captureMode.name} mode, $eng engine, zoom ${String.format(java.util.Locale.US, "%.1f", zoomRatioByMain)} x, exposure ${st.exposureCompensation} steps, highlights clipped ${sl.clipHighlightPct.toInt()} percent."
+                com.hinnka.mycamera.utils.SmartLabSuite.speakSummary(app, text)
+                onDone("Speaking camera summary…")
+                return
+            }
+        }
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val baseEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = false)
+        val edge = com.hinnka.mycamera.utils.SmartLabSuite.safePreviewEdge(baseEdge)
+        viewModelScope.launch {
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    when (actionId) {
+                        "scan_lens" -> com.hinnka.mycamera.utils.SmartLabSuite.analyzeLensClarity(shot).second
+                        "clip_auto_ev" -> {
+                            val res = com.hinnka.mycamera.utils.SmartLabSuite.analyzeExposureClipping(shot)
+                            val delta = com.hinnka.mycamera.utils.SmartLabStore.state.value.suggestedEvDelta
+                            if (delta != 0) {
+                                withContext(Dispatchers.Main) {
+                                    setExposureCompensation((state.value.exposureCompensation + delta).coerceIn(-6, 6))
+                                }
+                            }
+                            res
+                        }
+                        "quality_score" -> com.hinnka.mycamera.utils.SmartLabSuite.scoreShotQuality(shot)
+                        "skyglow_cut" -> {
+                            val uri = com.hinnka.mycamera.utils.SmartLabSuite.applySkyGlowCut(app, shot)
+                            if (uri != null) "Saved Sky-Glow Cut → DCIM/Scam" else "Failed"
+                        }
+                        else -> "Unknown Smart Lab action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     var snapFocusPreset: com.hinnka.mycamera.utils.SnapFocusPreset = com.hinnka.mycamera.utils.SnapFocusPreset.M2_5
 
     fun runStreetOpticsAction(actionId: String, onDone: (String) -> Unit = {}) {
@@ -8579,6 +8643,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
+            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                withContext(Dispatchers.IO) {
+                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
+                }
+            }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
                 (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
             if (shouldRunAutoSr) {
@@ -9442,6 +9513,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
+        com.hinnka.mycamera.utils.SmartLabSuite.releaseTts()
         com.hinnka.mycamera.camera.AiDirectorStore.clearAddMe()
         com.hinnka.mycamera.video.ExternalMicProfileManager.unregisterHotPlugCallback(
             getApplication(),

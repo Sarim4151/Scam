@@ -34,6 +34,7 @@ data class UniversalEngineFxState(
     val anamorphicTint: AnamorphicTint = AnamorphicTint.BLUE,
     val organicGrain: Boolean = false,
     val grainTier: GrainTier = GrainTier.FINE,
+    val colorMoireReduction: Boolean = false,
     val xpan65x24Crop: Boolean = false,
 ) {
     fun hasAnyActive(zoomRatio: Float): Boolean =
@@ -47,6 +48,7 @@ data class UniversalEngineFxState(
             hdfBlackMist ||
             anamorphicStreaks ||
             organicGrain ||
+            colorMoireReduction ||
             xpan65x24Crop
 }
 
@@ -277,6 +279,33 @@ object UniversalEnginePipeline {
                         g += (rbAvg - g) * amt * 0.7f
                         out[row + x] = pack(r, g, b)
                     }
+                }
+            }
+            px = out
+        }
+
+        // 4b. Color Moiré Reduction (gentle chroma-only smoothing on fine high-frequency patterns)
+        if (cfg.colorMoireReduction) {
+            val out = px.copyOf()
+            for (y in 1 until h - 1) {
+                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                for (x in 1 until w - 1) {
+                    val c = px[row + x]
+                    val cr = ((c shr 16) and 0xFF) / 255f
+                    val cg = ((c shr 8) and 0xFF) / 255f
+                    val cb = (c and 0xFF) / 255f
+                    val lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb
+                    val n = px[ym + x]; val s = px[yp + x]
+                    val l = px[row + x - 1]; val ri = px[row + x + 1]
+                    val avgR = ((((n shr 16) and 0xFF) + ((s shr 16) and 0xFF) + ((l shr 16) and 0xFF) + ((ri shr 16) and 0xFF)) * 0.25f) / 255f
+                    val avgG = ((((n shr 8) and 0xFF) + ((s shr 8) and 0xFF) + ((l shr 8) and 0xFF) + ((ri shr 8) and 0xFF)) * 0.25f) / 255f
+                    val avgB = (((n and 0xFF) + (s and 0xFF) + (l and 0xFF) + (ri and 0xFF)) * 0.25f) / 255f
+                    val avgLum = 0.2126f * avgR + 0.7152f * avgG + 0.0722f * avgB
+                    // Blend neighbor chroma while preserving full center luminance detail!
+                    val nr = lum + ((cr - lum) * 0.45f + (avgR - avgLum) * 0.55f)
+                    val ng = lum + ((cg - lum) * 0.45f + (avgG - avgLum) * 0.55f)
+                    val nb = lum + ((cb - lum) * 0.45f + (avgB - avgLum) * 0.55f)
+                    out[row + x] = pack(nr, ng, nb)
                 }
             }
             px = out

@@ -534,8 +534,9 @@ fun CameraGuideScreen(
                 title = "Pro Lab — All Engines & Cinema Pro (Video) Tabs",
                 accent = Color(0xFFF472B6),
                 items = listOf(
-                    "All Engines (Universal Normal-Photo Finishes)" to "Optional toggles (all OFF by default) applied in one EXIF-preserving decode/encode pass after ANY rendering engine: APO Fringe Cleaner, Auto AI Telescope (≥3× only), Hypermicro Polish, Exposure Rescue, Reflection Reducer, Adaptive Scene Balance, Halation, HDF Black Mist, Anamorphic Streaks, Organic Film Grain, and XPan 65:24 Crop.",
+                    "All Engines (Universal Normal-Photo Finishes)" to "Optional toggles (all OFF by default) applied in one EXIF-preserving decode/encode pass after ANY rendering engine: APO Fringe Cleaner, Color Moiré Reduction, Auto AI Telescope (≥3× only), Hypermicro Polish, Exposure Rescue, Reflection Reducer, Adaptive Scene Balance, Halation, HDF Black Mist, Anamorphic Streaks, Organic Film Grain, and XPan 65:24 Crop.",
                     "Cinema Pro (16 Pro Video Tools)" to "Shutter Angle Rule lock (45°–360° synced to active FPS), Cubic-Eased Rack Focus A→B, Smooth Zoom A→B, Vertigo Dolly-Zoom, Frame & Social Safe Guides (2.39:1 / 1.85:1 / 9:16 Reels / 4:3 / Action Safe), Anamorphic Desqueeze badge, Digital Film Slate + 1kHz sync beep, GOOD/NG CSV Shot Logger (scam_shot_log.csv), Audio Mix Profiles & Audio Eraser (linked to Voice/Wind filter), Speed-Ramp Markers, 360° Horizon Level Guide, Action Mode EIS+ Stability Meter, Timecode HUD, Storage/Thermal Guard Bar, and Non-Interrupting Still Frame Grab.",
+                    "Smart Lab (Universal Cross-Device Suite)" to "Dirty Lens / Smudge / Haze Warning, Clipping Predictor & 1-Tap Auto EV Fix, Golden-Ratio / Symmetry / Leading-Diagonal Guides, ND-Filter Calculator (ND8–ND1000), Live Sharpness & Blur Score, Astro Sky-Glow / Light-Pollution Cut, SHA-256 Capture Integrity Stamp (scam_integrity_log.csv), Spoken Exposure & Scene Assistant (TTS), and Battery/Thermal Adaptive AI Guard.",
                 ),
             )
 

@@ -1957,6 +1957,11 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(8f),
         )
+        com.hinnka.mycamera.ui.camera.SmartLabOverlay(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(9f),
+        )
 
         if (showProLabSheet) {
             Box(
@@ -2283,6 +2288,18 @@ internal fun M3CameraLayout(
                             showProLabSheet = false
                         }
                         viewModel.runCinemaProAction(actionId) { msg ->
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                msg,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    onSmartLabAction = { actionId ->
+                        if (actionId in setOf("skyglow_cut")) {
+                            showProLabSheet = false
+                        }
+                        viewModel.runSmartLabAction(actionId) { msg ->
                             android.widget.Toast.makeText(
                                 contextForToast,
                                 msg,
