@@ -87,6 +87,7 @@ fun ProLabSheet(
     onStreetOpticsAction: (String) -> Unit = {},
     onCinemaProAction: (String) -> Unit = {},
     onSmartLabAction: (String) -> Unit = {},
+    onBatch2Action: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,7 +108,8 @@ fun ProLabSheet(
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2")
+        var filmEmu by remember { mutableStateOf(com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE) }
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
         var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
@@ -593,7 +595,7 @@ fun ProLabSheet(
                             onCinemaProAction("grab_still")
                         }
                     }
-                    else -> {
+                    11 -> {
                         LabToggleRow("Scan Lens Clarity (Smudge/Haze)", sLab.lensClarityMessage, sLab.dirtyLensWarning, accentColor) {
                             onSmartLabAction("scan_lens")
                         }
@@ -617,6 +619,42 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Battery & Thermal AI Guard", "${sLab.powerModeLabel} • ${sLab.batteryPct}% • ${sLab.thermalCelsius.toInt()}°C", sLab.adaptiveThermalGuard, accentColor) {
                             onSmartLabAction("check_power_guard")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Film Emulation: ${filmEmu.label}", "Tap to cycle Teal & Orange / Cross-Process / Infrared / Fade", true, accentColor) {
+                            filmEmu = filmEmu.next()
+                            onBatch2Action("cycle_emu:${filmEmu.name}")
+                        }
+                        LabToggleRow("Apply Creative Film Emulation", "Saves ${filmEmu.label} shot → DCIM/Scam/", false, accentColor) {
+                            onBatch2Action("apply_emu")
+                        }
+                        LabToggleRow("Star-Trail Max-Stack (6 Frames)", "Composites brightest star arcs → DCIM/Scam/", false, accentColor) {
+                            onBatch2Action("star_trails")
+                        }
+                        LabToggleRow("Export Film Recipe Code (Clipboard)", "Copies engine + All Engines toggles as shareable text", false, accentColor) {
+                            onBatch2Action("export_recipe")
+                        }
+                        LabToggleRow("Import Film Recipe Code (Clipboard)", "Applies a copied SCAM_RECIPE instantly", false, accentColor) {
+                            onBatch2Action("import_recipe")
+                        }
+                        LabToggleRow("Offline Photography Coach Tip", "Plain-English ISO / EV / shutter tip for current scene", false, accentColor) {
+                            onBatch2Action("coach_tip")
+                        }
+                        LabToggleRow("Estimate Shadow Noise Profile", "Measures shadow σ & recommends ISO/Night Stack", false, accentColor) {
+                            onBatch2Action("shadow_noise")
+                        }
+                        LabToggleRow("Composition Balance & Negative Space", "Scores left/right visual weight & clean quiet space", false, accentColor) {
+                            onBatch2Action("comp_balance")
+                        }
+                        LabToggleRow("Portrait Skin-Tone & Eye-Pop Polish", "Protects skin texture + adds catchlight clarity → DCIM/Scam/", false, accentColor) {
+                            onBatch2Action("portrait_polish")
+                        }
+                        LabToggleRow("Food Warmth & Texture Booster", "Appetizing amber lift + crisp detail → DCIM/Scam/", false, accentColor) {
+                            onBatch2Action("food_boost")
+                        }
+                        LabToggleRow("Scan Gallery: Duplicates & Blurry", "Scans latest 24 DCIM/Scam JPEGs safely", false, accentColor) {
+                            onBatch2Action("scan_gallery")
                         }
                     }
                 }

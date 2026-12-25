@@ -2310,6 +2310,106 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    var creativeFilmEmulation: com.hinnka.mycamera.utils.CreativeFilmEmulation = com.hinnka.mycamera.utils.CreativeFilmEmulation.TEAL_ORANGE
+
+    fun runBatch2Action(actionId: String, onDone: (String) -> Unit = {}) {
+        val app = getApplication<android.app.Application>()
+        when (actionId) {
+            "export_recipe" -> {
+                val eng = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                onDone(com.hinnka.mycamera.utils.Batch2LabProcessors.exportRecipeToClipboard(app, eng))
+                return
+            }
+            "import_recipe" -> {
+                val (msg, engName) = com.hinnka.mycamera.utils.Batch2LabProcessors.importRecipeFromClipboard(app)
+                if (engName != null) {
+                    runCatching { com.hinnka.mycamera.raw.RawRenderingEngine.valueOf(engName) }
+                        .getOrNull()?.let { setRawColorEngine(it) }
+                }
+                onDone(msg)
+                return
+            }
+            "coach_tip" -> {
+                onDone(
+                    com.hinnka.mycamera.utils.Batch2LabProcessors.buildOfflineCoachTip(
+                        modeName = state.value.captureMode.name,
+                        zoomRatio = zoomRatioByMain,
+                        evSteps = state.value.exposureCompensation,
+                    )
+                )
+                return
+            }
+            "scan_gallery" -> {
+                viewModelScope.launch {
+                    val msg = withContext(Dispatchers.IO) {
+                        com.hinnka.mycamera.utils.Batch2LabProcessors.scanGalleryDuplicatesAndBlurry(app)
+                    }
+                    onDone(msg)
+                }
+                return
+            }
+        }
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val isStack = actionId == "star_trails"
+        val baseEdge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isStack)
+        val edge = com.hinnka.mycamera.utils.SmartLabSuite.safePreviewEdge(baseEdge)
+        viewModelScope.launch {
+            if (isStack) {
+                val frames = mutableListOf<android.graphics.Bitmap>()
+                try {
+                    repeat(6) { idx ->
+                        val d = CompletableDeferred<android.graphics.Bitmap?>()
+                        view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+                        val shot = withTimeoutOrNull(750L) { d.await() }
+                        if (shot != null && !shot.isRecycled) frames.add(shot)
+                        if (idx < 5) kotlinx.coroutines.delay(220L)
+                    }
+                    val msg = withContext(Dispatchers.Default) {
+                        val uri = com.hinnka.mycamera.utils.Batch2LabProcessors.buildStarTrailStack(app, frames)
+                        if (uri != null) "Saved Star-Trail Stack (${frames.size} frames) → DCIM/Scam" else "Failed"
+                    }
+                    onDone(msg)
+                } finally {
+                    for (f in frames) {
+                        if (!f.isRecycled) f.recycle()
+                    }
+                }
+                return@launch
+            }
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    when (actionId) {
+                        "apply_emu" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch2LabProcessors.applyFilmEmulation(app, shot, creativeFilmEmulation)
+                            if (uri != null) "Saved ${creativeFilmEmulation.label} → DCIM/Scam" else "Failed"
+                        }
+                        "shadow_noise" -> com.hinnka.mycamera.utils.Batch2LabProcessors.estimateShadowNoise(shot)
+                        "comp_balance" -> com.hinnka.mycamera.utils.Batch2LabProcessors.analyzeCompositionBalance(shot)
+                        "portrait_polish" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch2LabProcessors.applyPortraitPolish(app, shot)
+                            if (uri != null) "Saved Portrait Polish → DCIM/Scam" else "Failed"
+                        }
+                        "food_boost" -> {
+                            val uri = com.hinnka.mycamera.utils.Batch2LabProcessors.applyFoodBoost(app, shot)
+                            if (uri != null) "Saved Food Boost → DCIM/Scam" else "Failed"
+                        }
+                        else -> "Unknown Studio 2 action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     var snapFocusPreset: com.hinnka.mycamera.utils.SnapFocusPreset = com.hinnka.mycamera.utils.SnapFocusPreset.M2_5
 
     fun runStreetOpticsAction(actionId: String, onDone: (String) -> Unit = {}) {

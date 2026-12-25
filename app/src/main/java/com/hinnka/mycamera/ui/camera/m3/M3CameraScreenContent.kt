@@ -2307,6 +2307,24 @@ internal fun M3CameraLayout(
                             ).show()
                         }
                     },
+                    onBatch2Action = { actionId ->
+                        if (actionId.startsWith("cycle_emu:")) {
+                            val name = actionId.removePrefix("cycle_emu:")
+                            runCatching { com.hinnka.mycamera.utils.CreativeFilmEmulation.valueOf(name) }
+                                .getOrNull()?.let { viewModel.creativeFilmEmulation = it }
+                        } else {
+                            if (actionId in setOf("apply_emu", "star_trails", "portrait_polish", "food_boost")) {
+                                showProLabSheet = false
+                            }
+                            viewModel.runBatch2Action(actionId) { msg ->
+                                android.widget.Toast.makeText(
+                                    contextForToast,
+                                    msg,
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
