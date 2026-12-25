@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,6 +83,7 @@ fun ProLabSheet(
     onSmartAutoFrame: () -> Unit = {},
     onCaptureMoonAi: () -> Unit = {},
     onAiLabAction: (String) -> Unit = {},
+    onFlagshipFxAction: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,9 +101,12 @@ fun ProLabSheet(
         val liveComp by liveCompositeCapture.state.collectAsState()
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX")
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
+        var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
+        var grainTier by remember { mutableStateOf(com.hinnka.mycamera.utils.GrainTier.FINE) }
+        var zeissStyle by remember { mutableStateOf(com.hinnka.mycamera.utils.ZeissBokehStyle.PLANAR) }
 
         Column(
             modifier = Modifier
@@ -364,7 +369,7 @@ fun ProLabSheet(
                         LabToggleRow("Segmentation Model (Saved)", "$activeMaskModelLabel (tap to cycle — never resets)", true, accentColor, onCycleMaskModel)
                         LabToggleRow("AI Models & Denoise Importer", "Manage/import TFLite SR, Depth, Detection & Denoise", false, accentColor, onOpenAiModels)
                     }
-                    else -> {
+                    6 -> {
                         LabToggleRow("Adaptive Scene 3D LUT", "Dynamic Daylight / Warm / Contrast blend → DCIM/Scam/", false, accentColor) {
                             onAiLabAction("adaptive_lut")
                         }
@@ -399,6 +404,44 @@ fun ProLabSheet(
                         }
                         LabToggleRow("Scene-Referred EV & Clipping Meter", "RawLens-style live EV + highlight clip readout", false, accentColor) {
                             onAiLabAction("ev_meter")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Optical Halation & Highlight Bloom", "Red/amber film halation ring around lights → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("halation_bloom")
+                        }
+                        LabToggleRow("Anamorphic Streak Tint: ${anamorphicTint.label}", "Tap to cycle Cinema Blue / Warm Amber", true, accentColor) {
+                            anamorphicTint = anamorphicTint.next()
+                            onFlagshipFxAction("cycle_anamorphic:${anamorphicTint.name}")
+                        }
+                        LabToggleRow("Apply Anamorphic Flare Streaks", "Horizontal cinema streaks across bright points → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("anamorphic_streaks")
+                        }
+                        LabToggleRow("Film Grain Tier: ${grainTier.label}", "Tap to cycle Superfine / Fine / Medium / Coarse", true, accentColor) {
+                            grainTier = grainTier.next()
+                            onFlagshipFxAction("cycle_grain:${grainTier.name}")
+                        }
+                        LabToggleRow("Apply Organic Film Grain", "Luminance-weighted analog grain (clean skies) → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("organic_grain")
+                        }
+                        LabToggleRow("Auto Best Take (Blink-Fixer)", "4-frame group burst — auto-saves sharpest → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("auto_best_take")
+                        }
+                        LabToggleRow("ZEISS Bokeh Style: ${zeissStyle.label}", "Tap to cycle Distagon / Planar / Sonnar / Biotar", true, accentColor) {
+                            zeissStyle = zeissStyle.next()
+                            onFlagshipFxAction("cycle_zeiss:${zeissStyle.name}")
+                        }
+                        LabToggleRow("Apply ZEISS Multifocal Bokeh", "Classic optical & swirly portrait falloff → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("zeiss_bokeh")
+                        }
+                        LabToggleRow("Super Stage / Concert Mode", "-1.0 EV highlight lock + anti-purple-fringe → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("super_stage")
+                        }
+                        LabToggleRow("Lightning Snap (Action Burst)", "Fast 5-frame burst — keeps sharpest shot → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("lightning_snap")
+                        }
+                        LabToggleRow("AI Telescope Detail Boost (3x–10x)", "Edge-aware multi-scale zoom sharpening → DCIM/Scam/", false, accentColor) {
+                            onFlagshipFxAction("telescope_boost")
                         }
                     }
                 }

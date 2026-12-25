@@ -2227,6 +2227,35 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
+                    onFlagshipFxAction = { actionId ->
+                        when {
+                            actionId.startsWith("cycle_anamorphic:") -> {
+                                val name = actionId.removePrefix("cycle_anamorphic:")
+                                runCatching { com.hinnka.mycamera.utils.AnamorphicTint.valueOf(name) }
+                                    .getOrNull()?.let { viewModel.anamorphicTint = it }
+                            }
+                            actionId.startsWith("cycle_grain:") -> {
+                                val name = actionId.removePrefix("cycle_grain:")
+                                runCatching { com.hinnka.mycamera.utils.GrainTier.valueOf(name) }
+                                    .getOrNull()?.let { viewModel.grainTier = it }
+                            }
+                            actionId.startsWith("cycle_zeiss:") -> {
+                                val name = actionId.removePrefix("cycle_zeiss:")
+                                runCatching { com.hinnka.mycamera.utils.ZeissBokehStyle.valueOf(name) }
+                                    .getOrNull()?.let { viewModel.zeissBokehStyle = it }
+                            }
+                            else -> {
+                                showProLabSheet = false
+                                viewModel.runFlagshipFxAction(actionId) { msg ->
+                                    android.widget.Toast.makeText(
+                                        contextForToast,
+                                        msg,
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

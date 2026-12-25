@@ -1959,6 +1959,98 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    var anamorphicTint: com.hinnka.mycamera.utils.AnamorphicTint = com.hinnka.mycamera.utils.AnamorphicTint.BLUE
+    var grainTier: com.hinnka.mycamera.utils.GrainTier = com.hinnka.mycamera.utils.GrainTier.FINE
+    var zeissBokehStyle: com.hinnka.mycamera.utils.ZeissBokehStyle = com.hinnka.mycamera.utils.ZeissBokehStyle.PLANAR
+
+    fun runFlagshipFxAction(actionId: String, onDone: (String) -> Unit = {}) {
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val app = getApplication<android.app.Application>()
+        val isBurst = actionId == "auto_best_take" || actionId == "lightning_snap"
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isBurst)
+        viewModelScope.launch {
+            if (isBurst) {
+                val frameCount = if (actionId == "auto_best_take") 4 else 5
+                val gapMs = if (actionId == "auto_best_take") 120L else 65L
+                val prefix = if (actionId == "auto_best_take") "scam_best_take" else "scam_lightning_snap"
+                val frames = mutableListOf<android.graphics.Bitmap>()
+                try {
+                    repeat(frameCount) { idx ->
+                        val d = CompletableDeferred<android.graphics.Bitmap?>()
+                        view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+                        val shot = withTimeoutOrNull(700L) { d.await() }
+                        if (shot != null && !shot.isRecycled) frames.add(shot)
+                        if (idx < frameCount - 1) kotlinx.coroutines.delay(gapMs)
+                    }
+                    val msg = withContext(Dispatchers.Default) {
+                        if (frames.isEmpty()) {
+                            "No burst frames captured"
+                        } else {
+                            val (uri, bestIdx) = com.hinnka.mycamera.utils.FlagshipFxProcessors.pickAndSaveSharpestFrame(app, frames, prefix)
+                            if (uri != null) {
+                                val label = if (actionId == "auto_best_take") "Auto Best Take" else "Lightning Snap"
+                                "Saved $label (frame ${bestIdx + 1}/${frames.size}) → DCIM/Scam"
+                            } else "Failed to save burst frame"
+                        }
+                    }
+                    onDone(msg)
+                } finally {
+                    for (f in frames) {
+                        if (!f.isRecycled) f.recycle()
+                    }
+                }
+                return@launch
+            }
+            if (actionId == "super_stage") {
+                setRawColorEngine(com.hinnka.mycamera.raw.RawRenderingEngine.SamsungIvory)
+                setExposureCompensation(-3)
+                kotlinx.coroutines.delay(140L)
+            }
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    val sub = subjectAwareLightingEngine.state.value
+                    when (actionId) {
+                        "halation_bloom" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyOpticalHalationAndBloom(app, shot)
+                            if (uri != null) "Saved Halation & Bloom → DCIM/Scam" else "Failed"
+                        }
+                        "anamorphic_streaks" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyAnamorphicStreaks(app, shot, anamorphicTint)
+                            if (uri != null) "Saved Anamorphic (${anamorphicTint.label}) → DCIM/Scam" else "Failed"
+                        }
+                        "organic_grain" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyOrganicFilmGrain(app, shot, grainTier, colorGrain = true)
+                            if (uri != null) "Saved Film Grain (${grainTier.label}) → DCIM/Scam" else "Failed"
+                        }
+                        "zeiss_bokeh" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyZeissMultifocalBokeh(app, shot, zeissBokehStyle, sub.centroidX, sub.centroidY)
+                            if (uri != null) "Saved ZEISS ${zeissBokehStyle.label} → DCIM/Scam" else "Failed"
+                        }
+                        "super_stage" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyStageAntiFringePolish(app, shot)
+                            if (uri != null) "Super Stage (-1.0 EV) saved → DCIM/Scam" else "Failed"
+                        }
+                        "telescope_boost" -> {
+                            val uri = com.hinnka.mycamera.utils.FlagshipFxProcessors.applyTelescopeDetailBoost(app, shot)
+                            if (uri != null) "Saved AI Telescope Boost → DCIM/Scam" else "Failed"
+                        }
+                        else -> "Unknown Cinema FX action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     fun captureMoonZoomAiPhoto() {
         val view = glSurfaceView ?: return
         val app = getApplication<android.app.Application>()
