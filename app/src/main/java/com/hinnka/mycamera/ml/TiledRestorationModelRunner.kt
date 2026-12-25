@@ -341,18 +341,22 @@ class TiledRestorationModelRunner(private val context: Context) {
                 tmp.delete()
                 return@runCatching false
             }
-            if (origExif != null) {
-                runCatching {
-                    val newExif = ExifInterface(tmp.absolutePath)
-                    EXIF_COPY_TAGS.forEach { tag ->
-                        origExif.getAttribute(tag)?.let { v -> newExif.setAttribute(tag, v) }
+            try {
+                if (origExif != null) {
+                    runCatching {
+                        val newExif = ExifInterface(tmp.absolutePath)
+                        EXIF_COPY_TAGS.forEach { tag ->
+                            origExif.getAttribute(tag)?.let { v -> newExif.setAttribute(tag, v) }
+                        }
+                        newExif.saveAttributes()
                     }
-                    newExif.saveAttributes()
                 }
-            }
-            if (!tmp.renameTo(photoFile)) {
-                tmp.copyTo(photoFile, overwrite = true)
-                tmp.delete()
+                if (!tmp.renameTo(photoFile)) {
+                    tmp.copyTo(photoFile, overwrite = true)
+                    tmp.delete()
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
             }
             PLog.i(TAG, "Auto-enhanced ${photoFile.name} with $activeModelName")
             true

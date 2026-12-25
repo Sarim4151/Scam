@@ -63,13 +63,21 @@ object FlagshipFxProcessors {
             put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        uri?.also { target ->
-            resolver.openOutputStream(target)?.use { os ->
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        return try {
+            val wrote = resolver.openOutputStream(uri)?.use { os ->
                 bmp.compress(Bitmap.CompressFormat.JPEG, 95, os)
+            } == true
+            if (!wrote) {
+                resolver.delete(uri, null, null)
+                null
+            } else {
+                uri.toString()
             }
+        } catch (_: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            null
         }
-        return uri?.toString()
     }
 
     private inline fun transformAndSave(

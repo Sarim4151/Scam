@@ -2036,10 +2036,12 @@ internal fun M3CameraLayout(
                 .padding(top = 88.dp, end = 14.dp)
                 .zIndex(10f),
         )
+        val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
+        val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
         com.hinnka.mycamera.ui.camera.ActiveProLabModePill(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 88.dp)
+                .padding(top = activePillTopPadding)
                 .zIndex(11f),
         )
 

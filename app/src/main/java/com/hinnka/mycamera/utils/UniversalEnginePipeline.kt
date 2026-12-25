@@ -482,32 +482,35 @@ object UniversalEnginePipeline {
         }
 
         var outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        outBmp.setPixels(px, 0, w, 0, 0, w, h)
-
-        // 9. Optional Hasselblad XPan 65:24 Panorama Crop + Gate Frame (EXIF orientation-aware)
-        if (cfg.xpan65x24Crop) {
-            val targetAspect = if (isRotated90or270) 24f / 65f else 65f / 24f
-            val cropW: Int
-            val cropH: Int
-            if (w.toFloat() / h.toFloat() > targetAspect) {
-                cropH = h
-                cropW = (h * targetAspect).toInt().coerceIn(1, w)
-            } else {
-                cropW = w
-                cropH = (w / targetAspect).toInt().coerceIn(1, h)
-            }
-            val cropped = Bitmap.createBitmap(outBmp, (w - cropW) / 2, (h - cropH) / 2, cropW, cropH)
-            val pad = max(8, min(cropW, cropH) / 28)
-            val framed = Bitmap.createBitmap(cropW + pad * 2, cropH + pad * 2, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(framed)
-            canvas.drawColor(Color.rgb(12, 12, 13))
-            canvas.drawBitmap(cropped, pad.toFloat(), pad.toFloat(), null)
-            if (cropped !== outBmp && !cropped.isRecycled) cropped.recycle()
-            if (!outBmp.isRecycled) outBmp.recycle()
-            outBmp = framed
-        }
-
         return try {
+            outBmp.setPixels(px, 0, w, 0, 0, w, h)
+
+            // 9. Optional Hasselblad XPan 65:24 Panorama Crop + Gate Frame (EXIF orientation-aware)
+            if (cfg.xpan65x24Crop) {
+                val targetAspect = if (isRotated90or270) 24f / 65f else 65f / 24f
+                val cropW: Int
+                val cropH: Int
+                if (w.toFloat() / h.toFloat() > targetAspect) {
+                    cropH = h
+                    cropW = (h * targetAspect).toInt().coerceIn(1, w)
+                } else {
+                    cropW = w
+                    cropH = (w / targetAspect).toInt().coerceIn(1, h)
+                }
+                val cropped = Bitmap.createBitmap(outBmp, (w - cropW) / 2, (h - cropH) / 2, cropW, cropH)
+                try {
+                    val pad = max(8, min(cropW, cropH) / 28)
+                    val framed = Bitmap.createBitmap(cropW + pad * 2, cropH + pad * 2, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(framed)
+                    canvas.drawColor(Color.rgb(12, 12, 13))
+                    canvas.drawBitmap(cropped, pad.toFloat(), pad.toFloat(), null)
+                    if (!outBmp.isRecycled) outBmp.recycle()
+                    outBmp = framed
+                } finally {
+                    if (cropped !== outBmp && !cropped.isRecycled) cropped.recycle()
+                }
+            }
+
             photoFile.outputStream().use { os ->
                 outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(75, 100), os)
                 os.flush()

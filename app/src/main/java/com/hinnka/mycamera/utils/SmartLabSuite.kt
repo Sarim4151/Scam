@@ -252,13 +252,22 @@ object SmartLabSuite {
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Scam")
             }
-            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            uri?.also { target ->
-                context.contentResolver.openOutputStream(target)?.use { os ->
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+            try {
+                val wrote = resolver.openOutputStream(uri)?.use { os ->
                     out.compress(Bitmap.CompressFormat.JPEG, 95, os)
+                } == true
+                if (!wrote) {
+                    resolver.delete(uri, null, null)
+                    null
+                } else {
+                    uri.toString()
                 }
+            } catch (_: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                null
             }
-            uri?.toString()
         } finally {
             if (!out.isRecycled) out.recycle()
         }
