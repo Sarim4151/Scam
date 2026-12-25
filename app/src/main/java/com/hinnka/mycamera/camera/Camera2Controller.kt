@@ -683,6 +683,9 @@ class Camera2Controller(private val context: Context) {
     @Volatile
     private var requestedRawCaptureFormat = RawCaptureFormat.AUTO
     private val applyRawCaptureOutput = Runnable { restartCameraForRawCaptureOutputMismatch("RAW settings changed") }
+    private val applyPhotoResolutionChange = Runnable {
+        restartCameraForPhotoResolutionChange("photo resolution settings changed")
+    }
     private var isRawSupported = false
     private var isP010Supported = false
     private var isStreamUseCaseSupported = false
@@ -2492,6 +2495,7 @@ class Camera2Controller(private val context: Context) {
                     CaptureMode.PHOTO, CaptureMode.PORTRAIT -> CameraUtils.getFixedPreviewSize(
                         characteristics,
                         state.aspectRatio,
+                        preferredSize = state.photoPreviewResolutions[state.currentCameraId],
                     )
                     CaptureMode.VIDEO -> {
                         availableTonemapModes = characteristics.get(
@@ -2696,6 +2700,7 @@ class Camera2Controller(private val context: Context) {
 
     private fun clearCameraSessionState(reason: String, closeImageReader: Boolean = true) {
         cameraHandler?.removeCallbacks(applyRawCaptureOutput)
+        cameraHandler?.removeCallbacks(applyPhotoResolutionChange)
         burstCapturing = false
         _state.update { it.copy(burstCapturing = false) }
         photoCaptures.values.toList().forEach {
@@ -3344,6 +3349,7 @@ class Camera2Controller(private val context: Context) {
                     CaptureMode.PHOTO, CaptureMode.PORTRAIT -> CameraUtils.getFixedPreviewSize(
                         openCharacteristics,
                         _state.value.aspectRatio,
+                        preferredSize = _state.value.photoPreviewResolutions[cameraId],
                     )
                 }
                 surfaceTexture.setDefaultBufferSize(previewSize.width, previewSize.height)
@@ -3477,8 +3483,14 @@ class Camera2Controller(private val context: Context) {
                     rawOutput = null
                     captureFormat = ImageFormat.YUV_420_888
                 }
+                val preferredPreviewSize = state.value.photoPreviewResolutions[cameraId]
+                val preferredCaptureSize = state.value.photoCaptureResolutions[cameraId]
                 previewSize = ultraProfile?.previewSize
-                    ?: CameraUtils.getFixedPreviewSize(outputCharacteristicsForStreams, aspectRatio)
+                    ?: CameraUtils.getFixedPreviewSize(
+                        outputCharacteristicsForStreams,
+                        aspectRatio,
+                        preferredSize = preferredPreviewSize,
+                    )
                 surfaceTexture.setDefaultBufferSize(previewSize.width, previewSize.height)
                 if (ultraProfile == null) previewSurface = createPreviewYuvReader(previewSize).surface
                 val highResolutionProfile = "$outputCameraIdForStreams:$captureFormat"
@@ -3489,7 +3501,8 @@ class Camera2Controller(private val context: Context) {
                         outputCharacteristicsForStreams,
                         aspectRatio,
                         captureFormat,
-                        includeHighResolution = highResolutionProfile !in failedHighResolutionCaptureProfiles
+                        includeHighResolution = highResolutionProfile !in failedHighResolutionCaptureProfiles,
+                        preferredSize = preferredCaptureSize,
                     )
                 }
                 val captureSize = ultraProfile?.captureSize ?: rawOutput?.size ?: captureSizeSelection!!.size
@@ -5107,6 +5120,126 @@ class Camera2Controller(private val context: Context) {
     }
 
 // ==================== 统一参数配置 ====================
+
+    data class PhotoResolutionOptions(
+        val previewSizes: List<Size>,
+        val captureSizes: List<CameraUtils.CaptureSizeOption>,
+        val autoPreviewSize: Size,
+        val autoCaptureSize: Size,
+    )
+
+    fun getPhotoResolutionOptions(camera: CameraInfo): PhotoResolutionOptions {
+        val currentState = _state.value
+        val openCameraId = camera.getOpenCameraId()
+        val characteristics = getCameraCharacteristicsOrNull(openCameraId, "photo resolution options")
+            ?: return PhotoResolutionOptions(
+                previewSizes = emptyList(),
+                captureSizes = emptyList(),
+                autoPreviewSize = Size(1440, 1080),
+                autoCaptureSize = Size(1920, 1080),
+            )
+        val captureFormat = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            currentState.useP010 &&
+            isOutputFormatAdvertised(characteristics, ImageFormat.YCBCR_P010)
+        ) {
+            ImageFormat.YCBCR_P010
+        } else {
+            ImageFormat.YUV_420_888
+        }
+        val includeHighResolution = "$openCameraId:$captureFormat" !in failedHighResolutionCaptureProfiles
+        return PhotoResolutionOptions(
+            previewSizes = CameraUtils.getSupportedPreviewSizes(characteristics),
+            captureSizes = CameraUtils.getSupportedCaptureSizes(
+                characteristics = characteristics,
+                format = captureFormat,
+                includeHighResolution = includeHighResolution,
+            ),
+            autoPreviewSize = CameraUtils.getFixedPreviewSize(characteristics, currentState.aspectRatio),
+            autoCaptureSize = CameraUtils.selectCaptureSize(
+                characteristics = characteristics,
+                aspectRatio = currentState.aspectRatio,
+                format = captureFormat,
+                includeHighResolution = includeHighResolution,
+            ).size,
+        )
+    }
+
+    fun setPhotoPreviewResolutions(resolutions: Map<String, Size>) {
+        val previous = _state.value.photoPreviewResolutions
+        if (previous == resolutions) return
+        _state.update { it.copy(photoPreviewResolutions = resolutions) }
+        cameraHandler?.let { handler ->
+            handler.removeCallbacks(applyPhotoResolutionChange)
+            handler.post(applyPhotoResolutionChange)
+        }
+    }
+
+    fun setPhotoCaptureResolutions(resolutions: Map<String, Size>) {
+        val previous = _state.value.photoCaptureResolutions
+        if (previous == resolutions) return
+        _state.update { it.copy(photoCaptureResolutions = resolutions) }
+        cameraHandler?.let { handler ->
+            handler.removeCallbacks(applyPhotoResolutionChange)
+            handler.post(applyPhotoResolutionChange)
+        }
+    }
+
+    private fun restartCameraForPhotoResolutionChange(reason: String): Boolean {
+        val currentState = _state.value
+        if (!currentState.captureMode.isPhoto || cameraDevice == null || ultraHighResolutionAttempt != null) {
+            return false
+        }
+        val streamCameraId = activeOutputPhysicalCameraId ?: activeOpenCameraId
+        val characteristics = if (streamCameraId.isEmpty()) {
+            getActiveOpenCameraCharacteristics()
+        } else {
+            getCameraCharacteristicsOrNull(streamCameraId, "photo resolution update")
+        } ?: return false
+
+        val cameraId = currentState.currentCameraId
+        val expectedPreviewSize = CameraUtils.getFixedPreviewSize(
+            characteristics,
+            currentState.aspectRatio,
+            preferredSize = currentState.photoPreviewResolutions[cameraId],
+        )
+        val previewChanged = expectedPreviewSize != currentState.currentPreviewSize
+
+        val currentReader = imageReader
+        val captureChanged = if (currentReader != null && !isRawCaptureReader(currentReader)) {
+            val captureFormat = currentReader.imageFormat
+            val highResProfile = "$streamCameraId:$captureFormat"
+            val expectedCaptureSize = CameraUtils.selectCaptureSize(
+                characteristics = characteristics,
+                aspectRatio = currentState.aspectRatio,
+                format = captureFormat,
+                includeHighResolution = highResProfile !in failedHighResolutionCaptureProfiles,
+                preferredSize = currentState.photoCaptureResolutions[cameraId],
+            ).size
+            expectedCaptureSize != currentState.currentCaptureSize
+        } else {
+            false
+        }
+
+        if (!previewChanged && !captureChanged) return false
+
+        val surfaceTexture = previewSurfaceTexture ?: return false
+        if (currentState.isCapturing || photoCaptures.isNotEmpty()) {
+            cameraHandler?.let { handler ->
+                handler.removeCallbacks(applyPhotoResolutionChange)
+                handler.postDelayed(applyPhotoResolutionChange, RAW_CAPTURE_OUTPUT_RETRY_MS)
+            }
+            return false
+        }
+
+        PLog.i(
+            TAG,
+            "Restarting camera for photo resolution update: reason=$reason, camera=$cameraId, " +
+                "previewChanged=$previewChanged, captureChanged=$captureChanged"
+        )
+        openCamera(surfaceTexture)
+        return true
+    }
 
     private fun resolveFaceDetectMode(availableModes: IntArray, maximumFaceCount: Int): Int {
         if (maximumFaceCount <= 0) {
