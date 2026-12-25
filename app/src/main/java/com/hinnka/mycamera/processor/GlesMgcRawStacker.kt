@@ -14,6 +14,7 @@ import com.hinnka.mycamera.model.SafeImage
 import com.hinnka.mycamera.raw.MgcSpatialStrengthMap
 import com.hinnka.mycamera.raw.RawHotPixelShaders
 import com.hinnka.mycamera.raw.RawMetadata
+import com.hinnka.mycamera.raw.RawPackedUnpacker
 import com.hinnka.mycamera.utils.DngCaptureDiagnostics
 import com.hinnka.mycamera.utils.DirectBufferPixelPacker
 import com.hinnka.mycamera.utils.LargeDirectBuffer
@@ -478,6 +479,11 @@ internal class GlesMgcRawStacker(
      */
     private val hotPixelStagingRaw = IntArray(2)
     private var hotPixelStagingSlot = 0
+    private var unpackPackedRawProgram = 0
+    private var packedRawStagingTexture = 0
+    private var packedRawStagingWidth = 0
+    private var packedUnpackScratch: ByteBuffer? = null
+    private var maxTextureSize = 0
     private var supportsComputePrograms = false
     private var supportsComputeReadback = false
     private var maxShaderStorageBlockBytes = 0L
@@ -1794,13 +1800,7 @@ internal class GlesMgcRawStacker(
             val coverageHeight = ceilDiv(extractedHeight, 2)
             val referenceRaw = createTexture(width, height, GLES30.GL_R16UI, GLES30.GL_NEAREST)
             val currentRaw = createTexture(width, height, GLES30.GL_R16UI, GLES30.GL_NEAREST)
-            val referenceExtracted = createTexture(
-                extractedWidth,
-                extractedHeight,
-                GLES30.GL_RGBA16F,
-                GLES30.GL_NEAREST,
-            )
-            val currentExtracted = createTexture(
+            val extracted = createTexture(
                 extractedWidth,
                 extractedHeight,
                 GLES30.GL_RGBA16F,
@@ -1818,46 +1818,11 @@ internal class GlesMgcRawStacker(
                 GLES30.GL_RGBA16F,
                 GLES30.GL_LINEAR,
             )
-            val referenceCovariance = createTexture(
+            val covariance = createTexture(
                 extractedWidth,
                 extractedHeight,
                 GLES30.GL_RGB10_A2,
                 GLES30.GL_LINEAR,
-            )
-            val currentCovariance = createTexture(
-                extractedWidth,
-                extractedHeight,
-                GLES30.GL_RGB10_A2,
-                GLES30.GL_LINEAR,
-            )
-            val accumulatedColor = createTexture(
-                width,
-                height,
-                GLES30.GL_RGBA16F,
-                GLES30.GL_NEAREST,
-            )
-            val accumulatedWeightsGb = createTexture(
-                width,
-                height,
-                GLES30.GL_RG16F,
-                GLES30.GL_NEAREST,
-            )
-            val accumulatedCoverage = createTexture(
-                coverageWidth,
-                coverageHeight,
-                GLES30.GL_R8,
-                GLES30.GL_LINEAR,
-            )
-            val accumulatedNoiseMoments = if (frames.size > 1 || ultrashort != null) {
-                createTexture(coverageWidth, coverageHeight, GLES30.GL_RG16F, GLES30.GL_NEAREST)
-            } else 0
-            clearSabreAccumulators(
-                accumulatedColor,
-                accumulatedWeightsGb,
-                accumulatedCoverage,
-                accumulatedNoiseMoments,
-                coverageWidth,
-                coverageHeight,
             )
 
             val referenceExposure = validExposureProduct(frames.first().exposureProduct)
@@ -1923,17 +1888,17 @@ internal class GlesMgcRawStacker(
             uploadRaw(frames.first().image, referenceRaw, "Sabre reference")
             // The upload copies the pixels into GL textures. Release the camera and unpacked RAW buffers now.
             frames.first().image.close()
-            renderSabreExtract(referenceRaw, referenceExtracted, extractedWidth, extractedHeight)
+            renderSabreExtract(referenceRaw, extracted, extractedWidth, extractedHeight)
             val referenceNoise = createSabreNoiseLut(
                 referenceCalibration,
                 referenceCalibration,
             )
             renderSabreGuideAndCovariance(
-                extracted = referenceExtracted,
+                extracted = extracted,
                 noiseTexture = referenceNoise,
                 calibration = referenceCalibration,
                 guide = currentGuide,
-                covariance = referenceCovariance,
+                covariance = covariance,
                 guideWidth = extractedWidth,
                 guideHeight = extractedHeight,
                 kernelParameters = sabreKernelParameters,
@@ -2004,6 +1969,7 @@ internal class GlesMgcRawStacker(
                     }
                 }
                 val retained = buildList {
+                    if (packedRawStagingTexture != 0) add(packedRawStagingTexture)
                     if (hasShadowLong) add(referenceHighlightMask)
                     acceptedShort?.let {
                         add(it.raw)
@@ -2016,12 +1982,44 @@ internal class GlesMgcRawStacker(
                 referenceHighlightMask = 0
                 acceptedShort = null
             }
+            // Reference RAW is no longer read after extraction and optional Bento reference setup.
+            // Release it before allocating full-resolution Sabre accumulators to reduce peak VRAM.
+            releaseSingleTexture(referenceRaw)
+            val accumulatedColor = createTexture(
+                width,
+                height,
+                GLES30.GL_RGBA16F,
+                GLES30.GL_NEAREST,
+            )
+            val accumulatedWeightsGb = createTexture(
+                width,
+                height,
+                GLES30.GL_RG16F,
+                GLES30.GL_NEAREST,
+            )
+            val accumulatedCoverage = createTexture(
+                coverageWidth,
+                coverageHeight,
+                GLES30.GL_R8,
+                GLES30.GL_LINEAR,
+            )
+            val accumulatedNoiseMoments = if (frames.size > 1 || ultrashort != null) {
+                createTexture(coverageWidth, coverageHeight, GLES30.GL_RG16F, GLES30.GL_NEAREST)
+            } else 0
+            clearSabreAccumulators(
+                accumulatedColor,
+                accumulatedWeightsGb,
+                accumulatedCoverage,
+                accumulatedNoiseMoments,
+                coverageWidth,
+                coverageHeight,
+            )
             val outputExposure = MgcSpatialOutputExposure.forAcceptedUltrashort(acceptedShort?.exposureRatio)
             val accumulatedWeightScale = maxSabreAccumulatedWeight(frames.size)
             renderSabreMerge(
-                extracted = referenceExtracted,
+                extracted = extracted,
                 flow = zeroFlow,
-                covariance = referenceCovariance,
+                covariance = covariance,
                 weight = identityWeight,
                 calibration = referenceCalibration,
                 accumulatedColor = accumulatedColor,
@@ -2040,14 +2038,14 @@ internal class GlesMgcRawStacker(
                 val calibration = calibrations[index]
                 uploadRaw(frame.image, currentRaw, "Sabre frame $index")
                 frame.image.close()
-                renderSabreExtract(currentRaw, currentExtracted, extractedWidth, extractedHeight)
+                renderSabreExtract(currentRaw, extracted, extractedWidth, extractedHeight)
                 val noiseTexture = createSabreNoiseLut(referenceCalibration, calibration)
                 renderSabreGuideAndCovariance(
-                    extracted = currentExtracted,
+                    extracted = extracted,
                     noiseTexture = noiseTexture,
                     calibration = calibration,
                     guide = currentGuide,
-                    covariance = currentCovariance,
+                    covariance = covariance,
                     guideWidth = extractedWidth,
                     guideHeight = extractedHeight,
                     kernelParameters = sabreKernelParameters,
@@ -2126,9 +2124,9 @@ internal class GlesMgcRawStacker(
                     redY,
                 )
                 renderSabreMerge(
-                    extracted = currentExtracted,
+                    extracted = extracted,
                     flow = flow,
-                    covariance = currentCovariance,
+                    covariance = covariance,
                     weight = frameWeight,
                     calibration = calibration,
                     accumulatedColor = accumulatedColor,
@@ -8257,7 +8255,7 @@ internal class GlesMgcRawStacker(
 
     /** Run-scoped textures that phase arenas must keep while RAW frames can still be uploaded. */
     private fun hotPixelSuppressionTextures(): IntArray =
-        (hotPixelStagingRaw + hotPixelMask).filter { it != 0 }.toIntArray()
+        (hotPixelStagingRaw + hotPixelMask + packedRawStagingTexture).filter { it != 0 }.toIntArray()
 
     /**
      * Called by the final arena handoffs, which delete every texture but their output: no RAW
@@ -8272,6 +8270,10 @@ internal class GlesMgcRawStacker(
         hotPixelMask = 0
         hotPixelStagingRaw.fill(0)
         hotPixelStagingSlot = 0
+        packedRawStagingTexture = 0
+        packedRawStagingWidth = 0
+        LargeDirectBuffer.free(packedUnpackScratch)
+        packedUnpackScratch = null
     }
 
     private fun detectHotPixels(image: SafeImage, rawTexture: Int, label: String) {
@@ -8343,16 +8345,119 @@ internal class GlesMgcRawStacker(
     }
 
     private fun uploadRawPlane(image: SafeImage, texture: Int, label: String) {
-        val plane = image.planes.firstOrNull()
-            ?: throw IllegalArgumentException("$label has no RAW plane")
-        require(plane.pixelStride == RAW_BYTES_PER_PIXEL) {
-            "$label RAW pixel stride=${plane.pixelStride}, expected 2"
-        }
         require(sourceBounds.right <= image.width && sourceBounds.bottom <= image.height &&
             sourceBounds.width() == width && sourceBounds.height() == height
         ) {
             "$label RAW source=${image.width}x${image.height} crop=$sourceBounds " +
                 "expected=${width}x$height"
+        }
+        if (image.isPackedRaw && !image.hasUnpackedPlanes) {
+            val packed = image.packedRawPlaneOrNull()
+                ?: throw IllegalArgumentException("$label has no packed RAW plane")
+            val groupShift = when (packed.sourceFormat) {
+                ImageFormat.RAW10 -> 2
+                ImageFormat.RAW12 -> 1
+                else -> throw IllegalArgumentException("$label unsupported packed RAW format=${packed.sourceFormat}")
+            }
+            val groupPixels = 1 shl groupShift
+            val groupBytes = groupPixels + 1
+            require(packed.width % groupPixels == 0 && packed.height % 2 == 0) {
+                "$label invalid packed RAW size=${packed.width}x${packed.height}"
+            }
+            val fullRowBytes = (packed.width shr groupShift).toLong() * groupBytes
+            require(packed.rowStride >= fullRowBytes) {
+                "$label invalid packed rowStride=${packed.rowStride}, min=$fullRowBytes"
+            }
+            val leftByte = (sourceBounds.left shr groupShift) * groupBytes
+            val rightByte = ((sourceBounds.right + groupPixels - 1) shr groupShift) * groupBytes
+            val packedWidth = rightByte - leftByte
+            val packedXOffset = sourceBounds.left and (groupPixels - 1)
+            val buffer = packed.buffer.duplicate()
+            val start = buffer.position().toLong() +
+                sourceBounds.top.toLong() * packed.rowStride + leftByte.toLong()
+            val end = start + (height - 1L) * packed.rowStride + packedWidth.toLong()
+            require(start in 0..Int.MAX_VALUE.toLong() && end <= buffer.limit()) {
+                "$label packed RAW crop=$sourceBounds exceeds plane limit=${buffer.limit()}"
+            }
+            if (packedWidth <= maxTextureSize && height <= maxTextureSize) {
+                val staging = ensurePackedRawStagingTexture(packedWidth)
+                if (unpackPackedRawProgram == 0) {
+                    unpackPackedRawProgram = linkProgram(
+                        GlesMgcFusionSharedShaders.unpackPackedRawFragment,
+                        "MGC RAW packed unpack",
+                    )
+                }
+                buffer.position(start.toInt())
+                GLES30.glBindBuffer(GLES30.GL_PIXEL_UNPACK_BUFFER, 0)
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, staging)
+                GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+                GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, packed.rowStride)
+                try {
+                    GLES30.glTexSubImage2D(
+                        GLES30.GL_TEXTURE_2D,
+                        0,
+                        0,
+                        0,
+                        packedWidth,
+                        height,
+                        GLES30.GL_RED_INTEGER,
+                        GLES30.GL_UNSIGNED_BYTE,
+                        buffer,
+                    )
+                } finally {
+                    GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
+                    GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+                }
+                GLES30.glUseProgram(unpackPackedRawProgram)
+                bindTexture(unpackPackedRawProgram, "uPackedRaw", 0, staging)
+                uniform2i(unpackPackedRawProgram, "uRawPacking", groupShift, packedXOffset)
+                draw(unpackPackedRawProgram, width, height, intArrayOf(texture))
+                checkGlError("upload packed $label")
+                return
+            }
+            // Fallback when packed row bytes exceed GL_MAX_TEXTURE_SIZE: unpack into one reusable
+            // scratch buffer instead of caching unpacked planes on SafeImage.
+            val alignedLeft = sourceBounds.left and -groupPixels
+            val alignedTop = sourceBounds.top and -2
+            val alignedBottom = (sourceBounds.bottom + 1) and -2
+            val alignedWidth = ((sourceBounds.right + groupPixels - 1) and -groupPixels) - alignedLeft
+            val alignedHeight = alignedBottom - alignedTop
+            val scratchBytes = alignedWidth.toLong() * alignedHeight * RAW_BYTES_PER_PIXEL
+            val scratch = packedUnpackScratch?.takeIf { it.capacity().toLong() >= scratchBytes }
+                ?: run {
+                    LargeDirectBuffer.free(packedUnpackScratch)
+                    packedUnpackScratch = null
+                    checkNotNull(LargeDirectBuffer.allocate(scratchBytes, "MGC RAW unpack scratch"))
+                        .also { packedUnpackScratch = it }
+                }
+            val packedInput = packed.buffer.duplicate()
+            packedInput.position(
+                packedInput.position() +
+                    alignedTop * packed.rowStride +
+                    (alignedLeft shr groupShift) * groupBytes,
+            )
+            RawPackedUnpacker.unpackInto(
+                packed.sourceFormat,
+                packedInput.slice(),
+                alignedWidth,
+                alignedHeight,
+                packed.rowStride,
+                scratch,
+            )
+            val pixels = scratch.duplicate().order(ByteOrder.nativeOrder())
+            pixels.position(
+                ((sourceBounds.top - alignedTop) * alignedWidth +
+                    (sourceBounds.left - alignedLeft)) * RAW_BYTES_PER_PIXEL,
+            )
+            uploadUnpackedRawBuffer(pixels, alignedWidth, texture, label)
+            return
+        }
+        val plane = image.planes.firstOrNull()
+            ?: throw IllegalArgumentException("$label has no RAW plane")
+        require(plane.pixelStride == RAW_BYTES_PER_PIXEL) {
+            "$label RAW pixel stride=${plane.pixelStride}, expected 2"
         }
         require(plane.rowStride >= sourceBounds.right * RAW_BYTES_PER_PIXEL) {
             "$label RAW row stride=${plane.rowStride} cannot address crop=$sourceBounds"
@@ -8370,27 +8475,69 @@ internal class GlesMgcRawStacker(
             "$label RAW crop=$sourceBounds exceeds plane limit=${buffer.limit()}"
         }
         buffer.position(sourceOffset.toInt())
+        uploadUnpackedRawBuffer(buffer, plane.rowStride / RAW_BYTES_PER_PIXEL, texture, label)
+    }
+
+    private fun uploadUnpackedRawBuffer(
+        buffer: ByteBuffer,
+        rowLengthPixels: Int,
+        texture: Int,
+        label: String,
+    ) {
         GLES30.glBindBuffer(GLES30.GL_PIXEL_UNPACK_BUFFER, 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glPixelStorei(
-            GLES30.GL_UNPACK_ROW_LENGTH,
-            plane.rowStride / RAW_BYTES_PER_PIXEL,
-        )
-        GLES30.glTexSubImage2D(
-            GLES30.GL_TEXTURE_2D,
-            0,
-            0,
-            0,
-            width,
-            height,
-            GLES30.GL_RED_INTEGER,
-            GLES30.GL_UNSIGNED_SHORT,
-            buffer,
-        )
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, rowLengthPixels)
+        try {
+            GLES30.glTexSubImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                0,
+                0,
+                width,
+                height,
+                GLES30.GL_RED_INTEGER,
+                GLES30.GL_UNSIGNED_SHORT,
+                buffer,
+            )
+        } finally {
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        }
         checkGlError("upload $label")
+    }
+
+    private fun ensurePackedRawStagingTexture(packedWidth: Int): Int {
+        if (packedRawStagingTexture != 0 &&
+            packedRawStagingWidth == packedWidth &&
+            textures.contains(packedRawStagingTexture)
+        ) {
+            return packedRawStagingTexture
+        }
+        if (packedRawStagingTexture != 0 && textures.contains(packedRawStagingTexture)) {
+            releaseSingleTexture(packedRawStagingTexture)
+        }
+        packedRawStagingTexture = allocateTexture(
+            TextureSpec(
+                width = packedWidth,
+                height = height,
+                internalFormat = GLES30.GL_R8UI,
+                filter = GLES30.GL_NEAREST,
+            ),
+        )
+        packedRawStagingWidth = packedWidth
+        return packedRawStagingTexture
+    }
+
+    private fun releaseSingleTexture(texture: Int) {
+        if (texture == 0) return
+        detachRenderTargets()
+        GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
+        textures.remove(texture)
+        textureSpecs.remove(texture)
+        checkGlError("release single texture $texture")
     }
 
     private fun createTexture(
@@ -8760,7 +8907,8 @@ internal class GlesMgcRawStacker(
 
     private fun estimatedTextureBytes(spec: TextureSpec): Long {
         val bytesPerPixel = when (spec.internalFormat) {
-            GLES30.GL_R8 -> 1
+            GLES30.GL_R8,
+            GLES30.GL_R8UI -> 1
             GLES30.GL_RG8,
             GLES30.GL_R16F,
             GLES30.GL_R16I,
@@ -9065,6 +9213,9 @@ internal class GlesMgcRawStacker(
         maxShaderStorageBlockBytes = 0L
         maxComputePackGroupsX = 0
         maxComputePackGroupsY = 0
+        val maxTexSize = IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexSize, 0)
+        maxTextureSize = maxTexSize[0]
         supportsComputePrograms = version.contains("OpenGL ES 3.1") ||
             version.contains("OpenGL ES 3.2")
         supportsComputeReadback = supportsComputePrograms
@@ -9207,6 +9358,12 @@ internal class GlesMgcRawStacker(
         hotPixelMask = 0
         hotPixelStagingRaw.fill(0)
         hotPixelStagingSlot = 0
+        unpackPackedRawProgram = 0
+        packedRawStagingTexture = 0
+        packedRawStagingWidth = 0
+        maxTextureSize = 0
+        LargeDirectBuffer.free(packedUnpackScratch)
+        packedUnpackScratch = null
     }
 
     private fun canonicalChannelAtPhase(phase: Int): Int {

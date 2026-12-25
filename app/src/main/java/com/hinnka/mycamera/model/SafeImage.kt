@@ -37,6 +37,18 @@ class SafeImage private constructor(private val shared: SharedImage) : AutoClose
         get() = image.height
     val format: Int
         get() = if (shared.packedRaw) ImageFormat.RAW_SENSOR else sourceFormat
+    internal data class PackedRawPlane(
+        val sourceFormat: Int,
+        val buffer: ByteBuffer,
+        val rowStride: Int,
+        val width: Int,
+        val height: Int,
+    )
+
+    internal val isPackedRaw: Boolean
+        get() = shared.packedRaw
+    internal val hasUnpackedPlanes: Boolean
+        get() = synchronized(shared) { !closed && shared.hasUnpackedPlanes }
     val planes: Array<Plane>
         get() = synchronized(shared) {
             check(!closed) { "Image is already closed" }
@@ -55,6 +67,24 @@ class SafeImage private constructor(private val shared: SharedImage) : AutoClose
     internal fun validateBufferLayout() = synchronized(shared) {
         check(!closed) { "Image is already closed" }
         shared.validateBufferLayout()
+    }
+
+    /**
+     * Returns a direct read-only view of the packed RAW10/RAW12 camera plane without allocating
+     * or caching a full unpacked uint16 buffer.
+     */
+    internal fun packedRawPlaneOrNull(): PackedRawPlane? = synchronized(shared) {
+        check(!closed) { "Image is already closed" }
+        if (!shared.packedRaw) return null
+        shared.validateBufferLayout()
+        val plane = image.planes.single()
+        PackedRawPlane(
+            sourceFormat = shared.sourceFormat,
+            buffer = plane.buffer.duplicate(),
+            rowStride = plane.rowStride,
+            width = image.width,
+            height = image.height,
+        )
     }
 
     internal fun requireUltraHighResolutionRawReadout(blackLevel: Int) = synchronized(shared) {
@@ -89,6 +119,8 @@ class SafeImage private constructor(private val shared: SharedImage) : AutoClose
         var leaseCount = 1
         private var unpackedRawBuffer: ByteBuffer? = null
         private var processingPlanes: Array<Plane>? = null
+        val hasUnpackedPlanes: Boolean
+            get() = processingPlanes != null
         private var rawLayoutInspected = false
         private var rawByteCount: Long? = null
 
