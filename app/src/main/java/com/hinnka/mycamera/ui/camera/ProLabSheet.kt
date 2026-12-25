@@ -84,6 +84,7 @@ fun ProLabSheet(
     onCaptureMoonAi: () -> Unit = {},
     onAiLabAction: (String) -> Unit = {},
     onFlagshipFxAction: (String) -> Unit = {},
+    onStreetOpticsAction: (String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,12 +102,13 @@ fun ProLabSheet(
         val liveComp by liveCompositeCapture.state.collectAsState()
         val aiDir by com.hinnka.mycamera.camera.AiDirectorStore.state.collectAsState()
         var tabIndex by remember { mutableIntStateOf(0) }
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX")
+        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street")
         var wbPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.WbRescuePreset.AUTO_NEUTRAL) }
         var mood by remember { mutableStateOf(com.hinnka.mycamera.utils.TimeOfDayMood.GOLDEN_HOUR) }
         var anamorphicTint by remember { mutableStateOf(com.hinnka.mycamera.utils.AnamorphicTint.BLUE) }
         var grainTier by remember { mutableStateOf(com.hinnka.mycamera.utils.GrainTier.FINE) }
         var zeissStyle by remember { mutableStateOf(com.hinnka.mycamera.utils.ZeissBokehStyle.PLANAR) }
+        var snapPreset by remember { mutableStateOf(com.hinnka.mycamera.utils.SnapFocusPreset.M2_5) }
 
         Column(
             modifier = Modifier
@@ -406,7 +408,7 @@ fun ProLabSheet(
                             onAiLabAction("ev_meter")
                         }
                     }
-                    else -> {
+                    7 -> {
                         LabToggleRow("Optical Halation & Highlight Bloom", "Red/amber film halation ring around lights → DCIM/Scam/", false, accentColor) {
                             onFlagshipFxAction("halation_bloom")
                         }
@@ -442,6 +444,36 @@ fun ProLabSheet(
                         }
                         LabToggleRow("AI Telescope Detail Boost (3x–10x)", "Edge-aware multi-scale zoom sharpening → DCIM/Scam/", false, accentColor) {
                             onFlagshipFxAction("telescope_boost")
+                        }
+                    }
+                    else -> {
+                        LabToggleRow("Snap Focus Distance: ${snapPreset.label}", "Tap to cycle 1.0m / 1.5m / 2.5m / 5.0m / ∞", true, accentColor) {
+                            snapPreset = snapPreset.next()
+                            onStreetOpticsAction("cycle_snap:${snapPreset.name}")
+                        }
+                        LabToggleRow("Lock Ricoh GR Snap Focus", "Zero-lag zone focus bypassing AF hunting", false, accentColor) {
+                            onStreetOpticsAction("snap_focus")
+                        }
+                        LabToggleRow("Highlight Diffusion Filter (HDF)", "Soft Black Mist glow on speculars → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("hdf_mist")
+                        }
+                        LabToggleRow("Hasselblad XPan 65:24 Panorama", "Cinema aspect crop + darkroom gate border → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("xpan_65x24")
+                        }
+                        LabToggleRow("Action Pan (Motion Blur)", "Sharp subject with directional panning blur → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("action_pan")
+                        }
+                        LabToggleRow("Glass / Window Reflection Reducer", "Polarizer glare veil removal + contrast → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("deglare")
+                        }
+                        LabToggleRow("ZEISS APO Fringe Cleaner", "Removes lateral CA on backlit edges → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("apo_clean")
+                        }
+                        LabToggleRow("Hypermicro 3.4:1 Texture Polish", "Edge-preserving macro micro-contrast → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("hypermicro")
+                        }
+                        LabToggleRow("Film Contact Sheet (3x3 Strip)", "Captures 9-frame analog strip w/ sprockets → DCIM/Scam/", false, accentColor) {
+                            onStreetOpticsAction("contact_sheet")
                         }
                     }
                 }

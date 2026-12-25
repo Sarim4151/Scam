@@ -2256,6 +2256,22 @@ internal fun M3CameraLayout(
                             }
                         }
                     },
+                    onStreetOpticsAction = { actionId ->
+                        if (actionId.startsWith("cycle_snap:")) {
+                            val name = actionId.removePrefix("cycle_snap:")
+                            runCatching { com.hinnka.mycamera.utils.SnapFocusPreset.valueOf(name) }
+                                .getOrNull()?.let { viewModel.snapFocusPreset = it }
+                        } else {
+                            showProLabSheet = false
+                            viewModel.runStreetOpticsAction(actionId) { msg ->
+                                android.widget.Toast.makeText(
+                                    contextForToast,
+                                    msg,
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
                     onClose = { showProLabSheet = false },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

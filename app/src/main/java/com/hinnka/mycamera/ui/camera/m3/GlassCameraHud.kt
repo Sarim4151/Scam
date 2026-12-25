@@ -1,6 +1,8 @@
 package com.hinnka.mycamera.ui.camera.m3
 
 import android.hardware.camera2.CameraMetadata
+import android.view.HapticFeedbackConstants
+import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -23,6 +25,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +74,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -625,6 +629,7 @@ internal fun GlassZoomCapsule(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val hostView = LocalView.current
     val currentCamera = availableCameras.find { it.cameraId == currentCameraId }
     val frontCamera = currentCamera?.takeIf { it.lensType == LensType.FRONT }
     val mainCamera = frontCamera ?: availableCameras.find { it.lensType == LensType.BACK_MAIN }
@@ -646,53 +651,137 @@ internal fun GlassZoomCapsule(
         buildZoomStopItems(displayStops, availableCameras, currentCamera)
     }
 
-    Row(
-        modifier = modifier
-            .frostedGlassSurface(RoundedCornerShape(50))
-            .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEach { item ->
-            val isSelected = abs(item.zoomRatio - zoomRatio) <= 0.04f
-            val bgColor by animateColorAsState(
-                targetValue = if (isSelected) Color.White else Color.Transparent,
-                animationSpec = tween(160),
-                label = "glassZoomBg",
-            )
-            val textColor by animateColorAsState(
-                targetValue = if (isSelected) Color(0xFF111111) else Color.White.copy(alpha = 0.92f),
-                animationSpec = tween(160),
-                label = "glassZoomFg",
-            )
-            val rawLabel = formatZoomRatioLabel(item.zoomRatio)
-            val labelText = rawLabel.replace(".0x", "x")
+    val minZoom = remember(baseStops, currentCamera) {
+        val rawMin = baseStops.minOrNull() ?: 1f
+        if (rawMin < 1f) rawMin.coerceAtLeast(0.5f) else 1f
+    }
+    val maxZoom = remember(baseStops) {
+        maxOf(baseStops.maxOrNull() ?: 2f, 10f).coerceAtMost(20f)
+    }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var scrubZoom by remember { mutableStateOf(zoomRatio) }
+    var lastHapticTick by remember { mutableStateOf(-1) }
+    val currentZoomRef = rememberUpdatedState(zoomRatio)
+    val currentMinRef = rememberUpdatedState(minZoom)
+    val currentMaxRef = rememberUpdatedState(maxZoom)
 
+    fun zoomTickBucket(z: Float): Int = when {
+        z < 3f -> (z * 10f).toInt()
+        z < 6f -> 30 + ((z - 3f) * 5f).toInt()
+        else -> 45 + ((z - 6f) * 2f).toInt()
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AnimatedVisibility(
+            visible = isScrubbing,
+            enter = fadeIn(tween(110)) + expandVertically(),
+            exit = fadeOut(tween(160)) + shrinkVertically(),
+        ) {
             Box(
                 modifier = Modifier
-                    .height(32.dp)
-                    .width(if (isSelected) 42.dp else 38.dp)
-                    .clip(CircleShape)
-                    .background(bgColor)
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val targetCam = item.targetCameraId(currentCameraId)
-                        if (targetCam != null && targetCam != currentCameraId && isSelected && item.hasVariantBadge) {
-                            onLensSwitch(targetCam)
-                        } else {
-                            onZoomStopClick(item.zoomRatio)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
+                    .padding(bottom = 6.dp)
+                    .frostedGlassSurface(RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = labelText,
-                    color = textColor,
+                    text = String.format(Locale.US, "%.1fx", scrubZoom),
+                    color = Color.White,
                     fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .frostedGlassSurface(RoundedCornerShape(50))
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
+                .pointerInput(minZoom, maxZoom) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            isScrubbing = true
+                            scrubZoom = currentZoomRef.value.coerceIn(currentMinRef.value, currentMaxRef.value)
+                            lastHapticTick = zoomTickBucket(scrubZoom)
+                            hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        },
+                        onDragEnd = {
+                            isScrubbing = false
+                            lastHapticTick = -1
+                        },
+                        onDragCancel = {
+                            isScrubbing = false
+                            lastHapticTick = -1
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val lo = kotlin.math.ln(currentMinRef.value.toDouble().coerceAtLeast(0.1))
+                            val hi = kotlin.math.ln(currentMaxRef.value.toDouble().coerceAtLeast(1.1))
+                            val curLog = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
+                            // Full drag across ~240dp spans the entire zoom range logarithmically
+                            val sensitivity = (hi - lo) / (240.0 * density)
+                            val nextLog = (curLog + dragAmount * sensitivity).coerceIn(lo, hi)
+                            val nextZoom = kotlin.math.exp(nextLog).toFloat()
+                                .coerceIn(currentMinRef.value, currentMaxRef.value)
+                            scrubZoom = nextZoom
+                            viewModel.setZoomRatio(nextZoom)
+                            val tick = zoomTickBucket(nextZoom)
+                            if (tick != lastHapticTick) {
+                                lastHapticTick = tick
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                        },
+                    )
+                }
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                val isSelected = abs(item.zoomRatio - zoomRatio) <= 0.04f
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) Color.White else Color.Transparent,
+                    animationSpec = tween(160),
+                    label = "glassZoomBg",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) Color(0xFF111111) else Color.White.copy(alpha = 0.92f),
+                    animationSpec = tween(160),
+                    label = "glassZoomFg",
+                )
+                val rawLabel = formatZoomRatioLabel(item.zoomRatio)
+                val labelText = rawLabel.replace(".0x", "x")
+
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .width(if (isSelected) 42.dp else 38.dp)
+                        .clip(CircleShape)
+                        .background(bgColor)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            val targetCam = item.targetCameraId(currentCameraId)
+                            if (targetCam != null && targetCam != currentCameraId && isSelected && item.hasVariantBadge) {
+                                onLensSwitch(targetCam)
+                            } else {
+                                onZoomStopClick(item.zoomRatio)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = labelText,
+                        color = textColor,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

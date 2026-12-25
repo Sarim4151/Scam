@@ -2051,6 +2051,87 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    var snapFocusPreset: com.hinnka.mycamera.utils.SnapFocusPreset = com.hinnka.mycamera.utils.SnapFocusPreset.M2_5
+
+    fun runStreetOpticsAction(actionId: String, onDone: (String) -> Unit = {}) {
+        if (actionId == "snap_focus") {
+            setAutoFocus(false)
+            setFocusDistance(snapFocusPreset.diopters)
+            onDone("Snap Focus locked at ${snapFocusPreset.label}")
+            return
+        }
+        val view = glSurfaceView ?: run { onDone("Camera preview not ready"); return }
+        val app = getApplication<android.app.Application>()
+        val isSheet = actionId == "contact_sheet"
+        val edge = com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedCapturePreviewEdge(app, multiFrame = isSheet)
+        viewModelScope.launch {
+            if (isSheet) {
+                val frames = mutableListOf<android.graphics.Bitmap>()
+                try {
+                    repeat(9) { idx ->
+                        val d = CompletableDeferred<android.graphics.Bitmap?>()
+                        view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+                        val shot = withTimeoutOrNull(650L) { d.await() }
+                        if (shot != null && !shot.isRecycled) frames.add(shot)
+                        if (idx < 8) kotlinx.coroutines.delay(140L)
+                    }
+                    val msg = withContext(Dispatchers.Default) {
+                        val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.buildContactSheet(app, frames)
+                        if (uri != null) "Saved 3x3 Contact Sheet (${frames.size} frames) → DCIM/Scam" else "Failed"
+                    }
+                    onDone(msg)
+                } finally {
+                    for (f in frames) {
+                        if (!f.isRecycled) f.recycle()
+                    }
+                }
+                return@launch
+            }
+            val d = CompletableDeferred<android.graphics.Bitmap?>()
+            view.capturePreviewFrame(edge) { bmp -> d.complete(bmp) }
+            val shot = withTimeoutOrNull(800L) { d.await() } ?: run {
+                onDone("Could not capture preview frame")
+                return@launch
+            }
+            if (shot.isRecycled) return@launch
+            val msg = withContext(Dispatchers.Default) {
+                try {
+                    val sub = subjectAwareLightingEngine.state.value
+                    when (actionId) {
+                        "hdf_mist" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyHighlightDiffusionFilter(app, shot)
+                            if (uri != null) "Saved HDF Black Mist → DCIM/Scam" else "Failed"
+                        }
+                        "xpan_65x24" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyXpanCropAndFrame(app, shot, withGateBorder = true)
+                            if (uri != null) "Saved XPan 65:24 → DCIM/Scam" else "Failed"
+                        }
+                        "action_pan" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyActionPan(app, shot, sub.centroidX, sub.centroidY)
+                            if (uri != null) "Saved Action Pan → DCIM/Scam" else "Failed"
+                        }
+                        "deglare" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyReflectionReducer(app, shot)
+                            if (uri != null) "Saved Reflection-Reduced → DCIM/Scam" else "Failed"
+                        }
+                        "apo_clean" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyApoFringeCleaner(app, shot)
+                            if (uri != null) "Saved APO Clean → DCIM/Scam" else "Failed"
+                        }
+                        "hypermicro" -> {
+                            val uri = com.hinnka.mycamera.utils.StreetOpticsProcessors.applyHypermicroTexturePolish(app, shot)
+                            if (uri != null) "Saved Hypermicro Macro → DCIM/Scam" else "Failed"
+                        }
+                        else -> "Unknown Street/Optics action"
+                    }
+                } finally {
+                    if (!shot.isRecycled) shot.recycle()
+                }
+            }
+            onDone(msg)
+        }
+    }
+
     fun captureMoonZoomAiPhoto() {
         val view = glSurfaceView ?: return
         val app = getApplication<android.app.Application>()
