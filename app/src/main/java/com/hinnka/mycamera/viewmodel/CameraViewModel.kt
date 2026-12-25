@@ -8756,8 +8756,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 if (photoFile.exists() && photoFile.length() > 0L) {
                     runCatching {
                         val (srcExif, decoded) = withContext(Dispatchers.IO) {
+                            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, bounds)
+                            val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
+                            val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
+                                .coerceAtLeast(32L * 1024L * 1024L)
+                            val safeMaxPx = (freeHeap / 16L).coerceIn(4_000_000L, 16_000_000L)
+                            var sample = 1
+                            while (bounds.outWidth > 0 && bounds.outHeight > 0 &&
+                                (bounds.outWidth.toLong() / sample) * (bounds.outHeight.toLong() / sample) > safeMaxPx &&
+                                sample < 8
+                            ) {
+                                sample *= 2
+                            }
                             androidx.exifinterface.media.ExifInterface(photoFile.absolutePath) to
-                                android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath)
+                                android.graphics.BitmapFactory.decodeFile(
+                                    photoFile.absolutePath,
+                                    android.graphics.BitmapFactory.Options().apply { inSampleSize = sample },
+                                )
                         }
                         if (decoded != null) {
                             val rendered = try {
