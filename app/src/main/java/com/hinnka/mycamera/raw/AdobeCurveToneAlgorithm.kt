@@ -167,7 +167,7 @@ internal object AdobeCurveToneShader {
                 vec3 srgb = max(vec3(value), vec3(0.0));
                 bvec3 useHigh = greaterThan(srgb, vec3(0.04045));
                 vec3 low = srgb / 12.92;
-                vec3 high = pow((srgb + 0.055) / 1.055, vec3(2.4));
+                vec3 high = pow(max((srgb + 0.055) / 1.055, vec3(1e-6)), vec3(2.4));
                 return useHigh.r ? high.r : low.r;
             }
             return value;

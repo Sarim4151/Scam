@@ -189,7 +189,7 @@ internal class PreviewLiteEffectsGl(private val tag: String) {
                 float luma = dot(color, W);
                 float tonal = mix(0.35, 1.0, 4.0 * luma * (1.0 - luma)) *
                     mix(1.0, 0.32, smoothstep(0.75, 0.97, luma));
-                return color + vec3(noise * pow(normalizedAmount, 0.58) * 0.09 * tonal);
+                return color + vec3(noise * pow(max(normalizedAmount, 1e-6), 0.58) * 0.09 * tonal);
             }
         """
 
@@ -233,24 +233,24 @@ internal class PreviewLiteEffectsGl(private val tag: String) {
 
             vec3 applyPreviewBloom(vec3 color, vec2 uv) {
                 vec4 blurred = textureLod(uPreviewBlur, uv, 2.5);
-                vec3 linearColor = pow(max(color, vec3(0.0)), vec3(2.2));
-                vec3 linearBloom = pow(clamp(blurred.rgb * blurred.a * 1.5, 0.0, 1.0), vec3(2.2));
+                vec3 linearColor = pow(max(color, vec3(1e-6)), vec3(2.2));
+                vec3 linearBloom = pow(max(clamp(blurred.rgb * blurred.a * 1.5, 0.0, 1.0), vec3(1e-6)), vec3(2.2));
                 if (uPreviewBloom <= 0.5) {
-                    vec3 full = pow(clamp(linearColor + linearBloom, 0.0, 1.0), vec3(1.0 / 2.2));
+                    vec3 full = pow(max(clamp(linearColor + linearBloom, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                     return mix(color, full, uPreviewBloom * 2.0);
                 }
-                return pow(linearColor + linearBloom * (uPreviewBloom * 2.0), vec3(1.0 / 2.2));
+                return pow(max(linearColor + linearBloom * (uPreviewBloom * 2.0), vec3(1e-6)), vec3(1.0 / 2.2));
             }
 
             vec3 applyPreviewRedHalation(vec3 color, vec2 uv) {
                 float mask = textureLod(uPreviewBlur, uv, 2.0).a;
-                float x = min(mask * 1.5, 1.0);
-                float amount = x < 0.4 ? 0.4 * pow(x / 0.4, 1.25) : 0.4 + 0.6 * pow((x - 0.4) / 0.6, 0.8);
+                float x = clamp(mask * 1.5, 0.0, 1.0);
+                float amount = x < 0.4 ? 0.4 * pow(max(x / 0.4, 1e-6), 1.25) : 0.4 + 0.6 * pow(max((x - 0.4) / 0.6, 1e-6), 0.8);
                 float y = dot(color, vec3(0.299, 0.587, 0.114));
                 float destination = 1.0 / (1.0 + exp(-50.0 * (1.0 - y)));
                 vec3 glow = amount * vec3(1.0, 0.05, 0.05) * uPreviewRedHalation * destination;
-                vec3 linearColor = pow(max(color, vec3(0.0)), vec3(2.2));
-                return pow(clamp(linearColor + glow, 0.0, 1.0), vec3(1.0 / 2.2));
+                vec3 linearColor = pow(max(color, vec3(1e-6)), vec3(2.2));
+                return pow(max(clamp(linearColor + glow, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
             }
         """
     }

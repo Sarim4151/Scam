@@ -702,7 +702,7 @@ internal class HdrLutRenderPass {
                 vec3 center = texture(uImage, uv).rgb;
                 if (uChromaticAberration <= 0.0) return center;
                 vec2 ray = uv - vec2(0.5);
-                vec2 offset = ray * pow(length(ray), 1.5) * uChromaticAberration * 0.08;
+                vec2 offset = ray * pow(max(length(ray), 1e-6), 1.5) * uChromaticAberration * 0.08;
                 return vec3(texture(uImage, uv + offset).r, center.g, texture(uImage, uv - offset).b);
             }
 

@@ -104,7 +104,7 @@ internal object VirtualLightingShader {
             // Real directional shading: lit side catches key light, opposite side drops into shadow
             float wrap = mix(0.04, 0.52, clamp(uVLightSoftness, 0.0, 1.0));
             float diffuse = clamp((nDotL + wrap) / (1.0 + wrap), 0.0, 1.0);
-            float shadowSide = pow(clamp(1.0 - diffuse, 0.0, 1.0), 1.35);
+            float shadowSide = pow(max(1.0 - diffuse, 1e-6), 1.35);
 
             // Physically-inspired Blinn-Phong specular catchlight for eyes, skin & glossy objects
             vec3 halfVec = normalize(lightDir + viewDir);
@@ -235,7 +235,7 @@ internal object VirtualLightingShader {
         )
         GLES30.glUniform1i(
             GlUniformCache.loc(program, "uVLightDebugMode"),
-            config.debugOverlayMode.coerceIn(0, 3),
+            config.debugOverlayMode.coerceIn(0, 2),
         )
     }
 }

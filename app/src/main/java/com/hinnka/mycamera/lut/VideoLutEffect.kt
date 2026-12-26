@@ -416,19 +416,19 @@ private class VideoLutShaderProgram(
                     return mix((l * (171.2102946929 - 95.0) / 0.01125 + 95.0) / 1023.0, (420.0 + log10((l + 0.01) / (0.18 + 0.01)) * 261.5) / 1023.0, step(0.01125, l));
                 }
                 if (curveType == 4) {
-                    return mix(8.799461 * l + 0.092864, 0.245281 * log10(5.555556 * l + 0.064829) + 0.384316, step(0.00089, l));
+                    return mix(8.799461 * l + 0.092864, 0.245281 * log10(max(5.555556 * l + 0.064829, vec3(1e-6))) + 0.384316, step(0.00089, l));
                 }
                 if (curveType == 5) {
-                    return mix(8.80302 * l + 0.158957, 0.21524584 * log10(2231.8263 * l + 64.0) - 0.29590839, step(-0.018057, l));
+                    return mix(8.80302 * l + 0.158957, 0.21524584 * log10(max(2231.8263 * l + 64.0, vec3(1e-6))) - 0.29590839, step(-0.018057, l));
                 }
                 if (curveType == 6) {
-                    return mix(mix(vec3(0.0), 47.28711236 * pow(l + 0.05641088, vec3(2.0)), step(-0.05641088, l)), 0.08550479 * (log(l + 0.00964052) / log(2.0)) + 0.69336945, step(0.01, l));
+                    return mix(mix(vec3(0.0), 47.28711236 * pow(max(l + 0.05641088, vec3(1e-6)), vec3(2.0)), step(-0.05641088, l)), 0.08550479 * (log(max(l + 0.00964052, vec3(1e-6))) / log(2.0)) + 0.69336945, step(0.01, l));
                 }
                 if (curveType == 7) {
                     float ha = 0.17883277;
                     float hb = 1.0 - 4.0 * ha;
                     float hc = 0.5 - ha * log(4.0 * ha);
-                    return mix(sqrt(3.0 * l), ha * log(12.0 * l - hb) + hc, step(1.0 / 12.0, l));
+                    return mix(sqrt(max(3.0 * l, vec3(0.0))), ha * log(max(12.0 * l - hb, vec3(1e-6))) + hc, step(1.0 / 12.0, l));
                 }
                 if (curveType == 8) {
                     return mix(10.540237 * l + 0.072905536, 0.18955931 * log10(max(l, vec3(1e-6))) + 0.5547945, step(0.0078125, l));
@@ -492,7 +492,7 @@ private class VideoLutShaderProgram(
                     vec2 center = vec2(0.5);
                     vec2 dir = uvCoord - center;
                     float dist = length(dir);
-                    float offset = pow(dist, 1.5) * uChromaticAberration * 0.08;
+                    float offset = pow(max(dist, 1e-6), 1.5) * uChromaticAberration * 0.08;
                     vec2 rUV = uvCoord + dir * offset;
                     vec2 bUV = uvCoord - dir * offset;
                     float r = texture(uImageTexture, rUV).r;
