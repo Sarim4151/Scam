@@ -94,6 +94,16 @@ class RawNoiseProfileManager(context: Context) {
         const val TUNED_BALANCED_PROFILE_ID = "builtin_noise_tuned_balanced"
         const val TUNED_NIGHT_PROFILE_ID = "builtin_noise_tuned_night"
         const val TUNED_ASTRO_PROFILE_ID = "builtin_noise_tuned_astro"
+        const val TUNED_LEICA_GRAIN_ID = "builtin_noise_tuned_leica_grain"
+        const val TUNED_CRISP_DAYLIGHT_ID = "builtin_noise_tuned_crisp_daylight"
+        const val TUNED_PORTRAIT_SKIN_ID = "builtin_noise_tuned_portrait_skin"
+        const val TUNED_CINEMA_SHADOWS_ID = "builtin_noise_tuned_cinema_shadows"
+        const val TUNED_STREET_CONTRAST_ID = "builtin_noise_tuned_street_contrast"
+        const val TUNED_TELEPHOTO_CLEAN_ID = "builtin_noise_tuned_telephoto_clean"
+        const val TUNED_GOLDEN_HOUR_ID = "builtin_noise_tuned_golden_hour"
+        const val TUNED_MONO_SILVER_ID = "builtin_noise_tuned_mono_silver"
+        const val TUNED_INDOOR_STUDIO_ID = "builtin_noise_tuned_indoor_studio"
+        const val TUNED_EXTREME_LOWLIGHT_ID = "builtin_noise_tuned_extreme_lowlight"
         const val DEFAULT_PROFILE_ID = PhotonCoreImagingTuning.DEFAULT_CAPTURE_NOISE_PROFILE_ID
 
         private val BUILT_IN_PROFILES = listOf(
@@ -180,6 +190,76 @@ class RawNoiseProfileManager(context: Context) {
                 filePath = "noise_profiles/Tuned_Astro_LowLight.c",
                 isBuiltIn = true,
                 nameResId = R.string.raw_noise_profile_tuned_astro,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_LEICA_GRAIN_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Leica_Grain.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_leica_grain,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_CRISP_DAYLIGHT_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Crisp_Daylight.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_crisp_daylight,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_PORTRAIT_SKIN_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Portrait_Skin.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_portrait_skin,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_CINEMA_SHADOWS_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Cinema_Shadows.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_cinema_shadows,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_STREET_CONTRAST_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Street_Contrast.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_street_contrast,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_TELEPHOTO_CLEAN_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Telephoto_Clean.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_telephoto_clean,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_GOLDEN_HOUR_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Golden_Hour.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_golden_hour,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_MONO_SILVER_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Mono_Silver.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_mono_silver,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_INDOOR_STUDIO_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Indoor_Studio.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_indoor_studio,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_EXTREME_LOWLIGHT_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Extreme_LowLight.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_extreme_lowlight,
             ),
         )
     }

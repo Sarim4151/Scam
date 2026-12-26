@@ -411,6 +411,16 @@
     <string name="raw_noise_profile_tuned_balanced">Tuned: Balanced Natural</string>
     <string name="raw_noise_profile_tuned_night">Tuned: Night Shadow Clean</string>
     <string name="raw_noise_profile_tuned_astro">Tuned: Astro / High-ISO Clean</string>
+    <string name="raw_noise_profile_tuned_leica_grain">Tuned: Leica Film Grain</string>
+    <string name="raw_noise_profile_tuned_crisp_daylight">Tuned: Crisp Daylight Pro</string>
+    <string name="raw_noise_profile_tuned_portrait_skin">Tuned: Portrait Skin Smooth</string>
+    <string name="raw_noise_profile_tuned_cinema_shadows">Tuned: Cinema Flat Shadows</string>
+    <string name="raw_noise_profile_tuned_street_contrast">Tuned: Street High-Contrast</string>
+    <string name="raw_noise_profile_tuned_telephoto_clean">Tuned: Telephoto Zoom Clean</string>
+    <string name="raw_noise_profile_tuned_golden_hour">Tuned: Golden Hour Soft</string>
+    <string name="raw_noise_profile_tuned_mono_silver">Tuned: Monochrome Fine Silver</string>
+    <string name="raw_noise_profile_tuned_indoor_studio">Tuned: Clean Indoor Studio</string>
+    <string name="raw_noise_profile_tuned_extreme_lowlight">Tuned: Extreme Low-Light</string>
     <string name="delete_raw_noise_profile_confirm_message">Delete noise model "%s"?</string>
     <string name="settings_baseline_dialog_description">Select a baseline LUT for this target. It will be applied before the regular creative LUT.</string>
     <string name="settings_baseline_edit_recipe">Edit Recipe</string>
