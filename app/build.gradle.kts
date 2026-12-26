@@ -178,4 +178,7 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert:2.3.2")
     implementation("com.google.ai.edge.litert:litert-gpu:2.3.2")
     implementation("com.google.ai.edge.litert:litert-support:2.3.2")
+
+    // MediaPipe Tasks Vision for real-time 468/478-landmark 3D Face Mesh in Virtual Lighting Studio
+    implementation("com.google.mediapipe:tasks-vision:0.10.20")
 }

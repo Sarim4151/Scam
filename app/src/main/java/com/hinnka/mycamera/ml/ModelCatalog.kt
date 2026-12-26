@@ -115,6 +115,14 @@ object ModelCatalog {
             repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/image_classifier",
         ),
         CatalogModelEntry(
+            id = "mediapipe_face_landmarker",
+            title = "MediaPipe Face Mesh (478 3D Landmarks)",
+            subtitle = "Crisp real-time 3D wireframe mesh for portraits & Studio Lighting (~3.8 MB)",
+            category = CatalogModelCategory.DETECTION,
+            downloadUrl = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            repoUrl = "https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker",
+        ),
+        CatalogModelEntry(
             id = "realesrgan_general_x4v3_w8a8",
             title = "Real-ESRGAN General x4v3 (W8A8)",
             subtitle = "Fast quantized NPU/CPU 4x super-resolution & detail restoration",
@@ -180,26 +188,33 @@ object ModelCatalog {
         ),
     )
 
-    fun isInstalled(context: Context, entry: CatalogModelEntry): Boolean {
-        entry.builtInDepthModel?.let { builtIn ->
-            return DepthModelManager.isInstalled(context, builtIn)
-        }
+    private fun modelExt(entry: CatalogModelEntry): String =
+        if (entry.downloadUrl.endsWith(".task", ignoreCase = true)) "task" else "tflite"
+
+    fun modelFile(context: Context, entry: CatalogModelEntry): File {
         val dir = when (entry.category) {
             CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
             else -> File(context.filesDir, "ml_catalog_downloads")
         }
-        return File(dir, "${entry.id}.tflite").let { it.exists() && it.length() > 1024L }
+        val primary = File(dir, "${entry.id}.${modelExt(entry)}")
+        if (primary.exists() && primary.length() > 1024L) return primary
+        // Compatibility fallback if an older download saved .task under .tflite
+        val fallback = File(dir, "${entry.id}.tflite")
+        return if (fallback.exists() && fallback.length() > 1024L) fallback else primary
+    }
+
+    fun isInstalled(context: Context, entry: CatalogModelEntry): Boolean {
+        entry.builtInDepthModel?.let { builtIn ->
+            return DepthModelManager.isInstalled(context, builtIn)
+        }
+        return modelFile(context, entry).let { it.exists() && it.length() > 1024L }
     }
 
     fun installedSizeBytes(context: Context, entry: CatalogModelEntry): Long {
         entry.builtInDepthModel?.let { builtIn ->
             return DepthModelManager.installedModelFileOrNull(context, builtIn)?.length() ?: 0L
         }
-        val dir = when (entry.category) {
-            CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
-            else -> File(context.filesDir, "ml_catalog_downloads")
-        }
-        return File(dir, "${entry.id}.tflite").takeIf { it.exists() }?.length() ?: 0L
+        return modelFile(context, entry).takeIf { it.exists() }?.length() ?: 0L
     }
 
     suspend fun deleteEntry(
@@ -217,9 +232,13 @@ object ModelCatalog {
                 else -> File(context.filesDir, "ml_catalog_downloads")
             }
             val tflite = File(dir, "${entry.id}.tflite")
+            val task = File(dir, "${entry.id}.task")
             val zip = File(dir, "${entry.id}.zip")
             if (entry.category == CatalogModelCategory.DETECTION) {
                 TfliteVisionModelRunner.invalidate(entry.id)
+                if (entry.id == MediaPipeFaceMeshEngine.MODEL_ID) {
+                    MediaPipeFaceMeshEngine.invalidate()
+                }
             }
             if (entry.category == CatalogModelCategory.RESTORATION) {
                 val active = restorationRunner?.modelName
@@ -228,6 +247,7 @@ object ModelCatalog {
                 }
             }
             if (tflite.exists()) tflite.delete()
+            if (task.exists()) task.delete()
             if (zip.exists()) zip.delete()
             entry.title
         }
@@ -244,8 +264,14 @@ object ModelCatalog {
             } else {
                 File(context.filesDir, "ml_catalog_downloads").apply { mkdirs() }
             }
-            val isDirectTflite = entry.downloadUrl.substringBefore('?').endsWith(".tflite", ignoreCase = true)
-            val targetFile = if (isDirectTflite) File(dir, "${entry.id}.tflite") else File(dir, "${entry.id}.zip")
+            val cleanUrl = entry.downloadUrl.substringBefore('?')
+            val isDirectTask = cleanUrl.endsWith(".task", ignoreCase = true)
+            val isDirectTflite = cleanUrl.endsWith(".tflite", ignoreCase = true)
+            val targetFile = when {
+                isDirectTask -> File(dir, "${entry.id}.task")
+                isDirectTflite -> File(dir, "${entry.id}.tflite")
+                else -> File(dir, "${entry.id}.zip")
+            }
             val partFile = File(dir, "${targetFile.name}.part")
             val conn = (URL(entry.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
@@ -268,7 +294,7 @@ object ModelCatalog {
                             out.write(buf, 0, n)
                             downloaded += n
                             if (totalBytes > 0) {
-                                onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite) 0.99f else 0.95f))
+                                onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite || isDirectTask) 0.99f else 0.95f))
                             }
                         }
                     }
@@ -285,7 +311,7 @@ object ModelCatalog {
                 conn.disconnect()
             }
 
-            if (isDirectTflite) {
+            if (isDirectTflite || isDirectTask) {
                 onProgress(1f)
                 return@runCatching targetFile
             }

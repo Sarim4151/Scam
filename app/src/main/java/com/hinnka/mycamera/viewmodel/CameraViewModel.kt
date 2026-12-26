@@ -1236,6 +1236,19 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         subjectAwareLightingEngine.processPreviewBitmapAsync(frame)
                                     }
 
+                                    // Run MediaPipe 478-landmark Face Mesh simultaneously with ANY
+                                    // segmentation model, ANY object/scene detector, and ANY depth model.
+                                    if (_virtualLightingConfig.value.enabled && _virtualLightingConfig.value.debugOverlayMode == 3) {
+                                        val isFront = cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+                                        com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.processPreviewFrame(
+                                            context = appCtx,
+                                            bitmap = frame,
+                                            mirrorHorizontal = isFront,
+                                        )
+                                    } else {
+                                        com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
+                                    }
+
                                     // Anchor Virtual Lighting centroid via EfficientDet if downloaded.
                                     // Skip double-running on low-memory phones when a segmentation mask already tracks the subject.
                                     if (_virtualLightingConfig.value.enabled && (!lowMem || segResult == null)) {
@@ -1277,6 +1290,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             liveDepthJob?.cancel()
             liveDepthJob = null
             subjectAwareLightingEngine.clearMask()
+            com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
         }
     }
 

@@ -1959,12 +1959,14 @@ internal fun M3CameraLayout(
                 .zIndex(8f),
         )
         val meshSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
+        val mediaPipeFaceState by com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.state.collectAsState()
         com.hinnka.mycamera.ui.camera.FaceMeshOverlay(
             visible = vLightConfig.enabled && vLightConfig.debugOverlayMode == 3,
             centroidX = meshSubjectState.centroidX,
             centroidY = meshSubjectState.centroidY,
             hasSubject = meshSubjectState.hasSubject,
             usingMask = meshSubjectState.usingMlKitMask,
+            mediaPipeFaces = mediaPipeFaceState.faces,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(8.5f),
