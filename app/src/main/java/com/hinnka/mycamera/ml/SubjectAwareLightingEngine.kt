@@ -120,21 +120,31 @@ class SubjectAwareLightingEngine {
             }
             return
         }
+        val normOri = (sensorOrientation % 360 + 360) % 360
+        fun mapPoint(x: Float, y: Float): Pair<Float, Float> {
+            val (rx, ry) = when (normOri) {
+                90 -> (1f - y) to x
+                270 -> y to (1f - x)
+                180 -> (1f - x) to (1f - y)
+                else -> x to y
+            }
+            val sx = if (mirrorHorizontal) (1f - rx).coerceIn(0f, 1f) else rx.coerceIn(0f, 1f)
+            return sx to ry.coerceIn(0f, 1f)
+        }
         val nxRaw = (primary.bounds.centerX().toFloat() / activeArrayWidth).coerceIn(0f, 1f)
         val nyRaw = (primary.bounds.centerY().toFloat() / activeArrayHeight).coerceIn(0f, 1f)
-        val (rx, ry) = when ((sensorOrientation % 360 + 360) % 360) {
-            90 -> (1f - nyRaw) to nxRaw
-            270 -> nyRaw to (1f - nxRaw)
-            180 -> (1f - nxRaw) to (1f - nyRaw)
-            else -> nxRaw to nyRaw
-        }
-        val screenX = if (mirrorHorizontal) (1f - rx).coerceIn(0f, 1f) else rx.coerceIn(0f, 1f)
-        val screenY = ry.coerceIn(0f, 1f)
+        val (screenX, screenY) = mapPoint(nxRaw, nyRaw)
+        val lRaw = (primary.bounds.left.toFloat() / activeArrayWidth).coerceIn(0f, 1f)
+        val tRaw = (primary.bounds.top.toFloat() / activeArrayHeight).coerceIn(0f, 1f)
+        val rRaw = (primary.bounds.right.toFloat() / activeArrayWidth).coerceIn(0f, 1f)
+        val bRaw = (primary.bounds.bottom.toFloat() / activeArrayHeight).coerceIn(0f, 1f)
+        val p1 = mapPoint(lRaw, tRaw)
+        val p2 = mapPoint(rRaw, bRaw)
         val rect = RectF(
-            (primary.bounds.left.toFloat() / activeArrayWidth).coerceIn(0f, 1f),
-            (primary.bounds.top.toFloat() / activeArrayHeight).coerceIn(0f, 1f),
-            (primary.bounds.right.toFloat() / activeArrayWidth).coerceIn(0f, 1f),
-            (primary.bounds.bottom.toFloat() / activeArrayHeight).coerceIn(0f, 1f),
+            minOf(p1.first, p2.first),
+            minOf(p1.second, p2.second),
+            maxOf(p1.first, p2.first),
+            maxOf(p1.second, p2.second),
         )
         _state.value = _state.value.copy(
             hasSubject = true,

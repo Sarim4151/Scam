@@ -601,7 +601,7 @@ internal fun GlassProSideRailAndScopes(
                 size = 42.dp,
             ) {
                 Text(
-                    text = "AF",
+                    text = "FP",
                     color = if (focusPeakingActive) GlassAmber else Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

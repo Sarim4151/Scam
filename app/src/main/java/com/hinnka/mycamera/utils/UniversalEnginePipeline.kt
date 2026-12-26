@@ -113,6 +113,7 @@ object UniversalEnginePipeline {
         }
         val rowsPerWorker = (total + workers - 1) / workers
         val latch = java.util.concurrent.CountDownLatch(workers)
+        val firstErr = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         for (workerIdx in 0 until workers) {
             val yStart = fromY + workerIdx * rowsPerWorker
             val yEnd = min(untilY, yStart + rowsPerWorker)
@@ -120,15 +121,23 @@ object UniversalEnginePipeline {
                 latch.countDown()
                 continue
             }
-            Thread {
-                try {
-                    block(yStart, yEnd)
-                } finally {
-                    latch.countDown()
-                }
-            }.start()
+            try {
+                Thread {
+                    try {
+                        if (firstErr.get() == null) block(yStart, yEnd)
+                    } catch (t: Throwable) {
+                        firstErr.compareAndSet(null, t)
+                    } finally {
+                        latch.countDown()
+                    }
+                }.start()
+            } catch (t: Throwable) {
+                firstErr.compareAndSet(null, t)
+                latch.countDown()
+            }
         }
         latch.await()
+        firstErr.get()?.let { throw it }
     }
 
     private fun boxBlurFloat(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
@@ -636,16 +645,25 @@ object UniversalEnginePipeline {
                 }
             }
 
-            photoFile.outputStream().use { os ->
-                outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(75, 100), os)
-                os.flush()
-            }
-            if (srcExif != null) {
-                val dstExif = ExifInterface(photoFile.absolutePath)
-                for (tag in PRESERVED_EXIF_TAGS) {
-                    srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+            val tmpFile = File(photoFile.parentFile, "${photoFile.name}.fx_tmp")
+            try {
+                tmpFile.outputStream().use { os ->
+                    outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(75, 100), os)
+                    os.flush()
                 }
-                dstExif.saveAttributes()
+                if (srcExif != null) {
+                    val dstExif = ExifInterface(tmpFile.absolutePath)
+                    for (tag in PRESERVED_EXIF_TAGS) {
+                        srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+                    }
+                    dstExif.saveAttributes()
+                }
+                if (!tmpFile.renameTo(photoFile)) {
+                    tmpFile.copyTo(photoFile, overwrite = true)
+                    tmpFile.delete()
+                }
+            } finally {
+                if (tmpFile.exists()) tmpFile.delete()
             }
             true
         } finally {

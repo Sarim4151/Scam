@@ -214,18 +214,16 @@ object ComputationalExtras {
                 update(payload.toByteArray(Charsets.UTF_8))
             }.sign()
             val sigB64 = Base64.encodeToString(sig, Base64.NO_WRAP)
-            val json = """
-                {
-                  "schema": "scam.provenance.v1",
-                  "file": "${photoFile.name}",
-                  "sha256": "$sha256",
-                  "capturedAtUtc": "$stamp",
-                  "engine": "$engineName",
-                  "device": "${Build.MANUFACTURER} ${Build.MODEL}",
-                  "algorithm": "SHA256withECDSA (AndroidKeyStore)",
-                  "signature": "$sigB64"
-                }
-            """.trimIndent()
+            val json = org.json.JSONObject()
+                .put("schema", "scam.provenance.v1")
+                .put("file", photoFile.name)
+                .put("sha256", sha256)
+                .put("capturedAtUtc", stamp)
+                .put("engine", engineName)
+                .put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+                .put("algorithm", "SHA256withECDSA (AndroidKeyStore)")
+                .put("signature", sigB64)
+                .toString(2)
             PublicExportHelper.saveTextToDownloads(
                 context = context,
                 subDir = "Scam_Provenance",

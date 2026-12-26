@@ -406,9 +406,26 @@ class TiledRestorationModelRunner(private val context: Context) {
             return dirs.asSequence()
                 .flatMap { it.listFiles()?.asSequence() ?: emptySequence() }
                 .filter { f ->
+                    val lower = f.name.lowercase()
                     f.isFile && f.length() > 1024L &&
-                        f.name.endsWith(".tflite", ignoreCase = true) &&
-                        !f.name.contains("depth", ignoreCase = true)
+                        lower.endsWith(".tflite") &&
+                        !lower.contains("depth") &&
+                        !lower.startsWith("nafnet") &&
+                        !lower.startsWith("gfpgan") &&
+                        !lower.startsWith("zerodce") &&
+                        !lower.startsWith("dewarpnet") &&
+                        !lower.startsWith("migan") &&
+                        !lower.startsWith("dis_isnet") &&
+                        !lower.startsWith("ormbg") &&
+                        !lower.startsWith("modnet") &&
+                        !lower.startsWith("unisal") &&
+                        !lower.startsWith("efficientdet") &&
+                        !lower.startsWith("efficientnet") &&
+                        !lower.startsWith("deeplab") &&
+                        !lower.startsWith("selfie_multiclass") &&
+                        !lower.startsWith("mlsd") &&
+                        !lower.startsWith("ppocr") &&
+                        !lower.startsWith("mediapipe_")
                 }
                 .sortedByDescending { f ->
                     // Prefer fast mobile SRNet/ESRGAN W8A8/float models for automatic post-capture.

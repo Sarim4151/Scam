@@ -216,7 +216,8 @@ object SmartLabSuite {
         var sr = 0.0; var sg = 0.0; var sb = 0.0; var cnt = 0
         val step = max(1, (w * h) / 4096)
         var i = 0
-        while (i < px.size * 65 / 100) {
+        val sampleLimit = ((px.size.toLong() * 65L) / 100L).toInt()
+        while (i < sampleLimit) {
             val c = px[i]
             val l = luma(c)
             if (l < 0.42f) {

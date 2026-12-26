@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -529,6 +530,7 @@ fun VirtualLightingOrbPad(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val currentOnOrbDrag by androidx.compose.runtime.rememberUpdatedState(onOrbDrag)
     var lastCardinalBucket by remember { mutableIntStateOf(-1) }
 
     fun updateFromPoint(px: Float, py: Float, w: Float, h: Float) {
@@ -546,7 +548,7 @@ fun VirtualLightingOrbPad(
             lastCardinalBucket = bucket
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
-        onOrbDrag(az, el)
+        currentOnOrbDrag(az, el)
     }
 
     Box(

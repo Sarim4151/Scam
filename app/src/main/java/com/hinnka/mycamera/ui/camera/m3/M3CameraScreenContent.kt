@@ -514,10 +514,12 @@ internal fun M3CameraLayout(
         val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = vLightStudioOpen || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet || showProLabSheet) {
+        BackHandler(enabled = vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet || showProLabSheet) {
             when {
                 showProLabSheet -> showProLabSheet = false
                 showSceneModesSheet -> showSceneModesSheet = false
+                showQuickModelMenu -> showQuickModelMenu = false
+                virtualNdPanelOpen -> virtualNdPanelOpen = false
                 vLightStudioOpen -> viewModel.setVirtualLightingStudioOpen(false)
                 moreBentoOpen -> moreBentoOpen = false
                 engineFilmStripOpen -> engineFilmStripOpen = false
@@ -2025,6 +2027,11 @@ internal fun M3CameraLayout(
                 com.hinnka.mycamera.ui.camera.ProLabSheet(
                     visible = true,
                     accentColor = Color(0xFFFF4D36),
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
                     compositionCoach = viewModel.compositionCoach,
                     gyroflowLogger = viewModel.gyroflowLogger,
                     remoteShutterServer = viewModel.remoteShutterServer,

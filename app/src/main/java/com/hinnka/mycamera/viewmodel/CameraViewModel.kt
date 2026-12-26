@@ -1142,7 +1142,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private fun syncLiveDepthLoop() {
         val universalDepth = com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
         val boundaryWanted = subjectAwareLightingEngine.state.value.showSubjectBoundary
-        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth || boundaryWanted
+        val detailBoostWanted = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth || boundaryWanted || detailBoostWanted
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
@@ -1159,16 +1160,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
 
+                var lastDepthBackend = _liveDepthBackend.value
                 var model = resolveSelectedLiveDepthModel()
                 var lastModelRetryMs = android.os.SystemClock.elapsedRealtime()
                 if (model == null) {
-                    val modeLabel = _liveDepthBackend.value.label
+                    val modeLabel = lastDepthBackend.label
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live depth inactive ($modeLabel); using fast segmentation + 3D silhouette bevel normals")
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || subjectAwareLightingEngine.state.value.showSubjectBoundary)) {
-                    if (model == null && _liveDepthBackend.value != com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY) {
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || subjectAwareLightingEngine.state.value.showSubjectBoundary || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost)) {
+                    val currentBackend = _liveDepthBackend.value
+                    if (currentBackend != lastDepthBackend) {
+                        lastDepthBackend = currentBackend
+                        model = resolveSelectedLiveDepthModel()
+                        lastModelRetryMs = android.os.SystemClock.elapsedRealtime()
+                        com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live depth backend switched to ${currentBackend.label} (loaded=${model?.persistedName ?: "none"})")
+                    } else if (model == null && currentBackend != com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastModelRetryMs >= 4000L) {
                             lastModelRetryMs = now
@@ -2190,6 +2198,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 } else {
                                     val triggers = setOf("Open_Palm", "Victory", "Thumb_Up")
                                     if (g.name in triggers && g.score >= 0.45f) {
+                                        com.hinnka.mycamera.camera.ActiveProLabModeStore.clear()
                                         withContext(Dispatchers.Main) { capture() }
                                         "Gesture ${g.name} (${(g.score * 100).toInt()}%) → Shutter!"
                                     } else {

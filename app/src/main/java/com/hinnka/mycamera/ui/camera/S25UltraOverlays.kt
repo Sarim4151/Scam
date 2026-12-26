@@ -57,6 +57,7 @@ fun BoxScope.FloatingShutterButton(
     var xFrac by remember(normX) { mutableFloatStateOf(normX.coerceIn(0.10f, 0.90f)) }
     var yFrac by remember(normY) { mutableFloatStateOf(normY.coerceIn(0.18f, 0.82f)) }
 
+    val currentOnPositionChanged by androidx.compose.runtime.rememberUpdatedState(onPositionChanged)
     Box(
         modifier = Modifier
             .offset {
@@ -70,9 +71,9 @@ fun BoxScope.FloatingShutterButton(
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.22f))
             .border(2.2.dp, Color.White.copy(alpha = 0.92f), CircleShape)
-            .pointerInput(Unit) {
+            .pointerInput(screenW, screenH) {
                 detectDragGestures(
-                    onDragEnd = { onPositionChanged(xFrac, yFrac) },
+                    onDragEnd = { currentOnPositionChanged(xFrac, yFrac) },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         xFrac = (xFrac + dragAmount.x / screenW).coerceIn(0.10f, 0.90f)

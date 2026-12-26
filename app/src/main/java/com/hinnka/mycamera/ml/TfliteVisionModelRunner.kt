@@ -525,7 +525,7 @@ object TfliteVisionModelRunner {
                 val outTensor = interp.getOutputTensor(0)
                 val outShape = outTensor.shape()
                 if (outShape.size !in 3..4) return null
-                val outNchw = outShape.size == 4 && outShape[1] in 1..64 && outShape[3] > 64
+                val outNchw = outShape.size == 4 && outShape[1] in 1..64 && outShape[2] >= outShape[1] && outShape[3] >= outShape[1] && outShape[3] != 1
                 val outH = if (outNchw) outShape[2] else outShape[1]
                 val outW = if (outNchw) outShape[3] else outShape[2]
                 val numClasses = when {

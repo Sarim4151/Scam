@@ -126,58 +126,81 @@ object ZoomUpscaleEnhancer {
             val workers = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
             val rowsPerWorker = ((h - 2) + workers - 1) / workers
             val latch = java.util.concurrent.CountDownLatch(workers)
+            val firstErr = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
             for (workerIdx in 0 until workers) {
                 val yStart = 1 + workerIdx * rowsPerWorker
                 val yEnd = min(h - 1, yStart + rowsPerWorker)
-                Thread {
-                    try {
-                        for (y in yStart until yEnd) {
-                            val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
-                            for (x in 1 until w - 1) {
-                                val c = px[row + x]
-                                val n = px[ym + x]; val s = px[yp + x]
-                                val l = px[row + x - 1]; val ri = px[row + x + 1]
-                                val gEdge = abs(((ri shr 8) and 0xFF) - ((l shr 8) and 0xFF)) +
-                                    abs(((s shr 8) and 0xFF) - ((n shr 8) and 0xFF))
-                                if (gEdge < 4) continue
-                                val gain = (gEdge * (3.6f / 255f)).coerceIn(0f, 1f) * strength
-                                if (gain <= 0.03f) continue
-                                val rC = (c shr 16) and 0xFF; val gC = (c shr 8) and 0xFF; val bC = c and 0xFF
-                                val rN = (n shr 16) and 0xFF; val gN = (n shr 8) and 0xFF; val bN = n and 0xFF
-                                val rS = (s shr 16) and 0xFF; val gS = (s shr 8) and 0xFF; val bS = s and 0xFF
-                                val rL = (l shr 16) and 0xFF; val gL = (l shr 8) and 0xFF; val bL = l and 0xFF
-                                val rR = (ri shr 16) and 0xFF; val gR = (ri shr 8) and 0xFF; val bR = ri and 0xFF
-                                val rLo = min(rC, min(min(rN, rS), min(rL, rR)))
-                                val rHi = max(rC, max(max(rN, rS), max(rL, rR)))
-                                val gLo = min(gC, min(min(gN, gS), min(gL, gR)))
-                                val gHi = max(gC, max(max(gN, gS), max(gL, gR)))
-                                val bLo = min(bC, min(min(bN, bS), min(bL, bR)))
-                                val bHi = max(bC, max(max(bN, bS), max(bL, bR)))
-                                val rOut = (rC + (rC - (rN + rS + rL + rR) * 0.25f) * gain).toInt().coerceIn(rLo, rHi)
-                                val gOut = (gC + (gC - (gN + gS + gL + gR) * 0.25f) * gain).toInt().coerceIn(gLo, gHi)
-                                val bOut = (bC + (bC - (bN + bS + bL + bR) * 0.25f) * gain).toInt().coerceIn(bLo, bHi)
-                                out[row + x] = (0xFF shl 24) or (rOut shl 16) or (gOut shl 8) or bOut
+                if (yStart >= yEnd) {
+                    latch.countDown()
+                    continue
+                }
+                try {
+                    Thread {
+                        try {
+                            for (y in yStart until yEnd) {
+                                if (firstErr.get() != null) break
+                                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                                for (x in 1 until w - 1) {
+                                    val c = px[row + x]
+                                    val n = px[ym + x]; val s = px[yp + x]
+                                    val l = px[row + x - 1]; val ri = px[row + x + 1]
+                                    val gEdge = abs(((ri shr 8) and 0xFF) - ((l shr 8) and 0xFF)) +
+                                        abs(((s shr 8) and 0xFF) - ((n shr 8) and 0xFF))
+                                    if (gEdge < 4) continue
+                                    val gain = (gEdge * (3.6f / 255f)).coerceIn(0f, 1f) * strength
+                                    if (gain <= 0.03f) continue
+                                    val rC = (c shr 16) and 0xFF; val gC = (c shr 8) and 0xFF; val bC = c and 0xFF
+                                    val rN = (n shr 16) and 0xFF; val gN = (n shr 8) and 0xFF; val bN = n and 0xFF
+                                    val rS = (s shr 16) and 0xFF; val gS = (s shr 8) and 0xFF; val bS = s and 0xFF
+                                    val rL = (l shr 16) and 0xFF; val gL = (l shr 8) and 0xFF; val bL = l and 0xFF
+                                    val rR = (ri shr 16) and 0xFF; val gR = (ri shr 8) and 0xFF; val bR = ri and 0xFF
+                                    val rLo = min(rC, min(min(rN, rS), min(rL, rR)))
+                                    val rHi = max(rC, max(max(rN, rS), max(rL, rR)))
+                                    val gLo = min(gC, min(min(gN, gS), min(gL, gR)))
+                                    val gHi = max(gC, max(max(gN, gS), max(gL, gR)))
+                                    val bLo = min(bC, min(min(bN, bS), min(bL, bR)))
+                                    val bHi = max(bC, max(max(bN, bS), max(bL, bR)))
+                                    val rOut = (rC + (rC - (rN + rS + rL + rR) * 0.25f) * gain).toInt().coerceIn(rLo, rHi)
+                                    val gOut = (gC + (gC - (gN + gS + gL + gR) * 0.25f) * gain).toInt().coerceIn(gLo, gHi)
+                                    val bOut = (bC + (bC - (bN + bS + bL + bR) * 0.25f) * gain).toInt().coerceIn(bLo, bHi)
+                                    out[row + x] = (0xFF shl 24) or (rOut shl 16) or (gOut shl 8) or bOut
+                                }
                             }
+                        } catch (t: Throwable) {
+                            firstErr.compareAndSet(null, t)
+                        } finally {
+                            latch.countDown()
                         }
-                    } finally {
-                        latch.countDown()
-                    }
-                }.start()
+                    }.start()
+                } catch (t: Throwable) {
+                    firstErr.compareAndSet(null, t)
+                    latch.countDown()
+                }
             }
             latch.await()
+            firstErr.get()?.let { throw it }
             upscaled.setPixels(out, 0, w, 0, 0, w, h)
 
             val q = jpegQuality.coerceIn(92, 98)
-            photoFile.outputStream().use { os ->
-                upscaled.compress(Bitmap.CompressFormat.JPEG, q, os)
-                os.flush()
-            }
-            if (srcExif != null) {
-                val dstExif = ExifInterface(photoFile.absolutePath)
-                for (tag in EXIF_TAGS) {
-                    srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+            val tmpFile = File(photoFile.parentFile, "${photoFile.name}.zoom_tmp")
+            try {
+                tmpFile.outputStream().use { os ->
+                    upscaled.compress(Bitmap.CompressFormat.JPEG, q, os)
+                    os.flush()
                 }
-                dstExif.saveAttributes()
+                if (srcExif != null) {
+                    val dstExif = ExifInterface(tmpFile.absolutePath)
+                    for (tag in EXIF_TAGS) {
+                        srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+                    }
+                    dstExif.saveAttributes()
+                }
+                if (!tmpFile.renameTo(photoFile)) {
+                    tmpFile.copyTo(photoFile, overwrite = true)
+                    tmpFile.delete()
+                }
+            } finally {
+                if (tmpFile.exists()) tmpFile.delete()
             }
             true
         } finally {

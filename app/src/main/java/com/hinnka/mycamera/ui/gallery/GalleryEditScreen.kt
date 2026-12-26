@@ -1772,38 +1772,41 @@ fun GalleryEditScreen(
                                         onClick = {
                                             showMoreMenu = false
                                             val srcBmp = previewBitmap ?: return@DropdownMenuItem
-                                            val modelDirs = listOf(
-                                                java.io.File(context.filesDir, "ml_restoration_models"),
-                                                java.io.File(context.filesDir, "ml_catalog_downloads"),
-                                            )
-                                            val tfliteFile = modelDirs.asSequence()
-                                                .flatMap { it.listFiles()?.asSequence() ?: emptySequence() }
-                                                .firstOrNull { f ->
-                                                    f.isFile && f.name.endsWith(".tflite", ignoreCase = true) &&
-                                                        !f.name.contains("depth", ignoreCase = true)
-                                                }
+                                            val tfliteFile = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(context)
                                             if (tfliteFile == null) {
                                                 showAiRestoreCatalog = true
                                                 return@DropdownMenuItem
                                             }
                                             isRunningAiRestore = true
                                             aiRestoreScope.launch {
-                                                val enhanced = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                                    val runner = com.hinnka.mycamera.ml.TiledRestorationModelRunner(context)
-                                                    try {
-                                                        runner.loadFromFile(tfliteFile)
-                                                        runner.enhanceBitmap(srcBmp)
-                                                    } finally {
-                                                        runner.close()
+                                                try {
+                                                    val enhanced = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        val runner = com.hinnka.mycamera.ml.TiledRestorationModelRunner(context)
+                                                        try {
+                                                            if (runner.loadFromFile(tfliteFile).isSuccess) {
+                                                                runner.enhanceBitmap(srcBmp)
+                                                            } else null
+                                                        } finally {
+                                                            runner.close()
+                                                        }
                                                     }
+                                                    if (enhanced != null) {
+                                                        previewBitmap = enhanced
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Enhanced with ${tfliteFile.name}",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } else {
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Failed to run ${tfliteFile.name}",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                } finally {
+                                                    isRunningAiRestore = false
                                                 }
-                                                previewBitmap = enhanced
-                                                isRunningAiRestore = false
-                                                Toast.makeText(
-                                                    context,
-                                                    "Enhanced with ${tfliteFile.name}",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
                                             }
                                         },
                                         leadingIcon = {

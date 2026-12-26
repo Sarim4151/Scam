@@ -480,7 +480,7 @@ class UserPreferences internal constructor(
         CustomVendorKeySettings.deserialize(p[K.CUSTOM_VENDOR_KEY_SETTINGS])
     }) { p, v -> p.put(K.CUSTOM_VENDOR_KEY_SETTINGS, v.takeIf { it.isEnabled }?.serialize()) }
     var meteringMode: MeteringMode by stored({ p ->
-        MeteringMode.valueOf(p[K.METERING_MODE] ?: MeteringMode.SYSTEM_DEFAULT.name)
+        MeteringMode.entries.firstOrNull { it.name == p[K.METERING_MODE] } ?: MeteringMode.SYSTEM_DEFAULT
     }) { p, v -> p[K.METERING_MODE] = v.name }
     /** 摄像头方向校正：Map<CameraId, 旋转偏移角度(90/180/270)>，0 度不存储。 */
     var cameraOrientationOffsets: Map<String, Int> by stored({ p ->

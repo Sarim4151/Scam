@@ -138,7 +138,7 @@ class BurstSuperResProcessor {
     ): MergeResult {
         require(frames.isNotEmpty()) { "BurstSuperRes requires at least 1 frame" }
         val expectedSize = width * height * 3
-        val allowedFrames = frames.take(maxBurstFramesForMemory(width, height, 6))
+        val allowedFrames = frames.take(maxBurstFramesForMemory(width, height, 12))
         val base = allowedFrames[0]
         if (allowedFrames.size == 1 || base.size != expectedSize) {
             return MergeResult(base.copyOf(), width, height, 1, noiseProfile)

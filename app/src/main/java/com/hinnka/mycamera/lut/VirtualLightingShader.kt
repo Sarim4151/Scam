@@ -173,14 +173,18 @@ internal object VirtualLightingShader {
         val elRad = Math.toRadians(config.elevationDeg.toDouble())
         val cosEl = cos(elRad).toFloat()
         val lx = (sin(azRad) * cosEl).toFloat()
-        val ly = (-cos(azRad) * cosEl).toFloat()
-        val lz = sin(elRad).toFloat().coerceAtLeast(-0.85f)
+        val ly = (cos(azRad) * cosEl).toFloat()
+        val rawLz = sin(elRad).toFloat().coerceAtLeast(-0.85f)
+        val len = kotlin.math.sqrt(lx * lx + ly * ly + rawLz * rawLz).coerceAtLeast(1e-4f)
+        val nlx = lx / len
+        val nly = ly / len
+        val nlz = rawLz / len
 
-        GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightDir"), lx, ly, lz)
+        GLES30.glUniform3f(GlUniformCache.loc(program, "uVLightDir"), nlx, nly, nlz)
         GLES30.glUniform2f(
             GlUniformCache.loc(program, "uVLightPos"),
-            0.5f + lx * 0.45f,
-            0.5f + ly * 0.45f,
+            0.5f + nlx * 0.45f,
+            0.5f + nly * 0.45f,
         )
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightDistance"), config.distance)
         GLES30.glUniform1f(GlUniformCache.loc(program, "uVLightIntensity"), config.intensity)
