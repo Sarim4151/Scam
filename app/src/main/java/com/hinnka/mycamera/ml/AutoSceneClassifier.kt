@@ -97,6 +97,36 @@ enum class SubjectMaskBackend(
         isBundled = false,
         catalogModelId = TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
     ),
+    DIS_ISNET(
+        label = "DIS-ISNet (Objects)",
+        description = "Ultra-sharp general object segmentation (mugs, shoes, products, glass edges)",
+        isBundled = false,
+        catalogModelId = "dis_isnet_litert",
+    ),
+    ORMBG(
+        label = "ORMBG (Product Cutout)",
+        description = "High-accuracy foreground/background separation for Studio & product shots",
+        isBundled = false,
+        catalogModelId = "ormbg_litert",
+    ),
+    MODNET(
+        label = "MODNet (Portrait & Hair)",
+        description = "Smooth real-time portrait matte with fine hair transitions",
+        isBundled = false,
+        catalogModelId = "modnet_litert",
+    ),
+    UNISAL_SALIENCY(
+        label = "UniSal Saliency (FP16)",
+        description = "Predicts the main focal object the human eye looks at for auto-lighting",
+        isBundled = false,
+        catalogModelId = "unisal_saliency_fp16",
+    ),
+    HAIR_SEGMENTER(
+        label = "MediaPipe Hair Seg",
+        description = "Dedicated hair confidence mask for rim lighting & portrait bokeh",
+        isBundled = false,
+        catalogModelId = "mediapipe_hair_segmenter",
+    ),
     ;
 
     fun isReady(context: Context): Boolean =

@@ -1203,6 +1203,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.DEEPLAB_V3 ->
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3
                                                 .takeIf { com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it) }
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.DIS_ISNET,
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.ORMBG,
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.MODNET,
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.UNISAL_SALIENCY,
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.HAIR_SEGMENTER ->
+                                            chosenMask.catalogModelId?.takeIf {
+                                                com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it)
+                                            }
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST -> {
                                             val preferSelfie = state.value.captureMode == CaptureMode.PORTRAIT ||
                                                 cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT

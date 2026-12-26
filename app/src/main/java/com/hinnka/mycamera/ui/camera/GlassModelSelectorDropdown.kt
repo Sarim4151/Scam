@@ -1,14 +1,15 @@
 package com.hinnka.mycamera.ui.camera
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,9 +17,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,16 +39,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.hinnka.mycamera.ml.LiveDepthBackend
+import com.hinnka.mycamera.ml.SceneDetectorBackend
+import com.hinnka.mycamera.ml.SubjectMaskBackend
+
+private enum class ModelPickerSection { NONE, DEPTH, OBJECT_ID, SEGMENTATION }
+
+data class ModelPickerOption(
+    val label: String,
+    val description: String,
+    val selected: Boolean,
+    val ready: Boolean,
+    val onSelect: () -> Unit,
+)
 
 /**
- * Sleek frosted-glass viewfinder dropdown replacing the old Auto Scene pill.
- * Lets users switch Depth, Object ID, and Segmentation models directly over the live
- * preview with clear explanations of what each model does — zero trip to Settings needed.
+ * Compact frosted-glass viewfinder dropdown for picking ANY installed AI model directly
+ * (Depth, Object ID/Scene, and Live Segmentation — including DIS-ISNet, ORMBG, MODNet,
+ * UniSal Saliency, Hair Segmenter, DeepLabV3, and Selfie Multiclass) with clear status tags.
  */
 @Composable
 fun GlassModelSelectorDropdown(
@@ -50,6 +73,9 @@ fun GlassModelSelectorDropdown(
     depthLabel: String,
     objectIdLabel: String,
     segmentationLabel: String,
+    depthOptions: List<ModelPickerOption> = emptyList(),
+    objectIdOptions: List<ModelPickerOption> = emptyList(),
+    segmentationOptions: List<ModelPickerOption> = emptyList(),
     universalDepthEnabled: Boolean,
     subjectDetailBoostEnabled: Boolean = false,
     onCycleDepth: () -> Unit,
@@ -61,19 +87,29 @@ fun GlassModelSelectorDropdown(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var expandedSection by remember(visible) { mutableStateOf(ModelPickerSection.NONE) }
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        enter = fadeIn() + scaleIn(initialScale = 0.94f),
+        exit = fadeOut() + scaleOut(targetScale = 0.94f),
         modifier = modifier,
     ) {
+        val shape = RoundedCornerShape(18.dp)
         Column(
             modifier = Modifier
-                .widthIn(min = 260.dp, max = 330.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xA60E1015))
-                .border(0.9.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .widthIn(min = 258.dp, max = 316.dp)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xE8161A22),
+                            Color(0xE20F1218),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -103,25 +139,55 @@ fun GlassModelSelectorDropdown(
 
             GlassModelRow(
                 title = "Depth & 3D Normals",
-                value = depthLabel,
+                value = if (expandedSection == ModelPickerSection.DEPTH) "$depthLabel ▴" else "$depthLabel ▾",
                 description = "Drives 3D surface normals, depth-guided lighting & portrait bokeh.",
                 accentColor = accentColor,
-                onClick = onCycleDepth,
+                onClick = {
+                    if (depthOptions.isNotEmpty()) {
+                        expandedSection = if (expandedSection == ModelPickerSection.DEPTH) ModelPickerSection.NONE else ModelPickerSection.DEPTH
+                    } else {
+                        onCycleDepth()
+                    }
+                },
             )
+            if (expandedSection == ModelPickerSection.DEPTH) {
+                ModelOptionList(options = depthOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+            }
+
             GlassModelRow(
                 title = "Object ID / Detector",
-                value = objectIdLabel,
+                value = if (expandedSection == ModelPickerSection.OBJECT_ID) "$objectIdLabel ▴" else "$objectIdLabel ▾",
                 description = "Detects people, mugs, pets & products to anchor Studio Lighting.",
                 accentColor = accentColor,
-                onClick = onCycleObjectId,
+                onClick = {
+                    if (objectIdOptions.isNotEmpty()) {
+                        expandedSection = if (expandedSection == ModelPickerSection.OBJECT_ID) ModelPickerSection.NONE else ModelPickerSection.OBJECT_ID
+                    } else {
+                        onCycleObjectId()
+                    }
+                },
             )
+            if (expandedSection == ModelPickerSection.OBJECT_ID) {
+                ModelOptionList(options = objectIdOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+            }
+
             GlassModelRow(
                 title = "Live Segmentation",
-                value = segmentationLabel,
-                description = "Cuts out foreground subjects & hair cleanly from the background.",
+                value = if (expandedSection == ModelPickerSection.SEGMENTATION) "$segmentationLabel ▴" else "$segmentationLabel ▾",
+                description = "Choose DIS-ISNet, ORMBG, MODNet, UniSal, Hair Seg, or Auto Best.",
                 accentColor = accentColor,
-                onClick = onCycleSegmentation,
+                onClick = {
+                    if (segmentationOptions.isNotEmpty()) {
+                        expandedSection = if (expandedSection == ModelPickerSection.SEGMENTATION) ModelPickerSection.NONE else ModelPickerSection.SEGMENTATION
+                    } else {
+                        onCycleSegmentation()
+                    }
+                },
             )
+            if (expandedSection == ModelPickerSection.SEGMENTATION) {
+                ModelOptionList(options = segmentationOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+            }
+
             GlassModelRow(
                 title = "Depth in All Modes & Video",
                 value = if (universalDepthEnabled) "ON" else "OFF",
@@ -162,6 +228,99 @@ fun GlassModelSelectorDropdown(
 }
 
 @Composable
+private fun ModelOptionList(
+    options: List<ModelPickerOption>,
+    accentColor: Color,
+    onOpenModelCatalog: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 176.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.34f))
+            .border(0.6.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .verticalScroll(scroll)
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { opt ->
+            val shape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(
+                        when {
+                            opt.selected -> accentColor.copy(alpha = 0.22f)
+                            opt.ready -> Color.White.copy(alpha = 0.06f)
+                            else -> Color.White.copy(alpha = 0.02f)
+                        },
+                    )
+                    .border(
+                        width = 0.7.dp,
+                        color = if (opt.selected) accentColor.copy(alpha = 0.85f) else Color.Transparent,
+                        shape = shape,
+                    )
+                    .clickable {
+                        if (opt.ready) opt.onSelect() else onOpenModelCatalog()
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                opt.selected -> accentColor
+                                opt.ready -> Color(0xFF4ADE80).copy(alpha = 0.85f)
+                                else -> Color.White.copy(alpha = 0.22f)
+                            },
+                        ),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = opt.label,
+                        color = if (opt.ready) Color.White else Color.White.copy(alpha = 0.55f),
+                        fontSize = 10.5.sp,
+                        fontWeight = if (opt.selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = opt.description,
+                        color = Color.White.copy(alpha = 0.48f),
+                        fontSize = 8.8.sp,
+                        lineHeight = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = when {
+                        opt.selected -> "Active"
+                        opt.ready -> "Use"
+                        else -> "Get"
+                    },
+                    color = when {
+                        opt.selected -> accentColor
+                        opt.ready -> Color(0xFF4ADE80)
+                        else -> Color.White.copy(alpha = 0.45f)
+                    },
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun GlassModelRow(
     title: String,
     value: String,
@@ -169,14 +328,15 @@ private fun GlassModelRow(
     accentColor: Color,
     onClick: () -> Unit,
 ) {
+    val rowShape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.6.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .clip(rowShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.14f), rowShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -189,11 +349,14 @@ private fun GlassModelRow(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "$value ↻",
+                text = value,
                 color = accentColor,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -295,23 +458,24 @@ fun BoxScope.ViewfinderQuickOverlays(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(top = 88.dp, end = 14.dp)
-            .zIndex(10f),
+            .zIndex(11f),
     )
-    val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
     val s25Config by com.hinnka.mycamera.camera.S25UltraStore.state.collectAsState()
+    val s25Ctx = LocalContext.current
     val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
     val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
     val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
     val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
     val quickModelUfx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
-    val s25Ctx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) {
-        com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
-    }
-    val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
-    DocCornerGuideOverlay(
-        visible = s25Config.docCornerHighlightEnabled,
-        modifier = Modifier.zIndex(7.5f),
+    val activePillTopPadding = if (s25Config.cinemaProBarEnabled) 108.dp else 64.dp
+    CinemaProTelemetryBar(
+        visible = s25Config.cinemaProBarEnabled,
+        isAudioZoomEnabled = s25Config.audioZoomEnabled,
+        isLogActive = viewModel.state.collectAsState().value.videoConfig.logProfile.isEnabled,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 56.dp, start = 12.dp, end = 12.dp)
+            .zIndex(11f),
     )
     ZoomLockBadge(
         visible = s25Config.highZoomStabilizerEnabled,
@@ -342,21 +506,62 @@ fun BoxScope.ViewfinderQuickOverlays(
             .padding(top = activePillTopPadding)
             .zIndex(11f),
     )
+
+    val depthOptions = remember(showQuickModelMenu, quickModelDepth) {
+        if (!showQuickModelMenu) emptyList()
+        else LiveDepthBackend.entries.map { backend ->
+            ModelPickerOption(
+                label = backend.label,
+                description = backend.description,
+                selected = backend == quickModelDepth,
+                ready = backend.isReady(s25Ctx),
+                onSelect = { viewModel.setLiveDepthBackend(backend) },
+            )
+        }
+    }
+    val objectIdOptions = remember(showQuickModelMenu, quickModelScene.backend) {
+        if (!showQuickModelMenu) emptyList()
+        else SceneDetectorBackend.entries.map { backend ->
+            ModelPickerOption(
+                label = backend.label,
+                description = backend.description,
+                selected = backend == quickModelScene.backend,
+                ready = backend.isReady(s25Ctx),
+                onSelect = { viewModel.setSceneDetectorBackend(backend) },
+            )
+        }
+    }
+    val segmentationOptions = remember(showQuickModelMenu, quickModelMask) {
+        if (!showQuickModelMenu) emptyList()
+        else SubjectMaskBackend.entries.map { backend ->
+            ModelPickerOption(
+                label = backend.label,
+                description = backend.description,
+                selected = backend == quickModelMask,
+                ready = backend.isReady(s25Ctx),
+                onSelect = { viewModel.setSubjectMaskBackend(backend) },
+            )
+        }
+    }
+
     GlassModelSelectorDropdown(
         visible = showQuickModelMenu,
         accentColor = Color(0xFFFFB703),
         depthLabel = quickModelDepth.label,
         objectIdLabel = quickModelScene.backend.label,
         segmentationLabel = quickModelMask.label,
+        depthOptions = depthOptions,
+        objectIdOptions = objectIdOptions,
+        segmentationOptions = segmentationOptions,
         universalDepthEnabled = quickModelProLab.universalDepthEnabled,
         subjectDetailBoostEnabled = quickModelUfx.subjectDetailBoost,
         onCycleDepth = {
-            val all = com.hinnka.mycamera.ml.LiveDepthBackend.entries
+            val all = LiveDepthBackend.entries
             val cur = viewModel.liveDepthBackend.value
             viewModel.setLiveDepthBackend(all[(all.indexOf(cur) + 1) % all.size])
         },
         onCycleObjectId = {
-            val all = com.hinnka.mycamera.ml.SceneDetectorBackend.entries
+            val all = SceneDetectorBackend.entries
             val cur = viewModel.autoSceneClassifier.state.value.backend
             viewModel.setSceneDetectorBackend(all[(all.indexOf(cur) + 1) % all.size])
         },
@@ -377,4 +582,3 @@ fun BoxScope.ViewfinderQuickOverlays(
             .zIndex(18f),
     )
 }
-

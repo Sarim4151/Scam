@@ -5,6 +5,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -257,7 +259,11 @@ private fun CatalogModelItem(
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
         Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             TextButton(enabled = !anyDownloading, onClick = onDownload) {
                 Text(
                     when {
@@ -265,16 +271,23 @@ private fun CatalogModelItem(
                         isInstalled && isBuiltInDepth -> "Installed"
                         isInstalled -> "Re-download"
                         else -> "Download & Install"
-                    }
+                    },
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
             if (isInstalled && !isDownloading) {
                 TextButton(enabled = !anyDownloading, onClick = onDelete) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
             OutlinedButton(enabled = !anyDownloading, onClick = onOpenRepo) {
-                Text("Open Link")
+                Text("Open Link", maxLines = 1, softWrap = false)
             }
         }
     }
