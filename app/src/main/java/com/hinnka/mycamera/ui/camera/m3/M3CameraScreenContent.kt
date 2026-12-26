@@ -504,6 +504,7 @@ internal fun M3CameraLayout(
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
         var showSceneModesSheet by remember { mutableStateOf(false) }
         var showProLabSheet by remember { mutableStateOf(false) }
+        var showQuickModelMenu by remember { mutableStateOf(false) }
         val proLabState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
         val lab23State by com.hinnka.mycamera.camera.Lab23Store.state.collectAsState()
         val coachHudState by viewModel.compositionCoach.state.collectAsState()
@@ -756,17 +757,11 @@ internal fun M3CameraLayout(
             val pinnedTools = buildList {
                 add(
                     com.hinnka.mycamera.ui.camera.PinnedToolPill(
-                        id = "autoscene",
-                        label = if (autoSceneOn) "Auto:${autoSceneState.scene.label}" else "Auto Scene",
-                        valueText = if (autoSceneOn) autoSceneState.backend.label else "OFF",
-                        onCycle = {
-                            if (!autoSceneOn) {
-                                viewModel.setAutoSceneEnabled(true)
-                            } else {
-                                viewModel.cycleSceneDetectorBackend()
-                            }
-                        },
-                        onDismiss = { viewModel.setAutoSceneEnabled(false) },
+                        id = "models",
+                        label = "Models",
+                        valueText = "▾",
+                        onCycle = { showQuickModelMenu = !showQuickModelMenu },
+                        onDismiss = { showQuickModelMenu = false },
                     )
                 )
                 if (vLightConfig.enabled) {
@@ -2050,12 +2045,49 @@ internal fun M3CameraLayout(
                 .zIndex(10f),
         )
         val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
+        val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
+        val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
+        val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
+        val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
         val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
         com.hinnka.mycamera.ui.camera.ActiveProLabModePill(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = activePillTopPadding)
                 .zIndex(11f),
+        )
+        com.hinnka.mycamera.ui.camera.GlassModelSelectorDropdown(
+            visible = showQuickModelMenu,
+            accentColor = Color(0xFFFFB703),
+            depthLabel = quickModelDepth.label,
+            objectIdLabel = quickModelScene.backend.label,
+            segmentationLabel = quickModelMask.label,
+            universalDepthEnabled = quickModelProLab.universalDepthEnabled,
+            onCycleDepth = {
+                val all = com.hinnka.mycamera.ml.LiveDepthBackend.entries
+                val cur = viewModel.liveDepthBackend.value
+                viewModel.setLiveDepthBackend(all[(all.indexOf(cur) + 1) % all.size])
+            },
+            onCycleObjectId = {
+                val all = com.hinnka.mycamera.ml.SceneDetectorBackend.entries
+                val cur = viewModel.autoSceneClassifier.state.value.backend
+                viewModel.setSceneDetectorBackend(all[(all.indexOf(cur) + 1) % all.size])
+            },
+            onCycleSegmentation = {
+                viewModel.cycleSubjectMaskBackend()
+            },
+            onToggleUniversalDepth = {
+                viewModel.toggleUniversalDepthModel()
+            },
+            onOpenModelCatalog = {
+                showQuickModelMenu = false
+                showAiModelCatalog = true
+            },
+            onDismiss = { showQuickModelMenu = false },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 128.dp, start = 14.dp, end = 14.dp)
+                .zIndex(18f),
         )
 
         if (showProLabSheet) {
