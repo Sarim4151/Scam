@@ -78,13 +78,11 @@ fun GlassModelSelectorDropdown(
     segmentationOptions: List<ModelPickerOption> = emptyList(),
     universalDepthEnabled: Boolean,
     subjectDetailBoostEnabled: Boolean = false,
-    showSubjectBoundary: Boolean = false,
     onCycleDepth: () -> Unit,
     onCycleObjectId: () -> Unit,
     onCycleSegmentation: () -> Unit,
     onToggleUniversalDepth: () -> Unit,
     onToggleSubjectDetailBoost: () -> Unit = {},
-    onToggleSubjectBoundary: () -> Unit = {},
     onOpenModelCatalog: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -203,13 +201,6 @@ fun GlassModelSelectorDropdown(
                 description = "Runs object/foreground detection & sharpens subject detail only when ON.",
                 accentColor = accentColor,
                 onClick = onToggleSubjectDetailBoost,
-            )
-            GlassModelRow(
-                title = "Show Subject Boundary",
-                value = if (showSubjectBoundary) "ON" else "OFF",
-                description = "Shows live segmentation tint, outline & box so you see what it focuses on (preview only).",
-                accentColor = accentColor,
-                onClick = onToggleSubjectBoundary,
             )
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -475,21 +466,11 @@ fun BoxScope.ViewfinderQuickOverlays(
     val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
     val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
     val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
-    val quickSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
     val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
     val quickModelUfx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
     LaunchedEffect(Unit) {
         com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
     }
-    SubjectBoundaryOverlay(
-        visible = quickSubjectState.showSubjectBoundary,
-        engine = viewModel.subjectAwareLightingEngine,
-        activeModelLabel = quickModelMask.label,
-        subjectBounds = quickSubjectState.bounds,
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(8.6f),
-    )
     val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
     DocCornerGuideOverlay(
         visible = s25Config.docCornerHighlightEnabled,
@@ -573,7 +554,6 @@ fun BoxScope.ViewfinderQuickOverlays(
         segmentationOptions = segmentationOptions,
         universalDepthEnabled = quickModelProLab.universalDepthEnabled,
         subjectDetailBoostEnabled = quickModelUfx.subjectDetailBoost,
-        showSubjectBoundary = quickSubjectState.showSubjectBoundary,
         onCycleDepth = {
             val all = LiveDepthBackend.entries
             val cur = viewModel.liveDepthBackend.value
@@ -592,9 +572,6 @@ fun BoxScope.ViewfinderQuickOverlays(
         },
         onToggleSubjectDetailBoost = {
             viewModel.setSubjectDetailBoost(!quickModelUfx.subjectDetailBoost)
-        },
-        onToggleSubjectBoundary = {
-            viewModel.setShowSubjectBoundary(!quickSubjectState.showSubjectBoundary)
         },
         onOpenModelCatalog = onOpenModelCatalog,
         onDismiss = onDismissQuickModelMenu,

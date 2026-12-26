@@ -212,8 +212,8 @@ object UniversalEnginePipeline {
         val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
         val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
             .coerceAtLeast(32L * 1024L * 1024L)
-        // Reserve room for Bitmap + IntArray + optional scratch IntArray (~16 bytes/px worst case)
-        val safeMaxPixels = (freeHeap / 24L).coerceIn(2_000_000L, 16_000_000L)
+        // Reserve room for Bitmap + IntArray + optional scratch IntArray (~36 bytes/px worst case)
+        val safeMaxPixels = (freeHeap / 36L).coerceIn(1_500_000L, 12_000_000L)
         var sample = 1
         while ((rawW.toLong() / sample) * (rawH.toLong() / sample) > safeMaxPixels && sample < 8) {
             sample *= 2

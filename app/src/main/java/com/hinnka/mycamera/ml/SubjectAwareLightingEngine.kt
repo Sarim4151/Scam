@@ -33,7 +33,6 @@ class SubjectAwareLightingEngine {
         val usingMlKitMask: Boolean = false,
         val maskWidth: Int = 0,
         val maskHeight: Int = 0,
-        val showSubjectBoundary: Boolean = false,
     )
 
     private val _state = MutableStateFlow(SubjectState())
@@ -94,10 +93,6 @@ class SubjectAwareLightingEngine {
 
     fun setAutoSubjectLightEnabled(enabled: Boolean) {
         _state.value = _state.value.copy(autoSubjectLightEnabled = enabled)
-    }
-
-    fun setShowSubjectBoundary(enabled: Boolean) {
-        _state.value = _state.value.copy(showSubjectBoundary = enabled)
     }
 
     fun setBackgroundFalloff(falloff: Float) {

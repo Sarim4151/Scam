@@ -1160,8 +1160,6 @@ internal fun M3CameraLayout(
                             viewModel.toggleUniversalDepthModel()
                         }
                     },
-                    showSubjectBoundary = subjectState.showSubjectBoundary,
-                    onShowSubjectBoundaryToggle = viewModel::setShowSubjectBoundary,
                     onConfigChange = viewModel::updateVirtualLighting,
                     onSelectPreset = viewModel::selectVirtualLightingPreset,
                     onClose = { viewModel.setVirtualLightingStudioOpen(false) },

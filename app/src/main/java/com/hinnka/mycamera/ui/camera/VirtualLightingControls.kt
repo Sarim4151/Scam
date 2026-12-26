@@ -85,8 +85,6 @@ fun VirtualLightingStudioPanel(
     onAutoSubjectLightToggle: (Boolean) -> Unit = {},
     depthGuidedEnabled: Boolean = false,
     onDepthGuidedToggle: (Boolean) -> Unit = {},
-    showSubjectBoundary: Boolean = false,
-    onShowSubjectBoundaryToggle: (Boolean) -> Unit = {},
     onConfigChange: (VirtualLightingConfig) -> Unit,
     onSelectPreset: (VirtualLightingPreset) -> Unit,
     onClose: () -> Unit,
@@ -245,17 +243,6 @@ fun VirtualLightingStudioPanel(
                     checked = depthGuidedEnabled,
                     accentColor = accentColor,
                     onCheckedChange = onDepthGuidedToggle,
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Subject boundary preview toggle row
-                ReflectorToggleRow(
-                    title = "Show boundary",
-                    subtitle = if (showSubjectBoundary) "Live outline on viewfinder" else "Preview-only subject mask",
-                    checked = showSubjectBoundary,
-                    accentColor = accentColor,
-                    onCheckedChange = onShowSubjectBoundaryToggle,
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))

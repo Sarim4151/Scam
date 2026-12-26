@@ -987,9 +987,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
 
     init {
-        if (userPreferencesRepository.current.showSubjectBoundaryPref) {
-            subjectAwareLightingEngine.setShowSubjectBoundary(true)
-        }
         if (userPreferencesRepository.current.subjectDetailBoostPref) {
             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = true) }
         }
@@ -1133,17 +1130,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setShowSubjectBoundary(enabled: Boolean) {
-        subjectAwareLightingEngine.setShowSubjectBoundary(enabled)
-        userPreferencesRepository.updateAsync { showSubjectBoundaryPref = enabled }
-        syncLiveDepthLoop()
-    }
-
     private fun syncLiveDepthLoop() {
         val universalDepth = com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
-        val boundaryWanted = subjectAwareLightingEngine.state.value.showSubjectBoundary
         val detailBoostWanted = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost
-        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth || boundaryWanted || detailBoostWanted
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth || detailBoostWanted
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
@@ -1169,7 +1159,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || subjectAwareLightingEngine.state.value.showSubjectBoundary || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost)) {
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost)) {
                     val currentBackend = _liveDepthBackend.value
                     if (currentBackend != lastDepthBackend) {
                         lastDepthBackend = currentBackend
@@ -1232,7 +1222,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 val appCtx = getApplication<android.app.Application>()
                                 // Run selected segmentation model (DeepLab v3 / Selfie Multiclass 256 / ML Kit)
                                 // so downloaded models genuinely replace ML Kit on the live viewfinder.
-                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value || subjectAwareLightingEngine.state.value.showSubjectBoundary || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost) {
+                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost) {
                                     val chosenMask = _subjectMaskBackend.value
                                     val targetSegId = when (chosenMask) {
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.SELFIE_MULTICLASS ->
@@ -1294,9 +1284,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     // 3D face mesh overlay disabled per user preference; keep engine cleared.
                                     com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
 
-                                    // Anchor subject centroid/box via EfficientDet if downloaded (works in all modes when lighting or boundary overlay is ON).
+                                    // Anchor subject centroid/box via EfficientDet if downloaded.
                                     // Skip double-running on low-memory phones when a segmentation mask already tracks the subject.
-                                    if ((_virtualLightingConfig.value.enabled || subjectAwareLightingEngine.state.value.showSubjectBoundary) && (!lowMem || segResult == null)) {
+                                    if (_virtualLightingConfig.value.enabled && (!lowMem || segResult == null)) {
                                         val detId = listOf(
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
