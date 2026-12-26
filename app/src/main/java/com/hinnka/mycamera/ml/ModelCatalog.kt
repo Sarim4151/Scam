@@ -431,11 +431,13 @@ object ModelCatalog {
             val zip = File(dir, "${entry.id}.zip")
             if (entry.category == CatalogModelCategory.DETECTION) {
                 TfliteVisionModelRunner.invalidate(entry.id)
+                MediaPipeTasksRunner.invalidate(entry.id)
                 if (entry.id == MediaPipeFaceMeshEngine.MODEL_ID) {
                     MediaPipeFaceMeshEngine.invalidate()
                 }
             }
             if (entry.category == CatalogModelCategory.RESTORATION) {
+                SpecializedImageRestoreRunner.invalidate(entry.id)
                 val active = restorationRunner?.modelName
                 if (active != null && (active == entry.title || active == tflite.name)) {
                     restorationRunner.close()

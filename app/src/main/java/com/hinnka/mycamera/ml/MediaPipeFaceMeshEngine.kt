@@ -62,8 +62,6 @@ object MediaPipeFaceMeshEngine {
                 addAll(FaceLandmarker.FACE_LANDMARKS_FACE_OVAL)
                 addAll(FaceLandmarker.FACE_LANDMARKS_LEFT_EYE)
                 addAll(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE)
-                addAll(FaceLandmarker.FACE_LANDMARKS_LEFT_EYEBROW)
-                addAll(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYEBROW)
                 addAll(FaceLandmarker.FACE_LANDMARKS_LIPS)
             }
             val out = IntArray(all.size * 2)
