@@ -430,6 +430,8 @@ class SubjectAwareLightingEngine {
 
     data class MaskSnapshot(val mask: FloatArray, val width: Int, val height: Int)
 
+    fun getMaskVersion(): Long = maskVersion
+
     /**
      * Returns a top-down (Bitmap-space, v=0 at top) copy of the latest foreground/object
      * confidence mask (0..1), or null if no mask is currently ready.

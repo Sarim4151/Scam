@@ -40,10 +40,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 /**
- * Strictly non-blocking (zero pointerInput) live viewfinder overlay that renders the active
- * segmentation model's temporally smoothed foreground tint, feathered silhouette boundary,
- * and tight bounding box so you can see exactly what the camera is focusing on.
- * Never baked into saved photos.
+ * Strictly non-blocking (zero pointerInput) live viewfinder overlay that renders ONLY a crisp
+ * silhouette boundary outline and tight focus corner frame around the detected subject (no
+ * full-screen green wash!). Scoped inside the viewfinder bounds so it never covers the top
+ * bar, Pro controls, mode strip, or shutter area. Only rebuilds when a new mask version arrives.
  */
 @Composable
 fun SubjectBoundaryOverlay(
@@ -72,29 +72,44 @@ fun SubjectBoundaryOverlay(
     }
 
     LaunchedEffect(visible, engine) {
+        var lastVersion = -1L
         while (visible && !disposed.get()) {
-            val built = withContext(Dispatchers.Default) {
-                val snap = engine.copyLatestMaskSnapshot() ?: return@withContext null
-                val smoothed = smoother.smooth(snap.mask, snap.width, snap.height)
-                buildBoundaryBitmap(smoothed, snap.width, snap.height)
-            }
-            if (disposed.get()) {
-                built?.first?.takeIf { !it.isRecycled }?.recycle()
-                break
-            }
-            if (built != null) {
-                val old = overlayBitmap
-                overlayBitmap = built.first
-                maskBounds = built.second
-                if (old != null && old !== built.first && !old.isRecycled) {
-                    old.recycle()
+            val ver = engine.getMaskVersion()
+            if (ver != lastVersion) {
+                lastVersion = ver
+                val built = withContext(Dispatchers.Default) {
+                    val snap = engine.copyLatestMaskSnapshot() ?: return@withContext null
+                    val smoothed = smoother.smooth(snap.mask, snap.width, snap.height)
+                    buildBoundaryBitmap(smoothed, snap.width, snap.height)
+                }
+                if (disposed.get()) {
+                    built?.first?.takeIf { !it.isRecycled }?.recycle()
+                    break
+                }
+                if (built != null) {
+                    val old = overlayBitmap
+                    overlayBitmap = built.first
+                    maskBounds = built.second
+                    if (old != null && old !== built.first && !old.isRecycled) {
+                        old.recycle()
+                    }
+                } else {
+                    val old = overlayBitmap
+                    overlayBitmap = null
+                    maskBounds = null
+                    if (old != null && !old.isRecycled) old.recycle()
                 }
             }
-            delay(85L)
+            delay(140L)
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Keep outline & status badge strictly inside the preview area (never over top/Pro/shutter bars).
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = 116.dp, bottom = 248.dp),
+    ) {
         val bmp = overlayBitmap?.takeIf { !it.isRecycled }
         val activeBox = maskBounds ?: subjectBounds
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -115,46 +130,44 @@ fun SubjectBoundaryOverlay(
                 val bottom = (activeBox.bottom * size.height).coerceIn(top, size.height)
                 val bw = right - left
                 val bh = bottom - top
-                if (bw > 24f && bh > 24f) {
+                val areaFrac = (bw * bh) / (size.width * size.height).coerceAtLeast(1f)
+                // Skip degenerate full-screen box so the frame only appears on real subjects.
+                if (bw > 24f && bh > 24f && areaFrac < 0.85f) {
                     drawRoundRect(
-                        color = accentColor.copy(alpha = 0.52f),
+                        color = accentColor.copy(alpha = 0.45f),
                         topLeft = Offset(left, top),
                         size = Size(bw, bh),
                         cornerRadius = CornerRadius(10f, 10f),
-                        style = Stroke(width = 1.4.dp.toPx()),
+                        style = Stroke(width = 1.2.dp.toPx()),
                     )
                     val tick = minOf(18.dp.toPx(), bw * 0.22f, bh * 0.22f)
-                    val strokeW = 2.6.dp.toPx()
+                    val strokeW = 2.4.dp.toPx()
                     val c = Color.White.copy(alpha = 0.92f)
-                    // Top-left
                     drawLine(c, Offset(left, top), Offset(left + tick, top), strokeW)
                     drawLine(c, Offset(left, top), Offset(left, top + tick), strokeW)
-                    // Top-right
                     drawLine(c, Offset(right, top), Offset(right - tick, top), strokeW)
                     drawLine(c, Offset(right, top), Offset(right, top + tick), strokeW)
-                    // Bottom-left
                     drawLine(c, Offset(left, bottom), Offset(left + tick, bottom), strokeW)
                     drawLine(c, Offset(left, bottom), Offset(left, bottom - tick), strokeW)
-                    // Bottom-right
                     drawLine(c, Offset(right, bottom), Offset(right - tick, bottom), strokeW)
                     drawLine(c, Offset(right, bottom), Offset(right, bottom - tick), strokeW)
                 }
             }
         }
 
-        // Compact status badge indicating live segmentation model in use
+        // Compact badge tucked neatly at top-left inside the viewfinder (well clear of Pro/shutter/zoom controls)
         Text(
             text = "SEG • $activeModelLabel",
-            color = Color.White,
-            fontSize = 9.5.sp,
+            color = Color.White.copy(alpha = 0.90f),
+            fontSize = 9.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 14.dp, bottom = 140.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.56f))
-                .border(0.8.dp, accentColor.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .align(Alignment.TopStart)
+                .padding(start = 12.dp, top = 8.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color.Black.copy(alpha = 0.50f))
+                .border(0.7.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(7.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
         )
     }
 }
@@ -176,8 +189,7 @@ private class MaskSmoother {
             lastH = h
             return copy
         }
-        // Exponential moving average eliminates frame-to-frame flicker while staying responsive
-        val alpha = 0.45f
+        val alpha = 0.48f
         val inv = 1f - alpha
         for (i in 0 until count) {
             existing[i] = existing[i] * inv + raw[i] * alpha
@@ -192,19 +204,30 @@ private class MaskSmoother {
     }
 }
 
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
-
 private fun buildBoundaryBitmap(
     mask: FloatArray,
     w: Int,
     h: Int,
 ): Pair<Bitmap, RectF?>? {
     if (w < 4 || h < 4 || mask.size < w * h) return null
-    val pixels = IntArray(w * h)
-    val thr = 0.42f
+    val total = w * h
+    var minV = Float.POSITIVE_INFINITY
+    var maxV = Float.NEGATIVE_INFINITY
+    var insideCount = 0
+    val thr = 0.50f
+    for (i in 0 until total) {
+        val v = mask[i]
+        if (v < minV) minV = v
+        if (v > maxV) maxV = v
+        if (v >= thr) insideCount++
+    }
+    val coverage = insideCount.toFloat() / total.toFloat()
+    // Guard against degenerate/unusable masks (entire frame or empty frame)
+    if (maxV - minV < 0.08f || coverage > 0.86f || coverage < 0.01f) {
+        return null
+    }
+
+    val pixels = IntArray(total)
     var minX = w
     var minY = h
     var maxX = -1
@@ -226,21 +249,15 @@ private fun buildBoundaryBitmap(
             val xp = (x + 1).coerceAtMost(w - 1)
             val grad = abs(mask[row + xp] - mask[row + xm]) + abs(mask[yp + x] - mask[ym + x])
 
-            // Feathered emerald foreground tint (smooth fade between 0.34..0.54)
-            val fillFactor = smoothstep(0.34f, 0.54f, v)
-            // Soft bright boundary glow peaking right on the subject silhouette edge
-            val band = 1f - (abs(v - thr) / 0.16f).coerceIn(0f, 1f)
-            val edgeFactor = (band * (0.45f + (grad * 2.8f).coerceAtMost(0.55f))).coerceIn(0f, 1f)
-
-            if (edgeFactor > 0.08f) {
-                val ea = (edgeFactor * 228f).toInt().coerceIn(0, 236)
-                val r = (0x4A + (0xD8 - 0x4A) * edgeFactor).toInt().coerceIn(0, 255)
+            // Crisp silhouette boundary outline ONLY — zero full-screen green tint!
+            val dist = abs(v - thr)
+            if (dist < 0.14f && grad > 0.05f) {
+                val edgeFactor = ((1f - dist / 0.14f) * (0.50f + (grad * 2.4f).coerceAtMost(0.50f))).coerceIn(0f, 1f)
+                val ea = (edgeFactor * 235f).toInt().coerceIn(0, 240)
+                val r = (0x4A + (0xE8 - 0x4A) * edgeFactor).toInt().coerceIn(0, 255)
                 val g = (0xDE + (0xFF - 0xDE) * edgeFactor).toInt().coerceIn(0, 255)
-                val b = (0x80 + (0xE5 - 0x80) * edgeFactor).toInt().coerceIn(0, 255)
+                val b = (0x80 + (0xEC - 0x80) * edgeFactor).toInt().coerceIn(0, 255)
                 pixels[row + x] = (ea shl 24) or (r shl 16) or (g shl 8) or b
-            } else if (fillFactor > 0.02f) {
-                val fa = (fillFactor * 52f).toInt().coerceIn(0, 56)
-                pixels[row + x] = (fa shl 24) or (0x4A shl 16) or (0xDE shl 8) or 0x80
             }
         }
     }

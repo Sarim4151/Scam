@@ -593,12 +593,29 @@ object TfliteVisionModelRunner {
                             else -> 0f
                         }
                     }
-                    for (i in 0 until total) {
-                        if (numClasses == 1) {
-                            val fg = readAt(i, 0).coerceIn(0f, 1f)
+                    if (numClasses == 1) {
+                        var minRaw = Float.POSITIVE_INFINITY
+                        var maxRaw = Float.NEGATIVE_INFINITY
+                        for (i in 0 until total) {
+                            val v = readAt(i, 0)
+                            if (v < minRaw) minRaw = v
+                            if (v > maxRaw) maxRaw = v
+                        }
+                        val needsSigmoid = minRaw < -0.05f || maxRaw > 1.05f
+                        val range = (maxRaw - minRaw).coerceAtLeast(1e-5f)
+                        val needsMinMax = !needsSigmoid && maxRaw > 0.05f && minRaw > 0.25f && range > 0.15f
+                        for (i in 0 until total) {
+                            val v = readAt(i, 0)
+                            val fg = when {
+                                needsSigmoid -> 1f / (1f + exp((-v).coerceIn(-20f, 20f)))
+                                needsMinMax -> ((v - minRaw) / range).coerceIn(0f, 1f)
+                                else -> v.coerceIn(0f, 1f)
+                            }
                             mask[i] = fg
                             fgSum += fg
-                        } else {
+                        }
+                    } else {
+                        for (i in 0 until total) {
                             // Softmax over class logits -> foreground probability = 1 - P(background=0).
                             // If already normalized probabilities [0..1] summing ~1, use 1 - p(0) directly.
                             var sumRaw = 0f

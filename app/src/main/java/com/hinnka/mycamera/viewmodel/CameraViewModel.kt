@@ -1193,12 +1193,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         m.getMemoryInfo(mi)
                         mi.lowMemory || mi.availMem < 600L * 1024L * 1024L
                     } ?: false
-                    val sampleEdge = if (lowMem) 160 else 192
+                    val pm = appCtx.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                    val powerSave = pm?.isPowerSaveMode == true
+                    val thermalSevere = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        (pm?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+                    } else false
+                    val sampleEdge = if (lowMem || thermalSevere) 160 else 192
                     val loopDelayMs = when {
-                        model != null && lowMem -> 1200L
-                        lowMem -> 750L
-                        model != null -> 700L
-                        else -> 500L
+                        thermalSevere || powerSave -> 2500L
+                        model != null && lowMem -> 1500L
+                        lowMem -> 1100L
+                        model != null -> 950L
+                        else -> 750L
                     }
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
