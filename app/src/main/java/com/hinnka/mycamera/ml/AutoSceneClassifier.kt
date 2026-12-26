@@ -143,6 +143,7 @@ enum class LiveDepthBackend(
     val description: String,
     val isBundled: Boolean,
     val builtInModel: DepthModel.BuiltIn? = null,
+    val catalogHint: String? = null,
 ) {
     AUTO_FAST(
         label = "Auto (Fast Only)",
@@ -166,11 +167,37 @@ enum class LiveDepthBackend(
         isBundled = false,
         builtInModel = DepthModel.APPLE_DEPTH_PRO_2,
     ),
+    METRIC3D_V2(
+        label = "Metric3D v2 (FP16)",
+        description = "Real metric 3D depth & surface normals for Studio Lighting",
+        isBundled = false,
+        catalogHint = "metric3d",
+    ),
+    TIPSV2_B14(
+        label = "TIPSv2-B14 DPT (FP16)",
+        description = "High-detail DPT monocular depth with sharp object boundaries",
+        isBundled = false,
+        catalogHint = "tipsv2",
+    ),
+    MIDAS_SMALL_256(
+        label = "MiDaS Small 256 (FP16)",
+        description = "Ultra-lightweight fast depth fallback for older or 4–6 GB RAM phones",
+        isBundled = false,
+        catalogHint = "midas",
+    ),
+    DEPTH_ANYTHING_V2(
+        label = "Depth Anything V2 (Float)",
+        description = "Imported monocular depth for Portrait Bokeh & Focus Zones",
+        isBundled = false,
+        catalogHint = "depth_anything_v2",
+    ),
     ;
 
-    fun isReady(context: Context): Boolean = when (this) {
-        AUTO_FAST, SILHOUETTE_ONLY -> true
-        else -> builtInModel != null && DepthModelManager.isInstalled(context, builtInModel)
+    fun isReady(context: Context): Boolean = when {
+        this == AUTO_FAST || this == SILHOUETTE_ONLY -> true
+        builtInModel != null -> DepthModelManager.isInstalled(context, builtInModel)
+        catalogHint != null -> DepthModelManager.isImportedMatchInstalled(context, catalogHint)
+        else -> false
     }
 
     fun next(): LiveDepthBackend {

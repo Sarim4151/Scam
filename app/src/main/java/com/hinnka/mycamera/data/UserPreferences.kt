@@ -249,6 +249,8 @@ class UserPreferences internal constructor(
     var selectedLiveDepthBackend by string("selected_live_depth_backend", "AUTO_FAST")
     var selectedSceneDetectorBackend by string("selected_scene_detector_backend", "ML_KIT_FAST")
     var selectedSubjectMaskBackend by string("selected_subject_mask_backend", "AUTO_BEST")
+    var showSubjectBoundaryPref by bool("show_subject_boundary_pref", false)
+    var subjectDetailBoostPref by bool("subject_detail_boost_pref", false)
     var autoSceneEnabledPref by bool("auto_scene_enabled_pref", false)
     var keepManualEngineOnModeSwitchPref by bool("keep_manual_engine_on_mode_switch_pref", false)
     var clippingBlinkiesEnabled by bool("clipping_blinkies_enabled", false)

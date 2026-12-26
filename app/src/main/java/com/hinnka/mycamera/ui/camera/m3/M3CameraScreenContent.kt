@@ -473,6 +473,7 @@ internal fun M3CameraLayout(
         val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(rawRenderingEngine)
         var engineFilmStripOpen by remember { mutableStateOf(false) }
         var moreBentoOpen by remember { mutableStateOf(false) }
+        var virtualNdPanelOpen by remember { mutableStateOf(false) }
         var splitCompareVisible by remember { mutableStateOf(false) }
         var splitFraction by remember { mutableFloatStateOf(0.5f) }
         var stealthPureGlass by remember { mutableStateOf(false) }
@@ -1157,9 +1158,35 @@ internal fun M3CameraLayout(
                             viewModel.toggleUniversalDepthModel()
                         }
                     },
+                    showSubjectBoundary = subjectState.showSubjectBoundary,
+                    onShowSubjectBoundaryToggle = viewModel::setShowSubjectBoundary,
                     onConfigChange = viewModel::updateVirtualLighting,
                     onSelectPreset = viewModel::selectVirtualLightingPreset,
                     onClose = { viewModel.setVirtualLightingStudioOpen(false) },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp, bottom = 12.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                )
+            }
+        }
+
+        if (virtualNdPanelOpen && !stealthPureGlass && !vLightStudioOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(29f),
+            ) {
+                com.hinnka.mycamera.ui.camera.VirtualNdSidePanel(
+                    currentStop = prefsSnapshot.virtualNdStop,
+                    accumulationState = ndAccumState,
+                    accentColor = adaptiveAccent,
+                    onSelectStop = viewModel::setVirtualNdStop,
+                    onClose = { virtualNdPanelOpen = false },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 10.dp, bottom = 12.dp)
@@ -1621,9 +1648,8 @@ internal fun M3CameraLayout(
                         )
                     },
                     onVirtualNdClick = {
-                        val next = prefsSnapshot.virtualNdStop.next()
-                        viewModel.setVirtualNdStop(next)
-                        if (next != com.hinnka.mycamera.camera.VirtualNdStop.OFF) moreBentoOpen = false
+                        moreBentoOpen = false
+                        virtualNdPanelOpen = true
                     },
                     onFocusBracketClick = {
                         moreBentoOpen = false

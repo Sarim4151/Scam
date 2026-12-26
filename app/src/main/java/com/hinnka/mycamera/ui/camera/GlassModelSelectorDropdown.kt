@@ -591,7 +591,7 @@ fun BoxScope.ViewfinderQuickOverlays(
             viewModel.toggleUniversalDepthModel()
         },
         onToggleSubjectDetailBoost = {
-            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = !it.subjectDetailBoost) }
+            viewModel.setSubjectDetailBoost(!quickModelUfx.subjectDetailBoost)
         },
         onToggleSubjectBoundary = {
             viewModel.setShowSubjectBoundary(!quickSubjectState.showSubjectBoundary)

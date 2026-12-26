@@ -41,8 +41,9 @@ import kotlin.math.abs
 
 /**
  * Strictly non-blocking (zero pointerInput) live viewfinder overlay that renders the active
- * segmentation model's foreground tint, crisp silhouette boundary outline, and tight bounding
- * box so you can see exactly what the camera is focusing on. Never baked into saved photos.
+ * segmentation model's temporally smoothed foreground tint, feathered silhouette boundary,
+ * and tight bounding box so you can see exactly what the camera is focusing on.
+ * Never baked into saved photos.
  */
 @Composable
 fun SubjectBoundaryOverlay(
@@ -58,11 +59,13 @@ fun SubjectBoundaryOverlay(
     var overlayBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var maskBounds by remember { mutableStateOf<RectF?>(null) }
     val disposed = remember { AtomicBoolean(false) }
+    val smoother = remember { MaskSmoother() }
 
     DisposableEffect(Unit) {
         disposed.set(false)
         onDispose {
             disposed.set(true)
+            smoother.reset()
             overlayBitmap?.takeIf { !it.isRecycled }?.recycle()
             overlayBitmap = null
         }
@@ -72,7 +75,8 @@ fun SubjectBoundaryOverlay(
         while (visible && !disposed.get()) {
             val built = withContext(Dispatchers.Default) {
                 val snap = engine.copyLatestMaskSnapshot() ?: return@withContext null
-                buildBoundaryBitmap(snap.mask, snap.width, snap.height)
+                val smoothed = smoother.smooth(snap.mask, snap.width, snap.height)
+                buildBoundaryBitmap(smoothed, snap.width, snap.height)
             }
             if (disposed.get()) {
                 built?.first?.takeIf { !it.isRecycled }?.recycle()
@@ -86,7 +90,7 @@ fun SubjectBoundaryOverlay(
                     old.recycle()
                 }
             }
-            delay(110L)
+            delay(85L)
         }
     }
 
@@ -112,13 +116,12 @@ fun SubjectBoundaryOverlay(
                 val bw = right - left
                 val bh = bottom - top
                 if (bw > 24f && bh > 24f) {
-                    // Subtle bounding frame with corner accent ticks
                     drawRoundRect(
-                        color = accentColor.copy(alpha = 0.55f),
+                        color = accentColor.copy(alpha = 0.52f),
                         topLeft = Offset(left, top),
                         size = Size(bw, bh),
                         cornerRadius = CornerRadius(10f, 10f),
-                        style = Stroke(width = 1.5.dp.toPx()),
+                        style = Stroke(width = 1.4.dp.toPx()),
                     )
                     val tick = minOf(18.dp.toPx(), bw * 0.22f, bh * 0.22f)
                     val strokeW = 2.6.dp.toPx()
@@ -156,6 +159,44 @@ fun SubjectBoundaryOverlay(
     }
 }
 
+private class MaskSmoother {
+    private var buf: FloatArray? = null
+    private var lastW = 0
+    private var lastH = 0
+
+    fun smooth(raw: FloatArray, w: Int, h: Int): FloatArray {
+        val count = w * h
+        if (count <= 0 || raw.size < count) return raw
+        val existing = buf
+        if (existing == null || lastW != w || lastH != h || existing.size != count) {
+            val copy = FloatArray(count)
+            System.arraycopy(raw, 0, copy, 0, count)
+            buf = copy
+            lastW = w
+            lastH = h
+            return copy
+        }
+        // Exponential moving average eliminates frame-to-frame flicker while staying responsive
+        val alpha = 0.45f
+        val inv = 1f - alpha
+        for (i in 0 until count) {
+            existing[i] = existing[i] * inv + raw[i] * alpha
+        }
+        return existing
+    }
+
+    fun reset() {
+        buf = null
+        lastW = 0
+        lastH = 0
+    }
+}
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 private fun buildBoundaryBitmap(
     mask: FloatArray,
     w: Int,
@@ -168,10 +209,6 @@ private fun buildBoundaryBitmap(
     var minY = h
     var maxX = -1
     var maxY = -1
-    // Translucent emerald/green foreground tint (ARGB)
-    val fillColor = (0x36 shl 24) or (0x4A shl 16) or (0xDE shl 8) or 0x80
-    // Crisp white/bright-green boundary contour
-    val edgeColor = (0xEC shl 24) or (0xD8 shl 16) or (0xFF shl 8) or 0xE5
 
     for (y in 0 until h) {
         val row = y * w
@@ -179,8 +216,7 @@ private fun buildBoundaryBitmap(
         val yp = (y + 1).coerceAtMost(h - 1) * w
         for (x in 0 until w) {
             val v = mask[row + x]
-            val inside = v >= thr
-            if (inside) {
+            if (v >= thr) {
                 if (x < minX) minX = x
                 if (x > maxX) maxX = x
                 if (y < minY) minY = y
@@ -188,16 +224,23 @@ private fun buildBoundaryBitmap(
             }
             val xm = (x - 1).coerceAtLeast(0)
             val xp = (x + 1).coerceAtMost(w - 1)
-            val nIn = mask[ym + x] >= thr
-            val sIn = mask[yp + x] >= thr
-            val lIn = mask[row + xm] >= thr
-            val rIn = mask[row + xp] >= thr
-            val isEdge = inside != nIn || inside != sIn || inside != lIn || inside != rIn
-            if (isEdge) {
-                val grad = abs(mask[row + xp] - mask[row + xm]) + abs(mask[yp + x] - mask[ym + x])
-                pixels[row + x] = if (grad > 0.08f) edgeColor else fillColor
-            } else if (inside) {
-                pixels[row + x] = fillColor
+            val grad = abs(mask[row + xp] - mask[row + xm]) + abs(mask[yp + x] - mask[ym + x])
+
+            // Feathered emerald foreground tint (smooth fade between 0.34..0.54)
+            val fillFactor = smoothstep(0.34f, 0.54f, v)
+            // Soft bright boundary glow peaking right on the subject silhouette edge
+            val band = 1f - (abs(v - thr) / 0.16f).coerceIn(0f, 1f)
+            val edgeFactor = (band * (0.45f + (grad * 2.8f).coerceAtMost(0.55f))).coerceIn(0f, 1f)
+
+            if (edgeFactor > 0.08f) {
+                val ea = (edgeFactor * 228f).toInt().coerceIn(0, 236)
+                val r = (0x4A + (0xD8 - 0x4A) * edgeFactor).toInt().coerceIn(0, 255)
+                val g = (0xDE + (0xFF - 0xDE) * edgeFactor).toInt().coerceIn(0, 255)
+                val b = (0x80 + (0xE5 - 0x80) * edgeFactor).toInt().coerceIn(0, 255)
+                pixels[row + x] = (ea shl 24) or (r shl 16) or (g shl 8) or b
+            } else if (fillFactor > 0.02f) {
+                val fa = (fillFactor * 52f).toInt().coerceIn(0, 56)
+                pixels[row + x] = (fa shl 24) or (0x4A shl 16) or (0xDE shl 8) or 0x80
             }
         }
     }

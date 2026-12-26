@@ -191,6 +191,31 @@ object DepthModelManager {
         if (isVerifiedInstalled(context.applicationContext, model)) model else null
     }
 
+    fun isImportedMatchInstalled(context: Context, hint: String): Boolean {
+        val needle = hint.lowercase()
+        val list = observeImported(context.applicationContext).value
+        return list.any { model ->
+            (model.displayName.lowercase().contains(needle) || model.persistedName.lowercase().contains(needle)) &&
+                installedModelFileOrNull(context.applicationContext, model) != null
+        }
+    }
+
+    suspend fun resolveImportedMatchIfInstalled(
+        context: Context,
+        hint: String,
+    ): DepthModel.Estimator? = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val needle = hint.lowercase()
+        val imported = importMutex.withLock {
+            initializeImportedCatalog(appContext)
+            importedModels.value
+        }
+        imported.firstOrNull { model ->
+            (model.displayName.lowercase().contains(needle) || model.persistedName.lowercase().contains(needle)) &&
+                isVerifiedInstalled(appContext, model)
+        }
+    }
+
     fun isAnyDepthModelInstalled(context: Context): Boolean {
         val appContext = context.applicationContext
         if (DepthModel.builtIns.any { isInstalled(appContext, it) }) return true

@@ -986,6 +986,21 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     )
     val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
 
+    init {
+        if (userPreferencesRepository.current.showSubjectBoundaryPref) {
+            subjectAwareLightingEngine.setShowSubjectBoundary(true)
+        }
+        if (userPreferencesRepository.current.subjectDetailBoostPref) {
+            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = true) }
+        }
+    }
+
+    fun setSubjectDetailBoost(enabled: Boolean) {
+        com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = enabled) }
+        userPreferencesRepository.updateAsync { subjectDetailBoostPref = enabled }
+        syncLiveDepthLoop()
+    }
+
     fun setSubjectMaskBackend(backend: com.hinnka.mycamera.ml.SubjectMaskBackend) {
         _subjectMaskBackend.value = backend
         userPreferencesRepository.updateAsync { selectedSubjectMaskBackend = backend.name }
@@ -1120,6 +1135,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setShowSubjectBoundary(enabled: Boolean) {
         subjectAwareLightingEngine.setShowSubjectBoundary(enabled)
+        userPreferencesRepository.updateAsync { showSubjectBoundaryPref = enabled }
         syncLiveDepthLoop()
     }
 
@@ -1138,6 +1154,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             com.hinnka.mycamera.ml.DepthModelManager.resolveFastLiveEstimator(appCtx)
                         else -> choice.builtInModel?.let {
                             com.hinnka.mycamera.ml.DepthModelManager.resolveEstimatorIfInstalled(appCtx, it)
+                        } ?: choice.catalogHint?.let {
+                            com.hinnka.mycamera.ml.DepthModelManager.resolveImportedMatchIfInstalled(appCtx, it)
                         }
                     }
 
