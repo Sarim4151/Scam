@@ -1139,29 +1139,30 @@ internal fun M3CameraLayout(
         val contextForToast = androidx.compose.ui.platform.LocalContext.current
 
         if (vLightStudioOpen && !stealthPureGlass) {
-            // Opaque click-blocking scrim + full-opaque dark bottom sheet covering bottom deck
+            val proLabStateForLight by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+            // Compact floating right-side Virtual Reflector card (keeps live viewfinder clear!)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(30f)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { viewModel.setVirtualLightingStudioOpen(false) },
-                    ),
+                    .zIndex(30f),
             ) {
                 com.hinnka.mycamera.ui.camera.VirtualLightingStudioPanel(
                     config = vLightConfig,
                     accentColor = adaptiveAccent,
                     autoSubjectLightEnabled = subjectState.autoSubjectLightEnabled,
                     onAutoSubjectLightToggle = viewModel::setAutoSubjectLightEnabled,
+                    depthGuidedEnabled = proLabStateForLight.universalDepthEnabled,
+                    onDepthGuidedToggle = { enabled ->
+                        if (enabled != com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled) {
+                            viewModel.toggleUniversalDepthModel()
+                        }
+                    },
                     onConfigChange = viewModel::updateVirtualLighting,
                     onSelectPreset = viewModel::selectVirtualLightingPreset,
                     onClose = { viewModel.setVirtualLightingStudioOpen(false) },
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp, bottom = 12.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
