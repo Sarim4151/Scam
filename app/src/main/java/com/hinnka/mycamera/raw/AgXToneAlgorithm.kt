@@ -79,7 +79,9 @@ internal object AgXToneShader {
         }
 
         float agxSigmoid(float value, float power) {
-            return value / pow(1.0 + pow(value, power), 1.0 / power);
+            float safeValue = max(value, 0.0);
+            if (safeValue <= 1e-7) return 0.0;
+            return safeValue / pow(1.0 + pow(safeValue, power), 1.0 / power);
         }
 
         float agxScaledSigmoid(
@@ -116,9 +118,9 @@ internal object AgXToneShader {
             float coefficient,
             float power
         ) {
-            return value < 0.0
+            return value <= 0.0
                 ? targetBlack
-                : targetBlack + max(0.0, coefficient * pow(value, power));
+                : targetBlack + max(0.0, coefficient * pow(max(value, 1e-6), power));
         }
 
         float agxFallbackShoulder(
@@ -129,7 +131,7 @@ internal object AgXToneShader {
         ) {
             return value >= 1.0
                 ? targetWhite
-                : targetWhite - max(0.0, coefficient * pow(1.0 - value, power));
+                : targetWhite - max(0.0, coefficient * pow(max(1.0 - value, 1e-6), power));
         }
 
         float agxCurve(float value) {

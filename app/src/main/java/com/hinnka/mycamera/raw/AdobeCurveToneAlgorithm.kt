@@ -383,10 +383,10 @@ internal object AdobeCurveToneShader {
                 return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
             }
             if (gammaMode == 2) {
-                return pow(v, 1.0 / 1.8);
+                return v <= 0.0 ? 0.0 : pow(v, 1.0 / 1.8);
             }
             if (gammaMode == 3) {
-                return pow(v, 1.0 / 2.2);
+                return v <= 0.0 ? 0.0 : pow(v, 1.0 / 2.2);
             }
             if (gammaMode == 4) {
                 return v < 0.018053968510807
@@ -402,10 +402,10 @@ internal object AdobeCurveToneShader {
                 return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4);
             }
             if (gammaMode == 2) {
-                return pow(v, 1.8);
+                return v <= 0.0 ? 0.0 : pow(v, 1.8);
             }
             if (gammaMode == 3) {
-                return pow(v, 2.2);
+                return v <= 0.0 ? 0.0 : pow(v, 2.2);
             }
             if (gammaMode == 4) {
                 return v < 0.0812428582986315
