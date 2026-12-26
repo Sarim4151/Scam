@@ -384,6 +384,23 @@ fun CameraGuideScreen(
             )
 
             GuideCard(
+                title = "S25 Ultra & Pro Computational Extras",
+                accent = Color(0xFF34D399),
+                items = listOf(
+                    "Glass Models ▾ Dropdown (Top-Left)" to "Replaces the old Auto Scene pill. Switch Depth, Object ID & Segmentation models directly on the viewfinder with plain-English descriptions.",
+                    "Floating Shutter Button" to "Enable in Pro Lab → Triggers. Drag anywhere on screen for effortless one-hand capture; position persists across restarts.",
+                    "High-Zoom Stabilizer / Zoom Lock" to "Automatically shows the STABILIZE / ZOOM LOCKED pill at ≥10× magnification.",
+                    "Live Document Corner Guide" to "Crisp amber framing brackets for fast receipt & page scans.",
+                    "One-Tap Remaster (Gallery → Edit → ⋯)" to "Zero-download auto-levels, shadow lift, natural vibrance & edge-aware sharpening on any saved photo.",
+                    "Gallery AI Restoration & Object Eraser" to "NAFNet Denoise, NAFNet Deblur, GFPGAN Face Restore, Zero-DCE Low-Light, DewarpNet & MI-GAN 512 Object Eraser live in Gallery → Edit → ⋯.",
+                    "Live Graduated ND & Pre-Release Buffer" to "Split-horizon soft ND simulation and rolling dynamic-RAM pre-capture buffer controls in Pro Lab → Stack/3D.",
+                    "Focus Breathing Comp & Best Take" to "Video focus-pull scale compensation and Laplacian burst sharpness picker.",
+                    "Signed Provenance (C2PA-Style ECDSA)" to "Signs capture SHA-256 & metadata with an Android Keystore ECDSA key into Downloads/Scam_Provenance/.",
+                    "About" to "Modified by Mohammad Sarim Siddiqui.",
+                ),
+            )
+
+            GuideCard(
                 title = "AI & Computational Models (Download & Delete)",
                 accent = Color(0xFF60A5FA),
                 items = listOf(

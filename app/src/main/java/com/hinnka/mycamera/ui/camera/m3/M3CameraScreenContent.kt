@@ -98,6 +98,7 @@ import com.hinnka.mycamera.raw.RawRenderingEngine
 import com.hinnka.mycamera.raw.RawToneMappingParameters
 import com.hinnka.mycamera.raw.SpectralFilmSelection
 import com.hinnka.mycamera.raw.fotufilm.FotufilmDocument
+import com.hinnka.mycamera.ui.camera.ViewfinderQuickOverlays
 import com.hinnka.mycamera.ui.camera.ActivePanel
 import com.hinnka.mycamera.ui.camera.CameraBottomControlsLayout
 import com.hinnka.mycamera.ui.camera.CameraCapturePlacement
@@ -1953,7 +1954,7 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(8f),
         )
-        com.hinnka.mycamera.ui.camera.ViewfinderQuickOverlays(
+        ViewfinderQuickOverlays(
             viewModel = viewModel,
             vLightEnabled = vLightConfig.enabled,
             vLightDebugMode = vLightConfig.debugOverlayMode,
