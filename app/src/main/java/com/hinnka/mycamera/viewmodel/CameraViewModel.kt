@@ -1118,9 +1118,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setShowSubjectBoundary(enabled: Boolean) {
+        subjectAwareLightingEngine.setShowSubjectBoundary(enabled)
+        syncLiveDepthLoop()
+    }
+
     private fun syncLiveDepthLoop() {
         val universalDepth = com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
-        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth
+        val boundaryWanted = subjectAwareLightingEngine.state.value.showSubjectBoundary
+        val needed = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || universalDepth || boundaryWanted
         if (needed) {
             if (liveDepthJob?.isActive == true) return
             liveDepthJob = viewModelScope.launch(Dispatchers.Default) {
@@ -1143,7 +1149,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     com.hinnka.mycamera.utils.PLog.d("DepthBokeh", "Live object segmentation + 3D depth normals running with model=${model.persistedName}")
                 }
-                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled)) {
+                while (isActive && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || _autoSceneEnabled.value || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || subjectAwareLightingEngine.state.value.showSubjectBoundary)) {
                     if (model == null && _liveDepthBackend.value != com.hinnka.mycamera.ml.LiveDepthBackend.SILHOUETTE_ONLY) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastModelRetryMs >= 4000L) {
@@ -1194,7 +1200,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 val appCtx = getApplication<android.app.Application>()
                                 // Run selected segmentation model (DeepLab v3 / Selfie Multiclass 256 / ML Kit)
                                 // so downloaded models genuinely replace ML Kit on the live viewfinder.
-                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value) {
+                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value || subjectAwareLightingEngine.state.value.showSubjectBoundary) {
                                     val chosenMask = _subjectMaskBackend.value
                                     val targetSegId = when (chosenMask) {
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.SELFIE_MULTICLASS ->
