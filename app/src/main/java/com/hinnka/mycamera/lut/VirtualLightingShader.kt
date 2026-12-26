@@ -147,19 +147,28 @@ internal object VirtualLightingShader {
             // Gentle photographic highlight rolloff so whites stay textured instead of glowing
             lit = lit / (1.0 + 0.28 * max(lit - vec3(0.68), vec3(0.0)));
 
-            // Mode 3: Clean, translucent white 3D wireframe mesh subtly conforming to the focused object
-            // (no glowing dot / dashed beam / crosshair overlay).
-            if (uVLightDebugMode == 3 && subjectMask > 0.14) {
-                // Gentle normal warp keeps lines curved over 3D shape without jagged tearing
-                vec2 warped = uv + normal.xy * 0.010;
-                vec2 cell = abs(fract(warped * 24.0 - 0.5) - 0.5);
-                float lineDist = min(cell.x, cell.y);
-                float wire = 1.0 - smoothstep(0.012, 0.032, lineDist);
-                float litWire = 0.25 + 0.75 * diffuse;
-                float edgeContour = smoothstep(0.16, 0.24, subjectMask) * (1.0 - smoothstep(0.26, 0.38, subjectMask));
-                float meshAlpha = clamp((wire * litWire * 0.38 + edgeContour * 0.36) * subjectMask, 0.0, 0.58);
-                vec3 meshTint = mix(vec3(0.92, 0.96, 1.0), keyTint, clamp(diffuse * 0.40, 0.0, 0.40));
-                lit = mix(lit, meshTint, meshAlpha);
+            // Mode 3: Razor-sharp, fwidth()-antialiased pure white 3D geodesic wireframe mesh
+            // strictly clipped to REAL detected objects/people (never covers background or empty space).
+            if (uVLightDebugMode == 3 && hasMask > 0.5 && subjectMask > 0.30) {
+                vec2 warped = uv + normal.xy * 0.008;
+                // Crisp quad grid using screen-space derivatives (always 1px sharp at any zoom/DPI)
+                vec2 gridUv = warped * 26.0;
+                vec2 gridFw = max(fwidth(gridUv), vec2(1e-4));
+                vec2 gridDist = abs(fract(gridUv - 0.5) - 0.5) / gridFw;
+                float quadLine = 1.0 - min(min(gridDist.x, gridDist.y), 1.0);
+                // Subtle diagonal triangulation struts for a real 3D studio scan mesh look
+                float diagCoord = (gridUv.x + gridUv.y);
+                float diagFw = max(fwidth(diagCoord), 1e-4);
+                float diagLine = 1.0 - min(abs(fract(diagCoord - 0.5) - 0.5) / diagFw, 1.0);
+                // Clean 1px white contour tracing the exact object/person silhouette edge
+                float maskFw = max(fwidth(subjectMask), 1e-4);
+                float edgeLine = 1.0 - smoothstep(0.0, 2.2, abs(subjectMask - 0.42) / maskFw);
+                // Light-reactive white intensity (brighter on key-lit faces of the 3D surface)
+                float litWeight = 0.42 + 0.58 * diffuse;
+                float wireAlpha = max(quadLine * 0.58, diagLine * 0.28) * litWeight;
+                float maskFade = smoothstep(0.30, 0.46, subjectMask);
+                float totalAlpha = clamp(max(wireAlpha * maskFade, edgeLine * 0.88), 0.0, 0.90);
+                lit = mix(lit, vec3(1.0), totalAlpha);
             }
 
             return clamp(lit, vec3(0.0), vec3(1.0));

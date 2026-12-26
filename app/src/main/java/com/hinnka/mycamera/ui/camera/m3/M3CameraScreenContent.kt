@@ -1958,6 +1958,17 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(8f),
         )
+        val meshSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
+        com.hinnka.mycamera.ui.camera.FaceMeshOverlay(
+            visible = vLightConfig.enabled && vLightConfig.debugOverlayMode == 3,
+            centroidX = meshSubjectState.centroidX,
+            centroidY = meshSubjectState.centroidY,
+            hasSubject = meshSubjectState.hasSubject,
+            usingMask = meshSubjectState.usingMlKitMask,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(8.5f),
+        )
         com.hinnka.mycamera.ui.camera.SmartLabOverlay(
             modifier = Modifier
                 .fillMaxSize()
