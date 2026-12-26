@@ -79,10 +79,13 @@ object SpecializedImageRestoreRunner {
                     inW == outW && inH == outH &&
                     (source.width > inW || source.height > inH)
 
-                if (useTiling) {
-                    processTiled(interp, inTensor, outTensor, source, inW, inH, nchw, outNchw)
-                } else {
-                    processWholeFrame(interp, inTensor, outTensor, source, inW, inH, outW, outH, nchw, outNchw)
+                when {
+                    modelId == ID_GFPGAN_FACE && (source.width > inW || source.height > inH) ->
+                        processGfpganFaceCrops(interp, inTensor, outTensor, source, inW, inH, outW, outH, nchw, outNchw)
+                    useTiling ->
+                        processTiled(interp, inTensor, outTensor, source, inW, inH, nchw, outNchw)
+                    else ->
+                        processWholeFrame(interp, inTensor, outTensor, source, inW, inH, outW, outH, nchw, outNchw)
                 }
             }.onFailure { err ->
                 PLog.w(TAG, "processImage($modelId) failed: ${err.message}")
@@ -258,39 +261,219 @@ object SpecializedImageRestoreRunner {
         }
     }
 
-    /** Runs MI-GAN 512 inpainting (object/person eraser). White pixels in [mask] are erased & filled. */
+    /**
+     * Detects faces at reduced resolution using Android's offline FaceDetector, crops each face
+     * with 1.8x context at full source resolution, runs GFPGAN, and feather-blends back so the
+     * rest of the 12MP photo stays 100% untouched. Falls back to whole-frame if no face found.
+     */
+    private fun processGfpganFaceCrops(
+        interp: Interpreter,
+        inTensor: org.tensorflow.lite.Tensor,
+        outTensor: org.tensorflow.lite.Tensor,
+        source: Bitmap,
+        inW: Int,
+        inH: Int,
+        outW: Int,
+        outH: Int,
+        inNchw: Boolean,
+        outNchw: Boolean,
+    ): Bitmap {
+        val detMax = 800
+        val detScale = min(1f, detMax.toFloat() / max(source.width, source.height).coerceAtLeast(1))
+        val detW = ((source.width * detScale).toInt() / 2 * 2).coerceAtLeast(64)
+        val detH = ((source.height * detScale).toInt() / 2 * 2).coerceAtLeast(64)
+        val detBmp = Bitmap.createScaledBitmap(source, detW, detH, true).let { scaled ->
+            if (scaled.config == Bitmap.Config.RGB_565) scaled
+            else scaled.copy(Bitmap.Config.RGB_565, false).also {
+                if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+            }
+        }
+        val faces = arrayOfNulls<android.media.FaceDetector.Face>(4)
+        val faceCount = try {
+            android.media.FaceDetector(detBmp.width, detBmp.height, faces.size).findFaces(detBmp, faces)
+        } catch (_: Throwable) {
+            0
+        } finally {
+            if (!detBmp.isRecycled) detBmp.recycle()
+        }
+        if (faceCount <= 0) {
+            return processWholeFrame(interp, inTensor, outTensor, source, inW, inH, outW, outH, inNchw, outNchw)
+        }
+
+        val result = source.copy(Bitmap.Config.ARGB_8888, true) ?: return processWholeFrame(
+            interp, inTensor, outTensor, source, inW, inH, outW, outH, inNchw, outNchw
+        )
+        val invScale = 1f / detScale
+        val mid = android.graphics.PointF()
+        for (idx in 0 until faceCount) {
+            val face = faces[idx] ?: continue
+            face.getMidPoint(mid)
+            val eyeDist = face.eyesDistance() * invScale
+            if (eyeDist < 8f) continue
+            val half = (eyeDist * 2.1f).toInt().coerceIn(64, max(source.width, source.height))
+            val cx = (mid.x * invScale).toInt()
+            val cy = (mid.y * invScale + eyeDist * 0.25f).toInt()
+            val left = (cx - half).coerceIn(0, source.width - 1)
+            val top = (cy - half).coerceIn(0, source.height - 1)
+            val right = (cx + half).coerceIn(left + 1, source.width)
+            val bottom = (cy + half).coerceIn(top + 1, source.height)
+            val cw = right - left
+            val ch = bottom - top
+            if (cw < 32 || ch < 32) continue
+
+            val crop = Bitmap.createBitmap(source, left, top, cw, ch)
+            val restored = try {
+                processWholeFrame(interp, inTensor, outTensor, crop, inW, inH, outW, outH, inNchw, outNchw)
+            } finally {
+                if (!crop.isRecycled) crop.recycle()
+            }
+            try {
+                val basePx = IntArray(cw * ch)
+                val restPx = IntArray(cw * ch)
+                result.getPixels(basePx, 0, cw, left, top, cw, ch)
+                restored.getPixels(restPx, 0, cw, 0, 0, cw, ch)
+                val rx = cw / 2f
+                val ry = ch / 2f
+                for (y in 0 until ch) {
+                    val ny = (y - ry) / ry.coerceAtLeast(1f)
+                    val row = y * cw
+                    for (x in 0 until cw) {
+                        val nx = (x - rx) / rx.coerceAtLeast(1f)
+                        val d = kotlin.math.sqrt(nx * nx + ny * ny)
+                        // Smooth radial feather so restored face blends invisibly into full-res skin/hair
+                        val t = ((0.96f - d) / 0.34f).coerceIn(0f, 1f)
+                        val alpha = t * t * (3f - 2f * t) * 0.85f
+                        if (alpha <= 0.01f) continue
+                        val b = basePx[row + x]
+                        val r = restPx[row + x]
+                        val inv = 1f - alpha
+                        val rr = (((b shr 16) and 0xFF) * inv + ((r shr 16) and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        val gg = (((b shr 8) and 0xFF) * inv + ((r shr 8) and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        val bb = ((b and 0xFF) * inv + (r and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        basePx[row + x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                    }
+                }
+                result.setPixels(basePx, 0, cw, left, top, cw, ch)
+            } finally {
+                if (!restored.isRecycled) restored.recycle()
+            }
+        }
+        return result
+    }
+
+    /**
+     * Runs MI-GAN 512 inpainting (object/person eraser) using a tight context crop around the
+     * mask, dynamic tensor dtype/shape inspection, and feathered paste-back so every unmasked
+     * pixel of the original 12MP photo stays 100% untouched.
+     */
     fun inpaint(context: Context, source: Bitmap, mask: Bitmap): Bitmap? {
         if (source.isRecycled || mask.isRecycled) return null
         val loaded = ensureLoaded(context, ID_MIGAN_INPAINT) ?: return null
         return synchronized(loaded.lock) {
             runCatching {
                 val interp = loaded.interpreter
-                val size = 512
-                val imgScaled = Bitmap.createScaledBitmap(source, size, size, true)
-                val maskScaled = Bitmap.createScaledBitmap(mask, size, size, true)
+                val inTensor0 = interp.getInputTensor(0)
+                val inShape0 = inTensor0.shape()
+                val inNchw = inShape0.size == 4 && inShape0[1] == 3 && inShape0[3] != 3
+                val size = if (inShape0.size == 4) {
+                    (if (inNchw) inShape0[2] else inShape0[1]).let { if (it in 128..1024) it else 512 }
+                } else 512
+
+                // Find tight bounding box of the white mask in source coordinates.
+                val fullMask = if (mask.width == source.width && mask.height == source.height) {
+                    mask
+                } else {
+                    Bitmap.createScaledBitmap(mask, source.width, source.height, false)
+                }
+                val scanW = min(256, source.width)
+                val scanH = min(256, source.height)
+                val scanMask = Bitmap.createScaledBitmap(fullMask, scanW, scanH, false)
+                var minX = scanW; var minY = scanH; var maxX = -1; var maxY = -1
+                try {
+                    val scanPx = IntArray(scanW * scanH)
+                    scanMask.getPixels(scanPx, 0, scanW, 0, 0, scanW, scanH)
+                    for (y in 0 until scanH) {
+                        val row = y * scanW
+                        for (x in 0 until scanW) {
+                            val c = scanPx[row + x]
+                            val lum = (Color.red(c) + Color.green(c) + Color.blue(c)) / 3
+                            if (lum > 127) {
+                                if (x < minX) minX = x
+                                if (x > maxX) maxX = x
+                                if (y < minY) minY = y
+                                if (y > maxY) maxY = y
+                            }
+                        }
+                    }
+                } finally {
+                    if (scanMask !== fullMask && !scanMask.isRecycled) scanMask.recycle()
+                }
+                if (maxX < minX || maxY < minY) {
+                    if (fullMask !== mask && !fullMask.isRecycled) fullMask.recycle()
+                    return@runCatching source.copy(Bitmap.Config.ARGB_8888, true)
+                }
+
+                // Expand bounding box with surrounding context (min 512px) for natural texture synthesis
+                val sx = source.width.toFloat() / scanW
+                val sy = source.height.toFloat() / scanH
+                val cx = ((minX + maxX) * 0.5f * sx).toInt()
+                val cy = ((minY + maxY) * 0.5f * sy).toInt()
+                val boxW = ((maxX - minX + 1) * sx).toInt()
+                val boxH = ((maxY - minY + 1) * sy).toInt()
+                val half = max(size / 2, (max(boxW, boxH) * 1.25f).toInt()).coerceAtMost(max(source.width, source.height))
+                val left = (cx - half).coerceIn(0, (source.width - 1).coerceAtLeast(0))
+                val top = (cy - half).coerceIn(0, (source.height - 1).coerceAtLeast(0))
+                val right = (cx + half).coerceIn(left + 1, source.width)
+                val bottom = (cy + half).coerceIn(top + 1, source.height)
+                val cw = right - left
+                val ch = bottom - top
+
+                val cropSrc = Bitmap.createBitmap(source, left, top, cw, ch)
+                val cropMask = Bitmap.createBitmap(fullMask, left, top, cw, ch)
+                if (fullMask !== mask && !fullMask.isRecycled) fullMask.recycle()
+
+                val imgScaled = Bitmap.createScaledBitmap(cropSrc, size, size, true)
+                val maskScaled = Bitmap.createScaledBitmap(cropMask, size, size, true)
                 val imgPx = IntArray(size * size)
                 val maskPx = IntArray(size * size)
                 try {
                     imgScaled.getPixels(imgPx, 0, size, 0, 0, size, size)
                     maskScaled.getPixels(maskPx, 0, size, 0, 0, size, size)
                 } finally {
-                    if (imgScaled !== source && !imgScaled.isRecycled) imgScaled.recycle()
-                    if (maskScaled !== mask && !maskScaled.isRecycled) maskScaled.recycle()
+                    if (imgScaled !== cropSrc && !imgScaled.isRecycled) imgScaled.recycle()
+                    if (maskScaled !== cropMask && !maskScaled.isRecycled) maskScaled.recycle()
                 }
-                val inTensor0 = interp.getInputTensor(0)
-                val inCount = interp.inputTensorCount
-                val inBuf0 = ByteBuffer.allocateDirect(size * size * 3 * 4).order(ByteOrder.nativeOrder())
-                fillRgbBuffer(inBuf0, imgPx, size, size, inTensor0.shape().let { it.size == 4 && it[1] == 3 }, DataType.FLOAT32, 1f, 0)
-                inBuf0.rewind()
-                val outTensor = interp.getOutputTensor(0)
-                val outNchw = outTensor.shape().let { it.size == 4 && it[1] == 3 }
-                val outBuf = ByteBuffer.allocateDirect(size * size * 3 * 4).order(ByteOrder.nativeOrder())
 
-                if (inCount >= 2) {
-                    val maskBuf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
+                val inFloat0 = inTensor0.dataType() == DataType.FLOAT32
+                val qIn0 = inTensor0.quantizationParams()
+                val inBuf0 = ByteBuffer.allocateDirect(size * size * 3 * if (inFloat0) 4 else 1).order(ByteOrder.nativeOrder())
+                fillRgbBuffer(inBuf0, imgPx, size, size, inNchw, inTensor0.dataType(), qIn0.scale, qIn0.zeroPoint)
+                inBuf0.rewind()
+
+                val outTensor = interp.getOutputTensor(0)
+                val outShape = outTensor.shape()
+                val outNchw = outShape.size == 4 && outShape[1] == 3 && outShape[3] != 3
+                val outFloat = outTensor.dataType() == DataType.FLOAT32
+                val qOut = outTensor.quantizationParams()
+                val outBuf = ByteBuffer.allocateDirect(size * size * 3 * if (outFloat) 4 else 1).order(ByteOrder.nativeOrder())
+
+                if (interp.inputTensorCount >= 2) {
+                    val mTensor = interp.getInputTensor(1)
+                    val mType = mTensor.dataType()
+                    val mFloat = mType == DataType.FLOAT32
+                    val mSigned = mType == DataType.INT8
+                    val mQp = mTensor.quantizationParams()
+                    val mScale = if (mQp.scale > 0f) mQp.scale else 1f / 255f
+                    val maskBuf = ByteBuffer.allocateDirect(size * size * if (mFloat) 4 else 1).order(ByteOrder.nativeOrder())
                     for (c in maskPx) {
                         val lum = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
-                        maskBuf.putFloat(if (lum > 0.5f) 1f else 0f)
+                        val eraseVal = if (lum > 0.5f) 1f else 0f
+                        if (mFloat) {
+                            maskBuf.putFloat(eraseVal)
+                        } else {
+                            val q = (eraseVal / mScale) + mQp.zeroPoint
+                            maskBuf.put((if (mSigned) q.toInt().coerceIn(-128, 127) else q.toInt().coerceIn(0, 255)).toByte())
+                        }
                     }
                     maskBuf.rewind()
                     interp.runForMultipleInputsOutputs(arrayOf<Any>(inBuf0, maskBuf), mapOf(0 to outBuf))
@@ -298,12 +481,40 @@ object SpecializedImageRestoreRunner {
                     interp.run(inBuf0, outBuf)
                 }
                 outBuf.rewind()
-                val outPx = readRgbBuffer(outBuf, size, size, outNchw, DataType.FLOAT32, 1f, 0)
+                val outPx = readRgbBuffer(outBuf, size, size, outNchw, outTensor.dataType(), qOut.scale, qOut.zeroPoint)
                 val rawOut = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                 rawOut.setPixels(outPx, 0, size, 0, 0, size, size)
-                val resized = Bitmap.createScaledBitmap(rawOut, source.width, source.height, true)
-                if (resized !== rawOut && !rawOut.isRecycled) rawOut.recycle()
-                resized
+                val patch = Bitmap.createScaledBitmap(rawOut, cw, ch, true)
+                if (patch !== rawOut && !rawOut.isRecycled) rawOut.recycle()
+
+                // Paste ONLY the masked pixels back into the untouched full-res source photo!
+                val result = source.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching patch
+                try {
+                    val basePx = IntArray(cw * ch)
+                    val patchPx = IntArray(cw * ch)
+                    val mCropPx = IntArray(cw * ch)
+                    cropSrc.getPixels(basePx, 0, cw, 0, 0, cw, ch)
+                    patch.getPixels(patchPx, 0, cw, 0, 0, cw, ch)
+                    cropMask.getPixels(mCropPx, 0, cw, 0, 0, cw, ch)
+                    for (i in basePx.indices) {
+                        val mc = mCropPx[i]
+                        val alpha = ((Color.red(mc) + Color.green(mc) + Color.blue(mc)) / (3f * 255f)).coerceIn(0f, 1f)
+                        if (alpha <= 0.02f) continue
+                        val b = basePx[i]
+                        val p = patchPx[i]
+                        val inv = 1f - alpha
+                        val rr = (((b shr 16) and 0xFF) * inv + ((p shr 16) and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        val gg = (((b shr 8) and 0xFF) * inv + ((p shr 8) and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        val bb = ((b and 0xFF) * inv + (p and 0xFF) * alpha).toInt().coerceIn(0, 255)
+                        basePx[i] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                    }
+                    result.setPixels(basePx, 0, cw, left, top, cw, ch)
+                    result
+                } finally {
+                    if (!cropSrc.isRecycled) cropSrc.recycle()
+                    if (!cropMask.isRecycled) cropMask.recycle()
+                    if (!patch.isRecycled) patch.recycle()
+                }
             }.onFailure { err ->
                 PLog.w(TAG, "inpaint failed: ${err.message}")
             }.getOrNull()
