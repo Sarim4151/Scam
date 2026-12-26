@@ -407,6 +407,51 @@ fun ProLabSheet(
                         }
                     }
                     if (showAll || tabIndex == 4) {
+                        val s25 by com.hinnka.mycamera.camera.S25UltraStore.state.collectAsState()
+                        val s25Context = androidx.compose.ui.platform.LocalContext.current
+                        LabToggleRow(
+                            "Floating Shutter Button",
+                            if (s25.floatingShutterEnabled) "ON • Drag anywhere on screen for 1-hand reach" else "OFF • Adds a movable floating shutter button",
+                            s25.floatingShutterEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(floatingShutterEnabled = !it.floatingShutterEnabled) }
+                        }
+                        LabToggleRow(
+                            "High-Zoom Stabilizer / Zoom Lock",
+                            if (s25.highZoomStabilizerEnabled) "ON • Shows Zoom Lock pill at ≥10x" else "OFF • Standard unstabilized framing",
+                            s25.highZoomStabilizerEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(highZoomStabilizerEnabled = !it.highZoomStabilizerEnabled) }
+                        }
+                        LabToggleRow(
+                            "Quick Shutter (Fast Subjects)",
+                            if (s25.quickShutterEnabled) "ON • Low-latency priority for pets, kids & sports" else "OFF • Full multi-frame quality",
+                            s25.quickShutterEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(quickShutterEnabled = !it.quickShutterEnabled) }
+                        }
+                        LabToggleRow(
+                            "Live Document Corner Guide",
+                            if (s25.docCornerHighlightEnabled) "ON • Amber framing brackets for receipts & pages" else "OFF • Hidden",
+                            s25.docCornerHighlightEnabled,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(docCornerHighlightEnabled = !it.docCornerHighlightEnabled) }
+                        }
+                        LabToggleRow(
+                            "Remember Last Mode / Zoom / EV",
+                            "Mode: ${if (s25.rememberLastMode) "ON" else "OFF"} • Zoom: ${if (s25.rememberLastZoom) "ON" else "OFF"} • EV: ${if (s25.rememberLastEv) "ON" else "OFF"}",
+                            s25.rememberLastMode || s25.rememberLastZoom || s25.rememberLastEv,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) {
+                                val nextZoom = !it.rememberLastZoom
+                                it.copy(rememberLastZoom = nextZoom, rememberLastMode = true, rememberLastEv = true)
+                            }
+                        }
                         LabToggleRow(
                             "Clap / Sound-Spike Shutter",
                             if (ext.clapTriggerEnabled) "ON • Mic >= ${ext.clapThresholdDb.toInt()} dBFS" else "OFF • Hands-free group/tripod shutter",

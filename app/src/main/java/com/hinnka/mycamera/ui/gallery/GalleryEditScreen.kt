@@ -1813,6 +1813,30 @@ fun GalleryEditScreen(
                                             )
                                         }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text("One-Tap Remaster (Auto Polish)") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                    com.hinnka.mycamera.utils.OneTapRemaster.remaster(srcBmp)
+                                                }
+                                                if (outBmp != null) {
+                                                    previewBitmap = outBmp
+                                                    Toast.makeText(context, "Remastered (auto exposure, contrast & detail)", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "Remaster skipped (low memory)", Toast.LENGTH_SHORT).show()
+                                                }
+                                                isRunningAiRestore = false
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
                                     val galleryAiTools = listOf(
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DENOISE, "AI Denoise (NAFNet SIDD)", "Denoised"),
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR, "AI Motion Deblur (NAFNet GoPro)", "Deblurred"),

@@ -302,11 +302,43 @@ fun BoxScope.ViewfinderQuickOverlays(
             .zIndex(10f),
     )
     val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
+    val s25Config by com.hinnka.mycamera.camera.S25UltraStore.state.collectAsState()
     val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
     val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
     val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
     val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+    val s25Ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
+    }
     val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
+    DocCornerGuideOverlay(
+        visible = s25Config.docCornerHighlightEnabled,
+        modifier = Modifier.zIndex(7.5f),
+    )
+    ZoomLockBadge(
+        visible = s25Config.highZoomStabilizerEnabled,
+        locked = s25Config.zoomLockEngaged,
+        zoomRatio = viewModel.zoomRatioByMain,
+        onToggleLock = {
+            com.hinnka.mycamera.camera.S25UltraStore.update { it.copy(zoomLockEngaged = !it.zoomLockEngaged) }
+        },
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 172.dp, end = 14.dp)
+            .zIndex(11f),
+    )
+    FloatingShutterButton(
+        visible = s25Config.floatingShutterEnabled,
+        normX = s25Config.floatingShutterX,
+        normY = s25Config.floatingShutterY,
+        onPositionChanged = { fx, fy ->
+            com.hinnka.mycamera.camera.S25UltraStore.update(s25Ctx) {
+                it.copy(floatingShutterX = fx, floatingShutterY = fy)
+            }
+        },
+        onShutterClick = { viewModel.capture() },
+    )
     ActiveProLabModePill(
         modifier = Modifier
             .align(Alignment.TopCenter)
