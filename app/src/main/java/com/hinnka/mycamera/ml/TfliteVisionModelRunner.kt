@@ -519,15 +519,20 @@ object TfliteVisionModelRunner {
                     dataType = inTensor.dataType(),
                     quantScale = inQp.scale,
                     quantZeroPoint = inQp.zeroPoint,
-                    // DeepLab v3 expects [-1, 1]; Selfie Multiclass expects [0, 1].
-                    floatNormalizedMinusOneToOne = modelId != ID_SELFIE_MULTICLASS,
+                    // DeepLab v3 expects [-1, 1]; Selfie/DIS-ISNet/ORMBG/MODNet/UniSal/Hair expect [0, 1].
+                    floatNormalizedMinusOneToOne = modelId == ID_DEEPLAB_V3,
                 )
                 val outTensor = interp.getOutputTensor(0)
                 val outShape = outTensor.shape()
                 if (outShape.size !in 3..4) return null
-                val outH = outShape[1]
-                val outW = outShape[2]
-                val numClasses = if (outShape.size == 4) outShape[3] else 1
+                val outNchw = outShape.size == 4 && outShape[1] in 1..64 && outShape[3] > 64
+                val outH = if (outNchw) outShape[2] else outShape[1]
+                val outW = if (outNchw) outShape[3] else outShape[2]
+                val numClasses = when {
+                    outShape.size == 3 -> 1
+                    outNchw -> outShape[1]
+                    else -> outShape[3]
+                }
                 if (outW <= 0 || outH <= 0 || numClasses <= 0) return null
                 val total = outW * outH
                 val mask = FloatArray(total)
@@ -562,7 +567,12 @@ object TfliteVisionModelRunner {
                         return null
                     }
                 } else {
-                    val outBytesNeeded = total * numClasses * 4
+                    val elemBytes = when (outType) {
+                        DataType.FLOAT32 -> 4
+                        DataType.UINT8, DataType.INT8 -> 1
+                        else -> return null
+                    }
+                    val outBytesNeeded = total * numClasses * elemBytes
                     val outBuf = entry.segOutputBuffer?.takeIf { it.capacity() == outBytesNeeded }
                         ?: ByteBuffer.allocateDirect(outBytesNeeded)
                             .order(ByteOrder.nativeOrder())
@@ -570,11 +580,22 @@ object TfliteVisionModelRunner {
                     outBuf.clear()
                     interp.run(input, outBuf)
                     outBuf.rewind()
-                    val fb = outBuf.asFloatBuffer()
+                    val qp = outTensor.quantizationParams()
+                    val qScale = if (qp.scale > 0f) qp.scale else 1f / 255f
+                    val qZero = qp.zeroPoint
+                    val fb = if (outType == DataType.FLOAT32) outBuf.asFloatBuffer() else null
+                    fun readAt(pixelIdx: Int, classIdx: Int): Float {
+                        val linearIdx = if (outNchw) classIdx * total + pixelIdx else pixelIdx * numClasses + classIdx
+                        return when (outType) {
+                            DataType.FLOAT32 -> fb!!.get(linearIdx)
+                            DataType.UINT8 -> ((outBuf.get(linearIdx).toInt() and 0xFF) - qZero) * qScale
+                            DataType.INT8 -> (outBuf.get(linearIdx).toInt() - qZero) * qScale
+                            else -> 0f
+                        }
+                    }
                     for (i in 0 until total) {
-                        val base = i * numClasses
                         if (numClasses == 1) {
-                            val fg = fb.get(base).coerceIn(0f, 1f)
+                            val fg = readAt(i, 0).coerceIn(0f, 1f)
                             mask[i] = fg
                             fgSum += fg
                         } else {
@@ -584,18 +605,19 @@ object TfliteVisionModelRunner {
                             var allUnit = true
                             var maxLogit = Float.NEGATIVE_INFINITY
                             for (c in 0 until numClasses) {
-                                val v = fb.get(base + c)
+                                val v = readAt(i, c)
                                 if (v > maxLogit) maxLogit = v
                                 if (v < -0.01f || v > 1.01f) allUnit = false
                                 sumRaw += v
                             }
+                            val p0 = readAt(i, 0)
                             val fg = if (allUnit && sumRaw in 0.90f..1.10f) {
-                                (1f - fb.get(base)).coerceIn(0f, 1f)
+                                (1f - p0).coerceIn(0f, 1f)
                             } else {
                                 var expSum = 0f
-                                val bgExp = exp((fb.get(base) - maxLogit).coerceIn(-30f, 0f))
+                                val bgExp = exp((p0 - maxLogit).coerceIn(-30f, 0f))
                                 for (c in 0 until numClasses) {
-                                    expSum += exp((fb.get(base + c) - maxLogit).coerceIn(-30f, 0f))
+                                    expSum += exp((readAt(i, c) - maxLogit).coerceIn(-30f, 0f))
                                 }
                                 if (expSum > 1e-6f) (1f - bgExp / expSum).coerceIn(0f, 1f) else 0f
                             }
