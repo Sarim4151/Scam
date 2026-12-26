@@ -755,6 +755,7 @@ internal fun M3CameraLayout(
                     engineFilmStripOpen = false
                 },
             )
+            val ufxPillState by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
             val pinnedTools = buildList {
                 add(
                     com.hinnka.mycamera.ui.camera.PinnedToolPill(
@@ -763,6 +764,23 @@ internal fun M3CameraLayout(
                         valueText = "▾",
                         onCycle = { showQuickModelMenu = !showQuickModelMenu },
                         onDismiss = { showQuickModelMenu = false },
+                    )
+                )
+                add(
+                    com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                        id = "subject_boost",
+                        label = "Subject+",
+                        valueText = if (ufxPillState.subjectDetailBoost) "ON" else "OFF",
+                        onCycle = {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
+                                it.copy(subjectDetailBoost = !it.subjectDetailBoost)
+                            }
+                        },
+                        onDismiss = {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
+                                it.copy(subjectDetailBoost = false)
+                            }
+                        },
                     )
                 )
                 if (vLightConfig.enabled) {

@@ -83,8 +83,10 @@ object ZoomUpscaleEnhancer {
             dstH = if (srcW >= srcH) (dstLong / aspect).toInt() else dstLong
         }
         val needsUpscale = srcLong < dstLong - 64
-        val isTinyFile = photoFile.length() < 450L * 1024L
-        if (!needsUpscale && !isTinyFile) return false
+        // Never waste time re-decoding/re-encoding an already crisp 12MP capture just because
+        // the scene (e.g. night sky or minimalist wall) compressed cleanly under 450 KB.
+        val isTinyLowResFile = photoFile.length() < 220L * 1024L && srcLong < 3200
+        if (!needsUpscale && !isTinyLowResFile) return false
 
         val srcExif = runCatching { ExifInterface(photoFile.absolutePath) }.getOrNull()
         val src = BitmapFactory.decodeFile(
@@ -121,30 +123,48 @@ object ZoomUpscaleEnhancer {
                 else -> 0.56f
             }
             val out = px.copyOf()
-            for (y in 1 until h - 1) {
-                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
-                for (x in 1 until w - 1) {
-                    val c = px[row + x]
-                    val n = px[ym + x]; val s = px[yp + x]
-                    val l = px[row + x - 1]; val ri = px[row + x + 1]
-                    val edge = abs(luma(ri) - luma(l)) + abs(luma(s) - luma(n))
-                    // Dampen flat noise regions while crisply rebuilding fine zoom structures
-                    val gain = (edge * 3.6f).coerceIn(0f, 1f) * strength
-                    if (gain <= 0.03f) continue
-                    fun boost(shift: Int): Float {
-                        val cv = ((c shr shift) and 0xFF) / 255f
-                        val nv = ((n shr shift) and 0xFF) / 255f
-                        val sv = ((s shr shift) and 0xFF) / 255f
-                        val lv = ((l shr shift) and 0xFF) / 255f
-                        val rv = ((ri shr shift) and 0xFF) / 255f
-                        val avg = (nv + sv + lv + rv) * 0.25f
-                        val lo = min(cv, min(min(nv, sv), min(lv, rv)))
-                        val hi = max(cv, max(max(nv, sv), max(lv, rv)))
-                        return (cv + (cv - avg) * gain).coerceIn(lo, hi)
+            val workers = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+            val rowsPerWorker = ((h - 2) + workers - 1) / workers
+            val latch = java.util.concurrent.CountDownLatch(workers)
+            for (workerIdx in 0 until workers) {
+                val yStart = 1 + workerIdx * rowsPerWorker
+                val yEnd = min(h - 1, yStart + rowsPerWorker)
+                Thread {
+                    try {
+                        for (y in yStart until yEnd) {
+                            val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                            for (x in 1 until w - 1) {
+                                val c = px[row + x]
+                                val n = px[ym + x]; val s = px[yp + x]
+                                val l = px[row + x - 1]; val ri = px[row + x + 1]
+                                val gEdge = abs(((ri shr 8) and 0xFF) - ((l shr 8) and 0xFF)) +
+                                    abs(((s shr 8) and 0xFF) - ((n shr 8) and 0xFF))
+                                if (gEdge < 4) continue
+                                val gain = (gEdge * (3.6f / 255f)).coerceIn(0f, 1f) * strength
+                                if (gain <= 0.03f) continue
+                                val rC = (c shr 16) and 0xFF; val gC = (c shr 8) and 0xFF; val bC = c and 0xFF
+                                val rN = (n shr 16) and 0xFF; val gN = (n shr 8) and 0xFF; val bN = n and 0xFF
+                                val rS = (s shr 16) and 0xFF; val gS = (s shr 8) and 0xFF; val bS = s and 0xFF
+                                val rL = (l shr 16) and 0xFF; val gL = (l shr 8) and 0xFF; val bL = l and 0xFF
+                                val rR = (ri shr 16) and 0xFF; val gR = (ri shr 8) and 0xFF; val bR = ri and 0xFF
+                                val rLo = min(rC, min(min(rN, rS), min(rL, rR)))
+                                val rHi = max(rC, max(max(rN, rS), max(rL, rR)))
+                                val gLo = min(gC, min(min(gN, gS), min(gL, gR)))
+                                val gHi = max(gC, max(max(gN, gS), max(gL, gR)))
+                                val bLo = min(bC, min(min(bN, bS), min(bL, bR)))
+                                val bHi = max(bC, max(max(bN, bS), max(bL, bR)))
+                                val rOut = (rC + (rC - (rN + rS + rL + rR) * 0.25f) * gain).toInt().coerceIn(rLo, rHi)
+                                val gOut = (gC + (gC - (gN + gS + gL + gR) * 0.25f) * gain).toInt().coerceIn(gLo, gHi)
+                                val bOut = (bC + (bC - (bN + bS + bL + bR) * 0.25f) * gain).toInt().coerceIn(bLo, bHi)
+                                out[row + x] = (0xFF shl 24) or (rOut shl 16) or (gOut shl 8) or bOut
+                            }
+                        }
+                    } finally {
+                        latch.countDown()
                     }
-                    out[row + x] = pack(boost(16), boost(8), boost(0))
-                }
+                }.start()
             }
+            latch.await()
             upscaled.setPixels(out, 0, w, 0, 0, w, h)
 
             val q = jpegQuality.coerceIn(92, 98)

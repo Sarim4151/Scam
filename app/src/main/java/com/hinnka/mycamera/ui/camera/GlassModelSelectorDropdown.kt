@@ -322,37 +322,6 @@ fun BoxScope.ViewfinderQuickOverlays(
         com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
     }
     val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
-    // Sleek frosted-glass 1-tap viewfinder pill for opt-in Subject Detail Boost
-    val subjectBoostOn = quickModelUfx.subjectDetailBoost
-    val boostAccent = Color(0xFFFFB703)
-    Row(
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .padding(top = 128.dp, start = 14.dp)
-            .zIndex(10f)
-            .clip(RoundedCornerShape(50))
-            .background(if (subjectBoostOn) boostAccent.copy(alpha = 0.24f) else Color(0x880E1015))
-            .border(
-                width = 0.8.dp,
-                color = if (subjectBoostOn) boostAccent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.22f),
-                shape = RoundedCornerShape(50),
-            )
-            .clickable {
-                com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
-                    it.copy(subjectDetailBoost = !it.subjectDetailBoost)
-                }
-            }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(
-            text = if (subjectBoostOn) "● Subject+ ON" else "○ Subject+",
-            color = if (subjectBoostOn) boostAccent else Color.White.copy(alpha = 0.86f),
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
     DocCornerGuideOverlay(
         visible = s25Config.docCornerHighlightEnabled,
         modifier = Modifier.zIndex(7.5f),
