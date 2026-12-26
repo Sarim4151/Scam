@@ -1783,7 +1783,7 @@ fun GalleryEditScreen(
                                                     val enhanced = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                                         val runner = com.hinnka.mycamera.ml.TiledRestorationModelRunner(context)
                                                         try {
-                                                            if (runner.loadFromFile(tfliteFile).isSuccess) {
+                                                            if (runCatching { runner.loadFromFile(tfliteFile) }.isSuccess) {
                                                                 runner.enhanceBitmap(srcBmp)
                                                             } else null
                                                         } finally {

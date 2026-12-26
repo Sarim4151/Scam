@@ -2027,11 +2027,6 @@ internal fun M3CameraLayout(
                 com.hinnka.mycamera.ui.camera.ProLabSheet(
                     visible = true,
                     accentColor = Color(0xFFFF4D36),
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
                     compositionCoach = viewModel.compositionCoach,
                     gyroflowLogger = viewModel.gyroflowLogger,
                     remoteShutterServer = viewModel.remoteShutterServer,
