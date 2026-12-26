@@ -1989,6 +1989,148 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             }
                         }
                         "ev_meter" -> com.hinnka.mycamera.utils.ProColorLabProcessors.computeSceneReferredEv(shot)
+                        "ml_nafnet_denoise",
+                        "ml_nafnet_deblur",
+                        "ml_gfpgan_face",
+                        "ml_zero_dce",
+                        "ml_dewarpnet" -> {
+                            val (modelId, label, prefix) = when (actionId) {
+                                "ml_nafnet_denoise" -> Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DENOISE, "NAFNet SIDD", "scam_nafnet_denoise")
+                                "ml_nafnet_deblur" -> Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR, "NAFNet GoPro", "scam_nafnet_deblur")
+                                "ml_gfpgan_face" -> Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_GFPGAN_FACE, "GFPGAN v1.4", "scam_gfpgan")
+                                "ml_zero_dce" -> Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_ZERO_DCE, "Zero-DCE 512", "scam_zerodce")
+                                else -> Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_DEWARPNET, "DewarpNet", "scam_dewarp")
+                            }
+                            if (!com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.isModelAvailable(app, modelId)) {
+                                "Download $label in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val outBmp = com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.processImage(app, modelId, shot)
+                                if (outBmp != null) {
+                                    val tmp = java.io.File(app.cacheDir, "${prefix}_tmp.jpg")
+                                    try {
+                                        val wrote = tmp.outputStream().use { os ->
+                                            outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, os)
+                                        }
+                                        val uri = if (wrote) {
+                                            com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(
+                                                context = app,
+                                                file = tmp,
+                                                displayName = "${prefix}_${System.currentTimeMillis()}.jpg",
+                                            )
+                                        } else null
+                                        if (uri != null) "Saved $label → DCIM/Scam" else "Failed to save $label"
+                                    } finally {
+                                        if (tmp.exists()) tmp.delete()
+                                        if (!outBmp.isRecycled) outBmp.recycle()
+                                    }
+                                } else {
+                                    "$label returned no output"
+                                }
+                            }
+                        }
+                        "ml_migan_erase" -> {
+                            val id = com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_MIGAN_INPAINT
+                            if (!com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.isModelAvailable(app, id)) {
+                                "Download MI-GAN 512 in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val seg = com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(app, shot, 0.5f, 0.5f)
+                                val mw = seg?.width ?: shot.width.coerceAtMost(512)
+                                val mh = seg?.height ?: shot.height.coerceAtMost(512)
+                                val maskBmp = android.graphics.Bitmap.createBitmap(mw, mh, android.graphics.Bitmap.Config.ARGB_8888)
+                                try {
+                                    if (seg != null) {
+                                        val mp = IntArray(mw * mh) { i ->
+                                            if (seg.mask[i] > 0.5f) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                        }
+                                        maskBmp.setPixels(mp, 0, mw, 0, 0, mw, mh)
+                                    } else {
+                                        val c = android.graphics.Canvas(maskBmp)
+                                        c.drawColor(android.graphics.Color.BLACK)
+                                        val p = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+                                        c.drawOval(mw * 0.34f, mh * 0.34f, mw * 0.66f, mh * 0.66f, p)
+                                    }
+                                    val outBmp = com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.inpaint(app, shot, maskBmp)
+                                    if (outBmp != null) {
+                                        val tmp = java.io.File(app.cacheDir, "scam_migan_tmp.jpg")
+                                        try {
+                                            val wrote = tmp.outputStream().use { os ->
+                                                outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, os)
+                                            }
+                                            val uri = if (wrote) {
+                                                com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(
+                                                    context = app,
+                                                    file = tmp,
+                                                    displayName = "scam_migan_erase_${System.currentTimeMillis()}.jpg",
+                                                )
+                                            } else null
+                                            if (uri != null) "Saved Object Eraser → DCIM/Scam" else "Failed to save erased image"
+                                        } finally {
+                                            if (tmp.exists()) tmp.delete()
+                                            if (!outBmp.isRecycled) outBmp.recycle()
+                                        }
+                                    } else {
+                                        "MI-GAN returned no output"
+                                    }
+                                } finally {
+                                    if (!maskBmp.isRecycled) maskBmp.recycle()
+                                }
+                            }
+                        }
+                        "ml_magictouch_mask" -> {
+                            val id = com.hinnka.mycamera.ml.MediaPipeTasksRunner.ID_MAGIC_TOUCH
+                            if (!com.hinnka.mycamera.ml.MediaPipeTasksRunner.isModelAvailable(app, id)) {
+                                "Download MediaPipe MagicTouch in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val seg = com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(app, shot, 0.5f, 0.5f)
+                                if (seg != null) {
+                                    subjectAwareLightingEngine.updateFromExternalMask(seg.mask, seg.width, seg.height)
+                                    "MagicTouch mask applied (${(seg.foregroundCoverage * 100).toInt()}% object)"
+                                } else {
+                                    "No object found at center"
+                                }
+                            }
+                        }
+                        "ml_hand_landmarks" -> {
+                            val id = com.hinnka.mycamera.ml.MediaPipeTasksRunner.ID_HAND_LANDMARKER
+                            if (!com.hinnka.mycamera.ml.MediaPipeTasksRunner.isModelAvailable(app, id)) {
+                                "Download MediaPipe Hand Landmarker in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val isFront = cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+                                val hands = com.hinnka.mycamera.ml.MediaPipeTasksRunner.detectHands(app, shot, isFront)
+                                if (hands.isEmpty()) "No hands detected"
+                                else "Detected ${hands.size} hand(s) (${hands.sumOf { it.size / 2 }} landmarks)"
+                            }
+                        }
+                        "ml_pose_landmarks" -> {
+                            val id = com.hinnka.mycamera.ml.MediaPipeTasksRunner.ID_POSE_LANDMARKER
+                            if (!com.hinnka.mycamera.ml.MediaPipeTasksRunner.isModelAvailable(app, id)) {
+                                "Download MediaPipe Pose Landmarker in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val isFront = cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+                                val poses = com.hinnka.mycamera.ml.MediaPipeTasksRunner.detectPose(app, shot, isFront)
+                                if (poses.isEmpty()) "No person/pose detected"
+                                else "Detected ${poses.size} body pose (${poses.first().size / 2} landmarks)"
+                            }
+                        }
+                        "ml_gesture_shutter" -> {
+                            val id = com.hinnka.mycamera.ml.MediaPipeTasksRunner.ID_GESTURE_RECOGNIZER
+                            if (!com.hinnka.mycamera.ml.MediaPipeTasksRunner.isModelAvailable(app, id)) {
+                                "Download MediaPipe Gesture Recognizer in Settings → Direct AI Model Downloads first"
+                            } else {
+                                val g = com.hinnka.mycamera.ml.MediaPipeTasksRunner.recognizeGesture(app, shot)
+                                if (g == null) {
+                                    "No hand gesture recognized (try Palm / Peace / Thumbs Up)"
+                                } else {
+                                    val triggers = setOf("Open_Palm", "Victory", "Thumb_Up")
+                                    if (g.name in triggers && g.score >= 0.45f) {
+                                        withContext(Dispatchers.Main) { capture() }
+                                        "Gesture ${g.name} (${(g.score * 100).toInt()}%) → Shutter!"
+                                    } else {
+                                        "Gesture: ${g.name} (${(g.score * 100).toInt()}%)"
+                                    }
+                                }
+                            }
+                        }
                         else -> "Unknown action"
                     }
                 } finally {

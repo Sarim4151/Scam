@@ -472,6 +472,36 @@ fun ProLabSheet(
                         LabToggleRow("Scene-Referred EV & Clipping Meter", "RawLens-style live EV + highlight clip readout", false, accentColor) {
                             onAiLabAction("ev_meter")
                         }
+                        LabToggleRow("AI Denoise (NAFNet SIDD)", "Real-world low-light/high-ISO model → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_nafnet_denoise")
+                        }
+                        LabToggleRow("AI Motion Deblur (NAFNet GoPro)", "Rescues handheld shake & blur → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_nafnet_deblur")
+                        }
+                        LabToggleRow("AI Face Restore (GFPGAN v1.4)", "Sharpens soft or blurry faces → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_gfpgan_face")
+                        }
+                        LabToggleRow("Neural Low-Light (Zero-DCE 512)", "AI night & shadow curve boost → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_zero_dce")
+                        }
+                        LabToggleRow("Document Unwarp (DewarpNet)", "Flattens curved pages & receipts → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_dewarpnet")
+                        }
+                        LabToggleRow("AI Object Eraser (MI-GAN 512)", "Removes center/masked object → DCIM/Scam/", false, accentColor) {
+                            onAiLabAction("ml_migan_erase")
+                        }
+                        LabToggleRow("MagicTouch Object Mask", "Isolates center object into Lighting/Mesh mask", false, accentColor) {
+                            onAiLabAction("ml_magictouch_mask")
+                        }
+                        LabToggleRow("MediaPipe Hand Landmarks", "Detects 21 3D landmarks per hand", false, accentColor) {
+                            onAiLabAction("ml_hand_landmarks")
+                        }
+                        LabToggleRow("MediaPipe Body Pose (33 pts)", "Detects full-body 3D pose landmarks", false, accentColor) {
+                            onAiLabAction("ml_pose_landmarks")
+                        }
+                        LabToggleRow("MediaPipe Gesture Shutter", "Detects palm / peace / thumbs-up & captures", false, accentColor) {
+                            onAiLabAction("ml_gesture_shutter")
+                        }
                     }
                     if (showAll || tabIndex == 7) {
                         LabToggleRow("Optical Halation & Highlight Bloom", "Red/amber film halation ring around lights → DCIM/Scam/", false, accentColor) {
