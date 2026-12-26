@@ -469,6 +469,7 @@ fun BoxScope.ViewfinderQuickOverlays(
             .padding(top = 88.dp, end = 14.dp)
             .zIndex(11f),
     )
+    val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
     val s25Config by com.hinnka.mycamera.camera.S25UltraStore.state.collectAsState()
     val s25Ctx = LocalContext.current
     val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
@@ -477,6 +478,9 @@ fun BoxScope.ViewfinderQuickOverlays(
     val quickSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
     val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
     val quickModelUfx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
+    LaunchedEffect(Unit) {
+        com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
+    }
     SubjectBoundaryOverlay(
         visible = quickSubjectState.showSubjectBoundary,
         engine = viewModel.subjectAwareLightingEngine,
@@ -486,15 +490,10 @@ fun BoxScope.ViewfinderQuickOverlays(
             .fillMaxSize()
             .zIndex(8.6f),
     )
-    val activePillTopPadding = if (s25Config.cinemaProBarEnabled) 108.dp else 64.dp
-    CinemaProTelemetryBar(
-        visible = s25Config.cinemaProBarEnabled,
-        isAudioZoomEnabled = s25Config.audioZoomEnabled,
-        isLogActive = viewModel.state.collectAsState().value.videoConfig.logProfile.isEnabled,
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = 56.dp, start = 12.dp, end = 12.dp)
-            .zIndex(11f),
+    val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
+    DocCornerGuideOverlay(
+        visible = s25Config.docCornerHighlightEnabled,
+        modifier = Modifier.zIndex(7.5f),
     )
     ZoomLockBadge(
         visible = s25Config.highZoomStabilizerEnabled,
