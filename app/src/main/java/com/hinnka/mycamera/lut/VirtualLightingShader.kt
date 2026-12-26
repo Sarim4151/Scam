@@ -63,11 +63,12 @@ internal object VirtualLightingShader {
                 0.0,
                 1.0
             );
-            // When the Depth Model is active, threshold higher (0.42..0.76) so ONLY the closest
-            // foreground 3D object receives the mesh wrap & key light — keeping the background clean!
-            float depthObjectMask = smoothstep(0.42, 0.76, maskData.r);
+            // When the Depth Model is active, threshold tightly (0.56..0.84) with subtle focus-center
+            // bias so close background clutter stays clean and ONLY the focused 3D object gets lit/wrapped.
+            float focusBias = 1.0 - smoothstep(0.28, 0.58, focusDist);
+            float depthObjectMask = smoothstep(0.56, 0.84, maskData.r) * (0.45 + 0.55 * focusBias);
             float subjectMask = (hasMask > 0.5)
-                ? ((hasDepthNormals > 0.5) ? depthObjectMask : smoothstep(0.28, 0.68, maskData.r))
+                ? ((hasDepthNormals > 0.5) ? depthObjectMask : smoothstep(0.32, 0.72, maskData.r))
                 : fallbackObjectMask;
 
             // Debug visualizations: 1 = Mask, 2 = Normal Map
@@ -146,44 +147,19 @@ internal object VirtualLightingShader {
             // Gentle photographic highlight rolloff so whites stay textured instead of glowing
             lit = lit / (1.0 + 0.28 * max(lit - vec3(0.68), vec3(0.0)));
 
-            // Mode 3: Sleek translucent white 3D wireframe mesh locked ONLY to the focused object
-            // + glowing virtual lamp orb & directional light ray showing exact light direction
-            if (uVLightDebugMode == 3) {
-                if (subjectMask > 0.16) {
-                    // Warp grid UV gently along the real surface normal so the mesh wraps the 3D object
-                    vec2 warped = uv + normal.xy * 0.030;
-                    vec2 cell = abs(fract(warped * 20.0 - 0.5) - 0.5);
-                    float lineDist = min(cell.x, cell.y);
-                    float wire = 1.0 - smoothstep(0.020, 0.060, lineDist);
-                    // Brighten the mesh wireframe where the virtual light strikes the object
-                    float litWire = 0.22 + 0.78 * diffuse;
-                    float edgeContour = smoothstep(0.18, 0.30, subjectMask) * (1.0 - smoothstep(0.32, 0.52, subjectMask));
-                    float meshAlpha = clamp((wire * litWire * 0.45 + edgeContour * 0.78) * subjectMask, 0.0, 0.80);
-                    vec3 meshTint = mix(vec3(0.88, 0.94, 1.0), keyTint, clamp(diffuse * 0.55, 0.0, 0.55));
-                    lit = mix(lit, meshTint, meshAlpha);
-                }
-
-                // Draw directional light beam from virtual lamp position -> focused object center
-                vec2 objCenter = vec2(0.5, 0.5);
-                vec2 lampPos = clamp(uVLightPos, vec2(0.08, 0.10), vec2(0.92, 0.86));
-                vec2 seg = objCenter - lampPos;
-                float segLen2 = max(dot(seg, seg), 1e-4);
-                float tProj = clamp(dot(uv - lampPos, seg) / segLen2, 0.0, 1.0);
-                vec2 closest = lampPos + seg * tProj;
-                float dLine = length(uv - closest);
-                // Crisp subtle dashed beam ray
-                float dash = step(0.42, fract(tProj * 10.0));
-                float ray = (1.0 - smoothstep(0.0025, 0.0075, dLine)) * dash * (1.0 - tProj * 0.35);
-                // Glowing lamp orb at source position
-                float dLamp = length(uv - lampPos);
-                float orbCore = 1.0 - smoothstep(0.014, 0.022, dLamp);
-                float orbRing = (1.0 - smoothstep(0.026, 0.036, dLamp)) - (1.0 - smoothstep(0.020, 0.026, dLamp));
-                float orbHalo = exp(-dLamp * 28.0) * 0.55;
-                // Target arrowhead/ring near focused object center
-                float dTarget = length(uv - objCenter);
-                float arrowRing = (1.0 - smoothstep(0.012, 0.018, dTarget)) - (1.0 - smoothstep(0.008, 0.012, dTarget));
-                float indicatorAlpha = clamp(ray * 0.72 + orbCore * 0.95 + orbRing * 0.85 + orbHalo + arrowRing * 0.65, 0.0, 0.95);
-                lit = mix(lit, mix(vec3(1.0, 0.92, 0.65), keyTint, 0.45), indicatorAlpha);
+            // Mode 3: Clean, translucent white 3D wireframe mesh subtly conforming to the focused object
+            // (no glowing dot / dashed beam / crosshair overlay).
+            if (uVLightDebugMode == 3 && subjectMask > 0.14) {
+                // Gentle normal warp keeps lines curved over 3D shape without jagged tearing
+                vec2 warped = uv + normal.xy * 0.010;
+                vec2 cell = abs(fract(warped * 24.0 - 0.5) - 0.5);
+                float lineDist = min(cell.x, cell.y);
+                float wire = 1.0 - smoothstep(0.012, 0.032, lineDist);
+                float litWire = 0.25 + 0.75 * diffuse;
+                float edgeContour = smoothstep(0.16, 0.24, subjectMask) * (1.0 - smoothstep(0.26, 0.38, subjectMask));
+                float meshAlpha = clamp((wire * litWire * 0.38 + edgeContour * 0.36) * subjectMask, 0.0, 0.58);
+                vec3 meshTint = mix(vec3(0.92, 0.96, 1.0), keyTint, clamp(diffuse * 0.40, 0.0, 0.40));
+                lit = mix(lit, meshTint, meshAlpha);
             }
 
             return clamp(lit, vec3(0.0), vec3(1.0));
