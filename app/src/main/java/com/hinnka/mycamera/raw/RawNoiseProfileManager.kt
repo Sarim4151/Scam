@@ -88,6 +88,12 @@ class RawNoiseProfileManager(context: Context) {
         const val GALAXY_M51_PROFILE_ID = "builtin_noise_galaxym51_gc5035_54"
         const val PIXEL5_PROFILE_ID = "builtin_noise_pixel5_agc"
         const val PIXEL8_PRO_PROFILE_ID = "builtin_noise_pixel8_pro"
+        const val X9_ULTRA_PROFILE_ID = "builtin_noise_x9_ultra"
+        const val X9_ULTRA_3X_PROFILE_ID = "builtin_noise_x9_ultra_3x"
+        const val TUNED_DETAIL_PROFILE_ID = "builtin_noise_tuned_detail"
+        const val TUNED_BALANCED_PROFILE_ID = "builtin_noise_tuned_balanced"
+        const val TUNED_NIGHT_PROFILE_ID = "builtin_noise_tuned_night"
+        const val TUNED_ASTRO_PROFILE_ID = "builtin_noise_tuned_astro"
         const val DEFAULT_PROFILE_ID = PhotonCoreImagingTuning.DEFAULT_CAPTURE_NOISE_PROFILE_ID
 
         private val BUILT_IN_PROFILES = listOf(
@@ -132,6 +138,48 @@ class RawNoiseProfileManager(context: Context) {
                 filePath = "noise_profiles/Pixel8Pro.c",
                 isBuiltIn = true,
                 nameResId = R.string.raw_noise_profile_pixel8_pro,
+            ),
+            RawNoiseProfileInfo(
+                id = X9_ULTRA_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/X9Ultra.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_x9_ultra,
+            ),
+            RawNoiseProfileInfo(
+                id = X9_ULTRA_3X_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/X9Ultra3X.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_x9_ultra_3x,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_DETAIL_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Flagship_Detail.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_detail,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_BALANCED_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Balanced_Natural.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_balanced,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_NIGHT_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Night_Clean.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_night,
+            ),
+            RawNoiseProfileInfo(
+                id = TUNED_ASTRO_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Tuned_Astro_LowLight.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_tuned_astro,
             ),
         )
     }

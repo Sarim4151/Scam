@@ -407,6 +407,10 @@
     <string name="raw_noise_profile_pixel8_pro">Pixel 8 Pro</string>
     <string name="raw_noise_profile_x9_ultra">X9 Ultra</string>
     <string name="raw_noise_profile_x9_ultra_3x">X9 Ultra 3X</string>
+    <string name="raw_noise_profile_tuned_detail">Tuned: Flagship Detail (Light NR)</string>
+    <string name="raw_noise_profile_tuned_balanced">Tuned: Balanced Natural</string>
+    <string name="raw_noise_profile_tuned_night">Tuned: Night Shadow Clean</string>
+    <string name="raw_noise_profile_tuned_astro">Tuned: Astro / High-ISO Clean</string>
     <string name="delete_raw_noise_profile_confirm_message">Delete noise model "%s"?</string>
     <string name="settings_baseline_dialog_description">Select a baseline LUT for this target. It will be applied before the regular creative LUT.</string>
     <string name="settings_baseline_edit_recipe">Edit Recipe</string>
