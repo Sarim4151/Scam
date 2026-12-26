@@ -1200,7 +1200,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 val appCtx = getApplication<android.app.Application>()
                                 // Run selected segmentation model (DeepLab v3 / Selfie Multiclass 256 / ML Kit)
                                 // so downloaded models genuinely replace ML Kit on the live viewfinder.
-                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value || subjectAwareLightingEngine.state.value.showSubjectBoundary) {
+                                if (_virtualLightingConfig.value.enabled || _liveDepthBokehEnabled.value || _autoSceneEnabled.value || subjectAwareLightingEngine.state.value.showSubjectBoundary || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost) {
                                     val chosenMask = _subjectMaskBackend.value
                                     val targetSegId = when (chosenMask) {
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.SELFIE_MULTICLASS ->
@@ -1262,9 +1262,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     // 3D face mesh overlay disabled per user preference; keep engine cleared.
                                     com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
 
-                                    // Anchor Virtual Lighting centroid via EfficientDet if downloaded.
+                                    // Anchor subject centroid/box via EfficientDet if downloaded (works in all modes when lighting or boundary overlay is ON).
                                     // Skip double-running on low-memory phones when a segmentation mask already tracks the subject.
-                                    if (_virtualLightingConfig.value.enabled && (!lowMem || segResult == null)) {
+                                    if ((_virtualLightingConfig.value.enabled || subjectAwareLightingEngine.state.value.showSubjectBoundary) && (!lowMem || segResult == null)) {
                                         val detId = listOf(
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
