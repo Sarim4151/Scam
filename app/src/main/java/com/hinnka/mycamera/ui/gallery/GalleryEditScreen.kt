@@ -377,6 +377,10 @@ fun GalleryEditScreen(
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showAiRestoreCatalog by remember { mutableStateOf(false) }
     var isRunningAiRestore by remember { mutableStateOf(false) }
+    var pendingAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var originalBeforeAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var showingBeforeAi by remember { mutableStateOf(false) }
+    var pendingAiTag by remember { mutableStateOf<String?>(null) }
     val aiRestoreScope = rememberCoroutineScope()
     var cropPreviewBitmap by remember(editSourcePhoto?.id) { mutableStateOf<Bitmap?>(null) }
     var thumbnailBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -1816,6 +1820,64 @@ fun GalleryEditScreen(
                                             )
                                         }
                                     )
+                                    if (pendingAiBitmap != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("Export AI Edit to DCIM/Scam") },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                val toSave = pendingAiBitmap ?: return@DropdownMenuItem
+                                                val tag = pendingAiTag ?: "ai_edit"
+                                                isRunningAiRestore = true
+                                                aiRestoreScope.launch {
+                                                    try {
+                                                        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            val tmp = java.io.File.createTempFile("scam_${tag}_", ".jpg", context.cacheDir)
+                                                            try {
+                                                                val ok = tmp.outputStream().use { toSave.compress(android.graphics.Bitmap.CompressFormat.JPEG, 96, it) }
+                                                                ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_${tag}_${System.currentTimeMillis()}.jpg") != null
+                                                            } finally {
+                                                                if (tmp.exists()) tmp.delete()
+                                                            }
+                                                        }
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (saved) "Exported to DCIM/Scam" else "Export failed",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } finally {
+                                                        isRunningAiRestore = false
+                                                    }
+                                                }
+                                            },
+                                            leadingIcon = { Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(if (showingBeforeAi) "Show After AI Edit" else "Show Before (Original)") },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                val before = originalBeforeAiBitmap
+                                                val after = pendingAiBitmap
+                                                if (before != null && after != null) {
+                                                    showingBeforeAi = !showingBeforeAi
+                                                    previewBitmap = if (showingBeforeAi) before else after
+                                                }
+                                            },
+                                            leadingIcon = { Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Discard AI Edit") },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                originalBeforeAiBitmap?.let { previewBitmap = it }
+                                                pendingAiBitmap = null
+                                                originalBeforeAiBitmap = null
+                                                pendingAiTag = null
+                                                showingBeforeAi = false
+                                                Toast.makeText(context, "AI edit discarded", Toast.LENGTH_SHORT).show()
+                                            },
+                                            leadingIcon = { Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null) }
+                                        )
+                                    }
                                     DropdownMenuItem(
                                         text = { Text("One-Tap Remaster (Auto Polish)") },
                                         enabled = !isRunningAiRestore && previewBitmap != null,
@@ -1824,25 +1886,23 @@ fun GalleryEditScreen(
                                             val srcBmp = previewBitmap ?: return@DropdownMenuItem
                                             isRunningAiRestore = true
                                             aiRestoreScope.launch {
-                                                val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                                    com.hinnka.mycamera.utils.OneTapRemaster.remaster(srcBmp)
-                                                }
-                                                if (outBmp != null) {
-                                                    previewBitmap = outBmp
-                                                    val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                        val tmp = java.io.File(context.cacheDir, "scam_remaster_tmp.jpg")
-                                                        try {
-                                                            val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
-                                                            ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_remaster_${System.currentTimeMillis()}.jpg") != null
-                                                        } finally {
-                                                            if (tmp.exists()) tmp.delete()
-                                                        }
+                                                try {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        com.hinnka.mycamera.utils.OneTapRemaster.remaster(srcBmp)
                                                     }
-                                                    Toast.makeText(context, if (saved) "Remastered & saved to DCIM/Scam" else "Remastered (preview only)", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    Toast.makeText(context, "Remaster skipped (low memory)", Toast.LENGTH_SHORT).show()
+                                                    if (outBmp != null) {
+                                                        if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        pendingAiBitmap = outBmp
+                                                        pendingAiTag = "remaster"
+                                                        showingBeforeAi = false
+                                                        previewBitmap = outBmp
+                                                        Toast.makeText(context, "Remastered — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "Remaster skipped (low memory)", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                } finally {
+                                                    isRunningAiRestore = false
                                                 }
-                                                isRunningAiRestore = false
                                             }
                                         },
                                         leadingIcon = {
@@ -1870,25 +1930,23 @@ fun GalleryEditScreen(
                                                 }
                                                 isRunningAiRestore = true
                                                 aiRestoreScope.launch {
-                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                                        com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.processImage(context, modelId, srcBmp)
-                                                    }
-                                                    if (outBmp != null) {
-                                                        previewBitmap = outBmp
-                                                        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                            val tmp = java.io.File(context.cacheDir, "scam_${modelId}_tmp.jpg")
-                                                            try {
-                                                                val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
-                                                                ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_${modelId}_${System.currentTimeMillis()}.jpg") != null
-                                                            } finally {
-                                                                if (tmp.exists()) tmp.delete()
-                                                            }
+                                                    try {
+                                                        val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                            com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.processImage(context, modelId, srcBmp)
                                                         }
-                                                        Toast.makeText(context, if (saved) "$doneLabel & saved to DCIM/Scam" else "$doneLabel (preview only)", Toast.LENGTH_SHORT).show()
-                                                    } else {
-                                                        Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
+                                                        if (outBmp != null) {
+                                                            if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                            pendingAiBitmap = outBmp
+                                                            pendingAiTag = modelId
+                                                            showingBeforeAi = false
+                                                            previewBitmap = outBmp
+                                                            Toast.makeText(context, "$doneLabel — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    } finally {
+                                                        isRunningAiRestore = false
                                                     }
-                                                    isRunningAiRestore = false
                                                 }
                                             },
                                             leadingIcon = {
@@ -1910,44 +1968,42 @@ fun GalleryEditScreen(
                                             }
                                             isRunningAiRestore = true
                                             aiRestoreScope.launch {
-                                                val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                                    val seg = com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(context, srcBmp, 0.5f, 0.5f)
-                                                    val mw = seg?.width ?: srcBmp.width.coerceAtMost(512)
-                                                    val mh = seg?.height ?: srcBmp.height.coerceAtMost(512)
-                                                    val maskBmp = android.graphics.Bitmap.createBitmap(mw, mh, android.graphics.Bitmap.Config.ARGB_8888)
-                                                    try {
-                                                        if (seg != null) {
-                                                            val mp = IntArray(mw * mh) { i ->
-                                                                if (seg.mask[i] > 0.5f) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                                                            }
-                                                            maskBmp.setPixels(mp, 0, mw, 0, 0, mw, mh)
-                                                        } else {
-                                                            val c = android.graphics.Canvas(maskBmp)
-                                                            c.drawColor(android.graphics.Color.BLACK)
-                                                            val p = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
-                                                            c.drawOval(mw * 0.34f, mh * 0.34f, mw * 0.66f, mh * 0.66f, p)
-                                                        }
-                                                        com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.inpaint(context, srcBmp, maskBmp)
-                                                    } finally {
-                                                        if (!maskBmp.isRecycled) maskBmp.recycle()
-                                                    }
-                                                }
-                                                if (outBmp != null) {
-                                                    previewBitmap = outBmp
-                                                    val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                        val tmp = java.io.File(context.cacheDir, "scam_migan_tmp.jpg")
+                                                try {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        val seg = com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(context, srcBmp, 0.5f, 0.5f)
+                                                        val mw = seg?.width ?: srcBmp.width.coerceAtMost(512)
+                                                        val mh = seg?.height ?: srcBmp.height.coerceAtMost(512)
+                                                        val maskBmp = android.graphics.Bitmap.createBitmap(mw, mh, android.graphics.Bitmap.Config.ARGB_8888)
                                                         try {
-                                                            val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
-                                                            ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_migan_erase_${System.currentTimeMillis()}.jpg") != null
+                                                            if (seg != null) {
+                                                                val mp = IntArray(mw * mh) { i ->
+                                                                    if (seg.mask[i] > 0.5f) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                                                }
+                                                                maskBmp.setPixels(mp, 0, mw, 0, 0, mw, mh)
+                                                            } else {
+                                                                val c = android.graphics.Canvas(maskBmp)
+                                                                c.drawColor(android.graphics.Color.BLACK)
+                                                                val p = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+                                                                c.drawOval(mw * 0.34f, mh * 0.34f, mw * 0.66f, mh * 0.66f, p)
+                                                            }
+                                                            com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.inpaint(context, srcBmp, maskBmp)
                                                         } finally {
-                                                            if (tmp.exists()) tmp.delete()
+                                                            if (!maskBmp.isRecycled) maskBmp.recycle()
                                                         }
                                                     }
-                                                    Toast.makeText(context, if (saved) "Object erased & saved to DCIM/Scam" else "Object erased (preview only)", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    Toast.makeText(context, "MI-GAN returned no output", Toast.LENGTH_SHORT).show()
+                                                    if (outBmp != null) {
+                                                        if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        pendingAiBitmap = outBmp
+                                                        pendingAiTag = "migan_erase"
+                                                        showingBeforeAi = false
+                                                        previewBitmap = outBmp
+                                                        Toast.makeText(context, "Object erased — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "MI-GAN returned no output", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                } finally {
+                                                    isRunningAiRestore = false
                                                 }
-                                                isRunningAiRestore = false
                                             }
                                         },
                                         leadingIcon = {
