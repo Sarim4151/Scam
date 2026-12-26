@@ -344,36 +344,12 @@ fun ProLabSheet(
                     if (showAll || tabIndex == 3) {
                         val comp by com.hinnka.mycamera.utils.ComputationalExtrasStore.state.collectAsState()
                         LabToggleRow(
-                            "Live Graduated ND (Split Horizon)",
-                            if (comp.graduatedNdEnabled) "ON • -${String.format(Locale.US, "%.1f", comp.graduatedNdStops)} stops above horizon" else "OFF • OM-style soft sky darkening",
-                            comp.graduatedNdEnabled,
-                            accentColor,
-                        ) {
-                            com.hinnka.mycamera.utils.ComputationalExtrasStore.update { it.copy(graduatedNdEnabled = !it.graduatedNdEnabled) }
-                        }
-                        LabToggleRow(
-                            "Pre-Release / Pro Capture Buffer",
-                            if (comp.preReleaseEnabled) "ON • Rolling RAM frame ring buffer" else "OFF • Standard capture",
-                            comp.preReleaseEnabled,
-                            accentColor,
-                        ) {
-                            com.hinnka.mycamera.utils.ComputationalExtrasStore.update { it.copy(preReleaseEnabled = !it.preReleaseEnabled) }
-                        }
-                        LabToggleRow(
                             "Focus Breathing Compensation",
                             if (comp.focusBreathingCompEnabled) "ON • Cancels zoom shift during focus pulls" else "OFF • Native lens breathing",
                             comp.focusBreathingCompEnabled,
                             accentColor,
                         ) {
                             com.hinnka.mycamera.utils.ComputationalExtrasStore.update { it.copy(focusBreathingCompEnabled = !it.focusBreathingCompEnabled) }
-                        }
-                        LabToggleRow(
-                            "Best Take Burst Picker",
-                            if (comp.bestTakePickerEnabled) "ON • Scores & picks sharpest burst frame" else "OFF • Keep default frame",
-                            comp.bestTakePickerEnabled,
-                            accentColor,
-                        ) {
-                            com.hinnka.mycamera.utils.ComputationalExtrasStore.update { it.copy(bestTakePickerEnabled = !it.bestTakePickerEnabled) }
                         }
                         LabToggleRow(
                             "Signed Provenance (C2PA-Style ECDSA)",
@@ -383,6 +359,18 @@ fun ProLabSheet(
                         ) {
                             com.hinnka.mycamera.utils.ComputationalExtrasStore.update { it.copy(signedProvenanceEnabled = !it.signedProvenanceEnabled) }
                         }
+                        Text(
+                            text = "Photo-taking modes (Graduated ND, Pre-Release Burst, Quick Shutter & Best Take Burst) live in Modes so you can frame and shoot straight with the shutter.",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 10.5.sp,
+                            lineHeight = 14.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .border(0.6.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                        )
                         LabToggleRow(
                             "Add Me (Pixel Dual-Shot Merge)",
                             when (aiDir.addMe.phase) {
@@ -465,14 +453,6 @@ fun ProLabSheet(
                             accentColor,
                         ) {
                             com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(highZoomStabilizerEnabled = !it.highZoomStabilizerEnabled) }
-                        }
-                        LabToggleRow(
-                            "Quick Shutter (Fast Subjects)",
-                            if (s25.quickShutterEnabled) "ON • Low-latency priority for pets, kids & sports" else "OFF • Full multi-frame quality",
-                            s25.quickShutterEnabled,
-                            accentColor,
-                        ) {
-                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(quickShutterEnabled = !it.quickShutterEnabled) }
                         }
                         LabToggleRow(
                             "Live Document Corner Guide",

@@ -1998,6 +1998,39 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             }
                         }
                         "ev_meter" -> com.hinnka.mycamera.utils.ProColorLabProcessors.computeSceneReferredEv(shot)
+                        "graduated_nd" -> {
+                            val ndBmp = com.hinnka.mycamera.utils.ComputationalExtras.applyGraduatedNd(
+                                source = shot,
+                                horizonFrac = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.graduatedNdHorizon,
+                                stops = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.graduatedNdStops,
+                            )
+                            if (ndBmp != null) {
+                                val tmp = java.io.File(app.cacheDir, "scam_gradnd_tmp.jpg")
+                                try {
+                                    val wrote = tmp.outputStream().use { ndBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                                    val uri = if (wrote) {
+                                        com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(
+                                            app, tmp, "scam_gradnd_${System.currentTimeMillis()}.jpg",
+                                        )
+                                    } else null
+                                    if (uri != null) "Saved Graduated ND → DCIM/Scam" else "Failed to save Graduated ND"
+                                } finally {
+                                    if (tmp.exists()) tmp.delete()
+                                    if (!ndBmp.isRecycled) ndBmp.recycle()
+                                }
+                            } else "Graduated ND failed"
+                        }
+                        "pre_release", "quick_shutter", "best_take" -> {
+                            withContext(Dispatchers.Main) {
+                                com.hinnka.mycamera.camera.ActiveProLabModeStore.clear()
+                                capture()
+                            }
+                            when (actionId) {
+                                "pre_release" -> "Pre-Release capture triggered"
+                                "quick_shutter" -> "Quick Shutter capture triggered"
+                                else -> "Best Take burst triggered"
+                            }
+                        }
                         "ml_nafnet_denoise",
                         "ml_nafnet_deblur",
                         "ml_gfpgan_face",
@@ -6405,7 +6438,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 com.hinnka.mycamera.camera.ProLabModeGroup.SPECIAL -> when (armedProLabMode) {
                     com.hinnka.mycamera.camera.ProLabCaptureMode.ADD_ME -> triggerAddMeStep()
                     com.hinnka.mycamera.camera.ProLabCaptureMode.MOON_AI -> captureMoonZoomAiPhoto()
-                    else -> Unit
+                    else -> runProColorLabAction(armedProLabMode.actionId, notify)
                 }
                 com.hinnka.mycamera.camera.ProLabModeGroup.AI_LAB ->
                     runProColorLabAction(armedProLabMode.actionId, notify)

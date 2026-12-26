@@ -28,6 +28,10 @@ enum class ProLabCaptureMode(
     // Special / Stack
     ADD_ME("Add Me", "Shot 1 scene, then Shot 2 with ghost", ProLabModeGroup.SPECIAL, "add_me"),
     MOON_AI("Moon Zoom AI", "Frame moon & tap shutter", ProLabModeGroup.SPECIAL, "moon_ai"),
+    GRADUATED_ND("Graduated ND", "Soft split-horizon sky darkening", ProLabModeGroup.SPECIAL, "graduated_nd"),
+    PRE_RELEASE("Pre-Release Burst", "Saves moment just before shutter", ProLabModeGroup.SPECIAL, "pre_release"),
+    QUICK_SHUTTER("Quick Shutter", "Low-latency fast action/pets/kids", ProLabModeGroup.SPECIAL, "quick_shutter"),
+    BEST_TAKE("Best Take Burst", "Scores & picks sharpest frame", ProLabModeGroup.SPECIAL, "best_take"),
 
     // AI Lab (7)
     ADAPTIVE_LUT("Adaptive 3D LUT", "Dynamic scene color blend", ProLabModeGroup.AI_LAB, "adaptive_lut"),
