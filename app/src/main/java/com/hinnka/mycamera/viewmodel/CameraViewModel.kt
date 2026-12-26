@@ -9145,23 +9145,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
-            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
-                val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
-                withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
-                }
-            }
-            if (com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled) {
-                val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
-                withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
-                }
-            }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
             markCapturedThumbnailSaved(settings, photoId)
             _imageSavedEvent.emit(photoId)
+            val stampIntegrity = com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled
+            val signProvenance = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled
+            if (stampIntegrity || signProvenance) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val engineName = settings.preferences.rawRenderingEngine.name
+                viewModelScope.launch(Dispatchers.IO) {
+                    if (stampIntegrity) {
+                        com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
+                    }
+                    if (signProvenance) {
+                        com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
+                    }
+                }
+            }
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to save image", e)
         } finally {
@@ -9631,23 +9631,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
-            if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
-                val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
-                withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
-                }
-            }
-            if (com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled) {
-                val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
-                withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
-                }
-            }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
             markCapturedThumbnailSaved(settings, photoId)
             _imageSavedEvent.emit(photoId)
+            val stampIntegrity = com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled
+            val signProvenance = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled
+            if (stampIntegrity || signProvenance) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                val engineName = settings.preferences.rawRenderingEngine.name
+                viewModelScope.launch(Dispatchers.IO) {
+                    if (stampIntegrity) {
+                        com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
+                    }
+                    if (signProvenance) {
+                        com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
+                    }
+                }
+            }
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to save image", e)
         }
