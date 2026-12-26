@@ -230,6 +230,14 @@ private fun CatalogModelItem(
     onOpenRepo: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        entry.badge?.let { badgeText ->
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
         Text(
             text = when {
                 isInstalled && installedSizeMb > 0 -> "${entry.title}  ✓ ($installedSizeMb MB)"
