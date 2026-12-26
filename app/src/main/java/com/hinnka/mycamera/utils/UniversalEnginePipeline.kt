@@ -35,6 +35,7 @@ data class UniversalEngineFxState(
     val organicGrain: Boolean = false,
     val grainTier: GrainTier = GrainTier.FINE,
     val colorMoireReduction: Boolean = false,
+    val subjectDetailBoost: Boolean = false,
     val xpan65x24Crop: Boolean = false,
 ) {
     fun hasAnyActive(zoomRatio: Float): Boolean =
@@ -49,6 +50,7 @@ data class UniversalEngineFxState(
             anamorphicStreaks ||
             organicGrain ||
             colorMoireReduction ||
+            subjectDetailBoost ||
             xpan65x24Crop
 }
 
@@ -145,6 +147,9 @@ object UniversalEnginePipeline {
         jpegQuality: Int,
         zoomRatio: Float,
         cfg: UniversalEngineFxState = UniversalEngineFxStore.state.value,
+        subjectMask: FloatArray? = null,
+        subjectMaskW: Int = 0,
+        subjectMaskH: Int = 0,
     ): Boolean {
         if (!cfg.hasAnyActive(zoomRatio)) return false
         if (!photoFile.exists() || photoFile.length() == 0L) return false
@@ -477,6 +482,50 @@ object UniversalEnginePipeline {
                         g + n + hashNoise(gx, gy, 53) * chromaAmp * env,
                         b + n + hashNoise(gx, gy, 79) * chromaAmp * env,
                     )
+                }
+            }
+        }
+
+        // 8b. Opt-in Subject-Only Detail & Clarity Boost (works across ALL engines & modes)
+        if (cfg.subjectDetailBoost) {
+            val hasMask = subjectMask != null && subjectMaskW > 1 && subjectMaskH > 1 &&
+                subjectMask.size >= subjectMaskW * subjectMaskH
+            val src = px.copyOf()
+            for (y in 1 until h - 1) {
+                val ym = (y - 1) * w; val row = y * w; val yp = (y + 1) * w
+                val my = if (hasMask) ((y.toFloat() / (h - 1).coerceAtLeast(1)) * (subjectMaskH - 1)).toInt().coerceIn(0, subjectMaskH - 1) else 0
+                val ny = y.toFloat() / (h - 1).coerceAtLeast(1) - 0.5f
+                for (x in 1 until w - 1) {
+                    val fg = if (hasMask) {
+                        val mx = ((x.toFloat() / (w - 1).coerceAtLeast(1)) * (subjectMaskW - 1)).toInt().coerceIn(0, subjectMaskW - 1)
+                        val raw = subjectMask!![my * subjectMaskW + mx].coerceIn(0f, 1f)
+                        ((raw - 0.25f) / 0.45f).coerceIn(0f, 1f)
+                    } else {
+                        val nx = x.toFloat() / (w - 1).coerceAtLeast(1) - 0.5f
+                        val d = kotlin.math.sqrt(nx * nx + ny * ny * 1.35f)
+                        (1f - ((d - 0.18f) / 0.26f).coerceIn(0f, 1f))
+                    }
+                    if (fg <= 0.04f) continue
+                    val c = src[row + x]
+                    val n = src[ym + x]; val s = src[yp + x]
+                    val l = src[row + x - 1]; val ri = src[row + x + 1]
+                    val edge = abs(((ri shr 8) and 0xFF) - ((l shr 8) and 0xFF)) +
+                        abs(((s shr 8) and 0xFF) - ((n shr 8) and 0xFF))
+                    val sharpGain = (edge / 72f).coerceIn(0f, 1f) * 0.65f * fg
+                    val pop = 1f + 0.045f * fg
+                    fun enh(shift: Int): Int {
+                        val cv = (c shr shift) and 0xFF
+                        val nv = (n shr shift) and 0xFF
+                        val sv = (s shr shift) and 0xFF
+                        val lv = (l shr shift) and 0xFF
+                        val rv = (ri shr shift) and 0xFF
+                        val avg = (nv + sv + lv + rv) * 0.25f
+                        val lo = min(cv, min(min(nv, sv), min(lv, rv)))
+                        val hi = max(cv, max(max(nv, sv), max(lv, rv)))
+                        val sharpened = (cv + (cv - avg) * sharpGain).coerceIn(lo.toFloat(), hi.toFloat())
+                        return (sharpened * pop).toInt().coerceIn(0, 255)
+                    }
+                    px[row + x] = (0xFF shl 24) or (enh(16) shl 16) or (enh(8) shl 8) or enh(0)
                 }
             }
         }

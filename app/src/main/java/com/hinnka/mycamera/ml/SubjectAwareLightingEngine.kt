@@ -413,6 +413,30 @@ class SubjectAwareLightingEngine {
         }
     }
 
+    data class MaskSnapshot(val mask: FloatArray, val width: Int, val height: Int)
+
+    /**
+     * Returns a top-down (Bitmap-space, v=0 at top) copy of the latest foreground/object
+     * confidence mask (0..1), or null if no mask is currently ready.
+     */
+    fun copyLatestMaskSnapshot(): MaskSnapshot? = synchronized(maskLock) {
+        val bytes = latestMaskBytes ?: return null
+        val w = latestMaskW
+        val h = latestMaskH
+        if (w <= 0 || h <= 0) return null
+        val out = FloatArray(w * h)
+        for (y in 0 until h) {
+            val glY = h - 1 - y // Convert bottom-up GL row back to top-down Bitmap row
+            val rowOff = glY * w
+            val dstOff = y * w
+            for (x in 0 until w) {
+                val r = bytes.get((rowOff + x) * 4).toInt() and 0xFF
+                out[dstOff + x] = r / 255f
+            }
+        }
+        MaskSnapshot(out, w, h)
+    }
+
     /** Clears the uploaded foreground/depth mask (e.g. when live depth bokeh is disabled). */
     fun clearMask() {
         synchronized(maskLock) {

@@ -1275,18 +1275,21 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         }
                                     }
                                 }
-                                val activeModel = model
-                                val depthWanted = _liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled
-                                if (activeModel != null && depthWanted) {
-                                    val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
-                                        appCtx,
-                                        frame,
-                                        activeModel,
-                                    )
-                                    if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled)) {
-                                        subjectAwareLightingEngine.updateFromDepthMap(depth)
+                                    val activeModel = model
+                                    val depthWanted = _liveDepthBokehEnabled.value ||
+                                        _virtualLightingConfig.value.enabled ||
+                                        com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled ||
+                                        com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost
+                                    if (activeModel != null && depthWanted) {
+                                        val depth = com.hinnka.mycamera.ml.SharedDepthEstimator.estimateDepth(
+                                            appCtx,
+                                            frame,
+                                            activeModel,
+                                        )
+                                        if (depth != null && (_liveDepthBokehEnabled.value || _virtualLightingConfig.value.enabled || com.hinnka.mycamera.camera.ProLabStore.state.value.universalDepthEnabled || com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value.subjectDetailBoost)) {
+                                            subjectAwareLightingEngine.updateFromDepthMap(depth)
+                                        }
                                     }
-                                }
                             } finally {
                                 if (!frame.isRecycled) frame.recycle()
                             }
@@ -9075,11 +9078,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
+                        val maskSnap = if (universalCfg.subjectDetailBoost) subjectAwareLightingEngine.copyLatestMaskSnapshot() else null
                         com.hinnka.mycamera.utils.UniversalEnginePipeline.applyToPhotoFileInPlace(
                             photoFile = photoFile,
                             jpegQuality = photoQualityValue,
                             zoomRatio = settings.state.zoomRatio,
                             cfg = universalCfg,
+                            subjectMask = maskSnap?.mask,
+                            subjectMaskW = maskSnap?.width ?: 0,
+                            subjectMaskH = maskSnap?.height ?: 0,
                         )
                     }.onFailure { err ->
                         PLog.w(TAG, "Universal engine FX skipped for $photoId: ${err.message}")
@@ -9591,11 +9598,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
+                        val maskSnap = if (universalStackCfg.subjectDetailBoost) subjectAwareLightingEngine.copyLatestMaskSnapshot() else null
                         com.hinnka.mycamera.utils.UniversalEnginePipeline.applyToPhotoFileInPlace(
                             photoFile = photoFile,
                             jpegQuality = photoQualityValue,
                             zoomRatio = settings.state.zoomRatio,
                             cfg = universalStackCfg,
+                            subjectMask = maskSnap?.mask,
+                            subjectMaskW = maskSnap?.width ?: 0,
+                            subjectMaskH = maskSnap?.height ?: 0,
                         )
                     }.onFailure { err ->
                         PLog.w(TAG, "Universal engine FX skipped for stacked photo $photoId: ${err.message}")

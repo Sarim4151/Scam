@@ -51,10 +51,12 @@ fun GlassModelSelectorDropdown(
     objectIdLabel: String,
     segmentationLabel: String,
     universalDepthEnabled: Boolean,
+    subjectDetailBoostEnabled: Boolean = false,
     onCycleDepth: () -> Unit,
     onCycleObjectId: () -> Unit,
     onCycleSegmentation: () -> Unit,
     onToggleUniversalDepth: () -> Unit,
+    onToggleSubjectDetailBoost: () -> Unit = {},
     onOpenModelCatalog: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -126,6 +128,13 @@ fun GlassModelSelectorDropdown(
                 description = "Runs the active depth model across Normal, Pro, Modes & Video.",
                 accentColor = accentColor,
                 onClick = onToggleUniversalDepth,
+            )
+            GlassModelRow(
+                title = "Subject Detail Boost (All Modes)",
+                value = if (subjectDetailBoostEnabled) "ON" else "OFF",
+                description = "Runs object/foreground detection & sharpens subject detail only when ON.",
+                accentColor = accentColor,
+                onClick = onToggleSubjectDetailBoost,
             )
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -307,6 +316,7 @@ fun BoxScope.ViewfinderQuickOverlays(
     val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
     val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
     val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+    val quickModelUfx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
     val s25Ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         com.hinnka.mycamera.camera.S25UltraStore.ensureLoaded(s25Ctx)
@@ -352,6 +362,7 @@ fun BoxScope.ViewfinderQuickOverlays(
         objectIdLabel = quickModelScene.backend.label,
         segmentationLabel = quickModelMask.label,
         universalDepthEnabled = quickModelProLab.universalDepthEnabled,
+        subjectDetailBoostEnabled = quickModelUfx.subjectDetailBoost,
         onCycleDepth = {
             val all = com.hinnka.mycamera.ml.LiveDepthBackend.entries
             val cur = viewModel.liveDepthBackend.value
@@ -367,6 +378,9 @@ fun BoxScope.ViewfinderQuickOverlays(
         },
         onToggleUniversalDepth = {
             viewModel.toggleUniversalDepthModel()
+        },
+        onToggleSubjectDetailBoost = {
+            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = !it.subjectDetailBoost) }
         },
         onOpenModelCatalog = onOpenModelCatalog,
         onDismiss = onDismissQuickModelMenu,

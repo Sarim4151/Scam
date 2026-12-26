@@ -667,6 +667,14 @@ fun ProLabSheet(
                             accentColor,
                             onToggleUniversalDepth,
                         )
+                        LabToggleRow(
+                            "Subject Detail Boost (All Modes & Engines)",
+                            if (ufx.subjectDetailBoost) "ON • Detects subject & boosts detail/clarity on foreground only" else "OFF • Zero extra detection overhead",
+                            ufx.subjectDetailBoost,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = !it.subjectDetailBoost) }
+                        }
                         LabToggleRow("ZEISS APO Fringe Cleaner", "Auto-removes purple/green CA on every photo", ufx.apoFringeClean, accentColor) {
                             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(apoFringeClean = !it.apoFringeClean) }
                         }
