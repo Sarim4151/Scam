@@ -1813,6 +1813,93 @@ fun GalleryEditScreen(
                                             )
                                         }
                                     )
+                                    val galleryAiTools = listOf(
+                                        Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DENOISE, "AI Denoise (NAFNet SIDD)", "Denoised"),
+                                        Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR, "AI Motion Deblur (NAFNet GoPro)", "Deblurred"),
+                                        Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_GFPGAN_FACE, "AI Face Restore (GFPGAN v1.4)", "Face restored"),
+                                        Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_ZERO_DCE, "Neural Low-Light (Zero-DCE 512)", "Low-light enhanced"),
+                                        Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_DEWARPNET, "Document Unwarp (DewarpNet)", "Unwarped"),
+                                    )
+                                    galleryAiTools.forEach { (modelId, label, doneLabel) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label) },
+                                            enabled = !isRunningAiRestore && previewBitmap != null,
+                                            onClick = {
+                                                showMoreMenu = false
+                                                val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                                if (!com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.isModelAvailable(context, modelId)) {
+                                                    Toast.makeText(context, "Download $label first", Toast.LENGTH_SHORT).show()
+                                                    showAiRestoreCatalog = true
+                                                    return@DropdownMenuItem
+                                                }
+                                                isRunningAiRestore = true
+                                                aiRestoreScope.launch {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.processImage(context, modelId, srcBmp)
+                                                    }
+                                                    if (outBmp != null) {
+                                                        previewBitmap = outBmp
+                                                        Toast.makeText(context, "$doneLabel with $label", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    isRunningAiRestore = false
+                                                }
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("AI Object Eraser (MI-GAN 512)") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            val id = com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_MIGAN_INPAINT
+                                            if (!com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.isModelAvailable(context, id)) {
+                                                Toast.makeText(context, "Download MI-GAN 512 first", Toast.LENGTH_SHORT).show()
+                                                showAiRestoreCatalog = true
+                                                return@DropdownMenuItem
+                                            }
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                    val seg = com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(context, srcBmp, 0.5f, 0.5f)
+                                                    val mw = seg?.width ?: srcBmp.width.coerceAtMost(512)
+                                                    val mh = seg?.height ?: srcBmp.height.coerceAtMost(512)
+                                                    val maskBmp = android.graphics.Bitmap.createBitmap(mw, mh, android.graphics.Bitmap.Config.ARGB_8888)
+                                                    try {
+                                                        if (seg != null) {
+                                                            val mp = IntArray(mw * mh) { i ->
+                                                                if (seg.mask[i] > 0.5f) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                                            }
+                                                            maskBmp.setPixels(mp, 0, mw, 0, 0, mw, mh)
+                                                        } else {
+                                                            val c = android.graphics.Canvas(maskBmp)
+                                                            c.drawColor(android.graphics.Color.BLACK)
+                                                            val p = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+                                                            c.drawOval(mw * 0.34f, mh * 0.34f, mw * 0.66f, mh * 0.66f, p)
+                                                        }
+                                                        com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.inpaint(context, srcBmp, maskBmp)
+                                                    } finally {
+                                                        if (!maskBmp.isRecycled) maskBmp.recycle()
+                                                    }
+                                                }
+                                                if (outBmp != null) {
+                                                    previewBitmap = outBmp
+                                                    Toast.makeText(context, "Object erased with MI-GAN 512", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "MI-GAN returned no output", Toast.LENGTH_SHORT).show()
+                                                }
+                                                isRunningAiRestore = false
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.copy_settings)) },
                                         onClick = {
