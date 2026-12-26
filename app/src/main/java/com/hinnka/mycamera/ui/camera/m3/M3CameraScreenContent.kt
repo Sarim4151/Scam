@@ -1953,141 +1953,16 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(8f),
         )
-        val meshSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
-        val mediaPipeFaceState by com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.state.collectAsState()
-        com.hinnka.mycamera.ui.camera.FaceMeshOverlay(
-            visible = vLightConfig.enabled && vLightConfig.debugOverlayMode == 3,
-            centroidX = meshSubjectState.centroidX,
-            centroidY = meshSubjectState.centroidY,
-            hasSubject = meshSubjectState.hasSubject,
-            usingMask = meshSubjectState.usingMlKitMask,
-            mediaPipeFaces = mediaPipeFaceState.faces,
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(8.5f),
-        )
-        com.hinnka.mycamera.ui.camera.SmartLabOverlay(
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(9f),
-        )
-        var minimapWideBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        var minimapWidePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        var minimapLiveBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        var minimapLivePendingRecycle by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        val minimapDisposedRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-        DisposableEffect(Unit) {
-            minimapDisposedRef.set(false)
-            onDispose {
-                minimapDisposedRef.set(true)
-                minimapWideBitmap?.takeIf { !it.isRecycled }?.recycle()
-                minimapWideBitmap = null
-                minimapWidePendingRecycle?.takeIf { !it.isRecycled }?.recycle()
-                minimapWidePendingRecycle = null
-                minimapLiveBitmap?.takeIf { !it.isRecycled }?.recycle()
-                minimapLiveBitmap = null
-                minimapLivePendingRecycle?.takeIf { !it.isRecycled }?.recycle()
-                minimapLivePendingRecycle = null
-            }
-        }
-        val captureWideForMinimap = viewModel.zoomRatioByMain in 0.95f..1.85f
-        val captureLiveForMinimap = viewModel.zoomRatioByMain >= 2.0f
-        LaunchedEffect(captureWideForMinimap, captureLiveForMinimap) {
-            while (true) {
-                val view = viewModel.glSurfaceView
-                if (view != null && !minimapDisposedRef.get()) {
-                    if (captureWideForMinimap) {
-                        view.captureNextPreviewFrame(160) { bmp ->
-                            if (minimapDisposedRef.get()) {
-                                if (!bmp.isRecycled) bmp.recycle()
-                                return@captureNextPreviewFrame
-                            }
-                            val toRecycle = minimapWidePendingRecycle
-                            minimapWidePendingRecycle = minimapWideBitmap
-                            minimapWideBitmap = bmp
-                            if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
-                                toRecycle.recycle()
-                            }
-                        }
-                        kotlinx.coroutines.delay(450L)
-                    } else if (captureLiveForMinimap) {
-                        view.captureNextPreviewFrame(160) { bmp ->
-                            if (minimapDisposedRef.get()) {
-                                if (!bmp.isRecycled) bmp.recycle()
-                                return@captureNextPreviewFrame
-                            }
-                            val toRecycle = minimapLivePendingRecycle
-                            minimapLivePendingRecycle = minimapLiveBitmap
-                            minimapLiveBitmap = bmp
-                            if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
-                                toRecycle.recycle()
-                            }
-                        }
-                        kotlinx.coroutines.delay(250L)
-                    } else {
-                        kotlinx.coroutines.delay(500L)
-                    }
-                } else {
-                    kotlinx.coroutines.delay(500L)
-                }
-            }
-        }
-        val activeMinimapBitmap = minimapWideBitmap?.takeIf { !it.isRecycled }
-            ?: minimapLiveBitmap?.takeIf { !it.isRecycled }
-        val minimapIsLiveFallback = minimapWideBitmap?.let { it.isRecycled } ?: true
-        com.hinnka.mycamera.ui.camera.ZoomMinimapOverlay(
-            zoomRatio = viewModel.zoomRatioByMain,
-            previewBitmap = activeMinimapBitmap,
-            isLiveCroppedFallback = minimapIsLiveFallback,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 88.dp, end = 14.dp)
-                .zIndex(10f),
-        )
-        val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
-        val quickModelDepth by viewModel.liveDepthBackend.collectAsState()
-        val quickModelScene by viewModel.autoSceneClassifier.state.collectAsState()
-        val quickModelMask by viewModel.subjectMaskBackend.collectAsState()
-        val quickModelProLab by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
-        val activePillTopPadding = if (cinemaProActive.timecodeEnabled || cinemaProActive.telemetryBarEnabled) 128.dp else 88.dp
-        com.hinnka.mycamera.ui.camera.ActiveProLabModePill(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = activePillTopPadding)
-                .zIndex(11f),
-        )
-        com.hinnka.mycamera.ui.camera.GlassModelSelectorDropdown(
-            visible = showQuickModelMenu,
-            accentColor = Color(0xFFFFB703),
-            depthLabel = quickModelDepth.label,
-            objectIdLabel = quickModelScene.backend.label,
-            segmentationLabel = quickModelMask.label,
-            universalDepthEnabled = quickModelProLab.universalDepthEnabled,
-            onCycleDepth = {
-                val all = com.hinnka.mycamera.ml.LiveDepthBackend.entries
-                val cur = viewModel.liveDepthBackend.value
-                viewModel.setLiveDepthBackend(all[(all.indexOf(cur) + 1) % all.size])
-            },
-            onCycleObjectId = {
-                val all = com.hinnka.mycamera.ml.SceneDetectorBackend.entries
-                val cur = viewModel.autoSceneClassifier.state.value.backend
-                viewModel.setSceneDetectorBackend(all[(all.indexOf(cur) + 1) % all.size])
-            },
-            onCycleSegmentation = {
-                viewModel.cycleSubjectMaskBackend()
-            },
-            onToggleUniversalDepth = {
-                viewModel.toggleUniversalDepthModel()
-            },
+        com.hinnka.mycamera.ui.camera.ViewfinderQuickOverlays(
+            viewModel = viewModel,
+            vLightEnabled = vLightConfig.enabled,
+            vLightDebugMode = vLightConfig.debugOverlayMode,
+            showQuickModelMenu = showQuickModelMenu,
+            onDismissQuickModelMenu = { showQuickModelMenu = false },
             onOpenModelCatalog = {
                 showQuickModelMenu = false
                 showAiModelCatalog = true
             },
-            onDismiss = { showQuickModelMenu = false },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 128.dp, start = 14.dp, end = 14.dp)
-                .zIndex(18f),
         )
 
         if (showProLabSheet) {
