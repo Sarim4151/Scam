@@ -7715,8 +7715,7 @@ class Camera2Controller(private val context: Context) {
             return
         }
         val requestedRatio = sanitizeZoomRatio(ratio)
-        val requestedState = _state.value.copy(zoomRatio = requestedRatio)
-        _state.value = requestedState
+        val requestedState = _state.value
         val builder = previewRequestBuilder ?: return
         val openCameraId = activeOpenCameraId.takeIf { it.isNotEmpty() } ?: return
         val camera = requestedState.getCurrentCameraInfo()

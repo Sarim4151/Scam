@@ -1209,11 +1209,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                             val ordered = if (preferSelfie) {
                                                 listOf(
                                                     com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
+                                                    "modnet_litert",
+                                                    "mediapipe_hair_segmenter",
+                                                    "dis_isnet_litert",
+                                                    "ormbg_litert",
+                                                    "unisal_saliency_fp16",
                                                     com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3,
                                                 )
                                             } else {
                                                 listOf(
+                                                    "dis_isnet_litert",
+                                                    "ormbg_litert",
+                                                    "unisal_saliency_fp16",
                                                     com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_DEEPLAB_V3,
+                                                    "modnet_litert",
                                                     com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_SELFIE_MULTICLASS,
                                                 )
                                             }
@@ -9098,14 +9107,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val engineName = settings.preferences.rawRenderingEngine.name
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
                 }
             }
             if (com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val engineName = settings.preferences.rawRenderingEngine.name
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
                 }
@@ -9580,14 +9589,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (com.hinnka.mycamera.utils.SmartLabStore.state.value.integrityHashEnabled) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val engineName = settings.preferences.rawRenderingEngine.name
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
                 }
             }
             if (com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = runCatching { userPreferences.value.rawRenderingEngine.name }.getOrDefault("Standard")
+                val engineName = settings.preferences.rawRenderingEngine.name
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.utils.ComputationalExtras.signCaptureProvenanceManifest(context, photoFile, engineName)
                 }
@@ -10027,6 +10036,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         focusBracketJob?.cancel()
         intervalCaptureJob?.cancel()
         liveDepthJob?.cancel()
+        com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.invalidate()
+        com.hinnka.mycamera.ml.MediaPipeTasksRunner.closeAll()
         previewEyeFocusProcessor.close()
         locationManager.stopUpdates()
         cameraController.release()

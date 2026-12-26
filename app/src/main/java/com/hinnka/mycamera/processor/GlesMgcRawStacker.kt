@@ -8482,7 +8482,7 @@ internal class GlesMgcRawStacker(
 
     private fun applySparseHotPixelRepair(texture: Int, label: String) {
         val count = hotPixelSparseCount
-        if (count <= 0) return
+        if (count <= 0 || hotPixelCoordsBuffer == 0 || hotPixelRepairedBuffer == 0) return
         val repairGroups = ceilDiv(count, 64)
         check(repairGroups in 1..65535) {
             "$label sparse hot-pixel repair group count=$repairGroups exceeds baseline"

@@ -96,9 +96,11 @@ object MediaPipeFaceMeshEngine {
         if (!busy.compareAndSet(false, true)) return
         lastRunMs = now
         try {
-            val detector = ensureLandmarker(context.applicationContext, file) ?: return
-            val mpImage = BitmapImageBuilder(bitmap).build()
-            val result = detector.detect(mpImage)
+            val result = synchronized(lock) {
+                val detector = ensureLandmarker(context.applicationContext, file) ?: return
+                val mpImage = BitmapImageBuilder(bitmap).build()
+                detector.detect(mpImage)
+            }
             val landmarksList = result?.faceLandmarks().orEmpty()
             if (landmarksList.isEmpty()) {
                 if (_state.value.faces.isNotEmpty()) _state.value = FaceMeshFrame(timestampMs = now)

@@ -3720,7 +3720,7 @@ void main() {
                 // Independent lighting, bokeh, portrait texture, Zero-DCE, Neural WB &
                 // linear grading stages — must run even when color recipe sliders are at default (1:1 with preview).
                 if (uVLightEnabled > 0.5) {
-                    float cY = getLuma(color.rgb);
+                    float cY = getLuma(sampleImage(vTexCoord).rgb);
                     float rY = getLuma(sampleImage(vTexCoord + vec2(uTexelSize.x * 2.0, 0.0)).rgb);
                     float dY = getLuma(sampleImage(vTexCoord + vec2(0.0, uTexelSize.y * 2.0)).rgb);
                     vec3 vLit = applyVirtualLightingLinear(

@@ -1826,7 +1826,16 @@ fun GalleryEditScreen(
                                                 }
                                                 if (outBmp != null) {
                                                     previewBitmap = outBmp
-                                                    Toast.makeText(context, "Remastered (auto exposure, contrast & detail)", Toast.LENGTH_SHORT).show()
+                                                    val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        val tmp = java.io.File(context.cacheDir, "scam_remaster_tmp.jpg")
+                                                        try {
+                                                            val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                                                            ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_remaster_${System.currentTimeMillis()}.jpg") != null
+                                                        } finally {
+                                                            if (tmp.exists()) tmp.delete()
+                                                        }
+                                                    }
+                                                    Toast.makeText(context, if (saved) "Remastered & saved to DCIM/Scam" else "Remastered (preview only)", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     Toast.makeText(context, "Remaster skipped (low memory)", Toast.LENGTH_SHORT).show()
                                                 }
@@ -1863,7 +1872,16 @@ fun GalleryEditScreen(
                                                     }
                                                     if (outBmp != null) {
                                                         previewBitmap = outBmp
-                                                        Toast.makeText(context, "$doneLabel with $label", Toast.LENGTH_SHORT).show()
+                                                        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            val tmp = java.io.File(context.cacheDir, "scam_${modelId}_tmp.jpg")
+                                                            try {
+                                                                val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                                                                ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_${modelId}_${System.currentTimeMillis()}.jpg") != null
+                                                            } finally {
+                                                                if (tmp.exists()) tmp.delete()
+                                                            }
+                                                        }
+                                                        Toast.makeText(context, if (saved) "$doneLabel & saved to DCIM/Scam" else "$doneLabel (preview only)", Toast.LENGTH_SHORT).show()
                                                     } else {
                                                         Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
                                                     }
@@ -1913,7 +1931,16 @@ fun GalleryEditScreen(
                                                 }
                                                 if (outBmp != null) {
                                                     previewBitmap = outBmp
-                                                    Toast.makeText(context, "Object erased with MI-GAN 512", Toast.LENGTH_SHORT).show()
+                                                    val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        val tmp = java.io.File(context.cacheDir, "scam_migan_tmp.jpg")
+                                                        try {
+                                                            val ok = tmp.outputStream().use { outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                                                            ok && com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, tmp, "scam_migan_erase_${System.currentTimeMillis()}.jpg") != null
+                                                        } finally {
+                                                            if (tmp.exists()) tmp.delete()
+                                                        }
+                                                    }
+                                                    Toast.makeText(context, if (saved) "Object erased & saved to DCIM/Scam" else "Object erased (preview only)", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     Toast.makeText(context, "MI-GAN returned no output", Toast.LENGTH_SHORT).show()
                                                 }

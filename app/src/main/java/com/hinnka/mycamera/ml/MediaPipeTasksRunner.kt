@@ -56,8 +56,8 @@ object MediaPipeTasksRunner {
         if (bitmap.isRecycled) return emptyList()
         val file = resolveTaskFile(context, ID_HAND_LANDMARKER) ?: return emptyList()
         return runCatching {
-            val runner = synchronized(lock) {
-                handLandmarker ?: HandLandmarker.createFromOptions(
+            val result = synchronized(lock) {
+                val runner = handLandmarker ?: HandLandmarker.createFromOptions(
                     context.applicationContext,
                     HandLandmarker.HandLandmarkerOptions.builder()
                         .setBaseOptions(
@@ -70,8 +70,8 @@ object MediaPipeTasksRunner {
                         .setNumHands(2)
                         .build(),
                 ).also { handLandmarker = it }
+                runner.detect(BitmapImageBuilder(bitmap).build())
             }
-            val result = runner.detect(BitmapImageBuilder(bitmap).build())
             result?.landmarks().orEmpty().map { lm ->
                 FloatArray(lm.size * 2).also { out ->
                     for (i in lm.indices) {
@@ -91,8 +91,8 @@ object MediaPipeTasksRunner {
         if (bitmap.isRecycled) return emptyList()
         val file = resolveTaskFile(context, ID_POSE_LANDMARKER) ?: return emptyList()
         return runCatching {
-            val runner = synchronized(lock) {
-                poseLandmarker ?: PoseLandmarker.createFromOptions(
+            val result = synchronized(lock) {
+                val runner = poseLandmarker ?: PoseLandmarker.createFromOptions(
                     context.applicationContext,
                     PoseLandmarker.PoseLandmarkerOptions.builder()
                         .setBaseOptions(
@@ -105,8 +105,8 @@ object MediaPipeTasksRunner {
                         .setNumPoses(1)
                         .build(),
                 ).also { poseLandmarker = it }
+                runner.detect(BitmapImageBuilder(bitmap).build())
             }
-            val result = runner.detect(BitmapImageBuilder(bitmap).build())
             result?.landmarks().orEmpty().map { lm ->
                 FloatArray(lm.size * 2).also { out ->
                     for (i in lm.indices) {
@@ -126,8 +126,8 @@ object MediaPipeTasksRunner {
         if (bitmap.isRecycled) return null
         val file = resolveTaskFile(context, ID_GESTURE_RECOGNIZER) ?: return null
         return runCatching {
-            val runner = synchronized(lock) {
-                gestureRecognizer ?: GestureRecognizer.createFromOptions(
+            val result = synchronized(lock) {
+                val runner = gestureRecognizer ?: GestureRecognizer.createFromOptions(
                     context.applicationContext,
                     GestureRecognizer.GestureRecognizerOptions.builder()
                         .setBaseOptions(
@@ -140,8 +140,8 @@ object MediaPipeTasksRunner {
                         .setNumHands(1)
                         .build(),
                 ).also { gestureRecognizer = it }
+                runner.recognize(BitmapImageBuilder(bitmap).build())
             }
-            val result = runner.recognize(BitmapImageBuilder(bitmap).build())
             val top = result?.gestures()?.firstOrNull()?.firstOrNull() ?: return@runCatching null
             val name = top.categoryName().orEmpty()
             if (name.isBlank() || name.equals("None", ignoreCase = true)) null
@@ -161,8 +161,11 @@ object MediaPipeTasksRunner {
         if (bitmap.isRecycled) return null
         val file = resolveTaskFile(context, ID_MAGIC_TOUCH) ?: return null
         return runCatching {
-            val runner = synchronized(lock) {
-                interactiveSegmenter ?: InteractiveSegmenter.createFromOptions(
+            val roi = InteractiveSegmenter.RegionOfInterest.create(
+                NormalizedKeypoint.create(tapX.coerceIn(0f, 1f), tapY.coerceIn(0f, 1f)),
+            )
+            val result = synchronized(lock) {
+                val runner = interactiveSegmenter ?: InteractiveSegmenter.createFromOptions(
                     context.applicationContext,
                     InteractiveSegmenter.InteractiveSegmenterOptions.builder()
                         .setBaseOptions(
@@ -175,11 +178,8 @@ object MediaPipeTasksRunner {
                         .setOutputConfidenceMasks(true)
                         .build(),
                 ).also { interactiveSegmenter = it }
+                runner.segment(BitmapImageBuilder(bitmap).build(), roi)
             }
-            val roi = InteractiveSegmenter.RegionOfInterest.create(
-                NormalizedKeypoint.create(tapX.coerceIn(0f, 1f), tapY.coerceIn(0f, 1f)),
-            )
-            val result = runner.segment(BitmapImageBuilder(bitmap).build(), roi)
             val confMasksOpt = result?.confidenceMasks() ?: return@runCatching null
             if (!confMasksOpt.isPresent) return@runCatching null
             val maskImg = confMasksOpt.get().firstOrNull() ?: return@runCatching null

@@ -74,7 +74,7 @@ object SpecializedImageRestoreRunner {
                 val qIn = inTensor.quantizationParams()
                 val inBuf = ByteBuffer.allocateDirect(inW * inH * 3 * if (isFloat) 4 else 1)
                     .order(ByteOrder.nativeOrder())
-                fillRgbBuffer(inBuf, px, inW, inH, nchw, isFloat, qIn.scale, qIn.zeroPoint)
+                fillRgbBuffer(inBuf, px, inW, inH, nchw, inTensor.dataType(), qIn.scale, qIn.zeroPoint)
                 inBuf.rewind()
 
                 val outTensor = interp.getOutputTensor(0)
@@ -88,7 +88,7 @@ object SpecializedImageRestoreRunner {
                 interp.run(inBuf, outBuf)
                 outBuf.rewind()
                 val qOut = outTensor.quantizationParams()
-                val outPx = readRgbBuffer(outBuf, outW, outH, outNchw, outFloat, qOut.scale, qOut.zeroPoint)
+                val outPx = readRgbBuffer(outBuf, outW, outH, outNchw, outTensor.dataType(), qOut.scale, qOut.zeroPoint)
                 val outBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
                 outBmp.setPixels(outPx, 0, outW, 0, 0, outW, outH)
                 if (outW == source.width && outH == source.height) {
@@ -126,7 +126,7 @@ object SpecializedImageRestoreRunner {
                 val inTensor0 = interp.getInputTensor(0)
                 val inCount = interp.inputTensorCount
                 val inBuf0 = ByteBuffer.allocateDirect(size * size * 3 * 4).order(ByteOrder.nativeOrder())
-                fillRgbBuffer(inBuf0, imgPx, size, size, inTensor0.shape().let { it.size == 4 && it[1] == 3 }, true, 1f, 0)
+                fillRgbBuffer(inBuf0, imgPx, size, size, inTensor0.shape().let { it.size == 4 && it[1] == 3 }, DataType.FLOAT32, 1f, 0)
                 inBuf0.rewind()
                 val outTensor = interp.getOutputTensor(0)
                 val outNchw = outTensor.shape().let { it.size == 4 && it[1] == 3 }
@@ -144,7 +144,7 @@ object SpecializedImageRestoreRunner {
                     interp.run(inBuf0, outBuf)
                 }
                 outBuf.rewind()
-                val outPx = readRgbBuffer(outBuf, size, size, outNchw, true, 1f, 0)
+                val outPx = readRgbBuffer(outBuf, size, size, outNchw, DataType.FLOAT32, 1f, 0)
                 val rawOut = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                 rawOut.setPixels(outPx, 0, size, 0, 0, size, size)
                 val resized = Bitmap.createScaledBitmap(rawOut, source.width, source.height, true)
@@ -188,33 +188,34 @@ object SpecializedImageRestoreRunner {
         w: Int,
         h: Int,
         nchw: Boolean,
-        isFloat: Boolean,
+        dataType: DataType,
         scale: Float,
         zeroPoint: Int,
     ) {
         val plane = w * h
+        val isFloat = dataType == DataType.FLOAT32
+        val isSigned = dataType == DataType.INT8
+        fun writeVal(v: Float) {
+            if (isFloat) {
+                buf.putFloat(v)
+            } else {
+                val s = if (scale > 0f) scale else 1f / 255f
+                val q = (v / s) + zeroPoint
+                buf.put((if (isSigned) q.toInt().coerceIn(-128, 127) else q.toInt().coerceIn(0, 255)).toByte())
+            }
+        }
         if (nchw) {
             for (cIdx in 0..2) {
                 val shift = when (cIdx) { 0 -> 16; 1 -> 8; else -> 0 }
                 for (i in 0 until plane) {
-                    val v = ((px[i] shr shift) and 0xFF) / 255f
-                    if (isFloat) buf.putFloat(v)
-                    else {
-                        val s = if (scale > 0f) scale else 1f / 255f
-                        buf.put(((v / s) + zeroPoint).toInt().coerceIn(0, 255).toByte())
-                    }
+                    writeVal(((px[i] shr shift) and 0xFF) / 255f)
                 }
             }
         } else {
             for (i in 0 until plane) {
                 val c = px[i]
                 for (shift in intArrayOf(16, 8, 0)) {
-                    val v = ((c shr shift) and 0xFF) / 255f
-                    if (isFloat) buf.putFloat(v)
-                    else {
-                        val s = if (scale > 0f) scale else 1f / 255f
-                        buf.put(((v / s) + zeroPoint).toInt().coerceIn(0, 255).toByte())
-                    }
+                    writeVal(((c shr shift) and 0xFF) / 255f)
                 }
             }
         }
@@ -225,17 +226,20 @@ object SpecializedImageRestoreRunner {
         w: Int,
         h: Int,
         nchw: Boolean,
-        isFloat: Boolean,
+        dataType: DataType,
         scale: Float,
         zeroPoint: Int,
     ): IntArray {
         val plane = w * h
         val out = IntArray(plane)
+        val isFloat = dataType == DataType.FLOAT32
+        val isSigned = dataType == DataType.INT8
         fun nextVal(): Float = if (isFloat) {
             buf.getFloat()
         } else {
             val s = if (scale > 0f) scale else 1f / 255f
-            ((buf.get().toInt() and 0xFF) - zeroPoint) * s
+            val raw = if (isSigned) buf.get().toInt() else (buf.get().toInt() and 0xFF)
+            (raw - zeroPoint) * s
         }
         fun toByte(v: Float): Int {
             val normalized = if (v > 1.5f) v / 255f else if (v < -0.1f) v * 0.5f + 0.5f else v

@@ -325,7 +325,7 @@ fun BoxScope.ViewfinderQuickOverlays(
         },
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 172.dp, end = 14.dp)
+            .padding(top = 186.dp, end = 14.dp)
             .zIndex(11f),
     )
     FloatingShutterButton(

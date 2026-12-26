@@ -566,10 +566,26 @@ object ModelCatalog {
                 }
                 CatalogModelCategory.DETECTION -> {
                     TfliteVisionModelRunner.invalidate(entry.id)
+                    MediaPipeTasksRunner.invalidate(entry.id)
+                    if (entry.id == MediaPipeFaceMeshEngine.MODEL_ID) {
+                        MediaPipeFaceMeshEngine.invalidate()
+                    }
                     entry.title
                 }
                 CatalogModelCategory.RESTORATION -> {
-                    restorationRunner?.loadFromFile(tfliteFile, entry.title)
+                    val specializedIds = setOf(
+                        SpecializedImageRestoreRunner.ID_NAFNET_DENOISE,
+                        SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR,
+                        SpecializedImageRestoreRunner.ID_GFPGAN_FACE,
+                        SpecializedImageRestoreRunner.ID_ZERO_DCE,
+                        SpecializedImageRestoreRunner.ID_DEWARPNET,
+                        SpecializedImageRestoreRunner.ID_MIGAN_INPAINT,
+                    )
+                    if (entry.id in specializedIds) {
+                        SpecializedImageRestoreRunner.invalidate(entry.id)
+                    } else {
+                        restorationRunner?.loadFromFile(tfliteFile, entry.title)
+                    }
                     entry.title
                 }
             }

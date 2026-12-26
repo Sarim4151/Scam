@@ -483,15 +483,28 @@ fun ProLabSheet(
                             com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(docCornerHighlightEnabled = !it.docCornerHighlightEnabled) }
                         }
                         LabToggleRow(
-                            "Remember Last Mode / Zoom / EV",
-                            "Mode: ${if (s25.rememberLastMode) "ON" else "OFF"} • Zoom: ${if (s25.rememberLastZoom) "ON" else "OFF"} • EV: ${if (s25.rememberLastEv) "ON" else "OFF"}",
-                            s25.rememberLastMode || s25.rememberLastZoom || s25.rememberLastEv,
+                            "Remember Last Mode",
+                            if (s25.rememberLastMode) "ON • Reopens in last camera mode" else "OFF • Starts in default mode",
+                            s25.rememberLastMode,
                             accentColor,
                         ) {
-                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) {
-                                val nextZoom = !it.rememberLastZoom
-                                it.copy(rememberLastZoom = nextZoom, rememberLastMode = true, rememberLastEv = true)
-                            }
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(rememberLastMode = !it.rememberLastMode) }
+                        }
+                        LabToggleRow(
+                            "Remember Last Zoom",
+                            if (s25.rememberLastZoom) "ON • Reopens at last zoom ratio" else "OFF • Resets to 1.0x",
+                            s25.rememberLastZoom,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(rememberLastZoom = !it.rememberLastZoom) }
+                        }
+                        LabToggleRow(
+                            "Remember Last EV",
+                            if (s25.rememberLastEv) "ON • Keeps exposure compensation" else "OFF • Resets EV to 0.0",
+                            s25.rememberLastEv,
+                            accentColor,
+                        ) {
+                            com.hinnka.mycamera.camera.S25UltraStore.update(s25Context) { it.copy(rememberLastEv = !it.rememberLastEv) }
                         }
                         LabToggleRow(
                             "Clap / Sound-Spike Shutter",
