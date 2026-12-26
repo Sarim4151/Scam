@@ -130,59 +130,69 @@ fun ProLabSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 310.dp)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(Color(0x9C0E1015))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .heightIn(max = 360.dp)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color(0xB80A0C10))
+                .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 2.dp)
+                    .fillMaxWidth(0.12f)
+                    .heightIn(min = 3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.30f)),
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "PRO LAB • ${tabs.size} TABS",
+                    text = "Pro Lab",
                     color = Color.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Close",
-                    color = accentColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Done",
+                    color = Color.Black,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
+                        .background(accentColor)
                         .clickable(onClick = onClose)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
                 )
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1B1F27))
-                    .border(1.dp, Color(0xFF282D36), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "Search all tools (grain, moon, dehaze, horizon…)",
-                            color = Color.White.copy(alpha = 0.42f),
-                            fontSize = 11.sp,
+                            text = "Search tools (grain, moon, dehaze, horizon…)",
+                            color = Color.White.copy(alpha = 0.48f),
+                            fontSize = 11.5.sp,
                         )
                     }
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
+                        textStyle = TextStyle(color = Color.White, fontSize = 11.5.sp),
                         cursorBrush = SolidColor(accentColor),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -211,14 +221,19 @@ fun ProLabSheet(
                         val active = idx == tabIndex
                         Text(
                             text = label,
-                            color = if (active) Color.Black else Color.White.copy(alpha = 0.85f),
+                            color = if (active) Color.Black else Color.White.copy(alpha = 0.88f),
                             fontSize = 11.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) accentColor else Color(0xFF1E222A))
+                                .clip(RoundedCornerShape(50))
+                                .background(if (active) accentColor else Color.White.copy(alpha = 0.08f))
+                                .border(
+                                    width = 0.6.dp,
+                                    color = if (active) accentColor else Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(50),
+                                )
                                 .clickable { tabIndex = idx }
-                                .padding(vertical = 7.dp, horizontal = 12.dp),
+                                .padding(vertical = 6.dp, horizontal = 13.dp),
                             maxLines = 1,
                         )
                     }
@@ -472,36 +487,30 @@ fun ProLabSheet(
                         LabToggleRow("Scene-Referred EV & Clipping Meter", "RawLens-style live EV + highlight clip readout", false, accentColor) {
                             onAiLabAction("ev_meter")
                         }
-                        LabToggleRow("AI Denoise (NAFNet SIDD)", "Real-world low-light/high-ISO model → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_nafnet_denoise")
-                        }
-                        LabToggleRow("AI Motion Deblur (NAFNet GoPro)", "Rescues handheld shake & blur → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_nafnet_deblur")
-                        }
-                        LabToggleRow("AI Face Restore (GFPGAN v1.4)", "Sharpens soft or blurry faces → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_gfpgan_face")
-                        }
-                        LabToggleRow("Neural Low-Light (Zero-DCE 512)", "AI night & shadow curve boost → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_zero_dce")
-                        }
-                        LabToggleRow("Document Unwarp (DewarpNet)", "Flattens curved pages & receipts → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_dewarpnet")
-                        }
-                        LabToggleRow("AI Object Eraser (MI-GAN 512)", "Removes center/masked object → DCIM/Scam/", false, accentColor) {
-                            onAiLabAction("ml_migan_erase")
-                        }
-                        LabToggleRow("MagicTouch Object Mask", "Isolates center object into Lighting/Mesh mask", false, accentColor) {
+                        LabToggleRow("MagicTouch Object Mask", "Isolates center object into live Lighting/Mesh mask", false, accentColor) {
                             onAiLabAction("ml_magictouch_mask")
                         }
-                        LabToggleRow("MediaPipe Hand Landmarks", "Detects 21 3D landmarks per hand", false, accentColor) {
+                        LabToggleRow("MediaPipe Hand Landmarks", "Detects 21 3D landmarks per hand on live preview", false, accentColor) {
                             onAiLabAction("ml_hand_landmarks")
                         }
-                        LabToggleRow("MediaPipe Body Pose (33 pts)", "Detects full-body 3D pose landmarks", false, accentColor) {
+                        LabToggleRow("MediaPipe Body Pose (33 pts)", "Detects full-body 3D pose landmarks live", false, accentColor) {
                             onAiLabAction("ml_pose_landmarks")
                         }
                         LabToggleRow("MediaPipe Gesture Shutter", "Detects palm / peace / thumbs-up & captures", false, accentColor) {
                             onAiLabAction("ml_gesture_shutter")
                         }
+                        Text(
+                            text = "Saved-photo AI tools (Denoise, Deblur, Face Restore, Zero-DCE, DewarpNet & Object Eraser) now live in Gallery → Edit → ⋯ so you can apply them to any saved image.",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 10.5.sp,
+                            lineHeight = 14.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .border(0.6.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                        )
                     }
                     if (showAll || tabIndex == 7) {
                         LabToggleRow("Optical Halation & Highlight Bloom", "Red/amber film halation ring around lights → DCIM/Scam/", false, accentColor) {
@@ -799,23 +808,31 @@ private fun LabToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (active) accent.copy(alpha = 0.16f) else Color(0xFF1B1F27))
-            .border(1.dp, if (active) accent.copy(alpha = 0.55f) else Color(0xFF282D36), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+            .border(
+                width = 0.7.dp,
+                color = if (active) accent.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(14.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 13.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
             Text(text = title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(text = subtitle, color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
+            Text(text = subtitle, color = Color.White.copy(alpha = 0.66f), fontSize = 10.sp, lineHeight = 13.sp)
         }
         Text(
-            text = if (active) "ON" else "RUN",
-            color = if (active) accent else Color.White.copy(alpha = 0.55f),
-            fontSize = 10.sp,
+            text = if (active) "ON" else "TAP",
+            color = if (active) Color.Black else Color.White.copy(alpha = 0.72f),
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (active) accent else Color.White.copy(alpha = 0.10f))
+                .padding(horizontal = 9.dp, vertical = 4.dp),
         )
     }
 }
@@ -835,11 +852,12 @@ private fun LabSliderRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF1B1F27))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.055f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 13.dp, vertical = 8.dp),
     ) {
-        Text(text = label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        Text(text = label, color = Color.White.copy(alpha = 0.90f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
         Slider(
             value = value,
             onValueChange = onChange,
