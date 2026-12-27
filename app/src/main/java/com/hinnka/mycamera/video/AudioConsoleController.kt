@@ -38,6 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -76,19 +77,19 @@ class AudioConsoleController(private val context: Context) {
     private var meterJob: Job? = null
 
     fun setGainDb(gainDb: Float) {
-        _state.value = _state.value.copy(gainDb = gainDb.coerceIn(-18f, 18f))
+        _state.update { it.copy(gainDb = gainDb.coerceIn(-18f, 18f)) }
     }
 
     fun setSafetyLimiter(enabled: Boolean) {
-        _state.value = _state.value.copy(safetyLimiterEnabled = enabled)
+        _state.update { it.copy(safetyLimiterEnabled = enabled) }
     }
 
     fun setIsolationMode(mode: MicIsolationMode) {
-        _state.value = _state.value.copy(isolationMode = mode)
+        _state.update { it.copy(isolationMode = mode) }
     }
 
     fun setHeadphoneMonitor(enabled: Boolean) {
-        _state.value = _state.value.copy(headphoneMonitorEnabled = enabled)
+        _state.update { it.copy(headphoneMonitorEnabled = enabled) }
     }
 
     fun startMetering() {
@@ -151,11 +152,13 @@ class AudioConsoleController(private val context: Context) {
                     val rmsR = sqrt(sumR / samples).toFloat().coerceAtLeast(1e-5f)
                     val dbfsL = (20f * log10(rmsL)).coerceIn(-60f, 0f)
                     val dbfsR = (20f * log10(rmsR)).coerceIn(-60f, 0f)
-                    _state.value = _state.value.copy(
-                        leftDbfs = dbfsL,
-                        rightDbfs = dbfsR,
-                        clippingDetected = peak >= 0.99f && !current.safetyLimiterEnabled,
-                    )
+                    _state.update {
+                        it.copy(
+                            leftDbfs = dbfsL,
+                            rightDbfs = dbfsR,
+                            clippingDetected = peak >= 0.99f && !current.safetyLimiterEnabled,
+                        )
+                    }
                 }
             } finally {
                 runCatching { recorder.stop() }

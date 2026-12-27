@@ -1145,7 +1145,7 @@ class PhotoProcessor(
         fun replaceBitmap(next: Bitmap) {
             val previous = result
             result = next
-            if (forDetailTiles && previous !== input && previous !== next) previous.recycle()
+            if (previous !== input && previous !== next && !previous.isRecycled) previous.recycle()
         }
 
         try {

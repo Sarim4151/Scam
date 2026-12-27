@@ -43,6 +43,7 @@ class MyCameraApplication : Application() {
             PhantomService(this)
         }
         recoverPrivateGalleryIndex()
+        com.hinnka.mycamera.camera.ScamFeaturesHub.ensureLoaded(this)
 //        AppUpdateManager.startSilentUpdate(this)
 
         val userPreferencesRepository = contentRepository.userPreferencesRepository
