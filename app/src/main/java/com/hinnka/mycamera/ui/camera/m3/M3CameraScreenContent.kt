@@ -512,7 +512,6 @@ internal fun M3CameraLayout(
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
         var showSceneModesSheet by remember { mutableStateOf(false) }
         var showProLabSheet by remember { mutableStateOf(false) }
-        var showFeaturesHubSheet by remember { mutableStateOf(false) }
         var showQuickModelMenu by remember { mutableStateOf(false) }
         val proLabState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
         val lab23State by com.hinnka.mycamera.camera.Lab23Store.state.collectAsState()
@@ -521,9 +520,8 @@ internal fun M3CameraLayout(
         val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = showFeaturesHubSheet || vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || showEngineFilmStrip || showSceneModesSheet || showProLabSheet) {
+        BackHandler(enabled = vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || showEngineFilmStrip || showSceneModesSheet || showProLabSheet) {
             when {
-                showFeaturesHubSheet -> showFeaturesHubSheet = false
                 showProLabSheet -> showProLabSheet = false
                 showSceneModesSheet -> showSceneModesSheet = false
                 showQuickModelMenu -> showQuickModelMenu = false
@@ -1157,9 +1155,6 @@ internal fun M3CameraLayout(
             viewModel = viewModel,
             accentColor = adaptiveAccent,
             showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen,
-            sheetOpen = showFeaturesHubSheet,
-            onOpenSheet = { showFeaturesHubSheet = true },
-            onDismissSheet = { showFeaturesHubSheet = false },
         )
 
         if (vLightStudioOpen && !stealthPureGlass) {

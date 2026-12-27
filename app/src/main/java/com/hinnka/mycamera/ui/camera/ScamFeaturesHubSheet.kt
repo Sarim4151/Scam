@@ -188,10 +188,9 @@ fun FeaturesHubAndProAssistLayer(
     viewModel: com.hinnka.mycamera.viewmodel.CameraViewModel,
     accentColor: Color,
     showPill: Boolean,
-    sheetOpen: Boolean,
-    onOpenSheet: () -> Unit,
-    onDismissSheet: () -> Unit,
 ) {
+    var sheetOpen by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = sheetOpen) { sheetOpen = false }
     Box(modifier = Modifier.fillMaxSize()) {
         ProAssistOverlay(
             viewModel = viewModel,
@@ -205,7 +204,7 @@ fun FeaturesHubAndProAssistLayer(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0x99121216))
                     .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenSheet)
+                    .clickable { sheetOpen = true }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
                 Text(
@@ -219,7 +218,7 @@ fun FeaturesHubAndProAssistLayer(
         if (sheetOpen) {
             ScamFeaturesHubSheet(
                 accentColor = accentColor,
-                onDismiss = onDismissSheet,
+                onDismiss = { sheetOpen = false },
             )
         }
     }
