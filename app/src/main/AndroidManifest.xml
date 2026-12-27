@@ -284,9 +284,6 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <service
-                android:name=".video.BackgroundRecordingService"
-                android:exported="false" />
         <activity
                 android:name=".utils.CrashDiagnosticsActivity"
                 android:exported="false"
