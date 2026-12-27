@@ -29,26 +29,30 @@ data class VirtualReflectorRecipe(
     val regionHalfW: Float = 0.35f,
     val regionHalfH: Float = 0.40f,
 ) {
-    fun toJsonString(): String = JSONObject().apply {
-        put("enabled", enabled)
-        put("keyX", keyX.toDouble())
-        put("keyY", keyY.toDouble())
-        put("keyIntensity", keyIntensity.toDouble())
-        put("keySoftness", keySoftness.toDouble())
-        put("keyR", keyR.toDouble())
-        put("keyG", keyG.toDouble())
-        put("keyB", keyB.toDouble())
-        put("bgStyleIndex", bgStyleIndex)
-        put("bgStrength", bgStrength.toDouble())
-        put("bgDim", bgDim.toDouble())
-        put("bgR", bgR.toDouble())
-        put("bgG", bgG.toDouble())
-        put("bgB", bgB.toDouble())
-        put("regionCenterX", regionCenterX.toDouble())
-        put("regionCenterY", regionCenterY.toDouble())
-        put("regionHalfW", regionHalfW.toDouble())
-        put("regionHalfH", regionHalfH.toDouble())
-    }.toString()
+    fun toJsonString(): String {
+        fun d(v: Float, fallback: Float, lo: Float, hi: Float): Double =
+            (if (v.isFinite()) v else fallback).coerceIn(lo, hi).toDouble()
+        return JSONObject().apply {
+            put("enabled", enabled)
+            put("keyX", d(keyX, 0.65f, 0f, 1f))
+            put("keyY", d(keyY, 0.32f, 0f, 1f))
+            put("keyIntensity", d(keyIntensity, 1.0f, 0f, 2f))
+            put("keySoftness", d(keySoftness, 0.55f, 0.05f, 1f))
+            put("keyR", d(keyR, 1.0f, 0f, 1f))
+            put("keyG", d(keyG, 0.96f, 0f, 1f))
+            put("keyB", d(keyB, 0.90f, 0f, 1f))
+            put("bgStyleIndex", bgStyleIndex.coerceIn(0, 4))
+            put("bgStrength", d(bgStrength, 0.0f, 0f, 1f))
+            put("bgDim", d(bgDim, 0.0f, 0f, 0.85f))
+            put("bgR", d(bgR, 1.0f, 0f, 1f))
+            put("bgG", d(bgG, 1.0f, 0f, 1f))
+            put("bgB", d(bgB, 1.0f, 0f, 1f))
+            put("regionCenterX", d(regionCenterX, 0.5f, 0f, 1f))
+            put("regionCenterY", d(regionCenterY, 0.45f, 0f, 1f))
+            put("regionHalfW", d(regionHalfW, 0.35f, 0.05f, 1f))
+            put("regionHalfH", d(regionHalfH, 0.40f, 0.05f, 1f))
+        }.toString()
+    }
 
     companion object {
         private fun safeFloat(obj: JSONObject, key: String, fallback: Float, lo: Float, hi: Float): Float =
@@ -86,12 +90,20 @@ data class VirtualReflectorRecipe(
 object VirtualReflectorRecipeStore {
     private fun fileFor(context: Context, photoId: String): File {
         val dir = File(context.filesDir, "reflector_recipes").apply { mkdirs() }
-        val safe = photoId.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safe = photoId.replace(Regex("[^A-Za-z0-9._-]"), "_").replace("..", "_")
         return File(dir, "$safe.json")
     }
 
     fun save(context: Context, photoId: String, recipe: VirtualReflectorRecipe) {
-        runCatching { fileFor(context, photoId).writeText(recipe.toJsonString(), Charsets.UTF_8) }
+        runCatching {
+            val target = fileFor(context, photoId)
+            val tmp = File(target.parentFile, "${target.name}.tmp")
+            tmp.writeText(recipe.toJsonString(), Charsets.UTF_8)
+            if (!tmp.renameTo(target)) {
+                target.writeText(recipe.toJsonString(), Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
     }
 
     fun load(context: Context, photoId: String): VirtualReflectorRecipe? {

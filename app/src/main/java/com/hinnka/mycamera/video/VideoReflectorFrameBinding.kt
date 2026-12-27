@@ -3,6 +3,7 @@ package com.hinnka.mycamera.video
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Live Video Reflector frame binding (inspired by Dinesh's `VideoReflectorBinding` /
@@ -41,29 +42,32 @@ class VideoReflectorFrameBinding(
         halfHeight: Float,
         confidence: Float,
     ) {
-        if (!enabled || !centerX.isFinite() || !centerY.isFinite()) return
+        if (!enabled || !centerX.isFinite() || !centerY.isFinite() ||
+            !halfWidth.isFinite() || !halfHeight.isFinite() || !confidence.isFinite()
+        ) return
         val a = smoothing.coerceIn(0.05f, 1f)
-        val prev = _currentFrame.value
-        val blended = if (prev.confidence <= 0.01f) {
-            VideoReflectorFrame(
-                timestampNs = timestampNs,
-                centerX = centerX.coerceIn(0f, 1f),
-                centerY = centerY.coerceIn(0f, 1f),
-                halfWidth = halfWidth.coerceIn(0.05f, 1f),
-                halfHeight = halfHeight.coerceIn(0.05f, 1f),
-                confidence = confidence.coerceIn(0f, 1f),
-            )
-        } else {
-            VideoReflectorFrame(
-                timestampNs = timestampNs,
-                centerX = (prev.centerX + (centerX.coerceIn(0f, 1f) - prev.centerX) * a),
-                centerY = (prev.centerY + (centerY.coerceIn(0f, 1f) - prev.centerY) * a),
-                halfWidth = (prev.halfWidth + (halfWidth.coerceIn(0.05f, 1f) - prev.halfWidth) * a),
-                halfHeight = (prev.halfHeight + (halfHeight.coerceIn(0.05f, 1f) - prev.halfHeight) * a),
-                confidence = (prev.confidence + (confidence.coerceIn(0f, 1f) - prev.confidence) * a),
-            )
+        _currentFrame.update { prev ->
+            if (timestampNs > 0L && prev.timestampNs > 0L && timestampNs < prev.timestampNs) return@update prev
+            if (prev.confidence <= 0.01f) {
+                VideoReflectorFrame(
+                    timestampNs = timestampNs,
+                    centerX = centerX.coerceIn(0f, 1f),
+                    centerY = centerY.coerceIn(0f, 1f),
+                    halfWidth = halfWidth.coerceIn(0.05f, 1f),
+                    halfHeight = halfHeight.coerceIn(0.05f, 1f),
+                    confidence = confidence.coerceIn(0f, 1f),
+                )
+            } else {
+                VideoReflectorFrame(
+                    timestampNs = timestampNs,
+                    centerX = prev.centerX + (centerX.coerceIn(0f, 1f) - prev.centerX) * a,
+                    centerY = prev.centerY + (centerY.coerceIn(0f, 1f) - prev.centerY) * a,
+                    halfWidth = prev.halfWidth + (halfWidth.coerceIn(0.05f, 1f) - prev.halfWidth) * a,
+                    halfHeight = prev.halfHeight + (halfHeight.coerceIn(0.05f, 1f) - prev.halfHeight) * a,
+                    confidence = prev.confidence + (confidence.coerceIn(0f, 1f) - prev.confidence) * a,
+                )
+            }
         }
-        _currentFrame.value = blended
     }
 
     fun reset() {

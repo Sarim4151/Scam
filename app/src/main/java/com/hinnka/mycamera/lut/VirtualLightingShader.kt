@@ -52,24 +52,18 @@ internal object VirtualLightingShader {
 
             // Sample real Depth Model / ML subject mask & depth-derived 3D surface normals
             float hasMask = (uSubjectMaskEnabled > 0.5) ? 1.0 : 0.0;
+            // Strict subject-only isolation: never invent a fake radial center blob when no real mask is ready.
+            if (hasMask < 0.5 && uVLightDebugMode == 0) return linearRgb;
             float hasDepthNormals = (uNormalMapEnabled > 0.5) ? 1.0 : 0.0;
             vec4 maskData = (hasMask > 0.5) ? texture(uSubjectMask, uv) : vec4(0.0, 0.5, 0.5, 1.0);
-            // Tight focused-object fallback mask only when neither depth model nor ML mask is ready
             vec2 focusOffset = (uv - vec2(0.5, 0.5)) * vec2(1.0, 1.25);
             float focusDist = length(focusOffset);
-            float edgeRelief = smoothstep(0.03, 0.18, gradSampleLuma.z);
-            float fallbackObjectMask = clamp(
-                (1.0 - smoothstep(0.18, 0.36, focusDist)) * (0.72 + 0.28 * edgeRelief),
-                0.0,
-                1.0
-            );
-            // When the Depth Model is active, threshold tightly (0.56..0.84) with subtle focus-center
-            // bias so close background clutter stays clean and ONLY the focused 3D object gets lit/wrapped.
-            float focusBias = 1.0 - smoothstep(0.28, 0.58, focusDist);
-            float depthObjectMask = smoothstep(0.56, 0.84, maskData.r) * (0.45 + 0.55 * focusBias);
+            // Gentle focus bias only so off-center (rule-of-thirds) subjects remain fully lit.
+            float focusBias = 1.0 - smoothstep(0.35, 0.72, focusDist);
+            float depthObjectMask = smoothstep(0.52, 0.80, maskData.r) * (0.85 + 0.15 * focusBias);
             float subjectMask = (hasMask > 0.5)
-                ? ((hasDepthNormals > 0.5) ? depthObjectMask : smoothstep(0.32, 0.72, maskData.r))
-                : fallbackObjectMask;
+                ? ((hasDepthNormals > 0.5) ? depthObjectMask : smoothstep(0.30, 0.70, maskData.r))
+                : 0.0;
 
             // Debug visualizations: 1 = Mask, 2 = Normal Map
             if (uVLightDebugMode == 1) {
@@ -97,19 +91,22 @@ internal object VirtualLightingShader {
                 normal = (nLen > 1e-5) ? (nRaw / nLen) : vec3(0.0, 0.0, 1.0);
             }
 
-            vec3 lightDir = normalize(uVLightDir);
+            float lLen = length(uVLightDir);
+            vec3 lightDir = (lLen > 1e-5) ? (uVLightDir / lLen) : vec3(0.0, 0.0, 1.0);
             vec3 viewDir = vec3(0.0, 0.0, 1.0);
             float nDotL = dot(normal, lightDir);
 
             // Real directional shading: lit side catches key light, opposite side drops into shadow
             float wrap = mix(0.04, 0.52, clamp(uVLightSoftness, 0.0, 1.0));
             float diffuse = clamp((nDotL + wrap) / (1.0 + wrap), 0.0, 1.0);
-            float shadowSide = pow(max(1.0 - diffuse, 1e-6), 1.35);
+            float shadowSide = pow(max(1.0 - diffuse, 1e-4), 1.35);
 
             // Physically-inspired Blinn-Phong specular catchlight for eyes, skin & glossy objects
-            vec3 halfVec = normalize(lightDir + viewDir);
+            vec3 hRaw = lightDir + viewDir;
+            float hLen = length(hRaw);
+            vec3 halfVec = (hLen > 1e-5) ? (hRaw / hLen) : vec3(0.0, 0.0, 1.0);
             float shininess = mix(42.0, 10.0, clamp(uVLightSoftness, 0.0, 1.0));
-            float spec = pow(max(dot(normal, halfVec), 1e-6), shininess) * mix(0.38, 0.12, clamp(uVLightSoftness, 0.0, 1.0));
+            float spec = pow(max(dot(normal, halfVec), 1e-4), shininess) * mix(0.38, 0.12, clamp(uVLightSoftness, 0.0, 1.0));
 
             // Inverse-square directional falloff centered on the virtual lamp position
             vec2 delta = uv - uVLightPos;
@@ -122,30 +119,29 @@ internal object VirtualLightingShader {
 
             // Shadow-side ambient fill + grazing Fresnel rim light wrapping behind the object edge
             float ambientBase = mix(0.28, 0.85, clamp(uVLightFill, 0.0, 1.0));
-            float rimFresnel = pow(max(1.0 - max(dot(normal, viewDir), 0.0), 1e-6), 2.8);
+            float rimFresnel = pow(max(1.0 - max(dot(normal, viewDir), 0.0), 1e-4), 2.8);
             float rimEdge = (uNormalMapEnabled > 0.5)
                 ? smoothstep(0.16, 0.70, rimFresnel)
                 : (rimFresnel * smoothstep(0.12, 0.78, gradSampleLuma.z));
             float rimDirectional = 0.35 + 0.65 * clamp(-nDotL + 0.35, 0.0, 1.0);
-            float rimFactor = rimEdge * rimDirectional * uVLightRim * 1.15;
+            float rimFactor = rimEdge * rimDirectional * uVLightRim * clamp(uVLightIntensity, 0.0, 1.5) * 1.05;
 
-            // Apply realistic light & shadow separately to the detected object vs background
+            // Apply realistic light & shadow strictly to the detected subject
             vec3 keyTint = uVLightPrimaryTint;
             vec3 oppTint = mix(uVLightPrimaryTint, uVLightSecondaryTint, uVLightDualGel);
-            vec3 subjectLight = vec3(ambientBase * (1.0 - 0.35 * shadowSide))
-                + keyTint * (keyFactor * 1.08)
-                + oppTint * (rimFactor * 0.92 + uVLightFill * shadowSide * 0.28);
-            vec3 subjectLit = linearRgb * subjectLight + keyTint * (specFactor * 0.24);
+            vec3 subjectLight = vec3(ambientBase * (1.0 - 0.32 * shadowSide))
+                + keyTint * (keyFactor * 0.92)
+                + oppTint * (rimFactor * 0.85 + uVLightFill * shadowSide * 0.24);
+            vec3 subjectLit = linearRgb * subjectLight + keyTint * (specFactor * 0.22);
 
-            // Background falls off smoothly behind the subject so the object pops naturally
-            float bgDim = mix(0.62, 0.96, clamp(uVLightFill, 0.0, 1.0));
-            vec3 bgLight = vec3(bgDim) + keyTint * (keyFactor * 0.24);
-            vec3 bgLit = linearRgb * bgLight;
+            // Background stays clean without foreground directional key-light bleed
+            float bgDim = mix(0.72, 1.0, clamp(uVLightFill, 0.0, 1.0));
+            vec3 bgLit = linearRgb * bgDim;
 
             vec3 lit = mix(bgLit, subjectLit, subjectMask);
 
-            // Gentle photographic highlight rolloff so whites stay textured instead of glowing
-            lit = lit / (1.0 + 0.28 * max(lit - vec3(0.68), vec3(0.0)));
+            // Energy-conserving highlight shoulder so skin highlights stay textured instead of clipping
+            lit = lit / (1.0 + max(lit - vec3(0.72), vec3(0.0)) * 0.85);
 
             return clamp(lit, vec3(0.0), vec3(1.0));
         }

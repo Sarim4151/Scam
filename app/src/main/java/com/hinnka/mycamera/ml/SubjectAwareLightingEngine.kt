@@ -170,35 +170,41 @@ class SubjectAwareLightingEngine {
         // Snapshot dimensions from safeCopy BEFORE async call so caller can safely recycle `bitmap`.
         val w = safeCopy.width
         val h = safeCopy.height
-        val inputImage = InputImage.fromBitmap(safeCopy, 0)
-        client.process(inputImage)
-            .addOnSuccessListener { result ->
-                try {
-                    val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
-                    val total = w * h
-                    if (total <= 0) return@addOnSuccessListener
-                    confBuffer.rewind()
-                    val confValues = synchronized(maskLock) {
-                        obtainFloatArray(reusableConfArray, total, isConf = true).also { arr ->
-                            for (i in 0 until total) {
-                                arr[i] = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
+        try {
+            val inputImage = InputImage.fromBitmap(safeCopy, 0)
+            client.process(inputImage)
+                .addOnSuccessListener { result ->
+                    try {
+                        val confBuffer = result.foregroundConfidenceMask ?: return@addOnSuccessListener
+                        val total = w * h
+                        if (total <= 0) return@addOnSuccessListener
+                        confBuffer.rewind()
+                        val confValues = synchronized(maskLock) {
+                            obtainFloatArray(reusableConfArray, total, isConf = true).also { arr ->
+                                for (i in 0 until total) {
+                                    arr[i] = if (confBuffer.hasRemaining()) confBuffer.get().coerceIn(0f, 1f) else 0f
+                                }
                             }
                         }
+                        applyMaskValues(confValues, w, h)
+                    } catch (oom: OutOfMemoryError) {
+                        PLog.w(TAG, "OOM skipped during SubjectSegmentation mask update: ${oom.message}")
+                    } catch (err: Exception) {
+                        PLog.w(TAG, "SubjectSegmentation mask update failed: ${err.message}")
                     }
-                    applyMaskValues(confValues, w, h)
-                } catch (oom: OutOfMemoryError) {
-                    PLog.w(TAG, "OOM skipped during SubjectSegmentation mask update: ${oom.message}")
-                } catch (err: Exception) {
-                    PLog.w(TAG, "SubjectSegmentation mask update failed: ${err.message}")
                 }
-            }
-            .addOnFailureListener { err ->
-                PLog.w(TAG, "SubjectSegmentation inference failed: ${err.message}")
-            }
-            .addOnCompleteListener {
-                if (!safeCopy.isRecycled) safeCopy.recycle()
-                busy.set(false)
-            }
+                .addOnFailureListener { err ->
+                    PLog.w(TAG, "SubjectSegmentation inference failed: ${err.message}")
+                }
+                .addOnCompleteListener {
+                    if (!safeCopy.isRecycled) safeCopy.recycle()
+                    busy.set(false)
+                }
+        } catch (err: Exception) {
+            if (!safeCopy.isRecycled) safeCopy.recycle()
+            busy.set(false)
+            PLog.w(TAG, "SubjectSegmentation launch failed: ${err.message}")
+        }
     }
 
     /**
@@ -497,7 +503,10 @@ class SubjectAwareLightingEngine {
     /** Binds the `uSubjectMask` texture unit and subject-aware lighting uniforms on the GL thread. */
     fun bindMaskAndUniforms(program: Int, textureId: Int, textureUnit: Int = 7) {
         val s = _state.value
-        val hasActiveMask = s.usingMlKitMask && textureId != 0 && latestMaskBytes != null
+        val (hasBytes, hasNormals) = synchronized(maskLock) {
+            (latestMaskBytes != null) to latestMaskHasNormals
+        }
+        val hasActiveMask = s.usingMlKitMask && textureId != 0 && hasBytes
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + textureUnit)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (hasActiveMask) textureId else 0)
         if (hasActiveMask) {
@@ -506,7 +515,7 @@ class SubjectAwareLightingEngine {
         val loc = com.hinnka.mycamera.lut.GlUniformCache::loc
         GLES30.glUniform1i(loc(program, "uSubjectMask"), textureUnit)
         GLES30.glUniform1f(loc(program, "uSubjectMaskEnabled"), if (hasActiveMask) 1f else 0f)
-        GLES30.glUniform1f(loc(program, "uNormalMapEnabled"), if (hasActiveMask && latestMaskHasNormals) 1f else 0f)
+        GLES30.glUniform1f(loc(program, "uNormalMapEnabled"), if (hasActiveMask && hasNormals) 1f else 0f)
         // Convert screen-space top-down centroidY to OpenGL bottom-up UV coordinate.
         GLES30.glUniform2f(loc(program, "uSubjectCentroid"), s.centroidX, 1f - s.centroidY)
         GLES30.glUniform1f(
@@ -536,12 +545,11 @@ class SubjectAwareLightingEngine {
                 if (uSubjectMaskEnabled > 0.5) {
                     return texture(uSubjectMask, uv).r;
                 }
-                // Clean radial fallback around centroid / portrait center
-                vec2 d = (uv - uSubjectCentroid) * vec2(1.15, 0.90);
-                return clamp(1.0 - smoothstep(0.18, 0.55, length(d)), 0.0, 1.0);
+                return 0.0;
             }
 
             vec3 applySubjectAwareSeparation(vec3 linearRgb, vec2 uv, float keyLift, float rimBoost) {
+                if (uSubjectMaskEnabled <= 0.5) return linearRgb;
                 float mask = sampleSubjectConfidence(uv);
                 float bgGain = 1.0 - clamp(uSubjectBgFalloff, 0.0, 0.85) * (1.0 - mask);
                 float fgGain = 1.0 + keyLift * mask;
