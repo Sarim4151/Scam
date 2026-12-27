@@ -205,13 +205,13 @@ fun FeaturesHubAndProAssistLayer(
     var concertOpen by remember { mutableStateOf(false) }
     var calibrateOpen by remember { mutableStateOf(false) }
     var proVideoHudOpen by remember { mutableStateOf(false) }
-    var nightOpen by remember { mutableStateOf(false) }
+    val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
     val hubStates by ScamFeaturesHub.states.collectAsState()
     val nightCfg by UniversalNightModePlanner.config.collectAsState()
     val showProVideoBtn = hubStates[ScamFeaturesHub.ID_PRO_VIDEO_LOG_HUD] ?: true
     androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || proVideoHudOpen || nightOpen) {
         when {
-            nightOpen -> nightOpen = false
+            nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             proVideoHudOpen -> proVideoHudOpen = false
             calibrateOpen -> calibrateOpen = false
             concertOpen -> concertOpen = false
@@ -308,22 +308,6 @@ fun FeaturesHubAndProAssistLayer(
                         )
                     }
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(if (nightCfg.enabled) Color(0xCC2A1F47) else Color(0xAA121216))
-                        .border(1.dp, Color(0xFFA78BFA).copy(alpha = if (nightCfg.enabled) 0.9f else 0.55f), CircleShape)
-                        .clickable { nightOpen = true },
-                ) {
-                    Text(
-                        text = "☾",
-                        color = Color(0xFFA78BFA),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
         }
         if (sheetOpen) {
@@ -355,7 +339,7 @@ fun FeaturesHubAndProAssistLayer(
             NightModeSheet(
                 viewModel = viewModel,
                 accentColor = accentColor,
-                onDismiss = { nightOpen = false },
+                onDismiss = { UniversalNightModePlanner.setSheetOpen(false) },
                 modifier = Modifier.fillMaxSize(),
             )
         }

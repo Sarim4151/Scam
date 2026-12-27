@@ -65,7 +65,7 @@ fun SceneModesSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(Color(0xF8101010))
+                .background(Color(0xFF101014))
                 .border(1.dp, Color(0xFF2C2C2C), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

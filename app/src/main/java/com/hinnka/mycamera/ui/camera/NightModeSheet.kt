@@ -169,9 +169,15 @@ fun NightModeSheet(
                                 RoundedCornerShape(14.dp),
                             )
                             .clickable {
-                                UniversalNightModePlanner.update(context) { it.copy(sceneMode = mode, enabled = true) }
-                                ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, true)
-                                viewModel.nightSightPipeline.startGyroMonitoring()
+                                if (selected && cfg.enabled) {
+                                    UniversalNightModePlanner.update(context) { it.copy(enabled = false) }
+                                    ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, false)
+                                    viewModel.nightSightPipeline.stopGyroMonitoring()
+                                } else {
+                                    UniversalNightModePlanner.update(context) { it.copy(sceneMode = mode, enabled = true) }
+                                    ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, true)
+                                    viewModel.nightSightPipeline.startGyroMonitoring()
+                                }
                             }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {

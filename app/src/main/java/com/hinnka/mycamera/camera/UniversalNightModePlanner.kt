@@ -84,6 +84,13 @@ object UniversalNightModePlanner {
     private val _config = MutableStateFlow(NightModeConfig())
     val config: StateFlow<NightModeConfig> = _config.asStateFlow()
 
+    private val _sheetOpen = MutableStateFlow(false)
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
+
+    fun setSheetOpen(open: Boolean) {
+        _sheetOpen.value = open
+    }
+
     @Volatile
     private var loaded = false
 

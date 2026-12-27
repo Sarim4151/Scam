@@ -82,12 +82,13 @@ data class LiquidGlassStyle(
 )
 
 internal val CameraPanelGlassStyle = LiquidGlassStyle(
-    blurRadius = 40.dp,
+    // Disable expensive 40dp real-time GPU blur over the live camera preview so every menu runs at 60fps.
+    blurRadius = 0.dp,
     refractionAmount = 0.dp,
     saturation = 1f,
-    tint = AppPanelMaterial.Tint.copy(alpha = 0.55f),
+    tint = AppPanelMaterial.Tint.copy(alpha = 0.92f),
     highlightAlpha = 0f,
-    fallbackColor = AppPanelMaterial.Tint.copy(alpha = 0.70f),
+    fallbackColor = AppPanelMaterial.Tint.copy(alpha = 0.94f),
 )
 
 /** Backdrop captured by [liquidGlassBackdropSource] and sampled by [LiquidGlassSurface]. */

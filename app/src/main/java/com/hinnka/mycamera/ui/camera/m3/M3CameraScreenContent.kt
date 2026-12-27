@@ -734,9 +734,7 @@ internal fun M3CameraLayout(
                 },
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
                 onNightSightToggle = {
-                    val nextHdr = !rawToneMappingParameters.usePhotonHdr
-                    onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = nextHdr))
-                    viewModel.setUseJpgMax(nextHdr)
+                    com.hinnka.mycamera.camera.UniversalNightModePlanner.setSheetOpen(true)
                 },
             )
             val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
@@ -1984,16 +1982,26 @@ internal fun M3CameraLayout(
                     accentColor = Color(0xFFFF4D36),
                     onKeepSelectedEngineChange = { viewModel.setKeepManualEngineOnModeSwitch(it) },
                     onSelectProfile = { profile ->
-                        viewModel.applySoulProfile(
-                            profile = profile,
-                            preserveManualEngine = keepManualEngineOnModeSwitch,
-                        )
-                        showSceneModesSheet = false
-                        android.widget.Toast.makeText(
-                            contextForToast,
-                            if (keepManualEngineOnModeSwitch) "${profile.name} (kept your engine)" else profile.name,
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        if (profile.id == activeSoulProfileId) {
+                            viewModel.resetSoulProfile()
+                            showSceneModesSheet = false
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                "${profile.name} OFF",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            viewModel.applySoulProfile(
+                                profile = profile,
+                                preserveManualEngine = keepManualEngineOnModeSwitch,
+                            )
+                            showSceneModesSheet = false
+                            android.widget.Toast.makeText(
+                                contextForToast,
+                                if (keepManualEngineOnModeSwitch) "${profile.name} (kept your engine)" else profile.name,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     },
                     onReset = {
                         viewModel.resetSoulProfile()
