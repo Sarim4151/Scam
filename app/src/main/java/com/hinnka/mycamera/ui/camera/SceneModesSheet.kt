@@ -16,9 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.CameraSoulProfile
 import com.hinnka.mycamera.camera.SoulProfileCategory
+import com.hinnka.mycamera.camera.UniversalNightModePlanner
 
 /**
  * Opaque dark modal picker exposing all 31 calibrated pro photography scene modes.
@@ -159,14 +161,51 @@ fun SceneModesSheet(
                 else CameraSoulProfile.ALL.filter { it.category == selectedCategory }
             }
 
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items.forEach { profile ->
+                if (selectedCategory == SoulProfileCategory.NIGHT) {
+                    item(key = "night_mode_settings_shortcut", contentType = "night_shortcut") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF1F1B2E))
+                                .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onClose()
+                                    UniversalNightModePlanner.setSheetOpen(true)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "☾ Night Mode Settings",
+                                    color = Color(0xFFA78BFA),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Auto/Handheld/Tripod/Astro, Highlight Guard, Chroma Cleanup & Pro Stack",
+                                    color = Color(0xFFD4D4D8),
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Text(
+                                text = "Open →",
+                                color = Color(0xFFA78BFA),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                items(items, key = { it.id }, contentType = { "mode_row" }) { profile ->
                     val selected = profile.id == activeProfileId
                     Row(
                         modifier = Modifier
@@ -198,7 +237,7 @@ fun SceneModesSheet(
                             )
                         }
                         Text(
-                            text = if (keepSelectedEngine) "Your Engine" else profile.engine.name,
+                            text = if (selected) "ON · Tap off" else if (keepSelectedEngine) "Your Engine" else profile.engine.name,
                             color = if (selected) accentColor else Color(0xFF9CA3AF),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
@@ -210,7 +249,9 @@ fun SceneModesSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                item(key = "modes_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
             }
         }
     }
