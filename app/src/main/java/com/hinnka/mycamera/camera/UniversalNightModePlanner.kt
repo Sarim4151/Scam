@@ -1,0 +1,200 @@
+package com.hinnka.mycamera.camera
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Universal, device-agnostic Night Mode planner that works cleanly across every Android phone
+ * (from LIMITED/LEGACY YUV-only devices up to FULL/LEVEL_3 RAW_SENSOR flagships).
+ *
+ * Implements the core Google HDR+ / Night Sight low-light strategy:
+ * - Adaptive gyro stability tiering (Tripod Ultra / Handheld Balanced / Moving Anti-Blur)
+ * - Total-exposure-conserving ISO/shutter splitting (trades safe shutter for lower ISO SNR)
+ * - Under-exposure Highlight Guard for streetlights/neon signs
+ * - Universal RAW vs YUV/JPEG graceful fallback (never crashes on non-RAW phones)
+ */
+object UniversalNightModePlanner {
+    private const val PREFS_NAME = "universal_night_mode_prefs"
+
+    enum class SceneMode(val label: String, val subtitle: String) {
+        AUTO("Auto", "Gyro-adaptive"),
+        HANDHELD("Handheld", "Anti-blur burst"),
+        TRIPOD("Tripod", "Clean long frames"),
+        ASTRO("Astro", "Stars & outlier clip"),
+    }
+
+    enum class StabilityTier(val label: String) {
+        TRIPOD_ULTRA("Tripod Still"),
+        HANDHELD_STEADY("Handheld Steady"),
+        MOVING_FAST("Moving · Anti-Blur"),
+    }
+
+    data class DeviceConstraints(
+        val supportsRaw: Boolean = true,
+        val hasOis: Boolean = false,
+        val minExposureNs: Long = 100_000L,
+        val maxExposureNs: Long = 1_000_000_000L,
+        val minIso: Int = 50,
+        val maxIso: Int = 6400,
+        val focalLength35mm: Float = 26f,
+    )
+
+    data class NightModeConfig(
+        val enabled: Boolean = false,
+        val sceneMode: SceneMode = SceneMode.AUTO,
+        val shadowCleanStrength: Float = 0.72f,
+        val highlightGuard: Boolean = true,
+        val chromaCleanup: Boolean = true,
+        val darkFrameSubtraction: Boolean = false,
+        val redNightUi: Boolean = false,
+    )
+
+    data class NightModePlan(
+        val tier: StabilityTier,
+        val frameCount: Int,
+        val shutterNs: Long,
+        val iso: Int,
+        val evBias: Float,
+        val isoReductionFactor: Float,
+        val usesRawPipeline: Boolean,
+        val enableSigmaOutlierClip: Boolean,
+        val enableChromaDenoise: Boolean,
+    ) {
+        val shutterDisplay: String
+            get() {
+                val sec = shutterNs / 1_000_000_000.0
+                return if (sec >= 0.5) {
+                    String.format("%.1fs", sec)
+                } else {
+                    val denom = max(1, (1.0 / max(sec, 1e-6)).roundToInt())
+                    "1/${denom}s"
+                }
+            }
+    }
+
+    private val _config = MutableStateFlow(NightModeConfig())
+    val config: StateFlow<NightModeConfig> = _config.asStateFlow()
+
+    @Volatile
+    private var loaded = false
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val modeName = prefs.getString("scene_mode", SceneMode.AUTO.name)
+            val mode = SceneMode.entries.firstOrNull { it.name == modeName } ?: SceneMode.AUTO
+            _config.value = NightModeConfig(
+                enabled = prefs.getBoolean("enabled", false),
+                sceneMode = mode,
+                shadowCleanStrength = prefs.getFloat("shadow_clean", 0.72f).coerceIn(0f, 1f),
+                highlightGuard = prefs.getBoolean("highlight_guard", true),
+                chromaCleanup = prefs.getBoolean("chroma_cleanup", true),
+                darkFrameSubtraction = prefs.getBoolean("dark_frame", false),
+                redNightUi = prefs.getBoolean("red_night_ui", false),
+            )
+            loaded = true
+        }
+    }
+
+    fun update(context: Context, transform: (NightModeConfig) -> NightModeConfig) {
+        ensureLoaded(context)
+        val next = transform(_config.value).let {
+            it.copy(shadowCleanStrength = it.shadowCleanStrength.coerceIn(0f, 1f))
+        }
+        _config.value = next
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("enabled", next.enabled)
+                .putString("scene_mode", next.sceneMode.name)
+                .putFloat("shadow_clean", next.shadowCleanStrength)
+                .putBoolean("highlight_guard", next.highlightGuard)
+                .putBoolean("chroma_cleanup", next.chromaCleanup)
+                .putBoolean("dark_frame", next.darkFrameSubtraction)
+                .putBoolean("red_night_ui", next.redNightUi)
+                .apply()
+        }
+    }
+
+    /**
+     * Computes an exact exposure-conserving Night Sight capture plan for any device.
+     * Falls back gracefully to YUV/JPEG multi-frame burst when [DeviceConstraints.supportsRaw] is false.
+     */
+    fun computePlan(
+        config: NightModeConfig,
+        motion: NightSightPipeline.MotionState,
+        device: DeviceConstraints = DeviceConstraints(),
+        autoExposureNs: Long = 33_333_333L,
+        autoIso: Int = 1600,
+    ): NightModePlan {
+        val tier = when (config.sceneMode) {
+            SceneMode.TRIPOD, SceneMode.ASTRO -> StabilityTier.TRIPOD_ULTRA
+            SceneMode.HANDHELD -> if (motion.smoothedRadPerSec > 0.14f) StabilityTier.MOVING_FAST else StabilityTier.HANDHELD_STEADY
+            SceneMode.AUTO -> when {
+                motion.isTripodStill -> StabilityTier.TRIPOD_ULTRA
+                motion.smoothedRadPerSec > 0.12f -> StabilityTier.MOVING_FAST
+                else -> StabilityTier.HANDHELD_STEADY
+            }
+        }
+
+        // Safe shutter ceiling tuned for focal length & OIS to guarantee crisp handheld shots
+        val focalSafe = max(24f, device.focalLength35mm)
+        val reciprocalNs = (1_000_000_000.0 / focalSafe).toLong()
+        val oisBonus = if (device.hasOis) 2.2 else 1.0
+        val maxShutterNs = when {
+            config.sceneMode == SceneMode.ASTRO -> min(device.maxExposureNs, 4_000_000_000L)
+            tier == StabilityTier.TRIPOD_ULTRA -> min(device.maxExposureNs, 500_000_000L)
+            tier == StabilityTier.HANDHELD_STEADY -> min(device.maxExposureNs, (reciprocalNs * oisBonus).toLong().coerceIn(16_666_667L, 125_000_000L))
+            else -> min(device.maxExposureNs, (reciprocalNs * 0.85).toLong().coerceIn(12_500_000L, 33_333_333L))
+        }.coerceAtLeast(device.minExposureNs)
+
+        val rawBaseExpNs = autoExposureNs.coerceIn(device.minExposureNs, device.maxExposureNs)
+        val rawBaseIso = autoIso.coerceIn(device.minIso, device.maxIso)
+
+        // Highlight Guard intentionally under-exposes slightly to protect streetlights & neon signs
+        val evBias = if (config.highlightGuard) {
+            when (tier) {
+                StabilityTier.TRIPOD_ULTRA -> -0.50f
+                StabilityTier.HANDHELD_STEADY -> -0.67f
+                StabilityTier.MOVING_FAST -> -0.33f
+            }
+        } else {
+            0f
+        }
+        val evScale = Math.pow(2.0, evBias.toDouble())
+        val totalExposureBudget = rawBaseExpNs.toDouble() * rawBaseIso.toDouble() * evScale
+
+        // Exposure/ISO splitting: push shutter up to safe max to slash ISO for dramatically lower noise
+        val targetShutterNs = maxShutterNs.coerceAtLeast(rawBaseExpNs).coerceIn(device.minExposureNs, device.maxExposureNs)
+        val splitIso = (totalExposureBudget / max(targetShutterNs.toDouble(), 1.0))
+            .roundToInt()
+            .coerceIn(device.minIso, device.maxIso)
+        val isoFactor = (rawBaseIso.toFloat() / max(splitIso, 1).toFloat()).coerceAtLeast(1.0f)
+
+        val frameCount = when {
+            config.sceneMode == SceneMode.ASTRO -> if (device.supportsRaw) 12 else 8
+            tier == StabilityTier.TRIPOD_ULTRA -> if (device.supportsRaw) 10 else 6
+            tier == StabilityTier.HANDHELD_STEADY -> if (device.supportsRaw) 7 else 5
+            else -> if (device.supportsRaw) 4 else 3
+        }
+
+        return NightModePlan(
+            tier = tier,
+            frameCount = frameCount,
+            shutterNs = targetShutterNs,
+            iso = splitIso,
+            evBias = evBias,
+            isoReductionFactor = isoFactor,
+            usesRawPipeline = device.supportsRaw,
+            enableSigmaOutlierClip = config.sceneMode == SceneMode.ASTRO || tier == StabilityTier.TRIPOD_ULTRA,
+            enableChromaDenoise = config.chromaCleanup,
+        )
+    }
+}

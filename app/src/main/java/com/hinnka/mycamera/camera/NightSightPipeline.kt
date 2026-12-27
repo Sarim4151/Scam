@@ -44,7 +44,12 @@ class NightSightPipeline(context: Context) : SensorEventListener {
     private val _astroConfig = MutableStateFlow(AstroConfig())
     val astroConfig: StateFlow<AstroConfig> = _astroConfig.asStateFlow()
 
+    @Volatile
+    private var isMonitoring = false
+
     fun startGyroMonitoring() {
+        if (isMonitoring) return
+        isMonitoring = true
         runCatching {
             gyroSensor?.let {
                 sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
@@ -53,7 +58,9 @@ class NightSightPipeline(context: Context) : SensorEventListener {
     }
 
     fun stopGyroMonitoring() {
-        sensorManager?.unregisterListener(this)
+        if (!isMonitoring) return
+        isMonitoring = false
+        runCatching { sensorManager?.unregisterListener(this) }
         synchronized(samples) {
             samples.clear()
         }
@@ -65,11 +72,11 @@ class NightSightPipeline(context: Context) : SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type != Sensor.TYPE_GYROSCOPE) return
-        val omega = sqrt(
-            event.values[0] * event.values[0] +
-                event.values[1] * event.values[1] +
-                event.values[2] * event.values[2],
-        )
+        val vx = event.values.getOrNull(0)?.takeIf { it.isFinite() } ?: return
+        val vy = event.values.getOrNull(1)?.takeIf { it.isFinite() } ?: return
+        val vz = event.values.getOrNull(2)?.takeIf { it.isFinite() } ?: return
+        val omega = sqrt(vx * vx + vy * vy + vz * vz)
+        if (!omega.isFinite()) return
         val nowNs = event.timestamp
         synchronized(samples) {
             samples.addLast(nowNs to omega)
@@ -192,6 +199,66 @@ class NightSightPipeline(context: Context) : SensorEventListener {
             out[i + 1] = max(0f, ny + (sg - ny) * chromaLift)
             out[i + 2] = max(0f, ny + (sb - ny) * chromaLift)
             i += 3
+        }
+        return out
+    }
+
+    /**
+     * Fast chroma-first spatial denoising for universal low-light output:
+     * suppresses rainbow shadow blotches while leaving luminance edges/stars crisp.
+     */
+    fun applyFastChromaDenoise(
+        linearRgb: FloatArray,
+        width: Int,
+        height: Int,
+        strength: Float = 0.72f,
+    ): FloatArray {
+        val s = strength.coerceIn(0f, 1f)
+        if (s <= 0.01f || width < 3 || height < 3 || linearRgb.size < width * height * 3) {
+            return linearRgb
+        }
+        val out = linearRgb.copyOf()
+        val radius = 1
+        for (y in radius until height - radius) {
+            for (x in radius until width - radius) {
+                val cIdx = (y * width + x) * 3
+                val cr0 = linearRgb[cIdx]
+                val cg0 = linearRgb[cIdx + 1]
+                val cb0 = linearRgb[cIdx + 2]
+                val y0 = 0.2126f * cr0 + 0.7152f * cg0 + 0.0722f * cb0
+                val u0 = cr0 - y0
+                val v0 = cb0 - y0
+                var sumU = u0 * 2f
+                var sumV = v0 * 2f
+                var wSum = 2f
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        if (dx == 0 && dy == 0) continue
+                        val nIdx = ((y + dy) * width + (x + dx)) * 3
+                        val nr = linearRgb[nIdx]
+                        val ng = linearRgb[nIdx + 1]
+                        val nb = linearRgb[nIdx + 2]
+                        val ny = 0.2126f * nr + 0.7152f * ng + 0.0722f * nb
+                        val dl = ny - y0
+                        val w = exp(-(dl * dl) / 0.004f)
+                        sumU += (nr - ny) * w
+                        sumV += (nb - ny) * w
+                        wSum += w
+                    }
+                }
+                val shadowBoost = if (y0 < 0.18f) 1.0f else 0.45f
+                val blend = (s * shadowBoost).coerceIn(0f, 0.92f)
+                val uAvg = sumU / max(wSum, 1e-6f)
+                val vAvg = sumV / max(wSum, 1e-6f)
+                val uNew = u0 + (uAvg - u0) * blend
+                val vNew = v0 + (vAvg - v0) * blend
+                val rNew = max(0f, y0 + uNew)
+                val bNew = max(0f, y0 + vNew)
+                val gNew = max(0f, (y0 - 0.2126f * rNew - 0.0722f * bNew) / 0.7152f)
+                out[cIdx] = rNew
+                out[cIdx + 1] = gNew
+                out[cIdx + 2] = bNew
+            }
         }
         return out
     }

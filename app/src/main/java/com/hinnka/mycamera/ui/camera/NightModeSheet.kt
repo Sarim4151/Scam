@@ -1,0 +1,273 @@
+package com.hinnka.mycamera.ui.camera
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.camera.NightSightPipeline
+import com.hinnka.mycamera.camera.ScamFeaturesHub
+import com.hinnka.mycamera.camera.UniversalNightModePlanner
+import com.hinnka.mycamera.viewmodel.CameraViewModel
+
+/**
+ * Lag-free opaque-dark Universal Night Mode sheet powered by [UniversalNightModePlanner]
+ * and [NightSightPipeline]. Shows live gyro stability tier, exposure/ISO split recipe,
+ * and universal RAW/YUV fallback status so it works smoothly on every Android phone.
+ */
+@Composable
+fun NightModeSheet(
+    viewModel: CameraViewModel,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        UniversalNightModePlanner.ensureLoaded(context)
+        viewModel.nightSightPipeline.startGyroMonitoring()
+    }
+
+    val cfg by UniversalNightModePlanner.config.collectAsState()
+    val motion by viewModel.nightSightPipeline.motionState.collectAsState()
+    val plan = remember(cfg, motion) {
+        UniversalNightModePlanner.computePlan(
+            config = cfg,
+            motion = motion,
+            device = UniversalNightModePlanner.DeviceConstraints(supportsRaw = true, hasOis = true),
+        )
+    }
+
+    var localStrength by remember(cfg.shadowCleanStrength) { mutableFloatStateOf(cfg.shadowCleanStrength) }
+
+    val nightAccent = Color(0xFFA78BFA)
+
+    Box(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color(0xFF121216))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Night Mode",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (cfg.enabled) "${plan.tier.label} · ${plan.frameCount} frames" else "Universal Night Sight (Off)",
+                        color = if (cfg.enabled) nightAccent else Color(0xFFA1A1AA),
+                        fontSize = 12.sp,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Switch(
+                        checked = cfg.enabled,
+                        onCheckedChange = { on ->
+                            UniversalNightModePlanner.update(context) { it.copy(enabled = on) }
+                            ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, on)
+                            if (on) viewModel.nightSightPipeline.startGyroMonitoring()
+                            else viewModel.nightSightPipeline.stopGyroMonitoring()
+                        },
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text("Close", color = Color.White, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            // Live Auto-Planned Recipe Telemetry Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1A1A22))
+                    .border(1.dp, nightAccent.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TelemetryStat("Shutter", plan.shutterDisplay, nightAccent)
+                TelemetryStat("ISO", "${plan.iso}", Color.White)
+                TelemetryStat("Frames", "${plan.frameCount}", Color.White)
+                TelemetryStat("EV Guard", String.format("%+.2f", plan.evBias), if (cfg.highlightGuard) Color(0xFFFACC15) else Color(0xFFA1A1AA))
+                TelemetryStat("Path", if (plan.usesRawPipeline) "RAW" else "YUV", accentColor)
+            }
+
+            // Scene Mode selector
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                UniversalNightModePlanner.SceneMode.entries.forEach { mode ->
+                    val selected = cfg.sceneMode == mode
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) nightAccent.copy(alpha = 0.22f) else Color(0xFF1E1E25))
+                            .border(
+                                1.dp,
+                                if (selected) nightAccent else Color.White.copy(alpha = 0.14f),
+                                RoundedCornerShape(14.dp),
+                            )
+                            .clickable {
+                                UniversalNightModePlanner.update(context) { it.copy(sceneMode = mode, enabled = true) }
+                                ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, true)
+                                viewModel.nightSightPipeline.startGyroMonitoring()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = mode.label,
+                            color = if (selected) nightAccent else Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        Text(
+                            text = mode.subtitle,
+                            color = Color(0xFFA1A1AA),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+
+            // Lag-free Shadow Cleanliness / Denoise slider
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Shadow Cleanliness", color = Color.White, fontSize = 13.sp)
+                    Text("${(localStrength * 100).toInt()}%", color = nightAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Slider(
+                    value = localStrength,
+                    onValueChange = { localStrength = it },
+                    onValueChangeFinished = {
+                        UniversalNightModePlanner.update(context) { it.copy(shadowCleanStrength = localStrength) }
+                    },
+                    valueRange = 0f..1f,
+                )
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            NightToggleRow(
+                title = "Highlight Guard (Streetlights & Neon)",
+                subtitle = "Protects bright signs/lamps from blowing out",
+                checked = cfg.highlightGuard,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(highlightGuard = v) } },
+            )
+            NightToggleRow(
+                title = "Chroma Cleanup (Universal)",
+                subtitle = "Kills rainbow shadow blotches while keeping stars crisp",
+                checked = cfg.chromaCleanup,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(chromaCleanup = v) } },
+            )
+            NightToggleRow(
+                title = "Dark-Frame Subtraction (Astro)",
+                subtitle = "Removes hot pixels on long tripod exposures",
+                checked = cfg.darkFrameSubtraction,
+                onCheckedChange = { v ->
+                    UniversalNightModePlanner.update(context) { it.copy(darkFrameSubtraction = v) }
+                    viewModel.nightSightPipeline.updateAstroConfig { it.copy(darkFrameSubtraction = v) }
+                },
+            )
+            NightToggleRow(
+                title = "Red Night UI (Dark Adaptation)",
+                subtitle = "Subtle red viewfinder tint for stargazing",
+                checked = cfg.redNightUi,
+                onCheckedChange = { v ->
+                    UniversalNightModePlanner.update(context) { it.copy(redNightUi = v) }
+                    viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = v) }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TelemetryStat(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color(0xFFA1A1AA), fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun NightToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, color = Color.White, fontSize = 13.sp)
+            Text(subtitle, color = Color(0xFFA1A1AA), fontSize = 11.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

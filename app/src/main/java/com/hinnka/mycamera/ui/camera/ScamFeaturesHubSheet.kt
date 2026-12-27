@@ -47,6 +47,7 @@ import com.hinnka.mycamera.camera.DarkroomRollManager
 import com.hinnka.mycamera.camera.FeatureCategory
 import com.hinnka.mycamera.camera.LiveNovelFeaturesBridge
 import com.hinnka.mycamera.camera.ScamFeaturesHub
+import com.hinnka.mycamera.camera.UniversalNightModePlanner
 import com.hinnka.mycamera.ui.icons.AppIcons
 import com.hinnka.mycamera.preview.GhostGuideOverlayState
 
@@ -204,10 +205,13 @@ fun FeaturesHubAndProAssistLayer(
     var concertOpen by remember { mutableStateOf(false) }
     var calibrateOpen by remember { mutableStateOf(false) }
     var proVideoHudOpen by remember { mutableStateOf(false) }
+    var nightOpen by remember { mutableStateOf(false) }
     val hubStates by ScamFeaturesHub.states.collectAsState()
+    val nightCfg by UniversalNightModePlanner.config.collectAsState()
     val showProVideoBtn = hubStates[ScamFeaturesHub.ID_PRO_VIDEO_LOG_HUD] ?: true
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || proVideoHudOpen) {
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || proVideoHudOpen || nightOpen) {
         when {
+            nightOpen -> nightOpen = false
             proVideoHudOpen -> proVideoHudOpen = false
             calibrateOpen -> calibrateOpen = false
             concertOpen -> concertOpen = false
@@ -215,7 +219,14 @@ fun FeaturesHubAndProAssistLayer(
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
-        if (!sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen) {
+        if (nightCfg.enabled && nightCfg.redNightUi) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x28FF1A1A)),
+            )
+        }
+        if (!sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen && !nightOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
         }
@@ -223,7 +234,7 @@ fun FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen && !nightOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -297,6 +308,22 @@ fun FeaturesHubAndProAssistLayer(
                         )
                     }
                 }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (nightCfg.enabled) Color(0xCC2A1F47) else Color(0xAA121216))
+                        .border(1.dp, Color(0xFFA78BFA).copy(alpha = if (nightCfg.enabled) 0.9f else 0.55f), CircleShape)
+                        .clickable { nightOpen = true },
+                ) {
+                    Text(
+                        text = "☾",
+                        color = Color(0xFFA78BFA),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
         if (sheetOpen) {
@@ -322,6 +349,14 @@ fun FeaturesHubAndProAssistLayer(
                 viewModel = viewModel,
                 accentColor = accentColor,
                 onDismiss = { proVideoHudOpen = false },
+            )
+        }
+        if (nightOpen) {
+            NightModeSheet(
+                viewModel = viewModel,
+                accentColor = accentColor,
+                onDismiss = { nightOpen = false },
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
