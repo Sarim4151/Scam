@@ -77,8 +77,10 @@ enum class VideoFpsPreset(val fps: Int) {
     FPS_24(24),
     FPS_25(25),
     FPS_30(30),
+    FPS_48(48),
     FPS_50(50),
     FPS_60(60),
+    FPS_100(100),
     FPS_120(120),
     FPS_240(240);
 

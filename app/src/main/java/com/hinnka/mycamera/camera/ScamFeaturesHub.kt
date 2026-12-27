@@ -86,6 +86,11 @@ object ScamFeaturesHub {
     const val ID_RAPIDRAW_EDIT_STACK = "rapidraw_edit_stack"
     const val ID_CUSTOM_ENGINE_STUDIO = "custom_engine_calibration_studio"
 
+    // Pro Video Log LUT Preview & HUD upgrades
+    const val ID_PRO_VIDEO_LOG_HUD = "pro_video_log_hud"
+    const val ID_STEREO_AUDIO_HUD = "stereo_audio_meter_hud"
+    const val ID_VIDEO_REMAINING_TIME = "video_remaining_time_hud"
+
     val ALL_FEATURES = listOf(
         // Capture & Optics
         FeatureToggleSpec(ID_FAST_PHOTO_3FRAME, "Fast 3-Frame Photo Mode", "Lightweight 3-frame ZSL photo bursts in normal Photo mode", FeatureCategory.CAPTURE, defaultEnabled = true),
@@ -144,6 +149,9 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_CAMERA_COLOR_MATCH, "Camera Color Matcher", "Match photo colors across camera bodies (Sony/Fuji/Leica/Canon)", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_RAPIDRAW_EDIT_STACK, "Non-Destructive Edit Stack", "RapidRAW-style undo/redo replay stack for Gallery edits", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_CUSTOM_ENGINE_STUDIO, "Custom Engine Calibration Studio", "Build, save & export your own rendering engine as .cube 3D LUT or JSON", FeatureCategory.COLOR, defaultEnabled = true),
+        FeatureToggleSpec(ID_PRO_VIDEO_LOG_HUD, "Pro Video Log LUT Preview & Size Matrix", "Samsung-style Log LUT preview strip, split info card, and 24–120 fps matrix", FeatureCategory.MONITORS, defaultEnabled = true),
+        FeatureToggleSpec(ID_STEREO_AUDIO_HUD, "Live Stereo Audio Meter (L/R)", "Compact left-edge L/R dBFS bars during video capture", FeatureCategory.MONITORS, defaultEnabled = true),
+        FeatureToggleSpec(ID_VIDEO_REMAINING_TIME, "Live Recording Time Remaining", "Storage-aware minutes/hours left badge in video mode", FeatureCategory.MONITORS, defaultEnabled = true),
     )
 
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })

@@ -203,22 +203,27 @@ fun FeaturesHubAndProAssistLayer(
     var sheetOpen by remember { mutableStateOf(false) }
     var concertOpen by remember { mutableStateOf(false) }
     var calibrateOpen by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen) {
+    var proVideoHudOpen by remember { mutableStateOf(false) }
+    val hubStates by ScamFeaturesHub.states.collectAsState()
+    val showProVideoBtn = hubStates[ScamFeaturesHub.ID_PRO_VIDEO_LOG_HUD] ?: true
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || proVideoHudOpen) {
         when {
+            proVideoHudOpen -> proVideoHudOpen = false
             calibrateOpen -> calibrateOpen = false
             concertOpen -> concertOpen = false
             else -> sheetOpen = false
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
-        if (!sheetOpen && !concertOpen && !calibrateOpen) {
+        if (!sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
+            ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
         }
         ProAssistOverlay(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -274,6 +279,24 @@ fun FeaturesHubAndProAssistLayer(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                if (showProVideoBtn) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xAA121216))
+                            .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.55f), CircleShape)
+                            .clickable { proVideoHudOpen = true },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Videocam,
+                            contentDescription = "Pro Video LUT & Size",
+                            tint = Color(0xFFFACC15),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
         if (sheetOpen) {
@@ -292,6 +315,13 @@ fun FeaturesHubAndProAssistLayer(
             CustomEngineCalibrationSheet(
                 accentColor = accentColor,
                 onDismiss = { calibrateOpen = false },
+            )
+        }
+        if (proVideoHudOpen) {
+            ProVideoLogHudSheet(
+                viewModel = viewModel,
+                accentColor = accentColor,
+                onDismiss = { proVideoHudOpen = false },
             )
         }
     }

@@ -4354,6 +4354,61 @@
       "category": "Open Film · Experimental",
       "isVip": false,
       "isDefault": false
+    },
+    {
+      "id": "samsung_log_standard",
+      "name": {
+        "en": "Samsung Log · Standard",
+        "zh": "三星Log · 标准"
+      },
+      "path": "samsung_log/Samsung_Log_Standard.cube",
+      "category": "Log",
+      "isVip": false,
+      "isDefault": false
+    },
+    {
+      "id": "samsung_log_blockbuster",
+      "name": {
+        "en": "Samsung Log · Blockbuster",
+        "zh": "三星Log · 大片"
+      },
+      "path": "samsung_log/Samsung_Log_Blockbuster.cube",
+      "category": "Log",
+      "isVip": false,
+      "isDefault": false
+    },
+    {
+      "id": "samsung_log_coming_of_age",
+      "name": {
+        "en": "Samsung Log · Coming-of-age",
+        "zh": "三星Log · 青春"
+      },
+      "path": "samsung_log/Samsung_Log_Coming_of_Age.cube",
+      "category": "Log",
+      "isVip": false,
+      "isDefault": false
+    },
+    {
+      "id": "samsung_log_romance",
+      "name": {
+        "en": "Samsung Log · Romance",
+        "zh": "三星Log · 浪漫"
+      },
+      "path": "samsung_log/Samsung_Log_Romance.cube",
+      "category": "Log",
+      "isVip": false,
+      "isDefault": false
+    },
+    {
+      "id": "samsung_log_thriller",
+      "name": {
+        "en": "Samsung Log · Thriller",
+        "zh": "三星Log · 惊悚"
+      },
+      "path": "samsung_log/Samsung_Log_Thriller.cube",
+      "category": "Log",
+      "isVip": false,
+      "isDefault": false
     }
   ]
 }
