@@ -1,0 +1,68 @@
+{
+  "id": "editorial_center",
+  "name": {
+    "en": "Editorial · Lens Credit",
+    "zh": "Editorial · Lens Credit"
+  },
+  "version": 1,
+  "editable": true,
+  "layout": {
+    "position": "OVERLAY",
+    "height": 112,
+    "padding": 28,
+    "backgroundColor": "#55000000",
+    "lineSpacing": 5
+  },
+  "elements": [
+    {
+      "type": "text",
+      "textType": "DEVICE_MODEL",
+      "alignment": "CENTER",
+      "fontSize": 18,
+      "fontWeight": "BOLD",
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "CUSTOM",
+      "format": "PHOTON CAMERA",
+      "alignment": "CENTER",
+      "fontSize": 15,
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "FOCAL_LENGTH_35MM",
+      "alignment": "CENTER",
+      "fontSize": 12,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "APERTURE",
+      "alignment": "CENTER",
+      "fontSize": 12,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "SHUTTER_SPEED",
+      "alignment": "CENTER",
+      "fontSize": 12,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "ISO",
+      "alignment": "CENTER",
+      "fontSize": 12,
+      "color": "#EFFFFFFF",
+      "line": 1
+    }
+  ]
+}

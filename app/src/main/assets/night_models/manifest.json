@@ -1,0 +1,52 @@
+[
+  {
+    "id": "night_v2",
+    "repository": "tyakovenko/night-to-day-enhancement-model-v2",
+    "revision": "d39c9015ecc40af450aa0c890816ef91b097568a",
+    "weights": "best_v2.pt",
+    "sha256": "822f6acf084c4cf874b39102d4b5ce59f42cfc43514e895748bbc46238e2cb83",
+    "bytes": 7252790,
+    "tile": 256,
+    "scale": 1,
+    "max_absolute_errors": [
+      1.7881393432617188e-07,
+      2.682209014892578e-07,
+      1.7881393432617188e-07
+    ]
+  },
+  {
+    "id": "night_v3",
+    "repository": "tyakovenko/night-to-day-enhancement-model-v3",
+    "revision": "1eecd99b7d2d4d5826639d5864975f9cf3945f7c",
+    "weights": "best_v3.pt",
+    "sha256": "ccbc4617b360ddd2a2cbb836bde14518b7cd120ddbf2459f242582d8947b773b",
+    "bytes": 7253097,
+    "tile": 256,
+    "scale": 1,
+    "max_absolute_errors": [
+      2.384185791015625e-07,
+      1.041218638420105e-06,
+      1.1324882507324219e-06
+    ]
+  },
+  {
+    "id": "mpr_sr",
+    "status": "rejected",
+    "reason": "Error(s) in loading state_dict for MPR_SRNet:\n\tMissing key(s) in state_dict: \"upsample_1.0.weight\", \"upsample_1.0.bias\", \"upsample_1.2.weight\", \"upsample_2.0.weight\", \"upsample_2.0.bias\", \"upsample_2.2.weight\", \"hr_head.0.weight\", \"hr_head.0.bias\", \"hr_head.1.weight\", \"hr_head.2.weight\", \"hr_head.2.bias\". \n\tUnexpected key(s) in state_dict: \"upsample1.0.weight\", \"upsample1.0.bias\", \"upsample1.2.weight\", \"upsample2.0.weight\", \"upsample2.0.bias\", \"upsample2.2.weight\", \"final_conv.weight\", \"final_conv.bias\". "
+  },
+  {
+    "id": "rrdb_sr",
+    "repository": "TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
+    "revision": "cb79b9ee1fedf529601a3dd1bb04dbe8287fa752",
+    "weights": "best_model.pth",
+    "sha256": "c021403248a4f332abc95a8305d1fefe535d6db3423c0f8717150cc3bb36192a",
+    "bytes": 67051620,
+    "tile": 128,
+    "scale": 4,
+    "max_absolute_errors": [
+      5.364418029785156e-07,
+      2.905726432800293e-07,
+      2.3245811462402344e-06
+    ]
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "repository": "https://github.com/MegEngine/PMRID",
+  "revision": "8ebb9e8e96559881dee957f34243933c5beb77dd",
+  "checkpoint": "models/torch_pretrained.ckp",
+  "checkpoint_sha256": "9361614f3514d27351d81909f2215c0fdc38619c0288d936b7266485ac106c14",
+  "onnx_sha256": "dbc11c79968695c0ae147341e0650fca2ae1a6ec4003f4f7f696306006be5a16",
+  "input_output_shape": [
+    1,
+    4,
+    384,
+    384
+  ],
+  "channel_order": [
+    "R",
+    "Gr",
+    "Gb",
+    "B"
+  ],
+  "max_absolute_anchor_domain_errors": [
+    2.288818359375e-05,
+    1.3709068298339844e-06,
+    1.1444091796875e-05
+  ],
+  "synthetic_anchor_psnr_gain_db": 14.581961519684182
+}

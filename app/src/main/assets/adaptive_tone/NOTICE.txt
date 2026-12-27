@@ -1,0 +1,16 @@
+Image-Adaptive 3D LUT (paired sRGB author checkpoints)
+Source: https://github.com/HuiZeng/Image-Adaptive-3DLUT
+Author revision: b491f6df64a588864739a157db271e5c848e1805
+Project distributed under Apache License 2.0; see APACHE-2.0.txt.
+Original authors: Hui Zeng and Image-Adaptive-3DLUT contributors.
+
+Photon modifications: PyTorch classifier converted to float32 TensorFlow Lite
+using explicit symmetric padding and spatial instance normalization; basis LUTs
+repacked from C,B,G,R into RGB-interleaved B,G,R. No retraining or INT8 claim.
+Conversion recipe and parity report: model_tools/adaptive_lut/ in source archive.
+This enhancement is not affiliated with Samsung, Xiaomi, or their camera engines.
+
+Original classifier.pth SHA-256:
+bae9865395625ecae58cfe86147e521093bb1e29e7b2544e02adb238b8035021
+Original LUTs.pth SHA-256:
+c1bb2bc4b7239c1a7e96159f5923123ba796b1fceb0b8c3132b423ea825b821a

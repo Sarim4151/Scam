@@ -1,0 +1,8 @@
+{
+  "id": "photon_geotag",
+  "name": {"en": "GeoTag", "zh": "地理位置"},
+  "version": 1,
+  "editable": false,
+  "layout": {"position": "OVERLAY", "backgroundColor": "#00000000", "height": 0, "padding": 0},
+  "elements": []
+}

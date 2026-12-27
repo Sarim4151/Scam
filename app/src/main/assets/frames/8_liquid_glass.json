@@ -1,0 +1,69 @@
+{
+  "id": "liquid_glass",
+  "name": {
+    "en": "Liquid Glass",
+    "zh": "液态玻璃"
+  },
+  "version": 1,
+  "editable": true,
+  "layout": {
+    "position": "OVERLAY",
+    "glassStyle": "LIQUID_GLASS",
+    "height": 100,
+    "padding": 24,
+    "backgroundColor": "#00000000",
+    "lineSpacing": 6
+  },
+  "elements": [
+    {
+      "type": "text",
+      "textType": "DEVICE_MODEL",
+      "alignment": "START",
+      "fontSize": 17,
+      "color": "#FFFFFF",
+      "fontWeight": "BOLD",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "FOCAL_LENGTH",
+      "alignment": "END",
+      "fontSize": 13,
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "APERTURE",
+      "alignment": "END",
+      "fontSize": 13,
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "SHUTTER_SPEED",
+      "alignment": "END",
+      "fontSize": 13,
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "ISO",
+      "alignment": "END",
+      "fontSize": 13,
+      "color": "#FFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "DATETIME",
+      "alignment": "END",
+      "fontSize": 11,
+      "color": "#FFFFFF",
+      "format": "yyyy.MM.dd HH:mm",
+      "line": 1
+    }
+  ]
+}

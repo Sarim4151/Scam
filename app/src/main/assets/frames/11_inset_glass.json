@@ -1,0 +1,61 @@
+{
+  "id": "inset_glass",
+  "name": {
+    "en": "Inset Glass · EXIF",
+    "zh": "Inset Glass · EXIF"
+  },
+  "version": 1,
+  "editable": true,
+  "layout": {
+    "position": "OVERLAY",
+    "height": 175,
+    "padding": 40,
+    "backgroundColor": "#66000000",
+    "borderColor": "#88DFD6B6",
+    "borderWidth": 10,
+    "lineSpacing": 6
+  },
+  "elements": [
+    {
+      "type": "text",
+      "textType": "DEVICE_MODEL",
+      "alignment": "START",
+      "fontSize": 27,
+      "color": "#FFFFFF",
+      "fontWeight": "BOLD",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "FOCAL_LENGTH_35MM",
+      "alignment": "START",
+      "fontSize": 15,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "APERTURE",
+      "alignment": "START",
+      "fontSize": 15,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "SHUTTER_SPEED",
+      "alignment": "START",
+      "fontSize": 15,
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "text",
+      "textType": "ISO",
+      "alignment": "START",
+      "fontSize": 15,
+      "color": "#EFFFFFFF",
+      "line": 1
+    }
+  ]
+}

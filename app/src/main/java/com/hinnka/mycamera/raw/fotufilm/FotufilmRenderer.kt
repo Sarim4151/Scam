@@ -29,6 +29,7 @@ import java.nio.FloatBuffer
  */
 internal class FotufilmRenderer(private val quad: RawFullscreenQuad) {
     private val programs = HashMap<String, Int>()
+    private val uniformLocations = HashMap<Int, HashMap<String, Int>>()
     private var printProgram = 0
     private val pool = TexturePool()
     private val resources = Resources()
@@ -271,6 +272,7 @@ internal class FotufilmRenderer(private val quad: RawFullscreenQuad) {
 
     private fun forgetPrograms() {
         programs.clear()
+        uniformLocations.clear()
         printProgram = 0
         currentProgram = 0
     }
@@ -863,7 +865,10 @@ internal class FotufilmRenderer(private val quad: RawFullscreenQuad) {
         nextUnit = 0
     }
 
-    private fun location(name: String) = GLES30.glGetUniformLocation(currentProgram, name)
+    private fun location(name: String): Int {
+        val cache = uniformLocations.getOrPut(currentProgram) { HashMap() }
+        return cache.getOrPut(name) { GLES30.glGetUniformLocation(currentProgram, name) }
+    }
 
     private fun bindConfig() = sampler("uConfig", resources.configTexture)
 

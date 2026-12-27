@@ -285,6 +285,11 @@
             </intent-filter>
         </service>
         <activity
+                android:name=".utils.CrashDiagnosticsActivity"
+                android:exported="false"
+                android:label="Crash Diagnostics"
+                android:theme="@style/Theme.MyCamera" />
+        <activity
                 android:name=".screencapture.ScreenCapturePipActivity"
                 android:exported="false"
                 android:supportsPictureInPicture="true"

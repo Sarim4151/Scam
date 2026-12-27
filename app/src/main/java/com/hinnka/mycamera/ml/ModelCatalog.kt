@@ -381,10 +381,47 @@ object ModelCatalog {
             downloadUrl = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/sesr_m5/releases/v0.50.2/sesr_m5-tflite-w8a8.zip",
             repoUrl = "https://huggingface.co/qualcomm/SESR-M5",
         ),
+        CatalogModelEntry(
+            id = "pmrid_bayer_onnx",
+            title = "PMRID Bayer RAW Denoise (ONNX, ~4 MB)",
+            subtitle = "4-channel Bayer RAW denoiser (R/Gr/Gb/B, 384×384 tiles, +14.6 dB PSNR gain)",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://github.com/MegEngine/PMRID",
+            repoUrl = "https://github.com/MegEngine/PMRID",
+            badge = "★ BEST RAW DENOISE",
+        ),
+        CatalogModelEntry(
+            id = "night_to_day_v3_onnx",
+            title = "Night-to-Day Enhancement v3 (ONNX, ~7 MB)",
+            subtitle = "256×256 tiled neural low-light enhancement with natural shadow lift",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v3",
+            repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v3",
+            badge = "★ BEST NIGHT AI",
+        ),
+        CatalogModelEntry(
+            id = "night_to_day_v2_onnx",
+            title = "Night-to-Day Enhancement v2 (ONNX, ~7 MB)",
+            subtitle = "256×256 tiled low-light neural brightening fallback",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v2",
+            repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v2",
+        ),
+        CatalogModelEntry(
+            id = "rrdbnet_lowlight_4x_sr_onnx",
+            title = "RRDBNet Low-Light 4× SR (ONNX, ~65 MB)",
+            subtitle = "128×128 tiled 4× super-resolution tuned for noisy low-light frames",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
+            repoUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
+        ),
     )
 
-    private fun modelExt(entry: CatalogModelEntry): String =
-        if (entry.downloadUrl.endsWith(".task", ignoreCase = true)) "task" else "tflite"
+    private fun modelExt(entry: CatalogModelEntry): String = when {
+        entry.downloadUrl.endsWith(".task", ignoreCase = true) -> "task"
+        entry.id.endsWith("_onnx", ignoreCase = true) -> "onnx"
+        else -> "tflite"
+    }
 
     fun modelFile(context: Context, entry: CatalogModelEntry): File {
         val dir = when (entry.category) {

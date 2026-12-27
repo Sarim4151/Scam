@@ -1,0 +1,57 @@
+{
+  "id": "signature_camera",
+  "name": {
+    "en": "Camera Signature",
+    "zh": "Camera Signature"
+  },
+  "version": 1,
+  "editable": true,
+  "layout": {
+    "position": "OVERLAY",
+    "height": 132,
+    "padding": 28,
+    "backgroundColor": "#22000000",
+    "lineSpacing": 2
+  },
+  "elements": [
+    {
+      "type": "logo",
+      "logoType": "BRAND",
+      "overrideSource": "camera_signature",
+      "alignment": "START",
+      "size": 40,
+      "light": true,
+      "margin": 0,
+      "opacity": 84,
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "DEVICE_MODEL",
+      "alignment": "START",
+      "fontSize": 12,
+      "color": "#DDFFFFFF",
+      "line": 0
+    },
+    {
+      "type": "text",
+      "textType": "CUSTOM",
+      "format": "Dinesh",
+      "alignment": "START",
+      "fontSize": 27,
+      "fontFamily": "SlacksideOne.ttf",
+      "color": "#EFFFFFFF",
+      "line": 1
+    },
+    {
+      "type": "divider",
+      "orientation": "HORIZONTAL",
+      "alignment": "START",
+      "length": 110,
+      "thickness": 1,
+      "color": "#BBFFFFFF",
+      "margin": 0,
+      "line": 2
+    }
+  ]
+}
