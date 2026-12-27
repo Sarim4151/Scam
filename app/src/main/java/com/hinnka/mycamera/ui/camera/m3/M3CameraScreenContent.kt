@@ -512,6 +512,7 @@ internal fun M3CameraLayout(
         val vLightStudioOpen by viewModel.virtualLightingStudioOpen.collectAsState()
         var showSceneModesSheet by remember { mutableStateOf(false) }
         var showProLabSheet by remember { mutableStateOf(false) }
+        var showFeaturesHubSheet by remember { mutableStateOf(false) }
         var showQuickModelMenu by remember { mutableStateOf(false) }
         val proLabState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
         val lab23State by com.hinnka.mycamera.camera.Lab23Store.state.collectAsState()
@@ -520,8 +521,9 @@ internal fun M3CameraLayout(
         val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || showEngineFilmStrip || showSceneModesSheet || showProLabSheet) {
+        BackHandler(enabled = showFeaturesHubSheet || vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || showEngineFilmStrip || showSceneModesSheet || showProLabSheet) {
             when {
+                showFeaturesHubSheet -> showFeaturesHubSheet = false
                 showProLabSheet -> showProLabSheet = false
                 showSceneModesSheet -> showSceneModesSheet = false
                 showQuickModelMenu -> showQuickModelMenu = false
@@ -1157,6 +1159,35 @@ internal fun M3CameraLayout(
                 .fillMaxSize()
                 .zIndex(8f),
         )
+
+        if (!stealthPureGlass && !showFeaturesHubSheet && !showProLabSheet && !vLightStudioOpen) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .zIndex(14f)
+                    .padding(start = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x99121216))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                    .clickable { showFeaturesHubSheet = true }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = "Features",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        if (showFeaturesHubSheet) {
+            com.hinnka.mycamera.ui.camera.ScamFeaturesHubSheet(
+                accentColor = adaptiveAccent,
+                onDismiss = { showFeaturesHubSheet = false },
+                modifier = Modifier.zIndex(45f),
+            )
+        }
 
         if (vLightStudioOpen && !stealthPureGlass) {
             val proLabStateForLight by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()

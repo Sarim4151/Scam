@@ -1,0 +1,187 @@
+package com.hinnka.mycamera.camera
+
+import android.content.Context
+import com.hinnka.mycamera.preview.FocusPeakingStyle
+import com.hinnka.mycamera.preview.ProAssistState
+import com.hinnka.mycamera.preview.WaveformMonitorRenderer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Central persistent toggle registry for every added feature so each one can be
+ * switched ON or OFF independently from the dedicated viewfinder Features Hub tab.
+ */
+enum class FeatureCategory(val label: String) {
+    ALL("All"),
+    CAPTURE("Capture"),
+    COLOR("Color & Film"),
+    MONITORS("Monitors"),
+    GALLERY("Gallery & AI"),
+}
+
+data class FeatureToggleSpec(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: FeatureCategory,
+    val defaultEnabled: Boolean = false,
+)
+
+object ScamFeaturesHub {
+    private const val PREFS_NAME = "scam_features_hub_prefs"
+
+    const val ID_FAST_PHOTO_3FRAME = "fast_photo_3frame"
+    const val ID_AE_BRACKET = "ae_bracket_plan"
+    const val ID_MULTIPLE_EXPOSURE = "multiple_exposure"
+    const val ID_VOICE_SHUTTER = "voice_shutter"
+    const val ID_MTB_ALIGNER = "mtb_exposure_aligner"
+    const val ID_ABERRATION_FIX = "lens_aberration_fix"
+    const val ID_SENSOR_TUNING = "sensor_specific_tuning"
+    const val ID_PER_LENS_PROFILE = "per_lens_profile_memory"
+
+    const val ID_AUTO_TONE_LUT = "auto_tone_adaptive_lut"
+    const val ID_LUMINANCE_GRAIN = "luminance_weighted_grain"
+    const val ID_MULTI_ZONE_WB = "multi_zone_wb"
+    const val ID_SEMANTIC_LAYERS = "semantic_layer_finishing"
+    const val ID_WAVELET_SHARPEN = "wavelet_sharpen_impulse"
+    const val ID_RETRO_PRESETS = "retro_film_presets"
+    const val ID_STUDIO_PRESETS = "studio_lighting_presets"
+    const val ID_CUSTOM_TONE_JSON = "custom_tone_profile_json"
+
+    const val ID_FOCUS_PEAKING = "focus_peaking"
+    const val ID_IRE_ZEBRA = "ire_zebra_clipping"
+    const val ID_IRE_FALSE_COLOR = "ire_false_color"
+    const val ID_WAVEFORM = "waveform_monitor"
+    const val ID_FOCUS_RACK_PULL = "focus_rack_pull_abc"
+    const val ID_GYROFLOW_CSV = "gyroflow_gcsv_export"
+
+    const val ID_EDIT_VERSIONS = "gallery_edit_versions"
+    const val ID_LOCAL_MASKS = "gallery_local_masks"
+    const val ID_EXIF_CLIPPING = "exif_clipping_stats"
+    const val ID_ONNX_NIGHT_SR = "onnx_night_and_sr"
+    const val ID_CRASH_DIAGNOSTICS = "crash_diagnostics_capture"
+
+    val ALL_FEATURES = listOf(
+        // Capture & Optics
+        FeatureToggleSpec(ID_FAST_PHOTO_3FRAME, "Fast 3-Frame Photo Mode", "Lightweight 3-frame ZSL photo bursts in normal Photo mode", FeatureCategory.CAPTURE, defaultEnabled = true),
+        FeatureToggleSpec(ID_AE_BRACKET, "Auto Exposure Bracketing (-2/0/+2 EV)", "Hardware-clamped HDR/panorama bracket triplets", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_MULTIPLE_EXPOSURE, "Multiple Exposure (2–9 Frames)", "Blend sequential frames live with Screen/Add/Lighten", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_VOICE_SHUTTER, "Voice-Activated Shutter", "Offline RMS energy-burst hands-free shutter trigger", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_MTB_ALIGNER, "MTB Frame Aligner (Hugin-Style)", "Ghost-free alignment across handheld HDR bracket exposures", FeatureCategory.CAPTURE, defaultEnabled = true),
+        FeatureToggleSpec(ID_ABERRATION_FIX, "Corner Lens Aberration Fix", "Lateral R/B chromatic scaling & corner sharpness recovery", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_PER_LENS_PROFILE, "Per-Lens Favorite Profile Memory", "Remember stock, EV bias & sharpening independently per lens", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_SENSOR_TUNING, "Sensor-Specific Tuning", "Opt into device/sensor tuning (OFF = 100% Universal)", FeatureCategory.CAPTURE),
+
+        // Color, Film & Finishing
+        FeatureToggleSpec(ID_AUTO_TONE_LUT, "Auto Tone (AI 3D LUT)", "Image-Adaptive 3D LUT scene enhancement in Gallery", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_LUMINANCE_GRAIN, "Luminance-Weighted Live Grain", "Frame-reseeded organic grain heavier in shadows/midtones", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_MULTI_ZONE_WB, "Multi-Zone Mixed-Lighting WB", "Separate cool-shadow & warm-highlight white balance gains", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_SEMANTIC_LAYERS, "Semantic Layer Finishing", "Clean sky gradients, boost foliage & protect skin texture", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_WAVELET_SHARPEN, "Wavelet Sharpen & Hot-Pixel Clean", "3-scale à trous detail boost + impulse noise filter", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_RETRO_PRESETS, "Retro Film Presets", "Portra, Kodachrome, Velvia, Vision3 & Instant looks", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_STUDIO_PRESETS, "Studio Lighting Presets", "Rembrandt, Butterfly, Split, Rim Glow, High/Low Key & Neon", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_CUSTOM_TONE_JSON, "Custom Tone Profile (.json)", "Shareable JSON look packages for import & export", FeatureCategory.COLOR),
+
+        // Pro Monitors & Video
+        FeatureToggleSpec(ID_FOCUS_PEAKING, "Focus Peaking Overlay", "Live Sobel edge peaking on the viewfinder", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_IRE_ZEBRA, "IRE Zebra Clipping", "Striped highlight/shadow clipping monitor on viewfinder", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_IRE_FALSE_COLOR, "IRE False Color", "0–100 IRE cinema exposure zone color overlay", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_WAVEFORM, "Waveform Monitor / RGB Parade", "Floating live Luma Waveform scope on viewfinder", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_FOCUS_RACK_PULL, "Focus Rack-Pull Presets (A/B/C)", "Smooth cubic ease-in-out manual focus transitions", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_GYROFLOW_CSV, "Gyroflow .gcsv Logging", "Log IMU gyro/accel sidecars for post stabilization", FeatureCategory.MONITORS),
+
+        // Gallery & AI
+        FeatureToggleSpec(ID_EDIT_VERSIONS, "Saved Edit Versions", "Named non-destructive A/B edit snapshots per photo", FeatureCategory.GALLERY, defaultEnabled = true),
+        FeatureToggleSpec(ID_LOCAL_MASKS, "Local Adjustment Masks", "Brush/Radial/Linear/Luminance/Subject masks with undo/redo", FeatureCategory.GALLERY, defaultEnabled = true),
+        FeatureToggleSpec(ID_EXIF_CLIPPING, "EXIF Clipping & DR Stats", "Per-channel R/G/B clip % & estimated EV dynamic range", FeatureCategory.GALLERY, defaultEnabled = true),
+        FeatureToggleSpec(ID_ONNX_NIGHT_SR, "ONNX Night-to-Day & 4× SR", "Hardware-accelerated ONNX Runtime models in Gallery", FeatureCategory.GALLERY),
+        FeatureToggleSpec(ID_CRASH_DIAGNOSTICS, "Auto Crash Diagnostics", "Auto-save fatal stack traces to Settings → Crash Diagnostics", FeatureCategory.GALLERY, defaultEnabled = true),
+    )
+
+    private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })
+    val states: StateFlow<Map<String, Boolean>> = _states.asStateFlow()
+
+    @Volatile
+    private var loaded = false
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val map = ALL_FEATURES.associate { spec ->
+                spec.id to prefs.getBoolean(spec.id, spec.defaultEnabled)
+            }
+            _states.value = map
+            loaded = true
+            SensorSpecificTuningState.ensureLoaded(context)
+            val sensorOn = SensorSpecificTuningState.enabled.value
+            if (map[ID_SENSOR_TUNING] != sensorOn) {
+                _states.value = map + (ID_SENSOR_TUNING to sensorOn)
+            }
+        }
+    }
+
+    fun isEnabled(id: String): Boolean = _states.value[id] ?: false
+
+    fun setEnabled(context: Context, id: String, enabled: Boolean) {
+        ensureLoaded(context)
+        val updated = _states.value.toMutableMap().apply { put(id, enabled) }
+        _states.value = updated
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(id, enabled)
+                .apply()
+        }
+        syncLiveSideEffects(context, id, enabled)
+    }
+
+    fun resetAllOff(context: Context) {
+        ensureLoaded(context)
+        val updated = ALL_FEATURES.associate { it.id to false }
+        _states.value = updated
+        runCatching {
+            val editor = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            ALL_FEATURES.forEach { editor.putBoolean(it.id, false) }
+            editor.apply()
+        }
+        ALL_FEATURES.forEach { syncLiveSideEffects(context, it.id, false) }
+    }
+
+    private fun syncLiveSideEffects(context: Context, id: String, enabled: Boolean) {
+        when (id) {
+            ID_FOCUS_PEAKING -> {
+                val cur = ProAssistState.config.value.peakingStyle
+                if (enabled && !cur.isEnabled) {
+                    ProAssistState.setPeakingStyle(FocusPeakingStyle.CLASSIC_FINE)
+                } else if (!enabled && cur.isEnabled) {
+                    ProAssistState.setPeakingStyle(FocusPeakingStyle.OFF)
+                }
+            }
+            ID_IRE_ZEBRA -> {
+                val ire = ProAssistState.config.value.ireSettings
+                ProAssistState.setIreSettings(ire.copy(enabled = enabled))
+            }
+            ID_IRE_FALSE_COLOR -> {
+                val ire = ProAssistState.config.value.ireSettings
+                ProAssistState.setIreSettings(ire.copy(falseColorEnabled = enabled))
+            }
+            ID_WAVEFORM -> {
+                val mode = ProAssistState.config.value.waveformMode
+                if (enabled && mode == WaveformMonitorRenderer.Mode.OFF) {
+                    ProAssistState.setWaveformMode(WaveformMonitorRenderer.Mode.LUMA)
+                } else if (!enabled && mode != WaveformMonitorRenderer.Mode.OFF) {
+                    ProAssistState.setWaveformMode(WaveformMonitorRenderer.Mode.OFF)
+                }
+            }
+            ID_MULTIPLE_EXPOSURE -> {
+                ProAssistState.setMultipleExposureEnabled(enabled)
+            }
+            ID_SENSOR_TUNING -> {
+                SensorSpecificTuningState.setEnabled(context, enabled)
+            }
+        }
+    }
+}
