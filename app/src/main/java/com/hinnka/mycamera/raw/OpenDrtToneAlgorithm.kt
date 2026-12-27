@@ -54,12 +54,12 @@ internal object OpenDrtToneShader {
                 );
                 vec3 outRec2020 = openDrtOutset * toned;
 
-                // 6. Hue- and lightness-locked OkLCh gamut map before uOutputTransform
-                return gamutMapOklchRec2020(outRec2020);
+                // 6. Hue- and lightness-locked target-gamut OkLCh mapping (sRGB/P3 aware)
+                return gamutMapOklchToTarget(outRec2020, uOutputTransform);
             }
 
             vec3 applyEngineTone(vec3 color) {
-                return uOutputTransform * applyOpenDrt(color);
+                return applyOpenDrt(color);
             }
         """.trimIndent(),
     )

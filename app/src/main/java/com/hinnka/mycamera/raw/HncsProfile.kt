@@ -394,8 +394,8 @@ class HncsProfileManager(private val context: Context) {
         }
         require(samples.first() == 0)
         require(samples.last() == codeValueMax)
-        val texture = FloatArray(sampleCount * 4) { index ->
-            samples[index / 4].toFloat() / codeValueMax.toFloat()
+        val texture = FloatArray(sampleCount) { index ->
+            samples[index].toFloat() / codeValueMax.toFloat()
         }
         return HncsFilmCurve(
             texture = texture,

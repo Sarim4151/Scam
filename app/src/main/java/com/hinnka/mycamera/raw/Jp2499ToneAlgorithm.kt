@@ -58,14 +58,14 @@ internal object Jp2499ToneShader {
                 );
                 vec3 outRec2020 = jpOutset * toned;
 
-                // 6. Subtle filmic saturation preservation + OkLCh gamut mapping
+                // 6. Subtle filmic saturation preservation + target-gamut OkLCh mapping (sRGB/P3 aware)
                 vec3 lab = linearRec2020ToOklab(outRec2020);
                 lab.yz *= mix(1.05, 0.96, smoothstep(0.68, 0.96, lab.x));
-                return gamutMapOklchRec2020(oklabToLinearRec2020(lab));
+                return gamutMapOklchToTarget(oklabToLinearRec2020(lab), uOutputTransform);
             }
 
             vec3 applyEngineTone(vec3 color) {
-                return uOutputTransform * applyJp2499(color);
+                return applyJp2499(color);
             }
         """.trimIndent(),
     )

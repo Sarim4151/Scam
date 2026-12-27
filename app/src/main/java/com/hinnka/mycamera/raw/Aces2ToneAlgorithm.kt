@@ -54,13 +54,13 @@ internal object Aces2ToneShader {
                 float chromaScale = (J_in > 1e-5) ? clamp(J_out / J_in, 0.55, 1.35) : 1.0;
                 float C_out = C_in * mix(1.0, chromaScale, 0.45) * hlRolloff * mix(0.75, 1.0, shRolloff);
 
-                // 5. Reconstruct linear Rec.2020 & apply OkLCh gamut mapping before uOutputTransform
+                // 5. Reconstruct linear Rec.2020 & apply target-gamut OkLCh mapping (sRGB/P3 aware)
                 vec3 outRec2020 = oklabToLinearRec2020(vec3(J_out, hDir * C_out));
-                return gamutMapOklchRec2020(outRec2020);
+                return gamutMapOklchToTarget(outRec2020, uOutputTransform);
             }
 
             vec3 applyEngineTone(vec3 color) {
-                return uOutputTransform * applyAces2(color);
+                return applyAces2(color);
             }
         """.trimIndent(),
     )

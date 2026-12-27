@@ -71,5 +71,27 @@ internal object OklabGamutMapGlsl {
             }
             return clamp(best, 0.0, 1.0);
         }
+        vec3 gamutMapOklchToTarget(vec3 rec2020, mat3 outputTransform) {
+            vec3 target = outputTransform * rec2020;
+            if (inUnitGamut(target)) return target;
+            vec3 lab = linearRec2020ToOklab(rec2020);
+            lab.x = clamp(lab.x, 0.0, 1.0);
+            if (lab.x >= 1.0) return vec3(1.0);
+            if (lab.x <= 0.001) return vec3(0.0);
+            float lo = 0.0;
+            float hi = 1.0;
+            vec3 best = vec3(lab.x);
+            for (int i = 0; i < 6; i++) {
+                float mid = 0.5 * (lo + hi);
+                vec3 candTarget = outputTransform * oklabToLinearRec2020(vec3(lab.x, lab.y * mid, lab.z * mid));
+                if (inUnitGamut(candTarget)) {
+                    best = candTarget;
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            return clamp(best, 0.0, 1.0);
+        }
     """.trimIndent()
 }

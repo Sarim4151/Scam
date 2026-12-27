@@ -256,7 +256,7 @@ internal object AgXToneShader {
             vec3 renderingRgb = agxBaseToRendering(baseRgb);
             vec3 tonedRenderingRgb = agxToneMapping(renderingRgb);
             vec3 baseOut = agxRenderingToBase(tonedRenderingRgb);
-            return uOutputTransform * gamutMapOklchRec2020(baseOut);
+            return gamutMapOklchToTarget(baseOut, uOutputTransform);
         }
     """.trimIndent()
 

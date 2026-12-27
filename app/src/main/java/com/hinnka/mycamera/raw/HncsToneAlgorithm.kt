@@ -288,11 +288,14 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
         val filmCurveKey = "${renderPlan.filmCurveAssetPath}|${renderPlan.filmCurveAssetSha256}"
         var uploaded = false
         if (curveTextureKey != filmCurveKey || curveTextureId == 0) {
-            curveTextureId = uploadRgbaTexture(
+            curveTextureId = uploadFloatTexture(
                 existingTextureId = curveTextureId,
                 width = HncsProfileManager.CURVE_TEXTURE_EDGE,
                 height = HncsProfileManager.CURVE_TEXTURE_EDGE,
                 values = renderPlan.filmCurveTexture,
+                internalFormat = GLES30.GL_R32F,
+                format = GLES30.GL_RED,
+                channels = 1,
             )
             curveTextureKey = filmCurveKey
             uploaded = true
@@ -300,20 +303,14 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
         renderPlan.colorMap.let { colorMap ->
             require(colorMap.isValid)
             if (colorMapTextureKey != renderPlan.sourceKey || colorMapTextureId == 0) {
-                val rgba = FloatArray(colorMap.width * colorMap.height * 4)
-                var sourceIndex = 0
-                var targetIndex = 0
-                while (sourceIndex < colorMap.values.size) {
-                    rgba[targetIndex++] = colorMap.values[sourceIndex++]
-                    rgba[targetIndex++] = colorMap.values[sourceIndex++]
-                    rgba[targetIndex++] = 0f
-                    rgba[targetIndex++] = 1f
-                }
-                colorMapTextureId = uploadRgbaTexture(
+                colorMapTextureId = uploadFloatTexture(
                     existingTextureId = colorMapTextureId,
                     width = colorMap.width,
                     height = colorMap.height,
-                    values = rgba,
+                    values = colorMap.values,
+                    internalFormat = GLES30.GL_RG32F,
+                    format = GLES30.GL_RG,
+                    channels = 2,
                 )
                 colorMapTextureKey = renderPlan.sourceKey
                 uploaded = true
@@ -329,14 +326,17 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
         }*/
     }
 
-    private fun uploadRgbaTexture(
+    private fun uploadFloatTexture(
         existingTextureId: Int,
         width: Int,
         height: Int,
         values: FloatArray,
+        internalFormat: Int,
+        format: Int,
+        channels: Int,
     ): Int {
-        require(width > 0 && height > 0 && values.size == width * height * 4) {
-            "Invalid HNCS RGBA texture payload: ${width}x$height values=${values.size}"
+        require(width > 0 && height > 0 && values.size == width * height * channels) {
+            "Invalid HNCS float texture payload: ${width}x$height ch=$channels values=${values.size}"
         }
         val textureId = existingTextureId.takeIf { it != 0 }
             ?: IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
@@ -357,11 +357,11 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
         GLES30.glTexImage2D(
             GLES30.GL_TEXTURE_2D,
             0,
-            GLES30.GL_RGBA16F,
+            internalFormat,
             width,
             height,
             0,
-            GLES30.GL_RGBA,
+            format,
             GLES30.GL_FLOAT,
             buffer,
         )
