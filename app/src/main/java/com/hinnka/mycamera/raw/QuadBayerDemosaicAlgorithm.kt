@@ -573,7 +573,17 @@ internal class QuadBayerDemosaicAlgorithm {
             runImagePass(chromaProgram, "Chroma", input, includeCfaPattern = true)
             runImagePass(refineProgram, "Refine", input, includeCfaPattern = true)
             runWriteOutput(input)
-            GLES30.glFinish()
+            if (com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().preferFenceSync) {
+                val fence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+                if (fence != 0L) {
+                    GLES30.glClientWaitSync(fence, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 5_000_000_000L)
+                    GLES30.glDeleteSync(fence)
+                } else {
+                    GLES30.glFinish()
+                }
+            } else {
+                GLES30.glFinish()
+            }
             return Output(input.outputTextureId, input.width, input.height)
         } finally {
             GLES31.glBindImageTexture(

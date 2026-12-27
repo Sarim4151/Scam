@@ -3,12 +3,15 @@ package com.hinnka.mycamera.ml
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.providers.NNAPIFlags
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.hinnka.mycamera.camera.ProcessorAcceleratorProfile
 import com.hinnka.mycamera.utils.PLog
 import java.io.File
 import java.nio.FloatBuffer
+import java.util.EnumSet
 
 /**
  * ONNX Runtime inference runner for optional neural RAW/low-light/SR models:
@@ -39,13 +42,42 @@ object OnnxEnhancementRunner {
     private fun getSession(file: File): OrtSession? {
         val key = file.absolutePath
         sessions[key]?.let { return it }
+        val profile = ProcessorAcceleratorProfile.current()
+        val ortEnv = runCatching { env ?: OrtEnvironment.getEnvironment().also { env = it } }.getOrNull() ?: return null
+
+        // Try processor-tuned NNAPI FP16 + XNNPACK first; fall back cleanly to XNNPACK/CPU if unsupported.
+        if (profile.useOnnxNnapiFp16) {
+            val nnapiAttempt = runCatching {
+                val opts = OrtSession.SessionOptions().apply {
+                    setIntraOpNumThreads(profile.performanceThreads)
+                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                    addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
+                    if (profile.useOnnxXnnpack) {
+                        runCatching { addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
+                    }
+                }
+                ortEnv.createSession(file.absolutePath, opts).also {
+                    sessions[key] = it
+                    PLog.i(TAG, "Opened ONNX ${file.name} with NNAPI-FP16+XNNPACK (${profile.performanceThreads}T)")
+                }
+            }.onFailure {
+                PLog.w(TAG, "NNAPI FP16 unsupported for ${file.name}, falling back to XNNPACK CPU: ${it.message}")
+            }.getOrNull()
+            if (nnapiAttempt != null) return nnapiAttempt
+        }
+
         return runCatching {
-            val ortEnv = env ?: OrtEnvironment.getEnvironment().also { env = it }
             val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(4)
+                setIntraOpNumThreads(profile.performanceThreads)
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                if (profile.useOnnxXnnpack) {
+                    runCatching { addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
+                }
             }
-            ortEnv.createSession(file.absolutePath, opts).also { sessions[key] = it }
+            ortEnv.createSession(file.absolutePath, opts).also {
+                sessions[key] = it
+                PLog.i(TAG, "Opened ONNX ${file.name} with XNNPACK=${profile.useOnnxXnnpack} (${profile.performanceThreads}T)")
+            }
         }.onFailure {
             PLog.w(TAG, "Failed to open ONNX model ${file.name}: ${it.message}")
         }.getOrNull()

@@ -3,8 +3,10 @@ package com.hinnka.mycamera.ml
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.hinnka.mycamera.camera.ProcessorAcceleratorProfile
 import com.hinnka.mycamera.utils.PLog
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -28,6 +30,9 @@ object AdaptiveToneLutRunner {
     @Volatile
     private var cachedInterpreter: Interpreter? = null
 
+    @Volatile
+    private var cachedGpuDelegate: GpuDelegate? = null
+
     private fun loadAssetBytes(context: Context, assetPath: String): ByteArray {
         return context.assets.open(assetPath).use { input ->
             val out = ByteArrayOutputStream()
@@ -44,13 +49,42 @@ object AdaptiveToneLutRunner {
     @Synchronized
     private fun getInterpreter(context: Context): Interpreter? {
         cachedInterpreter?.let { return it }
-        return runCatching {
-            val bytes = loadAssetBytes(context, MODEL_ASSET)
-            val modelBuf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-            modelBuf.put(bytes)
+        val profile = ProcessorAcceleratorProfile.current()
+        val bytes = runCatching { loadAssetBytes(context, MODEL_ASSET) }.getOrNull() ?: return null
+        val modelBuf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply {
+            put(bytes)
+            rewind()
+        }
+        // Try GPU FP16 delegate first on capable Mali/Adreno/Xclipse GPUs, then fall back cleanly to XNNPACK CPU.
+        if (profile.useLiteRtGpuFp16) {
+            val gpuAttempt = runCatching {
+                val delegate = GpuDelegate(GpuDelegate.Options().setPrecisionLossAllowed(true))
+                val opts = Interpreter.Options().apply {
+                    addDelegate(delegate)
+                    setNumThreads(profile.performanceThreads)
+                }
+                Interpreter(modelBuf, opts).also {
+                    cachedGpuDelegate = delegate
+                    cachedInterpreter = it
+                    PLog.i(TAG, "Initialized AdaptiveToneLutRunner with GPU FP16 (${profile.socFamily.label})")
+                }
+            }.onFailure {
+                runCatching { cachedGpuDelegate?.close() }
+                cachedGpuDelegate = null
+                PLog.w(TAG, "GPU FP16 delegate unavailable, falling back to XNNPACK CPU: ${it.message}")
+            }.getOrNull()
+            if (gpuAttempt != null) return gpuAttempt
             modelBuf.rewind()
-            val options = Interpreter.Options().apply { numThreads = 4 }
-            Interpreter(modelBuf, options).also { cachedInterpreter = it }
+        }
+        return runCatching {
+            val options = Interpreter.Options().apply {
+                setNumThreads(profile.performanceThreads)
+                setUseXNNPACK(profile.useLiteRtXnnpack)
+            }
+            Interpreter(modelBuf, options).also {
+                cachedInterpreter = it
+                PLog.i(TAG, "Initialized AdaptiveToneLutRunner with CPU XNNPACK=${profile.useLiteRtXnnpack} (${profile.performanceThreads}T)")
+            }
         }.onFailure {
             PLog.w(TAG, "Failed to load adaptive_srgb.tflite: ${it.message}")
         }.getOrNull()
@@ -187,6 +221,8 @@ object AdaptiveToneLutRunner {
     @Synchronized
     fun close() {
         runCatching { cachedInterpreter?.close() }
+        runCatching { cachedGpuDelegate?.close() }
         cachedInterpreter = null
+        cachedGpuDelegate = null
     }
 }

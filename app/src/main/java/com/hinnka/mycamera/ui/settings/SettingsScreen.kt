@@ -3400,6 +3400,19 @@ fun SettingsScreen(
                         )
 
                         NavigationSettingItem(
+                            title = "Processor Acceleration",
+                            description = androidx.compose.runtime.remember {
+                                com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().summaryLabel
+                            },
+                            onClick = {},
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        NavigationSettingItem(
                             title = "Modified by Mohammad Sarim Siddiqui",
                             description = "Custom computational photography build (Scam)",
                             onClick = {},

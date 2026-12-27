@@ -1062,7 +1062,17 @@ internal class RcdDemosaicAlgorithm {
             )
             runStep(step43Program, "Step4_3", input, halfWidth = true, includeCfaPattern = true)
             runWriteOutput(input)
-            android.opengl.GLES30.glFinish()
+            if (com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().preferFenceSync) {
+                val fence = android.opengl.GLES30.glFenceSync(android.opengl.GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+                if (fence != 0L) {
+                    android.opengl.GLES30.glClientWaitSync(fence, android.opengl.GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 5_000_000_000L)
+                    android.opengl.GLES30.glDeleteSync(fence)
+                } else {
+                    android.opengl.GLES30.glFinish()
+                }
+            } else {
+                android.opengl.GLES30.glFinish()
+            }
             return Output(input.outputTextureId, input.width, input.height)
         } finally {
             android.opengl.GLES31.glBindImageTexture(
