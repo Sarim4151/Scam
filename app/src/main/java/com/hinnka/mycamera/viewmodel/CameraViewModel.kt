@@ -1277,8 +1277,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
 
                                     // Anchor subject centroid/box via EfficientDet if downloaded.
-                                    // Skip double-running on low-memory phones when a segmentation mask already tracks the subject.
-                                    if (_virtualLightingConfig.value.enabled && (!lowMem || segResult == null)) {
+                                    if (_virtualLightingConfig.value.enabled) {
                                         val detId = listOf(
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE2,
                                             com.hinnka.mycamera.ml.TfliteVisionModelRunner.ID_EFFICIENTDET_LITE0,
