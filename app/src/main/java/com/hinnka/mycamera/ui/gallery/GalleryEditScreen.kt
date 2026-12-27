@@ -1952,6 +1952,57 @@ fun GalleryEditScreen(
                                             Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
                                         }
                                     )
+                                    val onnxAiTools = listOf(
+                                        Triple("night_v3.onnx", "Night-to-Day v3 (ONNX)", "Night enhanced"),
+                                        Triple("night_v2.onnx", "Night-to-Day v2 (ONNX)", "Night enhanced"),
+                                        Triple("rrdb_sr.onnx", "RRDBNet Low-Light 4× SR (ONNX)", "4× SR enhanced"),
+                                    )
+                                    onnxAiTools.forEach { (fileName, label, doneLabel) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label) },
+                                            enabled = !isRunningAiRestore && previewBitmap != null,
+                                            onClick = {
+                                                showMoreMenu = false
+                                                val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                                if (!com.hinnka.mycamera.ml.OnnxEnhancementRunner.isModelAvailable(context, fileName)) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Place $fileName in files/onnx_models/ or download from Catalog",
+                                                        Toast.LENGTH_LONG,
+                                                    ).show()
+                                                    showAiRestoreCatalog = true
+                                                    return@DropdownMenuItem
+                                                }
+                                                isRunningAiRestore = true
+                                                aiRestoreScope.launch {
+                                                    try {
+                                                        val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                            val scale = if (fileName.contains("sr")) 4 else 1
+                                                            val tile = if (fileName.contains("sr")) 128 else 256
+                                                            com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
+                                                                context, fileName, srcBmp, tileSize = tile, scale = scale,
+                                                            )
+                                                        }
+                                                        if (outBmp != null) {
+                                                            if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                            pendingAiBitmap = outBmp
+                                                            pendingAiTag = fileName.substringBefore('.')
+                                                            showingBeforeAi = false
+                                                            previewBitmap = outBmp
+                                                            Toast.makeText(context, "$doneLabel — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    } finally {
+                                                        isRunningAiRestore = false
+                                                    }
+                                                }
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                            }
+                                        )
+                                    }
                                     val galleryAiTools = listOf(
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DENOISE, "AI Denoise (NAFNet SIDD)", "Denoised"),
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR, "AI Motion Deblur (NAFNet GoPro)", "Deblurred"),

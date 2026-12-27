@@ -3382,6 +3382,23 @@ fun SettingsScreen(
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
 
+                        var showProAssistDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        NavigationSettingItem(
+                            title = "Pro Assist & Multiple Exposure",
+                            description = "Focus peaking style/color, IRE false color/zebras, and blend modes",
+                            onClick = { showProAssistDialog = true },
+                        )
+                        if (showProAssistDialog) {
+                            com.hinnka.mycamera.ui.camera.ProAssistDialog(
+                                onDismiss = { showProAssistDialog = false }
+                            )
+                        }
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
                         NavigationSettingItem(
                             title = "Modified by Mohammad Sarim Siddiqui",
                             description = "Custom computational photography build (Scam)",
