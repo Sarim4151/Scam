@@ -6001,6 +6001,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         // A texture replacement on resume will supersede it through openCamera().
         PLog.i(TAG, "Camera screen paused: releasing Camera2 device")
         runCatching { gyroMotionPsfEstimator.release() }
+        runCatching { com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.release() }
         cameraController.closeCamera()
     }
 
@@ -10134,6 +10135,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
         if (tiledRestorationRunnerInitialized) tiledRestorationRunner.close()
         if (gyroMotionPsfEstimatorInitialized) gyroMotionPsfEstimator.release()
+        com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.release()
         autoSceneJob?.cancel()
         nightSightPipeline.stopGyroMonitoring()
         clapTrigger.stop()

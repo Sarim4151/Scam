@@ -38,8 +38,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.camera.ConcertModeProfile
+import com.hinnka.mycamera.camera.DarkroomRollManager
 import com.hinnka.mycamera.camera.FeatureCategory
+import com.hinnka.mycamera.camera.LiveNovelFeaturesBridge
 import com.hinnka.mycamera.camera.ScamFeaturesHub
+import com.hinnka.mycamera.preview.GhostGuideOverlayState
 
 /**
  * Dedicated floating glass tab sheet on the viewfinder listing every added feature
@@ -191,14 +195,73 @@ fun FeaturesHubAndProAssistLayer(
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     var concertOpen by remember { mutableStateOf(false) }
+    val concertCfg by ConcertModeProfile.config.collectAsState()
+    val ghostCfg by GhostGuideOverlayState.config.collectAsState()
+    val darkroomRoll by DarkroomRollManager.activeRoll.collectAsState()
+    val telemetry by LiveNovelFeaturesBridge.telemetry.collectAsState()
     androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen) {
         if (concertOpen) concertOpen = false else sheetOpen = false
     }
     Box(modifier = Modifier.fillMaxSize()) {
+        if (concertCfg.enabled && concertCfg.stealthDimUi) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = concertCfg.stealthDimAlpha.coerceIn(0f, 0.55f))),
+            )
+        }
         ProAssistOverlay(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
+        if (ghostCfg.enabled && ghostCfg.matchConfidence > 0f && !sheetOpen && !concertOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 74.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x99121216))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "Ghost Match ${(ghostCfg.matchConfidence * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+        val activeRoll = darkroomRoll
+        if (activeRoll != null && !activeRoll.developed && !sheetOpen && !concertOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 74.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x99121216))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .clickable { DarkroomRollManager.developRoll() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (activeRoll.isComplete) "Develop Roll (${activeRoll.frames.size})" else "Roll ${activeRoll.frames.size}/${activeRoll.length.frames}",
+                    color = accentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        if (telemetry.sniperArmed) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xAA121216))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("Waiting stillness...", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
+        }
         if (showPill && !sheetOpen && !concertOpen) {
             Column(
                 modifier = Modifier
