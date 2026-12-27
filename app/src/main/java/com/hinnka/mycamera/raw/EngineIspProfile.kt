@@ -29,68 +29,68 @@ data class EngineIspProfile(
                 highlightClipThreshold = 0.96f,
             )
 
-            // Hasselblad Natural Colour Solution (medium-format tonal smoothness, restrained sharpening)
+            // Hasselblad Natural Colour Solution (medium-format tonal smoothness, gradual highlight extension)
             RawRenderingEngine.Hncs -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.85f,
-                chromaDenoiseMultiplier = 1.06f,
-                sharpeningMultiplier = 0.82f,
-                highlightClipThreshold = 0.97f,
+                chromaDenoiseMultiplier = 1.10f,
+                sharpeningMultiplier = 0.78f,
+                highlightClipThreshold = 0.98f,
             )
 
-            // Panasonic Lumix S9 (clean organic detail, subtle edge crispness)
+            // Panasonic Lumix S9 (clean organic detail, neutral full-frame latitude)
             RawRenderingEngine.Lumix -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.90f,
-                chromaDenoiseMultiplier = 1.02f,
-                sharpeningMultiplier = 0.88f,
-                highlightClipThreshold = 0.96f,
-            )
-
-            // Canon EOS R5 (smooth skin-friendly luma denoise, warm natural micro-contrast)
-            RawRenderingEngine.Canon -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.96f,
-                chromaDenoiseMultiplier = 1.04f,
-                sharpeningMultiplier = 0.86f,
-                highlightClipThreshold = 0.96f,
-            )
-
-            // Leica M9 (organic fine-grain character, crisp optical acutance, clean chroma shadows)
-            RawRenderingEngine.Leica -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.68f,
-                chromaDenoiseMultiplier = 1.08f,
-                sharpeningMultiplier = 0.92f,
-                highlightClipThreshold = 0.97f,
-            )
-
-            // OPPO Master / Find X8 Ultra (rich micro-contrast without crunchy oversharpening)
-            RawRenderingEngine.OppoMaster -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.84f,
+                lumaDenoiseMultiplier = 0.88f,
                 chromaDenoiseMultiplier = 1.06f,
-                sharpeningMultiplier = 0.90f,
-                highlightClipThreshold = 0.96f,
-            )
-
-            // OPPO Lumo × Hasselblad (velvety shadows, medium-format optical acutance)
-            RawRenderingEngine.OppoLumoHasselblad -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.80f,
-                chromaDenoiseMultiplier = 1.08f,
                 sharpeningMultiplier = 0.84f,
                 highlightClipThreshold = 0.97f,
             )
 
-            // Apple Photonic (clean shadow noise control, natural restrained sharpness)
-            RawRenderingEngine.ApplePhotonic -> EngineIspProfile(
+            // Canon EOS R5 (skin-friendly luma denoise, Highlight Tone Priority headroom)
+            RawRenderingEngine.Canon -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.98f,
                 chromaDenoiseMultiplier = 1.08f,
-                sharpeningMultiplier = 1.00f,
-                highlightClipThreshold = 0.96f,
+                sharpeningMultiplier = 0.82f,
+                highlightClipThreshold = 0.98f,
             )
 
-            // Samsung Galaxy S26 (clean dynamic range, crisp yet natural foliage/detail)
+            // Leica M9 CCD (organic fine-grain character, crisp optical acutance, clean chroma shadows)
+            RawRenderingEngine.Leica -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.68f,
+                chromaDenoiseMultiplier = 1.12f,
+                sharpeningMultiplier = 0.90f,
+                highlightClipThreshold = 0.97f,
+            )
+
+            // OPPO Master / Find X8 Ultra (organic optical sharpness, deep dimensional shadows)
+            RawRenderingEngine.OppoMaster -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.82f,
+                chromaDenoiseMultiplier = 1.10f,
+                sharpeningMultiplier = 0.82f,
+                highlightClipThreshold = 0.97f,
+            )
+
+            // OPPO Lumo × Hasselblad (velvety shadows, true medium-format optical roll-off)
+            RawRenderingEngine.OppoLumoHasselblad -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.78f,
+                chromaDenoiseMultiplier = 1.12f,
+                sharpeningMultiplier = 0.76f,
+                highlightClipThreshold = 0.98f,
+            )
+
+            // Apple Photonic (clean aggressive shadow lift control, dialed-back natural sharpening)
+            RawRenderingEngine.ApplePhotonic -> EngineIspProfile(
+                lumaDenoiseMultiplier = 1.04f,
+                chromaDenoiseMultiplier = 1.10f,
+                sharpeningMultiplier = 0.92f,
+                highlightClipThreshold = 0.97f,
+            )
+
+            // Samsung Galaxy S26 (balanced dynamic range, reduced edge halos & less waxy shadows)
             RawRenderingEngine.GalaxyS26 -> EngineIspProfile(
-                lumaDenoiseMultiplier = 0.94f,
-                chromaDenoiseMultiplier = 1.06f,
-                sharpeningMultiplier = 1.04f,
-                highlightClipThreshold = 0.96f,
+                lumaDenoiseMultiplier = 0.90f,
+                chromaDenoiseMultiplier = 1.10f,
+                sharpeningMultiplier = 0.94f,
+                highlightClipThreshold = 0.97f,
             )
 
             // Samsung Ivory (creamy skin tones, warm ivory highlights, soft velvety contrast)
@@ -149,10 +149,10 @@ data class EngineIspProfile(
                 highlightClipThreshold = 0.96f,
             )
 
-            // OpenDRT (cinema display transform: faithful linear texture, neutral denoise)
+            // OpenDRT (cinema display transform: faithful linear texture, clean chroma)
             RawRenderingEngine.OpenDRT -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.80f,
-                chromaDenoiseMultiplier = 1.04f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.82f,
                 highlightClipThreshold = 0.98f,
             )
@@ -160,7 +160,7 @@ data class EngineIspProfile(
             // AgX (scene-referred cinema transform: natural texture, zero edge halos)
             RawRenderingEngine.AgX -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.84f,
-                chromaDenoiseMultiplier = 1.02f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.80f,
                 highlightClipThreshold = 0.97f,
             )
@@ -168,7 +168,7 @@ data class EngineIspProfile(
             // Darktable Sigmoid (filmic scene-referred: balanced texture preservation)
             RawRenderingEngine.DarktableSigmoid -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.86f,
-                chromaDenoiseMultiplier = 1.02f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.84f,
                 highlightClipThreshold = 0.97f,
             )
@@ -176,7 +176,7 @@ data class EngineIspProfile(
             // Darktable Filmic (high dynamic range rolloff: clean shadows, fine texture)
             RawRenderingEngine.DarktableFilmic -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.88f,
-                chromaDenoiseMultiplier = 1.04f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.85f,
                 highlightClipThreshold = 0.98f,
             )
@@ -184,7 +184,7 @@ data class EngineIspProfile(
             // ACES 2.0 Output Transform (JMh perceptual hue-locked cinema transform)
             RawRenderingEngine.Aces2 -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.82f,
-                chromaDenoiseMultiplier = 1.04f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.84f,
                 highlightClipThreshold = 0.98f,
             )
@@ -192,7 +192,7 @@ data class EngineIspProfile(
             // JP2499 DRT (filmic shadow density, Abney-corrected purity attenuation)
             RawRenderingEngine.Jp2499 -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.80f,
-                chromaDenoiseMultiplier = 1.05f,
+                chromaDenoiseMultiplier = 1.06f,
                 sharpeningMultiplier = 0.82f,
                 highlightClipThreshold = 0.98f,
             )
