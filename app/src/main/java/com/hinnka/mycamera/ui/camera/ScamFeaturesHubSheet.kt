@@ -198,18 +198,23 @@ fun FeaturesHubAndProAssistLayer(
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     var concertOpen by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen) {
-        if (concertOpen) concertOpen = false else sheetOpen = false
+    var calibrateOpen by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen) {
+        when {
+            calibrateOpen -> calibrateOpen = false
+            concertOpen -> concertOpen = false
+            else -> sheetOpen = false
+        }
     }
     Box(modifier = modifier.fillMaxSize()) {
-        if (!sheetOpen && !concertOpen) {
+        if (!sheetOpen && !concertOpen && !calibrateOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
         }
         ProAssistOverlay(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -246,6 +251,21 @@ fun FeaturesHubAndProAssistLayer(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x99121216))
+                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .clickable { calibrateOpen = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = "Calibrate",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
         if (sheetOpen) {
@@ -258,6 +278,12 @@ fun FeaturesHubAndProAssistLayer(
             ConcertModeSheet(
                 accentColor = accentColor,
                 onDismiss = { concertOpen = false },
+            )
+        }
+        if (calibrateOpen) {
+            CustomEngineCalibrationSheet(
+                accentColor = accentColor,
+                onDismiss = { calibrateOpen = false },
             )
         }
     }

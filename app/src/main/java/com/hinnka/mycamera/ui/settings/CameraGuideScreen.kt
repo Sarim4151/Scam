@@ -617,6 +617,7 @@ fun CameraGuideScreen(
                     "12 Novel Features (Features Hub)" to "Sniper Stillness Shutter, Micro-Tremor Pixel-Shift SR, Synthetic Global Shutter Deskew, Acoustic Transient & Wind Guard, Flicker Phase Lock (Anti-Band), Software CPL Glare Filter, Dual-Light WB Mixer, Virtual ND Motion Brush, Ghost Guide Re-Photography, Film Stock .cube LUT Cloner, Zone-Trap Focus Shutter, and Zero-Spoil Darkroom Roll.",
                     "Open-Source Color & Edit Upgrades" to "Raw-Alchemy Log-LUT-to-RAW Bridge (S-Log3, F-Log2, C-Log, V-Log, LogC3), EmulsionPresets Lightroom .xmp Preset Importer, Chromacal D65-neutral 3×3 CCM Calibrator, Camera Color Matcher, and RapidRAW-style Non-Destructive Edit Stack.",
                     "Sony IMX882 / LYT-600 Noise Profile" to "Selectable calibrated 1/1.95\" binned noise model under Settings → RAW Noise Profile (keeps Universal mode clean by default).",
+                    "Custom Engine Studio (Viewfinder → Calibrate)" to "Calibrate your own rendering engine: base tone curve, EV, contrast, highlight shoulder, shadow/black lift, WB temp & tint, saturation, split-tone, sharpening, denoise scales, grain, and halation. Save multiple named engines, copy JSON, or export directly as a .cube 3D LUT to Downloads/Scam_LUTs/.",
                 ),
             )
 

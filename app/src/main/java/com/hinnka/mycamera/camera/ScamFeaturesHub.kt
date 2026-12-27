@@ -84,6 +84,7 @@ object ScamFeaturesHub {
     const val ID_CHROMACAL_CCM = "chromacal_ccm_calibrator"
     const val ID_CAMERA_COLOR_MATCH = "camera_color_matcher"
     const val ID_RAPIDRAW_EDIT_STACK = "rapidraw_edit_stack"
+    const val ID_CUSTOM_ENGINE_STUDIO = "custom_engine_calibration_studio"
 
     val ALL_FEATURES = listOf(
         // Capture & Optics
@@ -142,6 +143,7 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_CHROMACAL_CCM, "ColorChecker CCM Calibrator", "Fit D65-neutral 3×3 CCMs from reference color patches (Chromacal)", FeatureCategory.COLOR),
         FeatureToggleSpec(ID_CAMERA_COLOR_MATCH, "Camera Color Matcher", "Match photo colors across camera bodies (Sony/Fuji/Leica/Canon)", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_RAPIDRAW_EDIT_STACK, "Non-Destructive Edit Stack", "RapidRAW-style undo/redo replay stack for Gallery edits", FeatureCategory.GALLERY),
+        FeatureToggleSpec(ID_CUSTOM_ENGINE_STUDIO, "Custom Engine Calibration Studio", "Build, save & export your own rendering engine as .cube 3D LUT or JSON", FeatureCategory.COLOR, defaultEnabled = true),
     )
 
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })
