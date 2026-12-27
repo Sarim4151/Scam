@@ -85,7 +85,7 @@ fun ScamFeaturesHubSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.76f)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Color(0xEE121216))
+                .background(Color(0xFF121216))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -149,7 +149,7 @@ fun ScamFeaturesHubSheet(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(filtered, key = { it.id }) { spec ->
+                items(filtered, key = { it.id }, contentType = { "feature_row" }) { spec ->
                     val on = states[spec.id] ?: false
                     Row(
                         modifier = Modifier
@@ -198,73 +198,17 @@ fun FeaturesHubAndProAssistLayer(
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     var concertOpen by remember { mutableStateOf(false) }
-    val concertCfg by ConcertModeProfile.config.collectAsState()
-    val ghostCfg by GhostGuideOverlayState.config.collectAsState()
-    val darkroomRoll by DarkroomRollManager.activeRoll.collectAsState()
-    val telemetry by LiveNovelFeaturesBridge.telemetry.collectAsState()
     androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen) {
         if (concertOpen) concertOpen = false else sheetOpen = false
     }
     Box(modifier = modifier.fillMaxSize()) {
-        if (concertCfg.enabled && concertCfg.stealthDimUi) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = concertCfg.stealthDimAlpha.coerceIn(0f, 0.55f))),
-            )
+        if (!sheetOpen && !concertOpen) {
+            LiveBridgeOverlayBadges(accentColor = accentColor)
         }
         ProAssistOverlay(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (ghostCfg.enabled && ghostCfg.matchConfidence > 0f && !sheetOpen && !concertOpen) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 74.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x99121216))
-                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "Ghost Match ${(ghostCfg.matchConfidence * 100).toInt()}%",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                )
-            }
-        }
-        val activeRoll = darkroomRoll
-        if (activeRoll != null && !activeRoll.developed && !sheetOpen && !concertOpen) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 74.dp, end = 12.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x99121216))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                    .clickable { DarkroomRollManager.developRoll() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = if (activeRoll.isComplete) "Develop Roll (${activeRoll.frames.size})" else "Roll ${activeRoll.frames.size}/${activeRoll.length.frames}",
-                    color = accentColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        if (telemetry.sniperArmed) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xAA121216))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text("Waiting stillness...", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-            }
-        }
         if (showPill && !sheetOpen && !concertOpen) {
             Column(
                 modifier = Modifier
@@ -315,6 +259,67 @@ fun FeaturesHubAndProAssistLayer(
                 accentColor = accentColor,
                 onDismiss = { concertOpen = false },
             )
+        }
+    }
+}
+
+@Composable
+private fun LiveBridgeOverlayBadges(accentColor: Color) {
+    val concertCfg by ConcertModeProfile.config.collectAsState()
+    val ghostCfg by GhostGuideOverlayState.config.collectAsState()
+    val darkroomRoll by DarkroomRollManager.activeRoll.collectAsState()
+    val telemetry by LiveNovelFeaturesBridge.telemetry.collectAsState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (concertCfg.enabled && concertCfg.stealthDimUi) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = concertCfg.stealthDimAlpha.coerceIn(0f, 0.55f))),
+            )
+        }
+        if (ghostCfg.enabled && ghostCfg.matchConfidence > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 74.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xCC121216))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("Ghost Match ${(ghostCfg.matchConfidence * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
+            }
+        }
+        val activeRoll = darkroomRoll
+        if (activeRoll != null && !activeRoll.developed) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 74.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xCC121216))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .clickable { DarkroomRollManager.developRoll() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (activeRoll.isComplete) "Develop Roll (${activeRoll.frames.size})" else "Roll ${activeRoll.frames.size}/${activeRoll.length.frames}",
+                    color = accentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        if (telemetry.sniperArmed) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xCC121216))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("Waiting stillness...", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }

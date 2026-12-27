@@ -21,7 +21,7 @@ int main(void) {
  * R, Gr, Gb, B order.
  */
 double compute_noise_model_entry_S(int plane, int sens) {
-    static double noise_model_A[] = { 3.3896564559003246e-07,3.208231998187638e-07,3.2404575737504195e-07,3.3500316057863256e-07 };
+    static double noise_model_A[] = { 3.3896564559003246e-06,3.208231998187638e-06,3.2404575737504195e-06,3.3500316057863256e-06 };
     static double noise_model_B[] = { -5.9785425148083518e-06,-1.4013929837368631e-06,-2.2373441656533086e-06,-4.3699187896710286e-06 };
     double A = noise_model_A[plane];
     double B = noise_model_B[plane];

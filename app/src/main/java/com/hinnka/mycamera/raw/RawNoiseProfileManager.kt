@@ -52,6 +52,15 @@ class RawNoiseProfileManager(context: Context) {
         val id = requestedId?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_ID
         if (id == SYSTEM_PROFILE_ID) return systemCamera2Selection
         if (id == DEFAULT_PROFILE_ID) return RawNoiseProfileSelection.Calibrated(fallbackProfile)
+        // Guard against flagship 1-inch ultra-low-noise profiles (e.g. X9Ultra: 15x lower shot /
+        // 194x lower read noise) causing under-denoised gritty high-ISO output on standard sensors
+        // when Sensor-Specific Tuning is off (universal mode).
+        if ((id == X9_ULTRA_PROFILE_ID || id == X9_ULTRA_3X_PROFILE_ID) &&
+            !com.hinnka.mycamera.camera.SensorSpecificTuningState.enabled.value
+        ) {
+            PLog.w(TAG, "Ultra-low-noise profile $id guarded in Universal mode; using $DEFAULT_PROFILE_ID")
+            return RawNoiseProfileSelection.Calibrated(fallbackProfile)
+        }
         val info = getAvailableProfiles().firstOrNull { it.id == id }
         val calibrated = info?.let(::loadCalibratedProfile)
         if (calibrated != null) return RawNoiseProfileSelection.Calibrated(calibrated, id)

@@ -26,7 +26,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -69,7 +71,7 @@ fun ConcertModeSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.78f)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Color(0xF2101014))
+                .background(Color(0xFF101014))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -136,21 +138,21 @@ fun ConcertModeSheet(
                 // Exposure & Shutter
                 ConcertSliderRow(
                     label = "Spotlight EV Bias",
-                    valueText = String.format(Locale.US, "%+.1f EV", cfg.evBias),
+                    valueText = { v -> String.format(Locale.US, "%+.1f EV", v) },
                     value = cfg.evBias,
                     range = -3.0f..0.0f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(evBias = (v * 10f).roundToInt() / 10f) } },
                 )
                 ConcertSliderRow(
                     label = "Max ISO Ceiling",
-                    valueText = "ISO ${cfg.maxIso}",
+                    valueText = { v -> "ISO ${(v / 100f).roundToInt() * 100}" },
                     value = cfg.maxIso.toFloat(),
                     range = 400f..6400f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(maxIso = (v / 100f).roundToInt() * 100) } },
                 )
                 ConcertSliderRow(
                     label = "Stage White Balance",
-                    valueText = "${cfg.whiteBalanceKelvin}K",
+                    valueText = { v -> "${(v / 100f).roundToInt() * 100}K" },
                     value = cfg.whiteBalanceKelvin.toFloat(),
                     range = 2700f..6500f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(whiteBalanceKelvin = (v / 100f).roundToInt() * 100) } },
@@ -182,14 +184,14 @@ fun ConcertModeSheet(
                 Text("High-SPL Audio Protection", color = Color(0xFFA1A1AA), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 ConcertSliderRow(
                     label = "Bass Input Pad",
-                    valueText = "${cfg.audioPadDb} dB",
+                    valueText = { v -> "${v.roundToInt()} dB" },
                     value = cfg.audioPadDb.toFloat(),
                     range = -18f..0f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(audioPadDb = v.roundToInt()) } },
                 )
                 ConcertSliderRow(
                     label = "Low-Cut High-Pass Filter",
-                    valueText = "${cfg.audioHighPassHz} Hz",
+                    valueText = { v -> "${(v / 10f).roundToInt() * 10} Hz" },
                     value = cfg.audioHighPassHz.toFloat(),
                     range = 60f..200f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(audioHighPassHz = (v / 10f).roundToInt() * 10) } },
@@ -236,17 +238,23 @@ fun ConcertModeSheet(
 @Composable
 private fun ConcertSliderRow(
     label: String,
-    valueText: String,
+    valueText: (Float) -> String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
+    var dragValue by remember(value) { mutableFloatStateOf(value) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Color.White, fontSize = 13.sp)
-            Text(valueText, color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(valueText(dragValue), color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
-        Slider(value = value, onValueChange = onValueChange, valueRange = range)
+        Slider(
+            value = dragValue,
+            onValueChange = { dragValue = it },
+            onValueChangeFinished = { onValueChange(dragValue) },
+            valueRange = range,
+        )
     }
 }
 

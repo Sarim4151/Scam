@@ -151,7 +151,12 @@ fun GlassModelSelectorDropdown(
                 },
             )
             if (expandedSection == ModelPickerSection.DEPTH) {
-                ModelOptionList(options = depthOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+                ModelOptionList(
+                    options = depthOptions,
+                    accentColor = accentColor,
+                    onAfterSelect = { expandedSection = ModelPickerSection.NONE },
+                    onOpenModelCatalog = onOpenModelCatalog,
+                )
             }
 
             GlassModelRow(
@@ -168,7 +173,12 @@ fun GlassModelSelectorDropdown(
                 },
             )
             if (expandedSection == ModelPickerSection.OBJECT_ID) {
-                ModelOptionList(options = objectIdOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+                ModelOptionList(
+                    options = objectIdOptions,
+                    accentColor = accentColor,
+                    onAfterSelect = { expandedSection = ModelPickerSection.NONE },
+                    onOpenModelCatalog = onOpenModelCatalog,
+                )
             }
 
             GlassModelRow(
@@ -185,7 +195,12 @@ fun GlassModelSelectorDropdown(
                 },
             )
             if (expandedSection == ModelPickerSection.SEGMENTATION) {
-                ModelOptionList(options = segmentationOptions, accentColor = accentColor, onOpenModelCatalog = onOpenModelCatalog)
+                ModelOptionList(
+                    options = segmentationOptions,
+                    accentColor = accentColor,
+                    onAfterSelect = { expandedSection = ModelPickerSection.NONE },
+                    onOpenModelCatalog = onOpenModelCatalog,
+                )
             }
 
             GlassModelRow(
@@ -231,6 +246,7 @@ fun GlassModelSelectorDropdown(
 private fun ModelOptionList(
     options: List<ModelPickerOption>,
     accentColor: Color,
+    onAfterSelect: () -> Unit,
     onOpenModelCatalog: () -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -264,7 +280,12 @@ private fun ModelOptionList(
                         shape = shape,
                     )
                     .clickable {
-                        if (opt.ready) opt.onSelect() else onOpenModelCatalog()
+                        if (opt.ready) {
+                            opt.onSelect()
+                            onAfterSelect()
+                        } else {
+                            onOpenModelCatalog()
+                        }
                     }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
