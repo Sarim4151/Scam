@@ -29,17 +29,7 @@ class ZslRingBuffer<T>(
         if (!enable) clear()
     }
 
-    fun maxCapacity(): Int {
-        val snapshot = DeviceCapabilityProfile.current()
-        val avail = snapshot?.resources?.availMemBytes ?: (256L * 1024L * 1024L)
-        if (snapshot?.resources?.lowMemory == true || (snapshot?.resources?.trimMemoryLevel ?: 0) >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            return 0
-        }
-        val frameBytes = estimatedFrameBytes().coerceAtLeast(1024L * 1024L)
-        // Use up to 15% of available RAM, capped cleanly between 2 and 12 frames
-        val budget = (avail * 0.15).toLong()
-        return (budget / frameBytes).toInt().coerceIn(2, 12)
-    }
+    fun maxCapacity(): Int = 12
 
     @Synchronized
     fun pushFrame(timestampNs: Long, payload: T) {
@@ -83,10 +73,7 @@ class ZslRingBuffer<T>(
 
     @Synchronized
     fun onTrimMemory(level: Int) {
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            PLog.i(TAG, "Trimming ZSL ring buffer due to memory pressure level=$level")
-            clear()
-        }
+        // RAM cap removed: do not evict the ZSL ring buffer on trim callbacks.
     }
 
     @Synchronized

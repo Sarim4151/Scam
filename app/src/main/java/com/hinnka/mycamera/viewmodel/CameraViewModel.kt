@@ -1186,25 +1186,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                     val view = glSurfaceView
-                    val am = appCtx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-                    val lowMem = am?.let { m ->
-                        val mi = android.app.ActivityManager.MemoryInfo()
-                        m.getMemoryInfo(mi)
-                        mi.lowMemory || mi.availMem < 600L * 1024L * 1024L
-                    } ?: false
-                    val pm = appCtx.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-                    val powerSave = pm?.isPowerSaveMode == true
-                    val thermalSevere = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        (pm?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_SEVERE
-                    } else false
-                    val sampleEdge = if (lowMem || thermalSevere) 160 else 192
-                    val loopDelayMs = when {
-                        thermalSevere || powerSave -> 2500L
-                        model != null && lowMem -> 1500L
-                        lowMem -> 1100L
-                        model != null -> 950L
-                        else -> 750L
-                    }
+                    val sampleEdge = 192
+                    val loopDelayMs = if (model != null) 950L else 750L
                     if (view != null && !state.value.isCapturing) {
                         val frame = withTimeoutOrNull(600L) {
                             suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
@@ -3593,13 +3576,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                val am = getApplication<android.app.Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-                val lowMem = am?.let { m ->
-                    val mi = android.app.ActivityManager.MemoryInfo()
-                    m.getMemoryInfo(mi)
-                    mi.lowMemory || mi.availMem < 600L * 1024L * 1024L
-                } ?: false
-                delay(if (lowMem) 2500L else 1500L)
+                delay(1500L)
             }
         }
     }
@@ -6004,32 +5981,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun isStartupCapturePrewarmAllowed(context: Context): Boolean {
-        val activityManager = context.getSystemService(ActivityManager::class.java)
-        val powerManager = context.getSystemService(PowerManager::class.java)
-        val memInfo = ActivityManager.MemoryInfo()
-        activityManager?.getMemoryInfo(memInfo)
-        val effectiveHeapMb = activityManager?.largeMemoryClass ?: activityManager?.memoryClass ?: 0
-        val constrainedMemory = activityManager?.let {
-            it.isLowRamDevice ||
-                memInfo.lowMemory ||
-                memInfo.availMem < 700L * 1024L * 1024L ||
-                effectiveHeapMb < MIN_PREWARM_MEMORY_CLASS_MB
-        } ?: true
-        val powerSave = powerManager?.isPowerSaveMode ?: true
-        val thermalStatus = powerManager?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
-        val thermallyConstrained = thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-        val allowed = !constrainedMemory && !powerSave && !thermallyConstrained
-        if (!allowed) {
-            PLog.d(
-                TAG,
-                "Skip startup capture prewarm: lowMemory=$constrainedMemory " +
-                    "largeHeap=${effectiveHeapMb}MB availMB=${memInfo.availMem / (1024L * 1024L)} " +
-                    "powerSave=$powerSave thermalStatus=$thermalStatus",
-            )
-        }
-        return allowed
-    }
+    private fun isStartupCapturePrewarmAllowed(context: Context): Boolean = true
 
     private suspend fun prewarmRawDcp(dcpId: String?) = withContext(Dispatchers.IO) {
         val dcpInfo = dcpId?.let { id ->

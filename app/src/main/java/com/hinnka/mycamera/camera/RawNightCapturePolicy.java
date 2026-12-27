@@ -25,7 +25,6 @@ public final class RawNightCapturePolicy {
         if (!tripodQualified) ceiling = Math.min(ceiling, 125_000_000L);
         boolean moving = Float.isFinite(trackedMotion) && trackedMotion > .05f;
         if (moving) ceiling = Math.min(ceiling, trackedMotion > .16f ? 33_333_333L : 66_666_666L);
-        if (thermalStatus >= 3) frames = 3;
         return new Plan(frames, ceiling, moving);
     }
     public static final class Exposure {

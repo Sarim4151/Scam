@@ -155,20 +155,13 @@ object DeviceCapabilityProfile {
             get() = if (trimMemoryLevel <= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) trimMemoryLevel else 0
 
         val isMemoryPressure: Boolean
-            get() = lowMemory || activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            get() = false
 
         val isThermalThrottled: Boolean
-            get() = thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            get() = false
 
         val backoffScale: Float
-            get() = when {
-                lowMemory ||
-                    activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
-                    thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL -> 0.25f
-                activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-                    thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 0.5f
-                else -> 1.0f
-            }
+            get() = 1.0f
 
         val thermalStatusLabel: String
             get() = when (thermalStatus) {
@@ -361,21 +354,9 @@ object DeviceCapabilityProfile {
         resources: RuntimeResourceState? = null,
         bytesPerPixel: Int = 2,
     ): Int {
-        val frameBytes = rawWidth.coerceAtLeast(1).toLong() *
-            rawHeight.coerceAtLeast(1).toLong() *
-            bytesPerPixel.coerceAtLeast(2).toLong()
-        val state = resources ?: _profileFlow.value?.resources ?: return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
-        val avail = state.availMemBytes
-        if (avail <= 0L) return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT
-        // Keep headroom for OS + GL + Bitmap buffers; scale generously when RAM is healthy.
-        val usableBudget = ((avail * 0.65).toLong() - 96L * 1024L * 1024L).coerceAtLeast(frameBytes * 4L)
-        val rawCapacity = (usableBudget / frameBytes).toInt().coerceAtLeast(4)
-        val scaled = (rawCapacity * state.backoffScale).toInt().coerceAtLeast(2)
-        return if (!state.isMemoryPressure && !state.isThermalThrottled) {
-            maxOf(scaled, MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT)
-        } else {
-            scaled
-        }
+        // Thermal and RAM caps removed: always allow at least the default HDR+ burst budget
+        // without backing off on thermal status or memory-pressure flags.
+        return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT.coerceAtLeast(15)
     }
 
     /** Returns fresh free system RAM in bytes straight from ActivityManager (never stale). */
@@ -383,46 +364,19 @@ object DeviceCapabilityProfile {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0L
         val info = ActivityManager.MemoryInfo()
         am.getMemoryInfo(info)
-        return if (info.lowMemory) info.availMem / 2L else info.availMem
+        return info.availMem
     }
 
     /**
-     * Dynamically picks the Super-Resolution output long-edge cap from live free RAM and heap size:
-     * - >= 1400 MB free -> 8192 px (full 4x detail)
-     * - >= 900 MB free  -> 6144 px
-     * - >= 550 MB free  -> 4096 px
-     * - < 550 MB free   -> 3072 px (safe against OOM)
+     * Super-Resolution output long-edge cap (RAM cap removed — always returns full 8192 px).
      */
-    fun recommendedMaxOutputEdge(context: Context): Int {
-        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
-        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
-        return when {
-            availMb >= 1400L && heapMb >= 512L -> 8192
-            availMb >= 900L && heapMb >= 384L -> 6144
-            availMb >= 550L -> 4096
-            else -> 3072
-        }
-    }
+    fun recommendedMaxOutputEdge(context: Context): Int = 8192
 
     /**
-     * Dynamically picks a safe image decode long-edge for single- or multi-frame processors
-     * (Focus Stack, Mertens HDR, Lucky Imaging, Panorama, 35mm Scan, LTM) based on live free RAM.
+     * Image decode long-edge for single- or multi-frame processors (RAM cap removed).
      */
     fun recommendedProcessingEdge(context: Context, frameCount: Int = 1): Int {
-        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
-        val perFrameMb = if (frameCount <= 1) availMb else availMb / frameCount.coerceAtLeast(1)
-        return when {
-            frameCount <= 1 -> when {
-                availMb >= 1400L -> 4608
-                availMb >= 900L -> 4096
-                availMb >= 550L -> 3072
-                else -> 2048
-            }
-            perFrameMb >= 450L -> 3072
-            perFrameMb >= 250L -> 2560
-            perFrameMb >= 150L -> 2048
-            else -> 1280
-        }
+        return if (frameCount <= 1) 4608 else 3072
     }
 
     /**
