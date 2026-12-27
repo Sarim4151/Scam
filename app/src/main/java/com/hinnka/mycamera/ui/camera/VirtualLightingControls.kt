@@ -327,7 +327,7 @@ fun VirtualLightingStudioPanel(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    items(GoboPattern.entries) { pattern ->
+                    items(GoboPattern.entries, key = { it.id }) { pattern ->
                         SmallChoiceChip(
                             label = pattern.label,
                             selected = config.goboPattern == pattern,
@@ -351,7 +351,7 @@ fun VirtualLightingStudioPanel(
                     item {
                         SmallChoiceChip("All", selectedCategory == null, accentColor) { selectedCategory = null }
                     }
-                    items(LightingCategory.entries) { cat ->
+                    items(LightingCategory.entries, key = { it.name }) { cat ->
                         SmallChoiceChip(cat.label, selectedCategory == cat, accentColor) { selectedCategory = cat }
                     }
                 }
@@ -363,7 +363,7 @@ fun VirtualLightingStudioPanel(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                     contentPadding = PaddingValues(bottom = 2.dp),
                 ) {
-                    items(filteredPresets) { preset ->
+                    items(filteredPresets, key = { it.id }) { preset ->
                         val selected = config.presetId == preset.id
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

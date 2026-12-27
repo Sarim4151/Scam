@@ -3739,7 +3739,7 @@ void main() {
                         vTexCoord,
                         vec3(rY - cY, dY - cY, cY)
                     );
-                    if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                    if (uVLightEnabled <= 0.5 && (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001)) {
                         vLit = applySubjectAwareSeparation(vLit, vTexCoord, 0.14, 0.18);
                     }
                     color.rgb = sanitizeColor(linearToSrgb(vLit));

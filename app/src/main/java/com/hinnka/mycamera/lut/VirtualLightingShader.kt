@@ -111,7 +111,9 @@ internal object VirtualLightingShader {
             // Inverse-square directional falloff centered on the virtual lamp position
             vec2 delta = uv - uVLightPos;
             float dist2 = dot(delta, delta);
-            float atten = 1.0 / (1.0 + dist2 * (3.2 / max(uVLightDistance * uVLightDistance, 0.18)));
+            float d2 = max(uVLightDistance * uVLightDistance, 0.18);
+            float baseDistAtten = clamp(1.0 / max(d2, 0.35), 0.35, 1.35);
+            float atten = baseDistAtten / (1.0 + dist2 * (2.6 / d2));
 
             float gobo = virtualLightGoboMask(uv, uVLightGobo);
             float keyFactor = diffuse * atten * gobo * uVLightIntensity;
@@ -169,8 +171,9 @@ internal object VirtualLightingShader {
         val elRad = Math.toRadians(config.elevationDeg.toDouble())
         val cosEl = cos(elRad).toFloat()
         val lx = (sin(azRad) * cosEl).toFloat()
-        val ly = (cos(azRad) * cosEl).toFloat()
-        val rawLz = sin(elRad).toFloat().coerceAtLeast(-0.85f)
+        val ly = sin(elRad).toFloat()
+        // Spherical z = cos(az)*cos(el): az=0° is front (+z), 90° is side (0), 180° is rear backlight (-z).
+        val rawLz = (cos(azRad) * cosEl).toFloat().coerceAtLeast(-0.92f)
         val len = kotlin.math.sqrt(lx * lx + ly * ly + rawLz * rawLz).coerceAtLeast(1e-4f)
         val nlx = lx / len
         val nly = ly / len
