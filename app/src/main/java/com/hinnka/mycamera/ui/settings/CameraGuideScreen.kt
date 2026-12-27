@@ -601,6 +601,15 @@ fun CameraGuideScreen(
                     "Semantic Layer Finishing" to "Per-layer tuning that cleans sky gradients, boosts foliage clarity, and protects natural skin texture without extra model RAM.",
                     "Custom Tone Profile (.json)" to "Shareable JSON look packages storing rendering engine, film stock, grain, halation, vignette, WB shifts, and contrast.",
                     "Fast 3-Frame Photo Mode" to "Lightweight 3-frame ZSL photo configuration keeping normal Photo mode instant while reserving full multi-frame Sabre/Fotufilm power for Pro mode.",
+                    "Luminance-Weighted Live Grain" to "Frame-reseeded organic grain heavier in midtones/shadows and cleaner in pure highlights (Xorshift32 zero-alloc PRNG).",
+                    "Focus Rack-Pull Presets (A / B / C)" to "Stores 3 manual focus distances with cubic ease-in-out interpolation for smooth cinema focus pulls.",
+                    "HaldCLUT .png Film Importer" to "Safely converts RawTherapee & Film Simulation .png HaldCLUT packs into fast 33³ .cube 3D LUTs.",
+                    "Corner-to-Center Lens Aberration Fix" to "Radial lateral chromatic aberration scaling and gentle corner micro-contrast recovery.",
+                    "Auto Exposure-Bracket Planner" to "Builds safe -2 / 0 / +2 EV HDR/panorama burst sequences clamped to hardware EV limits.",
+                    "Voice-Activated Shutter" to "Crash-safe offline RMS energy-burst shutter with cooldown debounce and graceful permission handling.",
+                    "Per-Lens Favorite Profile Memory" to "Remembers film stock, EV bias, rendering engine, and sharpening independently per lens ID.",
+                    "EXIF Clipping & Dynamic Range Stats" to "Computes per-channel R/G/B highlight clip %, shadow crush %, and estimated EV dynamic range.",
+                    "CVPR 2026 Model Catalog Entries" to "Added UnReflectAnything (reflection removal), UniCAC (aberration correction), and Mobile Spectral CC (mixed-lighting color).",
                 ),
             )
 

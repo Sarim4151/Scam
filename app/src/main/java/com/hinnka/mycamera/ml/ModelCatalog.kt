@@ -415,6 +415,33 @@ object ModelCatalog {
             downloadUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
             repoUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
         ),
+        CatalogModelEntry(
+            id = "unreflect_anything_cvpr2026",
+            title = "UnReflectAnything (CVPR 2026)",
+            subtitle = "RGB-only glass reflection & specular highlight removal from a single photo",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://github.com/alberto-rota/UnReflectAnything",
+            repoUrl = "https://github.com/alberto-rota/UnReflectAnything",
+            badge = "CVPR 2026",
+        ),
+        CatalogModelEntry(
+            id = "unicac_aberration_cvpr2026",
+            title = "UniCAC Aberration Correction (CVPR 2026)",
+            subtitle = "Universal corner softness, coma & chromatic aberration correction",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://github.com/XiaolongQian/UniCAC",
+            repoUrl = "https://github.com/XiaolongQian/UniCAC",
+            badge = "CVPR 2026",
+        ),
+        CatalogModelEntry(
+            id = "mobile_spectral_cc_cvpr2026",
+            title = "Mobile Spectral Color Correction (CVPR 2026)",
+            subtitle = "Multispectral-inspired mixed-lighting color correction for mobile sensors",
+            category = CatalogModelCategory.RESTORATION,
+            downloadUrl = "https://github.com/LucaCogo/Mobile-Spectral-CC",
+            repoUrl = "https://github.com/LucaCogo/Mobile-Spectral-CC",
+            badge = "CVPR 2026",
+        ),
     )
 
     private fun modelExt(entry: CatalogModelEntry): String = when {
