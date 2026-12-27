@@ -42,8 +42,8 @@ internal object OpenDrtToneShader {
 
                 // 4. Hue-preserving highlight desaturation / smooth chromaticity rolloff
                 vec3 ratio = insetRgb / norm;
-                float dechroma = smoothstep(0.48, 0.97, tonedNorm);
-                vec3 desatRatio = mix(ratio, vec3(1.0), dechroma * 0.72);
+                float dechroma = smoothstep(0.48, 0.99, tonedNorm);
+                vec3 desatRatio = mix(ratio, vec3(1.0), dechroma);
                 vec3 toned = desatRatio * tonedNorm;
 
                 // 5. Exact mathematical inverse of openDrtInset (zero neutral/skin hue cast)

@@ -60,7 +60,7 @@ internal object OppoLumoToneShader {
 
                 // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.10 contrast around 0.18
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 1.06) * (1.0 - 0.035 * exp(-y * 9.0));
+                    float shaped = 0.18 * pow(y / 0.18, 1.04) * (1.0 - 0.015 * exp(-y * 9.0));
                     rgb *= shaped / y;
                 }
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
@@ -70,16 +70,15 @@ internal object OppoLumoToneShader {
                 rgb += vec3(-0.002, 0.0, 0.0035) * shW + vec3(0.006, 0.0015, -0.005) * mdW;
                 rgb = max(rgb, vec3(0.0));
 
-                // Natural Hasselblad shoulder rolloff: preserves midtones up to 0.52 linear,
-                // then smoothly compresses whites/clouds/HDR so whites never look emissive or clipped.
+                // Extended Hasselblad medium-format shoulder rolloff: preserves midtones up to 0.62 linear.
                 float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                const float knee = 0.52;
+                const float knee = 0.62;
                 const float ceiling = 1.0;
                 if (lumaPost > knee) {
                     float excess = lumaPost - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.58, 0.95, rolled) * 0.28;
+                    float desat = smoothstep(0.65, 0.95, rolled) * 0.28;
                     vec3 chromaDir = rgb / max(lumaPost, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }

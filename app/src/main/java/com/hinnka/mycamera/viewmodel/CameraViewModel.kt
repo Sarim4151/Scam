@@ -7305,6 +7305,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private fun validateAndCancelNonMatchingVideoLut(logProfile: VideoLogProfile) {
         val look = currentLutLook.value
         val lutConfig = look.config ?: return
+        val isSamsungLogPreview = look.id?.startsWith("samsung_log_") == true &&
+            state.value.videoConfig.logLutMode == VideoLogLutMode.MONITOR_ONLY
+        if (isSamsungLogPreview) return
         if (logProfile != VideoLogProfile.OFF && !logProfile.matchesLut(lutConfig.curve, lutConfig.colorSpace)) {
             PLog.d(TAG, "Cancelling active LUT [${lutConfig.title}] because it does not match video log profile [${logProfile.name}] colorSpace/curve")
             if (look.id == lutLookSelection.value.lutId) applyLut(CameraLookSelection.None)
@@ -7582,6 +7585,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setVideoLut(lutId: String?) {
         selectLut(lutId, videoSlot = true)
+    }
+
+    /** Applies a Pro Video preview LUT immediately to whichever slot is currently active. */
+    fun setProVideoPreviewLut(lutId: String?) {
+        selectLut(lutId, videoSlot = null)
     }
 
     private fun selectLut(lutId: String?, videoSlot: Boolean?) {

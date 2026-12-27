@@ -1,7 +1,7 @@
 package com.hinnka.mycamera.raw
 
 /**
- * Individual per-engine ISP tuning profile for all 19 RAW rendering engines so
+ * Individual per-engine ISP tuning profile for all 22 RAW rendering engines so
  * luminance noise retention, chroma cleanliness, optical sharpening, and highlight
  * clipping thresholds authentically match each camera/film engine's character.
  *

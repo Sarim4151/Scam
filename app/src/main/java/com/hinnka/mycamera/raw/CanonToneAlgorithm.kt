@@ -153,7 +153,7 @@ internal object CanonToneShader {
                 int mixedSecond = clamp(second + coeff2 * first / 8192, -32768, 32767);
                 int colorWeighted = (canonWord(0x163) << 16 >> 16) * c1 +
                     (canonWord(0x163) >> 16) * c2 + (canonWord(0x164) << 16 >> 16) * c3;
-                int colorLuma = (colorWeighted + ((colorWeighted >> 31) & 63)) >> 8;
+                int colorLuma = (colorWeighted + (colorWeighted < 0 ? 63 : 0)) / 256;
                 ivec2 uv = canonCorrectChroma(mixedFirst >> 1, mixedSecond >> 1, colorLuma);
                 return ivec3((y >> 2) * 4, uv);
             }
@@ -169,7 +169,12 @@ internal object CanonToneShader {
             vec3 applyEngineTone(vec3 color) {
                 // Original default 0x20302 levels are 14-bit with white code 16383.
                 // WB, PGTM and exposure have already been applied by the shared pipeline.
-                ivec3 inputCode = ivec3(clamp(color * 16383.0, 0.0, 65535.0));
+                vec3 safeScaled = vec3(
+                    color.r > 0.0 ? min(color.r * 16383.0, 65535.0) : 0.0,
+                    color.g > 0.0 ? min(color.g * 16383.0, 65535.0) : 0.0,
+                    color.b > 0.0 ? min(color.b * 16383.0, 65535.0) : 0.0
+                );
+                ivec3 inputCode = ivec3(safeScaled);
                 vec3 encoded = vec3(canonYuvToRgb(canonRecipe(inputCode))) / 65535.0;
                 if (canonWord(0xf) == 1) {
                     return uOutputTransform * mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),

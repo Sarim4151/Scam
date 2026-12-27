@@ -62,7 +62,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -103,17 +102,20 @@ fun ProVideoLiveEdgeBadges(
 
     val context = LocalContext.current
     val bitrateMbps = uiState.videoConfig.bitrate.bitrateMbps.coerceAtLeast(10)
+    val isRecording = uiState.videoRecordingState.isRecording
+    val recordingPath = uiState.videoConfig.recordingPath
 
     var leftNorm by remember { mutableFloatStateOf(0.06f) }
     var rightNorm by remember { mutableFloatStateOf(0.06f) }
     var remainingMinutes by remember { mutableLongStateOf(-1L) }
 
     if (showRemaining) {
-        LaunchedEffect(bitrateMbps) {
+        LaunchedEffect(bitrateMbps, recordingPath) {
             while (isActive) {
                 val mins = withContext(Dispatchers.IO) {
                     runCatching {
-                        val stat = StatFs(Environment.getExternalStorageDirectory().path)
+                        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DCIM) ?: context.filesDir
+                        val stat = StatFs(dir.path)
                         val freeBytes = stat.availableBytes.coerceAtLeast(0L)
                         val bytesPerSec = (bitrateMbps * 1_000_000L) / 8L
                         if (bytesPerSec > 0L) (freeBytes / bytesPerSec) / 60L else -1L
@@ -125,13 +127,13 @@ fun ProVideoLiveEdgeBadges(
         }
     }
 
-    if (showAudio) {
+    if (showAudio && !isRecording) {
         val hasMic = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
-        LaunchedEffect(hasMic) {
-            if (!hasMic) return@LaunchedEffect
+        LaunchedEffect(hasMic, isRecording) {
+            if (!hasMic || isRecording) return@LaunchedEffect
             withContext(Dispatchers.IO) {
                 val sampleRate = 48000
                 val rawMin = AudioRecord.getMinBufferSize(
@@ -155,6 +157,7 @@ fun ProVideoLiveEdgeBadges(
                     return@withContext
                 }
                 val buf = ShortArray(bufSize / 2)
+                var lastEmitMs = 0L
                 try {
                     recorder.startRecording()
                     while (isActive) {
@@ -170,11 +173,18 @@ fun ProVideoLiveEdgeBadges(
                             sumR += r * r
                             i += 2
                         }
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastEmitMs < 60L) continue
+                        lastEmitMs = nowMs
                         val n = max(1, read / 2)
                         val dbL = (20f * log10(sqrt(sumL / n).toFloat().coerceAtLeast(1e-5f))).coerceIn(-60f, 0f)
                         val dbR = (20f * log10(sqrt(sumR / n).toFloat().coerceAtLeast(1e-5f))).coerceIn(-60f, 0f)
-                        leftNorm = ((dbL + 60f) / 60f).coerceIn(0.04f, 1f)
-                        rightNorm = ((dbR + 60f) / 60f).coerceIn(0.04f, 1f)
+                        val nextL = ((dbL + 60f) / 60f).coerceIn(0.04f, 1f)
+                        val nextR = ((dbR + 60f) / 60f).coerceIn(0.04f, 1f)
+                        withContext(Dispatchers.Main.immediate) {
+                            leftNorm = nextL
+                            rightNorm = nextR
+                        }
                     }
                 } finally {
                     runCatching { recorder.stop() }
@@ -397,7 +407,7 @@ fun ProVideoLogHudSheet(
                                     RoundedCornerShape(18.dp),
                                 )
                                 .clickable {
-                                    viewModel.setVideoLut(if (preset.id == "none") null else preset.id)
+                                    viewModel.setProVideoPreviewLut(if (preset.id == "none") null else preset.id)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                         ) {
@@ -480,16 +490,7 @@ fun ProVideoLogHudSheet(
 
                 val fpsList = remember(videoCaps.availableFps) {
                     videoCaps.availableFps.ifEmpty {
-                        listOf(
-                            VideoFpsPreset.FPS_120,
-                            VideoFpsPreset.FPS_100,
-                            VideoFpsPreset.FPS_60,
-                            VideoFpsPreset.FPS_50,
-                            VideoFpsPreset.FPS_48,
-                            VideoFpsPreset.FPS_30,
-                            VideoFpsPreset.FPS_25,
-                            VideoFpsPreset.FPS_24,
-                        )
+                        listOf(VideoFpsPreset.FPS_30)
                     }
                 }
                 Row(

@@ -308,7 +308,9 @@ object VideoCapabilitiesResolver {
             } else {
                 // Never optimistically unlock >60fps options on lenses that do not advertise high-speed support.
                 val optimisticFps = VideoFpsPreset.entries.filter {
-                    it.fps > advertisedMaxFps && it.fps <= STANDARD_OPTIMISTIC_MAX_FPS
+                    it.fps > advertisedMaxFps &&
+                        it.fps <= STANDARD_OPTIMISTIC_MAX_FPS &&
+                        it != VideoFpsPreset.FPS_48
                 }
                 if (optimisticFps.isNotEmpty()) {
                     (strictNormalFps + optimisticFps).distinctBy { it.fps }

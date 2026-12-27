@@ -17,7 +17,8 @@ internal object LeicaToneShader {
             int leicaMatrixIndex(ivec3 coefficients, ivec3 camera) {
                 int value = coefficients.r * camera.r + coefficients.g * camera.g
                           + coefficients.b * camera.b;
-                // Signed high word of the DSP integer MAC, then 11-bit clipping.
+                // Signed high word of the DSP integer MAC, guarded against negative right-shift UB.
+                if (value <= 0) return 0;
                 return clamp(value >> 16, 0, 2047);
             }
 
@@ -29,7 +30,12 @@ internal object LeicaToneShader {
             vec3 applyEngineTone(vec3 color) {
                 // Input is calibrated, white-balanced M9 RGB after shared PGTM/exposure.
                 // Host normalized black/white maps to the DSP's 14-bit input domain.
-                ivec3 camera = ivec3(floor(clamp(color, 0.0, 1.0) * 16383.0));
+                vec3 safeColor = vec3(
+                    color.r > 0.0 ? min(color.r, 1.0) : 0.0,
+                    color.g > 0.0 ? min(color.g, 1.0) : 0.0,
+                    color.b > 0.0 ? min(color.b, 1.0) : 0.0
+                );
+                ivec3 camera = ivec3(floor(safeColor * 16383.0));
                 ivec3 indices;
                 if (camera.r >= camera.g) {
                     indices = ivec3(leicaMatrixIndex(uLeicaRedAtLeastGreenMatrix[0], camera),

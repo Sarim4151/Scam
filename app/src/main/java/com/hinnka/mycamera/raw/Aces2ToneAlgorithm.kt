@@ -41,13 +41,15 @@ internal object Aces2ToneShader {
                 float C_in = length(lab.yz);
                 vec2 hDir = (C_in > 1e-6) ? (lab.yz / C_in) : vec2(0.0);
 
-                // 3. Apply tonescale strictly to perceptual lightness (luminance proxy)
-                float yIn = max(J_in * J_in * J_in, 0.0);
+                // 3. Apply tonescale strictly to true BT.2020 luminance (prevents blue/red error vs Oklab L^3)
+                float yIn = max(dot(rgb, vec3(0.2627, 0.6780, 0.0593)), 0.0);
                 float yOut = aces2Tonescale(yIn);
                 float J_out = okCbrt(yOut);
 
-                // 4. Analytical hue-locked colorfulness rolloff in highlights & deep shadows
-                float hlRolloff = 1.0 - smoothstep(0.72, 0.995, J_out) * 0.70;
+                // 4. Analytical hue-locked colorfulness rolloff in highlights & deep shadows (guards bright blue LEDs)
+                float maxCh = max(rgb.r, max(rgb.g, rgb.b));
+                float hlDriver = max(J_out, maxCh / (maxCh + 1.0));
+                float hlRolloff = 1.0 - smoothstep(0.70, 0.995, hlDriver) * 0.85;
                 float shRolloff = smoothstep(0.0, 0.12, J_out);
                 float chromaScale = (J_in > 1e-5) ? clamp(J_out / J_in, 0.55, 1.35) : 1.0;
                 float C_out = C_in * mix(1.0, chromaScale, 0.45) * hlRolloff * mix(0.75, 1.0, shRolloff);

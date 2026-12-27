@@ -2,7 +2,6 @@ package com.hinnka.mycamera.raw
 
 internal object DarktableFilmicToneShader {
     val DARKTABLE_FILMIC_COMBINED_FUNCTIONS = """
-        ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
 
         const float DT_FILMIC_NORM_MIN = 0.0000152587890625;
         const float DT_FILMIC_GREY_SOURCE = 0.1845;

@@ -52,8 +52,9 @@ internal object OklabGamutMapGlsl {
          */
         vec3 gamutMapOklchRec2020(vec3 rec2020) {
             if (inUnitGamut(rec2020)) return rec2020;
-            vec3 lab = linearRec2020ToOklab(max(rec2020, vec3(0.0)));
-            if (lab.x >= 0.999) return vec3(1.0);
+            vec3 lab = linearRec2020ToOklab(rec2020);
+            lab.x = clamp(lab.x, 0.0, 1.0);
+            if (lab.x >= 1.0) return vec3(1.0);
             if (lab.x <= 0.001) return vec3(0.0);
             float lo = 0.0;
             float hi = 1.0;

@@ -46,8 +46,8 @@ internal object Jp2499ToneShader {
 
                 // 4. Purity attenuation (graceful highlight rolloff while keeping rich skin/foliage midtones)
                 vec3 ratio = inset / norm;
-                float hlAtten = smoothstep(0.45, 0.97, curved);
-                vec3 attenRatio = mix(ratio, vec3(1.0), hlAtten * 0.76);
+                float hlAtten = smoothstep(0.45, 0.99, curved);
+                vec3 attenRatio = mix(ratio, vec3(1.0), hlAtten);
                 vec3 toned = attenRatio * curved;
 
                 // 5. Exact mathematical inverse of jpInset (zero neutral/skin tint shift)

@@ -304,7 +304,7 @@ internal object AdobeCurveToneShader {
             if (!preserveHighlights) {
                 vEncoded = min(vEncoded, 1.0);
             }
-            if (encoding == 1) {
+            if (encoding == 1 && divisions.z > 1) {
                 hsv.z = decodeScaledValue(vEncoded, encoding);
             } else {
                 hsv.z = vEncoded;
@@ -540,6 +540,7 @@ internal class AdobeCurveToneAlgorithm(
             GLES30.glGetUniformLocation(program, "uConvertToGrayscale"),
             if (input.dcpRenderPlan?.convertToGrayscale == true) 1 else 0,
         )
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         RawGlesProgram.logErrors("AdobeCurveToneAlgorithm.bindEngineResources")
     }
 

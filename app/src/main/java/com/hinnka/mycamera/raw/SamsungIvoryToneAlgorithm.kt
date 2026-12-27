@@ -33,8 +33,8 @@ internal object SamsungIvoryToneShader {
                 float yMid = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
                 float shMask = smoothstep(0.0, 0.03, yMid) * (1.0 - smoothstep(0.03, 0.30, yMid));
                 float hiMask = smoothstep(0.40, 0.92, yMid);
-                rgb += vec3(-0.005, 0.001, 0.008) * shMask;   // cool slate-teal shadow undertone
-                rgb += vec3(0.018, 0.011, -0.012) * hiMask;   // warm ivory cream highlights
+                rgb += vec3(-0.002, 0.0005, 0.0035) * shMask;   // gentle cool slate-teal shadow undertone
+                rgb += vec3(0.014, 0.009, -0.010) * hiMask;     // warm ivory cream highlights
                 rgb = max(rgb, vec3(0.0));
 
                 // 3. Natural creamy skin protection & restrained foliage greens
@@ -51,13 +51,13 @@ internal object SamsungIvoryToneShader {
 
                 // 4. Matte photographic highlight shoulder (zero glowing/emissive whites)
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                const float knee = 0.50;
+                const float knee = 0.62;
                 const float ceiling = 0.98;
                 if (luma > knee) {
                     float excess = luma - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.56, 0.94, rolled) * 0.24;
+                    float desat = smoothstep(0.65, 0.95, rolled) * 0.24;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0, 0.985, 0.955), desat) * rolled;
                 }

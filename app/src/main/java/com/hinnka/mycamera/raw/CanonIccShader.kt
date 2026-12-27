@@ -49,7 +49,7 @@ internal object CanonIccShader {
             if (value <= first) return 0.0;
             if (value >= last) return 1.0;
             int lo=0; int hi=count-1;
-            for (int step=0; step<16; ++step) {
+            for (int step=0; step<17; ++step) {
                 if (hi-lo <= 1) break;
                 int middle=(lo+hi)/2;
                 float v=texelFetch(uCanonIccTargetTrc,ivec2(middle,0),0)[channel];

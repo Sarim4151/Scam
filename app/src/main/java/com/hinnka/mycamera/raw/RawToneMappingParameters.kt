@@ -148,10 +148,10 @@ data class RawToneMappingParameters(
         const val AGX_WHITE_RELATIVE_EXPOSURE_MIN = 0.1f
         const val AGX_WHITE_RELATIVE_EXPOSURE_MAX = 20f
         const val AGX_WHITE_RELATIVE_EXPOSURE_DEFAULT = 6.5f
-        const val AGX_TOE_MIN = 0.01f
+        const val AGX_TOE_MIN = 0.5f
         const val AGX_TOE_MAX = 10f
         const val AGX_TOE_DEFAULT = 1.5f
-        const val AGX_SHOULDER_MIN = 0.01f
+        const val AGX_SHOULDER_MIN = 0.5f
         const val AGX_SHOULDER_MAX = 10f
         const val AGX_SHOULDER_DEFAULT = 3.3f
 

@@ -82,7 +82,7 @@ internal class HncsOutputLinearPass(
             uniform mat3 uHncsToLinearOutput;
 
             vec3 gamma22Eotf(vec3 color) {
-                return pow(max(color, vec3(0.0)), vec3(2.2));
+                return pow(max(color, vec3(1e-6)), vec3(2.2));
             }
 
             void main() {

@@ -144,7 +144,7 @@ internal object AgXToneShader {
             float targetBlack = 0.0;
             float targetWhite = 1.0;
 
-            float toePower = max(0.01, uAgxToe);
+            float toePower = max(0.5, uAgxToe);
             float toeTransitionX = pivotX;
             float toeTransitionY = pivotY;
             float toeScale = -agxScale(
@@ -163,7 +163,7 @@ internal object AgXToneShader {
 
             float intercept = toeTransitionY - slope * toeTransitionX;
 
-            float shoulderPower = max(0.01, uAgxShoulder);
+            float shoulderPower = max(0.5, uAgxShoulder);
             float shoulderTransitionX = pivotX;
             float shoulderTransitionY = pivotY;
             float shoulderScale = agxScale(
