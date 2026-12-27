@@ -139,9 +139,9 @@ internal object HncsToneShader {
 
         vec3 hncsGammaEncode(vec3 color) {
             return pow(
-                max(color * uHncsHdrMaxGain, vec3(0.0)),
-                vec3(1.0 / uHncsGamma)
-            ) / uHncsHdrRgbLimit;
+                max(color * uHncsHdrMaxGain, vec3(1.0e-6)),
+                vec3(1.0 / max(uHncsGamma, 1.0e-4))
+            ) / max(uHncsHdrRgbLimit, 1.0e-6);
         }
 
         vec3 applyEngineTone(vec3 color) {

@@ -42,7 +42,7 @@ internal object SpektrafilmGraphShaders {
             }
             float x0 = filmCurve(low, 0).a;
             float x1 = filmCurve(high, 0).a;
-            return mix(filmCurve(low, row)[channel], filmCurve(high, row)[channel], (exposure - x0) / (x1 - x0));
+            return mix(filmCurve(low, row)[channel], filmCurve(high, row)[channel], (exposure - x0) / max(x1 - x0, 1.0e-10));
         }
 
         vec3 develop(vec3 logExposure, int row) {
@@ -87,7 +87,7 @@ internal object SpektrafilmGraphShaders {
         uniform vec3 uHigh;
 
         void main() {
-            vec3 logExposure = sampleCube(uCube, (source() - uLow) / (uHigh - uLow));
+            vec3 logExposure = sampleCube(uCube, (source() - uLow) / max(uHigh - uLow, vec3(1.0e-10)));
             fragColor = vec4(pow(vec3(10.0), logExposure), 1.0);
         }
     """.trimIndent()
@@ -132,7 +132,7 @@ internal object SpektrafilmGraphShaders {
             vec3 result = sampleCube(uCube, (source() - uLow) / max(uHigh - uLow, vec3(1.0e-10)));
             ${if (glare) """
                 result += texelFetch(uGlare, pixel(), 0).r * uWhite;
-                result = sampleCube(uGamut, (result - uGamutLow) / (uGamutHigh - uGamutLow));
+                result = sampleCube(uGamut, (result - uGamutLow) / max(uGamutHigh - uGamutLow, vec3(1.0e-10)));
             """ else ""}
             fragColor = vec4(${if (linear) "result" else "decode(result)"}, 1.0);
         }

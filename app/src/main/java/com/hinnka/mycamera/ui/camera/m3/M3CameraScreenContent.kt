@@ -1153,41 +1153,14 @@ internal fun M3CameraLayout(
         }
         val contextForToast = androidx.compose.ui.platform.LocalContext.current
 
-        com.hinnka.mycamera.ui.camera.ProAssistOverlay(
+        com.hinnka.mycamera.ui.camera.FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(8f),
+            accentColor = adaptiveAccent,
+            showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen,
+            sheetOpen = showFeaturesHubSheet,
+            onOpenSheet = { showFeaturesHubSheet = true },
+            onDismissSheet = { showFeaturesHubSheet = false },
         )
-
-        if (!stealthPureGlass && !showFeaturesHubSheet && !showProLabSheet && !vLightStudioOpen) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .zIndex(14f)
-                    .padding(start = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x99121216))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                    .clickable { showFeaturesHubSheet = true }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    text = "Features",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-
-        if (showFeaturesHubSheet) {
-            com.hinnka.mycamera.ui.camera.ScamFeaturesHubSheet(
-                accentColor = adaptiveAccent,
-                onDismiss = { showFeaturesHubSheet = false },
-                modifier = Modifier.zIndex(45f),
-            )
-        }
 
         if (vLightStudioOpen && !stealthPureGlass) {
             val proLabStateForLight by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()

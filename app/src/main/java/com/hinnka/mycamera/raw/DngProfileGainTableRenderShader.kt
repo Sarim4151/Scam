@@ -26,7 +26,7 @@ internal object DngProfileGainTableRenderShader {
         float profileGainTableInput(vec3 profileRgb, vec4 weights0, float weightMax, float baselineGain, float gamma) {
             // dng_render applies PGTM before its exposure ramp and scales the five-element
             // MapInputWeights result by TotalBaselineExposure to preserve post-exposure lookup.
-            return pow(clamp(profileGainTableLinearInput(profileRgb, weights0, weightMax, baselineGain), 0.0, 1.0), gamma);
+            return pow(max(clamp(profileGainTableLinearInput(profileRgb, weights0, weightMax, baselineGain), 0.0, 1.0), 1.0e-6), gamma);
         }
 
         float sampleProfileGainTable(highp sampler2D gainTable, ivec3 size, vec4 grid, vec2 uv, float normalizedInput) {

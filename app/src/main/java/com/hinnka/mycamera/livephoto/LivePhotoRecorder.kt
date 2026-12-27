@@ -363,6 +363,9 @@ class LivePhotoRecorder(
             startAudioRecordingLoop()
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to init audio", e)
+            runCatching { audioRecord?.stop() }
+            runCatching { audioRecord?.release() }
+            audioRecord = null
         }
     }
 

@@ -356,7 +356,11 @@ internal object PrivatePhotoDirectoryRecovery {
                     decoder.setTargetSize((width * scale).toInt(), (height * scale).toInt())
                 }
             }
-            hasBitmapGainmap(bitmap)
+            try {
+                hasBitmapGainmap(bitmap)
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
         } catch (e: Exception) {
             false
         }

@@ -178,3 +178,49 @@ fun ScamFeaturesHubSheet(
         }
     }
 }
+
+/**
+ * Compact wrapper hosting ProAssistOverlay, the left-edge Features pill, and ScamFeaturesHubSheet
+ * outside M3CameraLayout's body to keep M3CameraLayout comfortably below the JVM 64 KB limit.
+ */
+@Composable
+fun FeaturesHubAndProAssistLayer(
+    viewModel: com.hinnka.mycamera.viewmodel.CameraViewModel,
+    accentColor: Color,
+    showPill: Boolean,
+    sheetOpen: Boolean,
+    onOpenSheet: () -> Unit,
+    onDismissSheet: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ProAssistOverlay(
+            viewModel = viewModel,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (showPill && !sheetOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x99121216))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenSheet)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = "Features",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        if (sheetOpen) {
+            ScamFeaturesHubSheet(
+                accentColor = accentColor,
+                onDismiss = onDismissSheet,
+            )
+        }
+    }
+}

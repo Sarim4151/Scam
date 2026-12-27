@@ -22,8 +22,11 @@ object ExifWriter {
 
     private const val TAG = "ExifWriter"
 
-    // EXIF 日期时间格式
-    private val exifDateFormat = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
+    // Thread-safe EXIF date formatter (SimpleDateFormat is not thread-safe when shared).
+    private val exifDateFormat = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
+    }
 
     /**
      * 将拍摄信息写入 JPEG 文件的 EXIF
@@ -141,7 +144,8 @@ object ExifWriter {
             exif.setAttribute(ExifInterface.TAG_SOFTWARE, captureInfo.software)
 
             // ========== 日期时间 ==========
-            val dateTime = exifDateFormat.format(Date(captureInfo.captureTime))
+            val dateTime = exifDateFormat.get()?.format(Date(captureInfo.captureTime))
+                ?: SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date(captureInfo.captureTime))
             exif.setAttribute(ExifInterface.TAG_DATETIME, dateTime)
             exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, dateTime)
             exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, dateTime)
@@ -263,6 +267,7 @@ object ExifWriter {
      * APEX Av = 2 * log2(FNumber)
      */
     private fun formatApexAperture(fNumber: Float): String {
+        if (!fNumber.isFinite() || fNumber <= 0f) return "0/1"
         val apex = 2.0 * (kotlin.math.ln(fNumber.toDouble()) / kotlin.math.ln(2.0))
         return formatRational(apex.toFloat())
     }

@@ -314,16 +314,16 @@ float film_curve_range(int channel) {
 float paper_activation(int channel, float relative) {
     int base = paper_curve_base(channel);
     float exposure = paper_exposure(channel, relative);
-    return (sample_paper_curve(exposure, channel) - cfg(base)) / curve_range(base);
+    return (sample_paper_curve(exposure, channel) - cfg(base)) / max(curve_range(base), 1.0e-6);
 }
 
 // inhibitor_release
 float inhibitor_release(float activation, float gamma) {
     float a = clamp(activation, 0.0, 1.0);
-    float released = pow(a, gamma);
-    float retained = pow(1.0 - a, gamma);
-    float nonlinear = released / max(released + retained, 1.0e-8);
-    return gamma == 1.0 ? a : nonlinear;
+    if (gamma == 1.0 || a <= 0.0 || a >= 1.0) return a;
+    float released = pow(max(a, 1.0e-7), gamma);
+    float retained = pow(max(1.0 - a, 1.0e-7), gamma);
+    return released / max(released + retained, 1.0e-8);
 }
 
 // adjacency_transport
@@ -625,11 +625,13 @@ float host_transfer_encode_shaped(float value, int shape_index) {
     float c3 = cfg(CFG_OUTPUT_COEFFICIENTS + 3);
     float c4 = cfg(CFG_OUTPUT_COEFFICIENTS + 4);
     float c5 = cfg(CFG_OUTPUT_COEFFICIENTS + 5);
-    float magnitude = abs(value);
-    float power = (value < 0.0 ? -1.0 : 1.0)
-        * (magnitude <= c4 ? magnitude * c0 : c1 * pow(magnitude, c2) + c3);
-    float logarithmic = value <= c4 ? value * c0 + c3 : c1 * log(value + c5) + c2;
-    return shape_index == 0 ? value : (shape_index == 1 ? power : logarithmic);
+    if (shape_index == 0) return value;
+    if (shape_index == 1) {
+        float magnitude = abs(value);
+        return (value < 0.0 ? -1.0 : 1.0)
+            * (magnitude <= c4 ? magnitude * c0 : c1 * pow(max(magnitude, 1.0e-7), c2) + c3);
+    }
+    return value <= c4 ? value * c0 + c3 : c1 * log(max(value + c5, 1.0e-12)) + c2;
 }
 
 // host_transfer_shape
