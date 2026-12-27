@@ -99,6 +99,7 @@ class RawNoiseProfileManager(context: Context) {
         const val PIXEL8_PRO_PROFILE_ID = "builtin_noise_pixel8_pro"
         const val X9_ULTRA_PROFILE_ID = "builtin_noise_x9_ultra"
         const val X9_ULTRA_3X_PROFILE_ID = "builtin_noise_x9_ultra_3x"
+        const val IMX882_PROFILE_ID = "builtin_noise_imx882_lyt600"
         const val TUNED_DETAIL_PROFILE_ID = "builtin_noise_tuned_detail"
         const val TUNED_BALANCED_PROFILE_ID = "builtin_noise_tuned_balanced"
         const val TUNED_NIGHT_PROFILE_ID = "builtin_noise_tuned_night"
@@ -171,6 +172,13 @@ class RawNoiseProfileManager(context: Context) {
                 filePath = "noise_profiles/X9Ultra3X.c",
                 isBuiltIn = true,
                 nameResId = R.string.raw_noise_profile_x9_ultra_3x,
+            ),
+            RawNoiseProfileInfo(
+                id = IMX882_PROFILE_ID,
+                nameMap = emptyMap(),
+                filePath = "noise_profiles/Sony_IMX882_LYT600.c",
+                isBuiltIn = true,
+                nameResId = R.string.raw_noise_profile_imx882,
             ),
             RawNoiseProfileInfo(
                 id = TUNED_DETAIL_PROFILE_ID,
