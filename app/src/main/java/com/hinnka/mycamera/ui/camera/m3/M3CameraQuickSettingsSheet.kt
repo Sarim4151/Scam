@@ -130,7 +130,7 @@ internal data class M3QuickSettingsUiState(
     val videoCodec: VideoCodec,
     val videoAudioInputId: String,
     val videoAudioInputOptions: List<VideoAudioInputOption>,
-    val useRaw: Boolean,
+    val isProfessionalMode: Boolean,
     val isRawSupported: Boolean,
     val ultraHdrEnabled: Boolean,
     val photoPreviewStabilizationEnabled: Boolean,
@@ -246,8 +246,8 @@ internal fun M3CameraQuickSettingsSheet(
             showRenderingEngineSheet = false
         }
     }
-    LaunchedEffect(uiState.useRaw) {
-        if (!uiState.useRaw) showRenderingEngineSheet = false
+    LaunchedEffect(uiState.isProfessionalMode) {
+        if (!uiState.isProfessionalMode) showRenderingEngineSheet = false
     }
 
     val topPanelVisible = visible && !showRenderingEngineSheet
@@ -311,7 +311,7 @@ internal fun M3CameraQuickSettingsSheet(
     }
 
     // RAW Rendering Engine ModalBottomSheet (only composed when explicitly opened)
-    if (visible && uiState.useRaw && showRenderingEngineSheet) {
+    if (visible && uiState.isProfessionalMode && showRenderingEngineSheet) {
         val rawSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showRenderingEngineSheet = false },
@@ -455,7 +455,7 @@ private fun M3QuickSettingsSheetContent(
             )
 
             if (isPhoto) {
-                if (uiState.useRaw && uiState.isRawSupported) {
+                if (uiState.isProfessionalMode && uiState.isRawSupported) {
                     M3FullWidthActionTile(
                         title = stringResource(R.string.settings_raw_color_engine),
                         onClick = onOpenRenderingEngine
@@ -477,7 +477,7 @@ private fun M3QuickSettingsSheetContent(
                     )
                 }
 
-                if (!(uiState.useRaw && uiState.isRawSupported)) {
+                if (!(uiState.isProfessionalMode && uiState.isRawSupported)) {
                     M3QuickTileRow {
                         M3ExpressiveToggleCard(
                             title = stringResource(R.string.settings_use_jpg_max),

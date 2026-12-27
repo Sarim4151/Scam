@@ -37,9 +37,22 @@ class ZipCubeImportManager(private val context: Context) {
                 ZipInputStream(inputStream).use { zipInputStream ->
                     var entry = zipInputStream.nextEntry
                     while (entry != null) {
-                        val entryName = entry.name.substringAfterLast('/')
-                        if (!entry.isDirectory && entryName.endsWith(".cube", ignoreCase = true)) {
+                        val entryName = entry.name.replace('\\', '/').substringAfterLast('/')
+                        if (!entry.isDirectory &&
+                            entryName != "." &&
+                            entryName != ".." &&
+                            entryName.endsWith(".cube", ignoreCase = true)
+                        ) {
                             val tempFile = File(tempDir, "${System.nanoTime()}_$entryName")
+                            val tempDirCanonical = tempDir.canonicalPath
+                            val tempFileCanonical = tempFile.canonicalPath
+                            if (!tempFileCanonical.startsWith(tempDirCanonical + File.separator)) {
+                                failCount++
+                                PLog.w(TAG, "Rejected unsafe zip cube entry: ${entry.name}")
+                                zipInputStream.closeEntry()
+                                entry = zipInputStream.nextEntry
+                                continue
+                            }
                             try {
                                 FileOutputStream(tempFile).use { outputStream ->
                                     zipInputStream.copyTo(outputStream)

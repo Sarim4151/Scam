@@ -246,6 +246,15 @@ private data class RawSpectralFilmSettings(
     val tuning: SpectralFilmTuning
 )
 
+private data class CaptureEngineMetadata(
+    val engine: RawRenderingEngine,
+    val toneMappingParameters: RawToneMappingParameters,
+    val spectralFilmStock: String?,
+    val spectralFilmPrint: String?,
+    val spectralFilmParameters: String?,
+    val fotufilmDocument: String?,
+)
+
 private fun resolveEffectiveRawAutoExposure(
     userPrefs: UserPreferences? = null,
 ): Boolean = false
@@ -1351,7 +1360,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     ): android.graphics.Bitmap {
         val style = _smartExifFrameStyle.value
         if (style == com.hinnka.mycamera.frame.SmartExifFrameStyle.OFF) return bitmap
-        val engine = userPreferencesRepository.current.rawRenderingEngine
+        val engine = resolveActiveRenderingEngine()
         return com.hinnka.mycamera.frame.SmartExifFrame.renderFrame(
             source = bitmap,
             style = style,
@@ -3637,7 +3646,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun exportActiveRecipeCubeLut(): java.io.File? =
         com.hinnka.mycamera.lut.RecipeLutExporter.exportCubeLut(
             context = getApplication(),
-            engine = userPreferencesRepository.current.rawRenderingEngine,
+            engine = resolveActiveRenderingEngine(),
             cb = _colorBalanceParams.value,
         )
 
@@ -4321,6 +4330,44 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         return userPrefs?.rawRenderingEngine ?: RawRenderingEngine.Standard
     }
 
+    private fun resolveActiveRenderingEngine(): RawRenderingEngine {
+        if (!state.value.isProfessionalMode) return RawRenderingEngine.Standard
+        return userPreferencesRepository.current.rawRenderingEngine
+    }
+
+    /**
+     * Rendering-engine metadata is a Pro-mode feature. Regular captures must record the
+     * Standard engine defaults even if an engine was selected while Pro mode was last active.
+     */
+    private fun resolveCaptureEngineMetadata(
+        userPrefs: UserPreferences?,
+        isProfessionalMode: Boolean,
+        cameraId: String?,
+        sensorSizeGroup: PhotonSensorSizeGroup?,
+    ): CaptureEngineMetadata {
+        if (!isProfessionalMode) {
+            return CaptureEngineMetadata(
+                engine = RawRenderingEngine.Standard,
+                toneMappingParameters = RawToneMappingParameters.DEFAULT,
+                spectralFilmStock = null,
+                spectralFilmPrint = null,
+                spectralFilmParameters = null,
+                fotufilmDocument = null,
+            )
+        }
+        val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
+        return CaptureEngineMetadata(
+            engine = resolveCaptureRawRenderingEngine(userPrefs),
+            toneMappingParameters = resolveCaptureRawToneMappingParameters(
+                userPrefs, cameraId, sensorSizeGroup,
+            ),
+            spectralFilmStock = spectralFilmSettings.stock,
+            spectralFilmPrint = spectralFilmSettings.print,
+            spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
+            fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+        )
+    }
+
     private fun resolveCaptureRawToneMappingParameters(
         userPrefs: UserPreferences?,
         cameraId: String?,
@@ -4725,7 +4772,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val camera = state.value
                 val sensorSizeGroup = camera.getCurrentCameraInfo()?.sensorSizeGroup
                 view.setPreviewRawChannel(cameraController.previewRawChannel)
-                view.setYuvEnginePreview(yuvEnginePreviewPlan)
+                view.setEnginePreview(
+                    currentEnginePreviewSettings.value.takeIf { camera.isProfessionalMode }
+                )
+                view.setYuvEnginePreview(
+                    yuvEnginePreviewPlan.takeIf { camera.isProfessionalMode }
+                )
                 view.setAdaptivePreviewSettings(
                     prefs.resolveRawAdaptivePreviewSettings(camera.currentCameraId, sensorSizeGroup),
                 )
@@ -4905,6 +4957,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         settings.galleryRegistration.complete(Unit)
                         _captureCompletedEvent.emit(metadata)
                     } catch (e: Exception) {
+                        if (e is CancellationException) throw e
                         settings.galleryRegistration.completeExceptionally(e)
                         PLog.e(TAG, "Failed to register captured photo ${settings.photoId}", e)
                     }
@@ -5255,12 +5308,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     Triple(
                         camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
                         camera.isRawMaxEnabled,
-                        camera.captureMode.isPhoto,
+                        camera.isProfessionalMode,
                     )
                 }.distinctUntilChanged(),
-            ) { prefs, dcps, (lens, isLinearRawCapture, isPhotoPreview) ->
+            ) { prefs, dcps, (lens, isLinearRawCapture, isProfessionalMode) ->
                 val (lensId, sensorSizeGroup) = lens
-                val settings = if (prefs.phantomMode || !isPhotoPreview) null else {
+                val settings = if (prefs.phantomMode || !isProfessionalMode) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
                     val engine = resolveCaptureRawRenderingEngine(prefs)
                     val tone = resolveCaptureRawToneMappingParameters(prefs, lensId, sensorSizeGroup)
@@ -5882,9 +5935,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             ?: return
         val currentState = state.value
         val captureSize = currentState.currentCaptureSize
-        val rawCaptureEnabled = prefs.useRaw
+        // Rendering-engine prewarm belongs to Pro mode only; regular photo startup must not
+        // load Fotufilm/engine resources or compile engine shaders.
+        val enginePrewarmEnabled = currentState.isProfessionalMode
         supervisorScope {
-            val dcpPrewarmJob = if (rawCaptureEnabled) {
+            val dcpPrewarmJob = if (enginePrewarmEnabled) {
                 async {
                     runCatching {
                         prewarmRawDcp(prefs.rawDcpId)
@@ -5900,7 +5955,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
             // Keep the two GL warmups sequential. They use independent contexts but still
             // share one GPU with preview, so running both at once only increases contention.
-            if (rawCaptureEnabled) {
+            if (enginePrewarmEnabled) {
                 runCatching {
                     RawDemosaicProcessor.getInstance().prewarmCapturePipeline(
                         getApplication<Application>().applicationContext,
@@ -6026,10 +6081,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
-        if (yuvEnginePreviewPlan === plan) return
-        yuvEnginePreviewPlan = plan
-        PLog.d(TAG, "YUV engine preview active: engine=${plan?.engine} restoration=${plan?.restoration}")
-        glSurfaceView?.setYuvEnginePreview(plan)
+        // The rendering engine is a Pro-mode feature; never let a late resolver result or
+        // a stale state restore re-enable it in regular photo/video modes.
+        val effectivePlan = plan?.takeIf { state.value.isProfessionalMode }
+        if (yuvEnginePreviewPlan === effectivePlan) return
+        yuvEnginePreviewPlan = effectivePlan
+        PLog.d(TAG, "YUV engine preview active: engine=${effectivePlan?.engine} restoration=${effectivePlan?.restoration}")
+        glSurfaceView?.setYuvEnginePreview(effectivePlan)
     }
 
     private suspend fun resolveYuvEnginePreviewPlan(
@@ -6041,7 +6099,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             var lastFailure: String? = null
             suspend fun resolve(source: RawEnginePreviewSource?) {
                 val result = withContext(Dispatchers.Default) { runCatching { resolver.resolve(source) } }
-                if (cameraController.yuvEnginePreviewSession.value !== session ||
+                if (!state.value.isProfessionalMode ||
+                    cameraController.yuvEnginePreviewSession.value !== session ||
                     state.value.currentCameraId != session.lensId ||
                     (resolver.needsCameraMetadata && source?.cameraId != session.source.value?.cameraId)
                 ) return
@@ -6074,8 +6133,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         updateLut(reload = true)
         val look = currentLutLook.value
         glSurfaceView?.let { view ->
-            view.setEnginePreview(currentEnginePreviewSettings.value)
-            view.setYuvEnginePreview(yuvEnginePreviewPlan)
+            val isProfessionalMode = state.value.isProfessionalMode
+            view.setEnginePreview(
+                currentEnginePreviewSettings.value.takeIf { isProfessionalMode }
+            )
+            view.setYuvEnginePreview(
+                yuvEnginePreviewPlan.takeIf { isProfessionalMode }
+            )
             view.setCameraPreviewLooks(
                 currentBaselineLutConfig, currentBaselineRecipeParams.value, look.config, look.recipe,
             )
@@ -6120,8 +6184,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val shouldMirror = lensFacing == CameraCharacteristics.LENS_FACING_FRONT &&
             settings.preferences.mirrorFrontCamera
 
-        val rawToneMappingParameters = resolveCaptureRawToneMappingParameters(
-            userPrefs, currentCameraId, settings.sensorSizeGroup,
+        val engineMetadata = resolveCaptureEngineMetadata(
+            userPrefs = userPrefs,
+            isProfessionalMode = settings.state.isProfessionalMode,
+            cameraId = currentCameraId,
+            sensorSizeGroup = settings.sensorSizeGroup,
         )
         val defaultHdrEffectEnabled = defaultHdrEffectEnabled(
             hasEmbeddedGainmap = false,
@@ -6132,8 +6199,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             userPrefs = userPrefs,
         )
         val effectiveRawAutoExposure = resolveEffectiveRawAutoExposure(userPrefs)
-
-        val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
 
         return MediaMetadata(
             lutId = lutIdToSave,
@@ -6170,13 +6235,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             rawCfaCorrectionMode = userPrefs?.rawCfaCorrectionModes?.get(currentCameraId) ?: RawCfaCorrection.MODE_DEFAULT,
             cameraId = currentCameraId,
             rawBlackBorderCrop = settings.blackBorderCrop,
-            rawRenderingEngine = resolveCaptureRawRenderingEngine(userPrefs),
-            rawToneMappingParameters = rawToneMappingParameters,
+            rawRenderingEngine = engineMetadata.engine,
+            rawToneMappingParameters = engineMetadata.toneMappingParameters,
             rawOutputUpscaleMode = settings.rawTuningSettings.rawOutputUpscaleMode,
-            spectralFilmStock = spectralFilmSettings.stock,
-            spectralFilmPrint = spectralFilmSettings.print,
-            spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
-            fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+            spectralFilmStock = engineMetadata.spectralFilmStock,
+            spectralFilmPrint = engineMetadata.spectralFilmPrint,
+            spectralFilmParameters = engineMetadata.spectralFilmParameters,
+            fotufilmDocument = engineMetadata.fotufilmDocument,
             width = width,
             height = height,
             ratio = aspectRatio,
@@ -6369,6 +6434,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 onSaved(photoId)
                 _imageSavedEvent.emit(photoId)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to finish multiple exposure session", e)
                 multipleExposureState = multipleExposureState.copy(isProcessing = false)
             }
@@ -6451,6 +6517,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 refreshMultipleExposurePreview(sessionId).join()
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Failed to handle multiple exposure frame", e)
         }
     }
@@ -8831,18 +8898,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val shouldAutoSave = settings.preferences.autoSaveAfterCapture
             val userPrefs: UserPreferences? = settings.preferences
             val isRawCapture = isRawCaptureFormat(image.format)
+            val tuningEngine = if (settings.state.isProfessionalMode) {
+                resolveCaptureRawRenderingEngine(userPrefs)
+            } else {
+                RawRenderingEngine.Standard
+            }
             val sharpeningValue = resolveCaptureSharpening(
                 isRawCapture = isRawCapture,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
-                engine = resolveCaptureRawRenderingEngine(userPrefs),
+                engine = tuningEngine,
             )
             val denoiseStrengths = resolveCaptureDenoiseStrengths(
                 isRawCapture = isRawCapture,
                 isMergedCapture = false,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
-                engine = resolveCaptureRawRenderingEngine(userPrefs),
+                engine = tuningEngine,
             )
             val noiseReductionValue = denoiseStrengths.editableLuma
             val chromaNoiseReductionValue = denoiseStrengths.editableChroma
@@ -8878,8 +8950,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 null
             }
-            val rawToneMappingParameters = resolveCaptureRawToneMappingParameters(
-                userPrefs, currentCameraId, settings.sensorSizeGroup,
+            val engineMetadata = resolveCaptureEngineMetadata(
+                userPrefs = userPrefs,
+                isProfessionalMode = settings.state.isProfessionalMode,
+                cameraId = currentCameraId,
+                sensorSizeGroup = settings.sensorSizeGroup,
             )
             val defaultHdrEffectEnabled = defaultHdrEffectEnabled(
                 hasEmbeddedGainmap = false,
@@ -8887,7 +8962,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             )
             val baselineMetadata = resolveBaselineMetadata(baselineTarget, userPrefs)
             val effectiveRawAutoExposure = resolveEffectiveRawAutoExposure(userPrefs)
-            val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
             val captureExposureBias = settings.state.exposureBias
             val captureExposureCompensationEv = captureInfo.exposureCompensation ?: 0f
             val resolvedCharacteristics = characteristics ?: run {
@@ -8939,13 +9013,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawCfaCorrectionMode = cfaCorrectionMode,
                 cameraId = currentCameraId,
                 rawBlackBorderCrop = settings.blackBorderCrop,
-                rawRenderingEngine = resolveCaptureRawRenderingEngine(userPrefs),
-                rawToneMappingParameters = rawToneMappingParameters,
+                rawRenderingEngine = engineMetadata.engine,
+                rawToneMappingParameters = engineMetadata.toneMappingParameters,
                 rawOutputUpscaleMode = settings.rawTuningSettings.rawOutputUpscaleMode,
-                spectralFilmStock = spectralFilmSettings.stock,
-                spectralFilmPrint = spectralFilmSettings.print,
-                spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
-                fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+                spectralFilmStock = engineMetadata.spectralFilmStock,
+                spectralFilmPrint = engineMetadata.spectralFilmPrint,
+                spectralFilmParameters = engineMetadata.spectralFilmParameters,
+                fotufilmDocument = engineMetadata.fotufilmDocument,
                 width = image.width,
                 height = image.height,
                 ratio = aspectRatio,
@@ -9016,11 +9090,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
-            // Non-RAW JPEG saves previously bypassed the active RawRenderingEngine entirely,
-            // making every engine output identical photos. Apply the exact live preview atlas
-            // (and lazily resolve a fallback plan if the user switched engines right before capture).
-            val activeEnginePlan = yuvEnginePreviewPlan ?: if (!isRawCapture) {
-                currentEnginePreviewSettings.value?.let { previewSettings ->
+            // In Pro mode non-RAW JPEG saves apply the active RawRenderingEngine preview atlas;
+            // outside Pro the engine must have no capture-time effect at all.
+            val applyPreviewEngine = !isRawCapture && settings.state.isProfessionalMode
+            val activeEnginePlan = if (applyPreviewEngine) {
+                yuvEnginePreviewPlan ?: currentEnginePreviewSettings.value?.let { previewSettings ->
                     withContext(Dispatchers.Default) {
                         runCatching {
                             RawEnginePreviewResolver(context, previewSettings).resolve(null)
@@ -9028,7 +9102,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             } else null
-            if (!isRawCapture && activeEnginePlan != null) {
+            if (applyPreviewEngine && activeEnginePlan != null) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {
                     runCatching {
@@ -9179,7 +9253,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val signProvenance = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled
             if (stampIntegrity || signProvenance) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
+                val engineName = engineMetadata.engine.name
                 viewModelScope.launch(Dispatchers.IO) {
                     if (stampIntegrity) {
                         com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
@@ -9190,6 +9264,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Failed to save image", e)
         } finally {
             image.close()
@@ -9213,7 +9288,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val userPrefs = userPreferencesRepository.userPreferences.firstOrNull()
             val currentCameraId = captureState.currentCameraId
             val effectiveRawAutoExposure = resolveEffectiveRawAutoExposure(userPrefs)
-            val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
+            val engineMetadata = resolveCaptureEngineMetadata(
+                userPrefs = userPrefs,
+                isProfessionalMode = captureState.isProfessionalMode,
+                cameraId = currentCameraId,
+                sensorSizeGroup = captureState.getCurrentCameraInfo()?.sensorSizeGroup,
+            )
             val captureInfo = cameraController.rebuildCaptureInfo(
                 result = null,
                 imageWidth = bitmap.width,
@@ -9260,14 +9340,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawCfaCorrectionMode = userPrefs?.rawCfaCorrectionModes?.get(currentCameraId) ?: RawCfaCorrection.MODE_DEFAULT,
                 cameraId = currentCameraId,
                 rawBlackBorderCrop = currentRawBlackBorderCrop(),
-                rawRenderingEngine = resolveCaptureRawRenderingEngine(userPrefs),
-                rawToneMappingParameters = resolveCaptureRawToneMappingParameters(
-                    userPrefs, currentCameraId, captureState.getCurrentCameraInfo()?.sensorSizeGroup,
-                ),
-                spectralFilmStock = spectralFilmSettings.stock,
-                spectralFilmPrint = spectralFilmSettings.print,
-                spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
-                fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+                rawRenderingEngine = engineMetadata.engine,
+                rawToneMappingParameters = engineMetadata.toneMappingParameters,
+                spectralFilmStock = engineMetadata.spectralFilmStock,
+                spectralFilmPrint = engineMetadata.spectralFilmPrint,
+                spectralFilmParameters = engineMetadata.spectralFilmParameters,
+                fotufilmDocument = engineMetadata.fotufilmDocument,
                 width = bitmap.width,
                 height = bitmap.height,
                 rotation = 0,
@@ -9405,18 +9483,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val shouldAutoSave = settings.preferences.autoSaveAfterCapture
             val isRawStack = images.firstOrNull()?.format?.let(::isRawCaptureFormat) == true
             val userPrefs: UserPreferences? = settings.preferences
+            val tuningEngine = if (settings.state.isProfessionalMode) {
+                resolveCaptureRawRenderingEngine(userPrefs)
+            } else {
+                RawRenderingEngine.Standard
+            }
             val sharpeningValue = resolveCaptureSharpening(
                 isRawCapture = isRawStack,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
-                engine = resolveCaptureRawRenderingEngine(userPrefs),
+                engine = tuningEngine,
             )
             val denoiseStrengths = resolveCaptureDenoiseStrengths(
                 isRawCapture = isRawStack,
                 isMergedCapture = true,
                 tuning = settings.rawTuningSettings,
                 isUltraHighResolution = captureInfo.isUltraHighResolutionRaw,
-                engine = resolveCaptureRawRenderingEngine(userPrefs),
+                engine = tuningEngine,
             )
             val noiseReductionValue = denoiseStrengths.editableLuma
             val chromaNoiseReductionValue = denoiseStrengths.editableChroma
@@ -9471,8 +9554,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 null
             }
-            val rawToneMappingParameters = resolveCaptureRawToneMappingParameters(
-                userPrefs, currentCameraId, settings.sensorSizeGroup,
+            val engineMetadata = resolveCaptureEngineMetadata(
+                userPrefs = userPrefs,
+                isProfessionalMode = settings.state.isProfessionalMode,
+                cameraId = currentCameraId,
+                sensorSizeGroup = settings.sensorSizeGroup,
             )
             val defaultHdrEffectEnabled = defaultHdrEffectEnabled(
                 hasEmbeddedGainmap = false,
@@ -9480,7 +9566,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             )
             val baselineMetadata = resolveBaselineMetadata(baselineTarget, userPrefs)
             val effectiveRawAutoExposure = resolveEffectiveRawAutoExposure(userPrefs)
-            val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
             val captureExposureBias = settings.state.exposureBias
             val captureExposureCompensationEv = captureInfo.exposureCompensation ?: 0f
             val cfaCorrectionMode = captureInfo.ultraHighResolutionCfaMode
@@ -9528,13 +9613,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawCfaCorrectionMode = cfaCorrectionMode,
                 cameraId = currentCameraId,
                 rawBlackBorderCrop = settings.blackBorderCrop,
-                rawRenderingEngine = resolveCaptureRawRenderingEngine(userPrefs),
-                rawToneMappingParameters = rawToneMappingParameters,
+                rawRenderingEngine = engineMetadata.engine,
+                rawToneMappingParameters = engineMetadata.toneMappingParameters,
                 rawOutputUpscaleMode = rawUpscaleMode,
-                spectralFilmStock = spectralFilmSettings.stock,
-                spectralFilmPrint = spectralFilmSettings.print,
-                spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
-                fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+                spectralFilmStock = engineMetadata.spectralFilmStock,
+                spectralFilmPrint = engineMetadata.spectralFilmPrint,
+                spectralFilmParameters = engineMetadata.spectralFilmParameters,
+                fotufilmDocument = engineMetadata.fotufilmDocument,
                 width = MultiFrameConfig.scaledRawOutputDimension(images[0].width, superResScale),
                 height = MultiFrameConfig.scaledRawOutputDimension(images[0].height, superResScale),
                 ratio = aspectRatio,
@@ -9665,7 +9750,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val signProvenance = com.hinnka.mycamera.utils.ComputationalExtrasStore.state.value.signedProvenanceEnabled
             if (stampIntegrity || signProvenance) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val engineName = settings.preferences.rawRenderingEngine.name
+                val engineName = engineMetadata.engine.name
                 viewModelScope.launch(Dispatchers.IO) {
                     if (stampIntegrity) {
                         com.hinnka.mycamera.utils.SmartLabSuite.stampIntegrityHash(context, photoFile, engineName)
@@ -9676,6 +9761,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Failed to save image", e)
         }
     }
@@ -9761,6 +9847,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     )
                     PLog.d(TAG, "HDR bracket image saved: $photoId, characteristics=${characteristics != null}, result=${captureResult != null}")
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     PLog.e(TAG, "Failed to process HDR bracket", e)
                 } finally {
                     fusedBitmap?.takeIf { !it.isRecycled }?.recycle()
@@ -9770,6 +9857,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             markCapturedThumbnailSaved(settings, photoId)
             _imageSavedEvent.emit(photoId)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Failed to process HDR bracket", e)
         } finally {
             if (!imagesHandedToGallery) {
@@ -9824,16 +9912,21 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val frameIdToSave = settings.frameId
         val userPrefs: UserPreferences? = settings.preferences
         val isRawCapture = isRawCaptureFormat(image.format)
+        val tuningEngine = if (settings.state.isProfessionalMode) {
+            resolveCaptureRawRenderingEngine(userPrefs)
+        } else {
+            RawRenderingEngine.Standard
+        }
         val sharpeningValue = resolveCaptureSharpening(
             isRawCapture = isRawCapture,
             tuning = settings.rawTuningSettings,
-            engine = resolveCaptureRawRenderingEngine(userPrefs),
+            engine = tuningEngine,
         )
         val denoiseStrengths = resolveCaptureDenoiseStrengths(
             isRawCapture = isRawCapture,
             isMergedCapture = true,
             tuning = settings.rawTuningSettings,
-            engine = resolveCaptureRawRenderingEngine(userPrefs),
+            engine = tuningEngine,
         )
         val noiseReductionValue = denoiseStrengths.editableLuma
         val chromaNoiseReductionValue = denoiseStrengths.editableChroma
@@ -9865,8 +9958,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             null
         }
-        val rawToneMappingParameters = resolveCaptureRawToneMappingParameters(
-            userPrefs, currentCameraId, settings.sensorSizeGroup,
+        val engineMetadata = resolveCaptureEngineMetadata(
+            userPrefs = userPrefs,
+            isProfessionalMode = settings.state.isProfessionalMode,
+            cameraId = currentCameraId,
+            sensorSizeGroup = settings.sensorSizeGroup,
         )
         val defaultHdrEffectEnabled = defaultHdrEffectEnabled(
             hasEmbeddedGainmap = false,
@@ -9874,7 +9970,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         )
         val baselineMetadata = resolveBaselineMetadata(baselineTarget, userPrefs)
         val effectiveRawAutoExposure = resolveEffectiveRawAutoExposure(userPrefs)
-        val spectralFilmSettings = resolveRawSpectralFilmSettings(userPrefs)
 
         // 创建统一的 PhotoMetadata，包含编辑配置和拍摄信息
         val metadata = MediaMetadata(
@@ -9914,13 +10009,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             rawCfaCorrectionMode = userPrefs?.rawCfaCorrectionModes?.get(currentCameraId) ?: RawCfaCorrection.MODE_DEFAULT,
             cameraId = currentCameraId,
             rawBlackBorderCrop = settings.blackBorderCrop,
-            rawRenderingEngine = resolveCaptureRawRenderingEngine(userPrefs),
-            rawToneMappingParameters = rawToneMappingParameters,
+            rawRenderingEngine = engineMetadata.engine,
+            rawToneMappingParameters = engineMetadata.toneMappingParameters,
             rawOutputUpscaleMode = settings.rawTuningSettings.rawOutputUpscaleMode,
-            spectralFilmStock = spectralFilmSettings.stock,
-            spectralFilmPrint = spectralFilmSettings.print,
-            spectralFilmParameters = spectralFilmSettings.tuning.encodeParameters(),
-            fotufilmDocument = resolveRawFotufilmDocument(userPrefs)?.toJson(),
+            spectralFilmStock = engineMetadata.spectralFilmStock,
+            spectralFilmPrint = engineMetadata.spectralFilmPrint,
+            spectralFilmParameters = engineMetadata.spectralFilmParameters,
+            fotufilmDocument = engineMetadata.fotufilmDocument,
             width = image.width,
             height = image.height,
             ratio = aspectRatio,
@@ -10003,6 +10098,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         userPreferencesRepository.update { backgroundImage = outputFile.absolutePath }
                     }
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     PLog.e(TAG, "Failed to save custom background image", e)
                 }
             }
@@ -10058,6 +10154,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 } catch (e: Exception) {
                     outputFile.delete()
+                    if (e is CancellationException) throw e
                     PLog.e(TAG, "Failed to save custom capture button image", e)
                 }
             }
@@ -10272,6 +10369,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val params = ColorRecipeParams.fromJson(recipeJson)
             contentRepository.lutManager.saveColorRecipeParams(lutId, params)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e("CameraViewModel", "Failed to extract recipe from plut", e)
         }
     }

@@ -112,7 +112,7 @@ fun CameraTopSheet(
     videoAudioInputId: String,
     videoAudioInputOptions: List<VideoAudioInputOption>,
     onVideoAudioInputChange: (String) -> Unit,
-    useRaw: Boolean,
+    isProfessionalMode: Boolean,
     isRawSupported: Boolean,
     rawDcpId: String?,
     rawCalibrationDcpId: String? = null,
@@ -166,7 +166,7 @@ fun CameraTopSheet(
     var expandedMenu by remember(captureMode) { mutableStateOf<QuickSettingMenuId?>(null) }
     var showRenderingEngineSheet by rememberSaveable { mutableStateOf(false) }
     var showContentManagementOptions by rememberSaveable { mutableStateOf(false) }
-    val renderingEngineSheetVisible = visible && useRaw && showRenderingEngineSheet
+    val renderingEngineSheetVisible = visible && isProfessionalMode && showRenderingEngineSheet
     val showTopPanel = visible && !renderingEngineSheetVisible
     val panelVisibility = visibilityState ?: remember { MutableTransitionState(showTopPanel) }
     panelVisibility.targetState = showTopPanel
@@ -186,8 +186,8 @@ fun CameraTopSheet(
 
     BackHandler(enabled = showTopPanel && expandedMenu != null) { expandedMenu = null }
 
-    LaunchedEffect(useRaw) {
-        if (!useRaw) {
+    LaunchedEffect(isProfessionalMode) {
+        if (!isProfessionalMode) {
             showRenderingEngineSheet = false
         }
     }
@@ -281,7 +281,7 @@ fun CameraTopSheet(
                     Spacer(Modifier.height(8.dp))
 
                     QuickSettingGrid { itemModifier ->
-                        if (useRaw && isRawSupported) {
+                        if (isProfessionalMode && isRawSupported) {
                             QuickSettingButton(
                                 title = stringResource(R.string.settings_raw_color_engine),
                                 icon = AppIcons.ChevronRight,

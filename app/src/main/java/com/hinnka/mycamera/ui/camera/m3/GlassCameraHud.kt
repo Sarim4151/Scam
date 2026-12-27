@@ -247,7 +247,7 @@ internal fun GlassTopToolbar(
             }
         }
 
-        // Center pill: Recording Timer in Video mode, or Active Rendering Engine Pill in Photo/Night/Portrait/Pro
+        // Center pill: Recording Timer in Video mode, or Active Rendering Engine Pill in Pro mode only.
         if (isVideo) {
             if (isRecording) {
                 val totalSec = (state.videoRecordingState.elapsedMs / 1000L).coerceAtLeast(0L)
@@ -293,7 +293,7 @@ internal fun GlassTopToolbar(
                     )
                 }
             }
-        } else {
+        } else if (state.isProfessionalMode) {
             Row(
                 modifier = Modifier
                     .height(36.dp)

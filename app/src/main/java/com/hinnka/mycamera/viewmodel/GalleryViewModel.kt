@@ -812,32 +812,36 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     bitmap.recycle()
                 }
 
-                val file = GalleryManager.getAiDenoiseFile(context, photo.id)
-                FileOutputStream(file).use { outputStream ->
-                    denoised.compress(Bitmap.CompressFormat.JPEG, 95, outputStream)
-                }
-                
-                // Update metadata to mark that we have an AI denoised base
-                val metadata = currentMediaMetadata ?: photo.metadata ?: MediaMetadata()
-                val aperture = metadata.computationalAperture ?: 0f
-                if (aperture > 0f) {
-                    val bokeh = contentRepository.depthBokehProcessor.applyHighQualityBokeh(
-                        context,
-                        photo.id,
-                        denoised,
-                        metadata.focusPointX,
-                        metadata.focusPointY,
-                        aperture,
-                        BokehStyle.fromPersistedName(metadata.computationalBokehStyle),
-                        depthModel = metadata.bokehDepthModel,
-                    )
-                    if (bokeh !== denoised && !bokeh.isRecycled) {
-                        try {
-                            GalleryManager.saveBokehPhoto(context, photo.id, bokeh, metadata.copy(hasAiDenoisedBase = true))
-                        } finally {
-                            bokeh.recycle()
+                try {
+                    val file = GalleryManager.getAiDenoiseFile(context, photo.id)
+                    FileOutputStream(file).use { outputStream ->
+                        denoised.compress(Bitmap.CompressFormat.JPEG, 95, outputStream)
+                    }
+
+                    // Update metadata to mark that we have an AI denoised base
+                    val metadata = currentMediaMetadata ?: photo.metadata ?: MediaMetadata()
+                    val aperture = metadata.computationalAperture ?: 0f
+                    if (aperture > 0f) {
+                        val bokeh = contentRepository.depthBokehProcessor.applyHighQualityBokeh(
+                            context,
+                            photo.id,
+                            denoised,
+                            metadata.focusPointX,
+                            metadata.focusPointY,
+                            aperture,
+                            BokehStyle.fromPersistedName(metadata.computationalBokehStyle),
+                            depthModel = metadata.bokehDepthModel,
+                        )
+                        if (bokeh !== denoised && !bokeh.isRecycled) {
+                            try {
+                                GalleryManager.saveBokehPhoto(context, photo.id, bokeh, metadata.copy(hasAiDenoisedBase = true))
+                            } finally {
+                                bokeh.recycle()
+                            }
                         }
                     }
+                } finally {
+                    if (!denoised.isRecycled) denoised.recycle()
                 }
                 val updatedMetadata = GalleryManager.updateMetadata(context, photo.id) { current ->
                     current.copy(
@@ -849,20 +853,22 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     withContext(Dispatchers.Main) { onComplete(false) }
                     return@launch
                 }
-                currentMediaMetadata = updatedMetadata
-                
-                val updatedPhotos = _photos.value.map { p ->
-                    if (p.id == photo.id) p.copy(metadata = updatedMetadata) else p
+                withContext(Dispatchers.Main) {
+                    if (currentPhotoMetadataId == photo.id || !isEditing) {
+                        currentMediaMetadata = updatedMetadata
+                    }
+                    val updatedPhotos = _photos.value.map { p ->
+                        if (p.id == photo.id) p.copy(metadata = updatedMetadata) else p
+                    }
+                    _photos.value = updatedPhotos
+                    if (_latestPhoto.value?.id == photo.id) {
+                        _latestPhoto.value = _latestPhoto.value?.copy(metadata = updatedMetadata)
+                    }
                 }
-                _photos.value = updatedPhotos
-                if (_latestPhoto.value?.id == photo.id) {
-                    _latestPhoto.value = _latestPhoto.value?.copy(metadata = updatedMetadata)
-                }
-                
+
                 buildPhotonDenoiseBase(context, photo.id, updatedMetadata)
-                photoRefreshKeys[photo.id] = System.currentTimeMillis()
                 invalidatePreviewCache(photo.id)
-                
+
                 // Clear and rebuild HDR cache so the user sees the new denoised image in HDR view
                 GalleryManager.deleteDetailHdrFile(context, photo.id)
                 GalleryManager.queueDetailHdrCacheBuild(
@@ -880,13 +886,17 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     metadata = updatedMetadata
                 )
 
-                _isAiDenoising.value = false
                 aiDenoiseApplied = true
-                withContext(Dispatchers.Main) { onComplete(true) }
+                withContext(Dispatchers.Main) {
+                    photoRefreshKeys[photo.id] = System.currentTimeMillis()
+                    onComplete(true)
+                }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to apply AI denoise", e)
-                _isAiDenoising.value = false
                 withContext(Dispatchers.Main) { onComplete(false) }
+            } finally {
+                _isAiDenoising.value = false
             }
         }
     }
@@ -902,7 +912,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 val updatedMetadata = updatePhotoMetadata(photo.id) {
                     it.copy(hasAiDenoisedBase = false, aiDenoiseStrength = 0.0f)
                 } ?: run {
-                    _isAiDenoising.value = false
                     withContext(Dispatchers.Main) { onComplete(false) }
                     return@launch
                 }
@@ -928,14 +937,17 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     metadata = updatedMetadata
                 )
                 invalidatePreviewCache(photo.id)
-                photoRefreshKeys[photo.id] = System.currentTimeMillis()
-                _isAiDenoising.value = false
                 aiDenoiseApplied = false
-                withContext(Dispatchers.Main) { onComplete(true) }
+                withContext(Dispatchers.Main) {
+                    photoRefreshKeys[photo.id] = System.currentTimeMillis()
+                    onComplete(true)
+                }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to reset AI denoise", e)
-                _isAiDenoising.value = false
                 withContext(Dispatchers.Main) { onComplete(false) }
+            } finally {
+                _isAiDenoising.value = false
             }
         }
     }
@@ -1535,7 +1547,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
 
             // 在主线程更新状态
-            applyMetadataToEditState(metadata)
+            if (!isEditing && getCurrentPhoto()?.id == photo.id) {
+                applyMetadataToEditState(metadata)
+            }
 
             // 缓存到列表，避免下次滑动到这张图时重复加载
             if (metadata != null) {
@@ -1667,12 +1681,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             if (photo.thumbnailUri.scheme == "content") {
                 context.contentResolver.loadThumbnail(photo.thumbnailUri, android.util.Size(512, 512), null)
             } else {
-                val inputStream = context.contentResolver.openInputStream(photo.thumbnailUri)
                 val options = BitmapFactory.Options().apply {
                     // PhotonCamera thumbnails are 512x512, no need to downsample much, but safe is better
                     inJustDecodeBounds = true
-                    BitmapFactory.decodeStream(inputStream, null, this)
-                    inputStream?.close()
+                    context.contentResolver.openInputStream(photo.thumbnailUri)?.use { inputStream ->
+                        BitmapFactory.decodeStream(inputStream, null, this)
+                    }
 
                     inSampleSize = 1
                     if (outWidth > 1024 || outHeight > 1024) {
@@ -1680,10 +1694,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     }
                     inJustDecodeBounds = false
                 }
-                val inputStream2 = context.contentResolver.openInputStream(photo.thumbnailUri)
-                val bitmap = BitmapFactory.decodeStream(inputStream2, null, options)
-                inputStream2?.close()
-                bitmap
+                context.contentResolver.openInputStream(photo.thumbnailUri)?.use { inputStream2 ->
+                    BitmapFactory.decodeStream(inputStream2, null, options)
+                }
             }
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load thumbnail for ${photo.id}", e)
@@ -2669,46 +2682,50 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         if (_isAiColorMatching.value || !requireEditPurchase()) return
         _isAiColorMatching.value = true
         viewModelScope.launch {
-            val lutId = withContext(Dispatchers.IO) {
-                val context = getApplication<Application>()
-                var content: Bitmap? = null
-                var reference: Bitmap? = null
-                try {
-                    content = GalleryManager.loadOriginalBitmap(context, photo.id, AI_COLOR_MATCH_MAX_EDGE)
-                        ?: GalleryManager.loadBitmap(context, photo.uri, AI_COLOR_MATCH_MAX_EDGE)
-                        ?: error("Failed to load photo ${photo.id}")
-                    val record = when (source) {
-                        is ColorMatchReferenceStore.Source.NewImage ->
-                            ColorMatchReferenceStore.add(context, source.uri)
-                                ?: error("Failed to save reference image")
-                        is ColorMatchReferenceStore.Source.Saved -> source.reference
+            try {
+                val lutId = withContext(Dispatchers.IO) {
+                    val context = getApplication<Application>()
+                    var content: Bitmap? = null
+                    var reference: Bitmap? = null
+                    try {
+                        content = GalleryManager.loadOriginalBitmap(context, photo.id, AI_COLOR_MATCH_MAX_EDGE)
+                            ?: GalleryManager.loadBitmap(context, photo.uri, AI_COLOR_MATCH_MAX_EDGE)
+                            ?: error("Failed to load photo ${photo.id}")
+                        val record = when (source) {
+                            is ColorMatchReferenceStore.Source.NewImage ->
+                                ColorMatchReferenceStore.add(context, source.uri)
+                                    ?: error("Failed to save reference image")
+                            is ColorMatchReferenceStore.Source.Saved -> source.reference
+                        }
+                        reference = GalleryManager.loadBitmap(context, Uri.fromFile(record.file), AI_COLOR_MATCH_MAX_EDGE)
+                            ?: error("Failed to load reference image ${record.id}")
+                        val cube = com.hinnka.mycamera.ml.AiColorMatcher.createCube(context, content, reference, "AI color match")
+                        val version = System.currentTimeMillis()
+                        val file = GalleryManager.getAiColorMatchFile(context, photo.id, version)
+                        val converted = FileOutputStream(file).use { output ->
+                            com.hinnka.mycamera.lut.LutConverter.convertCubeToplut(cube.byteInputStream(), output)
+                        }
+                        check(converted) { "Failed to convert AI color match LUT" }
+                        GalleryManager.getAiColorMatchReferenceFile(context, photo.id, version).writeText(record.id)
+                        // Keep the match the saved metadata still refers to until the edit is saved.
+                        val savedVersion = PhotoColorMatch.parse(GalleryManager.loadMetadata(context, photo.id)?.lutId)
+                            ?.takeIf { it.photoId == photo.id }?.version
+                        GalleryManager.deleteAiColorMatchFiles(context, photo.id, setOfNotNull(version, savedVersion))
+                        PhotoColorMatch.lutId(photo.id, version)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        PLog.e(TAG, "AI color match failed", e)
+                        null
+                    } finally {
+                        content?.recycle()
+                        reference?.recycle()
                     }
-                    reference = GalleryManager.loadBitmap(context, Uri.fromFile(record.file), AI_COLOR_MATCH_MAX_EDGE)
-                        ?: error("Failed to load reference image ${record.id}")
-                    val cube = com.hinnka.mycamera.ml.AiColorMatcher.createCube(context, content, reference, "AI color match")
-                    val version = System.currentTimeMillis()
-                    val file = GalleryManager.getAiColorMatchFile(context, photo.id, version)
-                    val converted = FileOutputStream(file).use { output ->
-                        com.hinnka.mycamera.lut.LutConverter.convertCubeToplut(cube.byteInputStream(), output)
-                    }
-                    check(converted) { "Failed to convert AI color match LUT" }
-                    GalleryManager.getAiColorMatchReferenceFile(context, photo.id, version).writeText(record.id)
-                    // Keep the match the saved metadata still refers to until the edit is saved.
-                    val savedVersion = PhotoColorMatch.parse(GalleryManager.loadMetadata(context, photo.id)?.lutId)
-                        ?.takeIf { it.photoId == photo.id }?.version
-                    GalleryManager.deleteAiColorMatchFiles(context, photo.id, setOfNotNull(version, savedVersion))
-                    PhotoColorMatch.lutId(photo.id, version)
-                } catch (e: Exception) {
-                    PLog.e(TAG, "AI color match failed", e)
-                    null
-                } finally {
-                    content?.recycle()
-                    reference?.recycle()
                 }
+                if (lutId != null) setEditLut(lutId)
+                onComplete(lutId != null)
+            } finally {
+                _isAiColorMatching.value = false
             }
-            _isAiColorMatching.value = false
-            if (lutId != null) setEditLut(lutId)
-            onComplete(lutId != null)
         }
     }
 
@@ -4804,6 +4821,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 onComplete(success != null)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to save metadata", e)
                 onComplete(false)
             } finally {
@@ -4987,6 +5005,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
                 onComplete(resultUri != null, resultUri)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "exportVideo failed", e)
                 onComplete(false, null)
             } finally {
@@ -5513,6 +5532,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 onImportFinished(importedIds)
                 PLog.d(TAG, "Imported ${importedIds.size} of ${uris.size} photos")
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to import photos", e)
             } finally {
                 _isLoading.value = false
@@ -5613,6 +5633,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 onComplete(updatedMetadata != null)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to toggle manual HDR enhance", e)
                 onComplete(false)
             }
@@ -5652,6 +5673,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 onComplete(updatedMetadata != null)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 PLog.e(TAG, "Failed to update manual HDR strength", e)
                 onComplete(false)
             }

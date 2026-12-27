@@ -470,8 +470,11 @@ internal fun M3CameraLayout(
         )
         val ndAccumState by viewModel.virtualNdState.collectAsState()
         val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
-        val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(rawRenderingEngine)
+        val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(
+            if (state.isProfessionalMode) rawRenderingEngine else RawRenderingEngine.Standard
+        )
         var engineFilmStripOpen by remember { mutableStateOf(false) }
+        val showEngineFilmStrip = state.isProfessionalMode && engineFilmStripOpen
         var moreBentoOpen by remember { mutableStateOf(false) }
         var virtualNdPanelOpen by remember { mutableStateOf(false) }
         var splitCompareVisible by remember { mutableStateOf(false) }
@@ -500,6 +503,9 @@ internal fun M3CameraLayout(
                     activeGlassTab = GlassCameraTab.PHOTO
             }
         }
+        LaunchedEffect(state.isProfessionalMode) {
+            if (!state.isProfessionalMode) engineFilmStripOpen = false
+        }
         val isProTabActive = activeGlassTab == GlassCameraTab.PRO || isProShootingMode
 
         val vLightConfig by viewModel.virtualLightingConfig.collectAsState()
@@ -514,7 +520,7 @@ internal fun M3CameraLayout(
         val remoteHudState by viewModel.remoteShutterServer.state.collectAsState()
 
         // Close any Rangefinder overlay/sheet before bubbling Back press out of the camera
-        BackHandler(enabled = vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || engineFilmStripOpen || showSceneModesSheet || showProLabSheet) {
+        BackHandler(enabled = vLightStudioOpen || virtualNdPanelOpen || showQuickModelMenu || moreBentoOpen || showEngineFilmStrip || showSceneModesSheet || showProLabSheet) {
             when {
                 showProLabSheet -> showProLabSheet = false
                 showSceneModesSheet -> showSceneModesSheet = false
@@ -522,7 +528,7 @@ internal fun M3CameraLayout(
                 virtualNdPanelOpen -> virtualNdPanelOpen = false
                 vLightStudioOpen -> viewModel.setVirtualLightingStudioOpen(false)
                 moreBentoOpen -> moreBentoOpen = false
-                engineFilmStripOpen -> engineFilmStripOpen = false
+                showEngineFilmStrip -> engineFilmStripOpen = false
             }
         }
 
@@ -569,7 +575,7 @@ internal fun M3CameraLayout(
         )
 
         // Click-blocking scrim when the Rendering Engine Film-Strip is open
-        if (engineFilmStripOpen && !stealthPureGlass) {
+        if (showEngineFilmStrip && !stealthPureGlass) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -648,7 +654,7 @@ internal fun M3CameraLayout(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .zIndex(if (engineFilmStripOpen) 25f else 15f)
+                .zIndex(if (showEngineFilmStrip) 25f else 15f)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
@@ -664,7 +670,7 @@ internal fun M3CameraLayout(
                 activeTab = activeGlassTab,
                 state = state,
                 activeEngine = rawRenderingEngine,
-                engineStripOpen = engineFilmStripOpen,
+                engineStripOpen = showEngineFilmStrip,
                 ultraHdrEnabled = ultraHdrEnabled,
                 moreOpen = moreBentoOpen,
                 quickSettingsOpen = activePanel == ActivePanel.SETTINGS,
@@ -687,11 +693,15 @@ internal fun M3CameraLayout(
                     onAspectRatioChange(ratios[nextIdx])
                 },
                 onEnginePillClick = {
-                    if (!engineFilmStripOpen) {
-                        moreBentoOpen = false
-                        viewModel.setVirtualLightingStudioOpen(false)
+                    if (!state.isProfessionalMode) {
+                        engineFilmStripOpen = false
+                    } else {
+                        if (!engineFilmStripOpen) {
+                            moreBentoOpen = false
+                            viewModel.setVirtualLightingStudioOpen(false)
+                        }
+                        engineFilmStripOpen = !engineFilmStripOpen
                     }
-                    engineFilmStripOpen = !engineFilmStripOpen
                 },
                 onTimerClick = { viewModel.toggleTimer() },
                 onVideoResFpsClick = {
@@ -749,7 +759,7 @@ internal fun M3CameraLayout(
                 )
             }
             com.hinnka.mycamera.ui.camera.RangefinderEngineFilmStrip(
-                visible = engineFilmStripOpen,
+                visible = showEngineFilmStrip,
                 activeEngine = rawRenderingEngine,
                 accentColor = GlassAmber,
                 previewThumbnail = viewModel.previewThumbnail,
@@ -1093,7 +1103,7 @@ internal fun M3CameraLayout(
                     )
                 }
             }
-            if (!engineFilmStripOpen) {
+            if (!showEngineFilmStrip) {
                 com.hinnka.mycamera.ui.camera.RangefinderActiveToolsBar(
                     tools = pinnedTools,
                     accentColor = GlassAmber,
@@ -2760,7 +2770,7 @@ internal fun M3CameraLayout(
         videoCodec = videoCodec,
         videoAudioInputId = state.videoConfig.audioInputId,
         videoAudioInputOptions = videoAudioInputOptions,
-        useRaw = state.isRawCaptureEnabled,
+        isProfessionalMode = state.isProfessionalMode,
         isRawSupported = state.isRawSupported || state.ultraHighResolutionEnabled,
         ultraHdrEnabled = ultraHdrEnabled,
         photoPreviewStabilizationEnabled = state.isPhotoPreviewStabilizationEnabled,

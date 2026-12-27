@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import com.hinnka.mycamera.utils.PLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -109,6 +110,7 @@ object BackupManager {
             PLog.d(TAG, "Backup successfully completed to $outputUri, categories=$categories, size=${tempZip.length()}")
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Backup failed", e)
             false
         } finally {
@@ -265,6 +267,7 @@ object BackupManager {
             PLog.d(TAG, "Restore successfully completed from $inputUri")
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             PLog.e(TAG, "Restore failed", e)
             false
         } finally {

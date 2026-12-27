@@ -228,6 +228,13 @@ internal class FotufilmRenderer(private val quad: RawFullscreenQuad) {
     fun trimScratch() = pool.trim()
 
     /**
+     * Frees the scratch textures whose frame-anchored grids can differ between sub-tiles while
+     * keeping the full-resolution scratch of [width] × [height] for the next sub-tile. The GPU
+     * must have retired the work that read the dropped textures.
+     */
+    fun trimScratchKeeping(width: Int, height: Int) = pool.trimExcept(width, height)
+
+    /**
      * Names the shape of [frame]'s graph as far as its scratch goes: the stages that run and the
      * strides of every frame-anchored grid. Two frames with the same key coexist the same
      * intermediates at the same fractions of the region's area.
@@ -1084,6 +1091,25 @@ internal class FotufilmRenderer(private val quad: RawFullscreenQuad) {
             idle.forEach { texture -> sizes.remove(texture)?.let { allocatedBytes -= bytes(it) } }
             highWaterBytes = allocatedBytes
             if (idle.isEmpty()) return
+            GLES30.glDeleteTextures(idle.size, idle, 0)
+        }
+
+        /** Deletes every idle texture except those of [width] × [height]. */
+        fun trimExcept(width: Int, height: Int) {
+            val keep = key(width, height)
+            val deleted = ArrayList<Int>()
+            val iterator = free.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.key == keep) continue
+                entry.value.forEach { texture ->
+                    sizes.remove(texture)?.let { allocatedBytes -= bytes(it) }
+                    deleted += texture
+                }
+                iterator.remove()
+            }
+            if (deleted.isEmpty()) return
+            val idle = deleted.toIntArray()
             GLES30.glDeleteTextures(idle.size, idle, 0)
         }
 

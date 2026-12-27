@@ -2529,6 +2529,7 @@ class Camera2Controller(private val context: Context) {
     }
 
     private fun startBackgroundThread() {
+        if (cameraThread != null) return
         cameraThread = HandlerThread("CameraBackground").also { it.start() }
         cameraHandler = Handler(cameraThread!!.looper)
     }
@@ -4808,8 +4809,9 @@ class Camera2Controller(private val context: Context) {
 
     private fun startYuvEnginePreviewSession() {
         val state = _state.value
-        // Run the engine preview atlas on the YUV preview reader in all photo modes
-        // (never over vendor-toned OES SurfaceTexture, which caused the old neon flicker).
+        // Expose YUV preview frame metadata for the rendering engine. The ViewModel subscribes
+        // to this session only in Pro mode; being ready in photo modes lets Pro activate without
+        // reopening the camera. Never run over vendor-toned OES SurfaceTexture (old neon flicker).
         if (state.captureMode.isPhoto && previewSurface != null && previewSurface === previewYuvReader?.surface) {
             _yuvEnginePreviewSession.value = YuvEnginePreviewSession(state.currentCameraId)
         }
@@ -6864,6 +6866,7 @@ class Camera2Controller(private val context: Context) {
      * 设置虚化模拟光圈大小
      */
     fun setAperture(value: Float) {
+        if (!value.isFinite()) return
         _state.value = _state.value.copy(virtualAperture = value)
         PLog.d(TAG, "设置虚拟光圈: $value")
     }
@@ -7824,6 +7827,7 @@ class Camera2Controller(private val context: Context) {
      * 设置对焦距离 (0.0 ~ minimumFocusDistance)
      */
     fun setFocusDistance(distance: Float) {
+        if (!distance.isFinite()) return
         val handler = cameraHandler
         if (handler != null && Looper.myLooper() != handler.looper) {
             handler.post { setFocusDistance(distance) }
@@ -9789,6 +9793,7 @@ class Camera2Controller(private val context: Context) {
         val shortIso = (targetProduct / initialShutter.toDouble())
             .roundToInt()
             .coerceIn(isoRange.lower, isoRange.upper)
+            .coerceAtLeast(1)
         val shortShutter = (targetProduct / shortIso.toDouble())
             .roundToLong()
             .coerceIn(shutterRange.lower, shutterRange.upper)
@@ -10638,13 +10643,20 @@ class Camera2Controller(private val context: Context) {
 
     private fun safeCloseImageReader(reader: ImageReader?) {
         reader?.let {
-            if (openImagesCount.get() == 0) {
-                it.close()
-                PLog.d(TAG, "ImageReader closed immediately")
-            } else {
-                synchronized(pendingCloseReaders) {
+            var closeNow = false
+            synchronized(pendingCloseReaders) {
+                if (openImagesCount.get() == 0) {
+                    closeNow = true
+                } else {
                     pendingCloseReaders.add(it)
                 }
+            }
+            if (closeNow) {
+                it.close()
+                PLog.d(TAG, "ImageReader closed immediately")
+            } else if (openImagesCount.get() == 0) {
+                checkAndClosePendingReaders()
+            } else {
                 PLog.d(TAG, "ImageReader added to pending close list, open images: ${openImagesCount.get()}")
             }
         }

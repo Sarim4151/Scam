@@ -18,13 +18,15 @@ import org.json.JSONObject
 // 使用数组保存首次加入顺序，避免依赖 JSON 对象键的顺序。
 internal fun parseFrequentLutUsage(value: String?): Map<String, Long>? {
     if (value == null) return null
-    val entries = JSONArray(value)
-    return buildMap {
-        for (index in 0 until entries.length()) {
-            val entry = entries.getJSONObject(index)
-            put(entry.getString("id"), entry.getLong("count"))
+    return runCatching {
+        val entries = JSONArray(value)
+        buildMap {
+            for (index in 0 until entries.length()) {
+                val entry = entries.getJSONObject(index)
+                put(entry.getString("id"), entry.getLong("count"))
+            }
         }
-    }
+    }.getOrNull()
 }
 
 internal fun serializeFrequentLutUsage(usage: Map<String, Long>): String = JSONArray().apply {
@@ -239,7 +241,9 @@ internal fun parseTopSheetAspectRatios(
 }
 
 internal fun readCategoryOrder(preferences: Preferences): List<String> {
-    val array = preferences[PreferenceKeys.CATEGORY_ORDER_JSON]?.let { JSONArray(it) }
+    val array = preferences[PreferenceKeys.CATEGORY_ORDER_JSON]?.let { json ->
+        runCatching { JSONArray(json) }.getOrNull()
+    }
     val legacyBuiltInLabel = MyCameraApplication.instance.getString(R.string.built_in)
     val order = if (array != null) {
         (0 until array.length()).mapNotNull { array.opt(it) as? String }

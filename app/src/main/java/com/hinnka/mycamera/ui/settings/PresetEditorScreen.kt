@@ -454,259 +454,261 @@ fun PresetEditorScreen(
                     onValueChange = { rawMaxChromaNoiseReduction = it },
                 )
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 8.dp))
+                if (cameraState.isProfessionalMode) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 8.dp))
 
-                val engineNames = RawRenderingEngine.entries.associateWith { engine ->
-                    when (engine) {
-                        RawRenderingEngine.Standard -> stringResource(R.string.settings_raw_color_engine_adobe_curve)
-                        RawRenderingEngine.AgX -> stringResource(R.string.settings_raw_color_engine_agx)
-                        RawRenderingEngine.DarktableSigmoid -> stringResource(R.string.settings_raw_color_engine_darktable_sigmoid)
-                        RawRenderingEngine.DarktableFilmic -> stringResource(R.string.settings_raw_color_engine_darktable_filmic)
-                        RawRenderingEngine.Spektrafilm -> stringResource(R.string.settings_raw_color_engine_spectral_film)
-                        RawRenderingEngine.Lumix -> stringResource(R.string.settings_raw_color_engine_lumix)
-                        RawRenderingEngine.Canon -> stringResource(R.string.settings_raw_color_engine_canon)
-                        RawRenderingEngine.Leica -> stringResource(R.string.settings_raw_color_engine_leica)
-                        RawRenderingEngine.OppoMaster -> stringResource(R.string.settings_raw_profile_tone_map_oppo_master)
-                        RawRenderingEngine.Fotufilm -> stringResource(R.string.settings_raw_color_engine_fotufilm)
-                        RawRenderingEngine.Hncs -> stringResource(
-                            R.string.settings_raw_color_engine_hncs
-                        )
-                        RawRenderingEngine.NeutralTone -> stringResource(R.string.settings_raw_color_engine_neutral_tone)
-                        RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
-                        RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
-                        RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
-                        RawRenderingEngine.OpenDRT -> stringResource(R.string.settings_raw_color_engine_open_drt)
-                        RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic)
-                        RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
-                        RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
-                        RawRenderingEngine.SamsungIvory -> "Samsung Ivory"
-                        RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
-                        RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
-                    }
-                }
-                DropdownSettingItem(
-                    title = stringResource(R.string.settings_raw_color_engine),
-                    value = engineNames[rawRenderingEngine] ?: rawRenderingEngine.name,
-                    options = engineNames.values.toList(),
-                    isLoading = false,
-                    onExpanded = {},
-                    onOptionSelected = { selectedName ->
-                        engineNames.entries.find { it.value == selectedName }?.key?.let { engine ->
-                            rawRenderingEngine = engine
-                            if (engine == RawRenderingEngine.Spektrafilm) {
-                                if (rawSpectralFilmStock.isNullOrBlank()) rawSpectralFilmStock = "kodak_portra_400"
-                                if (rawSpectralFilmPrint.isNullOrBlank()) rawSpectralFilmPrint = "kodak_2383"
-                            }
-                            if (engine == RawRenderingEngine.Fotufilm && rawFotufilmDocument == null) {
-                                rawFotufilmDocument = FotufilmDocumentStorage.defaultDocument()
-                            }
+                    val engineNames = RawRenderingEngine.entries.associateWith { engine ->
+                        when (engine) {
+                            RawRenderingEngine.Standard -> stringResource(R.string.settings_raw_color_engine_adobe_curve)
+                            RawRenderingEngine.AgX -> stringResource(R.string.settings_raw_color_engine_agx)
+                            RawRenderingEngine.DarktableSigmoid -> stringResource(R.string.settings_raw_color_engine_darktable_sigmoid)
+                            RawRenderingEngine.DarktableFilmic -> stringResource(R.string.settings_raw_color_engine_darktable_filmic)
+                            RawRenderingEngine.Spektrafilm -> stringResource(R.string.settings_raw_color_engine_spectral_film)
+                            RawRenderingEngine.Lumix -> stringResource(R.string.settings_raw_color_engine_lumix)
+                            RawRenderingEngine.Canon -> stringResource(R.string.settings_raw_color_engine_canon)
+                            RawRenderingEngine.Leica -> stringResource(R.string.settings_raw_color_engine_leica)
+                            RawRenderingEngine.OppoMaster -> stringResource(R.string.settings_raw_profile_tone_map_oppo_master)
+                            RawRenderingEngine.Fotufilm -> stringResource(R.string.settings_raw_color_engine_fotufilm)
+                            RawRenderingEngine.Hncs -> stringResource(
+                                R.string.settings_raw_color_engine_hncs
+                            )
+                            RawRenderingEngine.NeutralTone -> stringResource(R.string.settings_raw_color_engine_neutral_tone)
+                            RawRenderingEngine.SoftPortrait -> stringResource(R.string.settings_raw_color_engine_soft_portrait)
+                            RawRenderingEngine.SilverMonochrome -> stringResource(R.string.settings_raw_color_engine_silver_monochrome)
+                            RawRenderingEngine.SonyInspiredNatural -> stringResource(R.string.settings_raw_color_engine_sony_inspired)
+                            RawRenderingEngine.OpenDRT -> stringResource(R.string.settings_raw_color_engine_open_drt)
+                            RawRenderingEngine.ApplePhotonic -> stringResource(R.string.settings_raw_color_engine_apple_photonic)
+                            RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
+                            RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
+                            RawRenderingEngine.SamsungIvory -> "Samsung Ivory"
+                            RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
+                            RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
                         }
                     }
-                )
+                    DropdownSettingItem(
+                        title = stringResource(R.string.settings_raw_color_engine),
+                        value = engineNames[rawRenderingEngine] ?: rawRenderingEngine.name,
+                        options = engineNames.values.toList(),
+                        isLoading = false,
+                        onExpanded = {},
+                        onOptionSelected = { selectedName ->
+                            engineNames.entries.find { it.value == selectedName }?.key?.let { engine ->
+                                rawRenderingEngine = engine
+                                if (engine == RawRenderingEngine.Spektrafilm) {
+                                    if (rawSpectralFilmStock.isNullOrBlank()) rawSpectralFilmStock = "kodak_portra_400"
+                                    if (rawSpectralFilmPrint.isNullOrBlank()) rawSpectralFilmPrint = "kodak_2383"
+                                }
+                                if (engine == RawRenderingEngine.Fotufilm && rawFotufilmDocument == null) {
+                                    rawFotufilmDocument = FotufilmDocumentStorage.defaultDocument()
+                                }
+                            }
+                        }
+                    )
 
-                AnimatedVisibility(visible = rawRenderingEngine.isHncs) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        SwitchSettingItem(
-                            title = stringResource(R.string.settings_raw_camera_color_matching),
-                            description = stringResource(R.string.settings_raw_camera_color_matching_description),
-                            checked = rawHncsColorMatchingEnabled,
-                            onCheckedChange = { rawHncsColorMatchingEnabled = it },
-                        )
-                        val filmCurveLabels = mapOf(
-                            HncsFilmCurveMode.Standard to stringResource(R.string.settings_raw_hncs_film_curve_standard),
-                            HncsFilmCurveMode.Reproduction to stringResource(R.string.settings_raw_hncs_film_curve_reproduction),
+                    AnimatedVisibility(visible = rawRenderingEngine.isHncs) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_raw_camera_color_matching),
+                                description = stringResource(R.string.settings_raw_camera_color_matching_description),
+                                checked = rawHncsColorMatchingEnabled,
+                                onCheckedChange = { rawHncsColorMatchingEnabled = it },
+                            )
+                            val filmCurveLabels = mapOf(
+                                HncsFilmCurveMode.Standard to stringResource(R.string.settings_raw_hncs_film_curve_standard),
+                                HncsFilmCurveMode.Reproduction to stringResource(R.string.settings_raw_hncs_film_curve_reproduction),
+                            )
+                            DropdownSettingItem(
+                                title = stringResource(R.string.settings_raw_hncs_film_curve),
+                                description = stringResource(R.string.settings_raw_hncs_film_curve_description),
+                                value = filmCurveLabels[rawHncsFilmCurveMode].orEmpty(),
+                                options = filmCurveLabels.values.toList(),
+                                isLoading = false,
+                                onExpanded = {},
+                                onOptionSelected = { selectedLabel ->
+                                    filmCurveLabels.entries.firstOrNull { it.value == selectedLabel }
+                                        ?.key
+                                        ?.let { rawHncsFilmCurveMode = it }
+                                },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = rawRenderingEngine.isLumix) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            LumixPhotoStyleSelector(
+                                selectedStyle = rawLumixPhotoStyle,
+                                onSelectStyle = { rawLumixPhotoStyle = it },
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_raw_camera_color_matching),
+                                description = stringResource(R.string.settings_raw_camera_color_matching_description),
+                                checked = rawLumixColorMatchingEnabled,
+                                onCheckedChange = { rawLumixColorMatchingEnabled = it },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = rawRenderingEngine == RawRenderingEngine.AgX ||
+                            rawRenderingEngine == RawRenderingEngine.DarktableFilmic
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            RawEngineToneCurveControls(
+                                rawRenderingEngine = rawRenderingEngine,
+                                params = rawEngineToneCurve,
+                                onParamsChange = { rawEngineToneCurve = it.engineToneCurve() },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = rawRenderingEngine.isCanon) {
+                        val matrixLabels = mapOf(
+                            false to stringResource(R.string.settings_raw_canon_color_matrix_device),
+                            true to stringResource(R.string.settings_raw_canon_color_matrix_r5),
                         )
                         DropdownSettingItem(
-                            title = stringResource(R.string.settings_raw_hncs_film_curve),
-                            description = stringResource(R.string.settings_raw_hncs_film_curve_description),
-                            value = filmCurveLabels[rawHncsFilmCurveMode].orEmpty(),
-                            options = filmCurveLabels.values.toList(),
+                            title = stringResource(R.string.settings_raw_canon_color_matrix),
+                            description = stringResource(R.string.settings_raw_canon_color_matrix_description),
+                            value = matrixLabels.getValue(rawCanonUseR5ColorMatrix),
+                            options = matrixLabels.values.toList(),
                             isLoading = false,
                             onExpanded = {},
                             onOptionSelected = { selectedLabel ->
-                                filmCurveLabels.entries.firstOrNull { it.value == selectedLabel }
-                                    ?.key
-                                    ?.let { rawHncsFilmCurveMode = it }
+                                rawCanonUseR5ColorMatrix = matrixLabels.entries
+                                    .first { it.value == selectedLabel }.key
                             },
                         )
                     }
-                }
 
-                AnimatedVisibility(visible = rawRenderingEngine.isLumix) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        LumixPhotoStyleSelector(
-                            selectedStyle = rawLumixPhotoStyle,
-                            onSelectStyle = { rawLumixPhotoStyle = it },
+                    AnimatedVisibility(visible = rawRenderingEngine.isLeica) {
+                        val matrixLabels = mapOf(
+                            false to stringResource(R.string.settings_raw_leica_color_matrix_device),
+                            true to stringResource(R.string.settings_raw_leica_color_matrix_m9),
                         )
-                        SwitchSettingItem(
-                            title = stringResource(R.string.settings_raw_camera_color_matching),
-                            description = stringResource(R.string.settings_raw_camera_color_matching_description),
-                            checked = rawLumixColorMatchingEnabled,
-                            onCheckedChange = { rawLumixColorMatchingEnabled = it },
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = rawRenderingEngine == RawRenderingEngine.AgX ||
-                        rawRenderingEngine == RawRenderingEngine.DarktableFilmic
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        RawEngineToneCurveControls(
-                            rawRenderingEngine = rawRenderingEngine,
-                            params = rawEngineToneCurve,
-                            onParamsChange = { rawEngineToneCurve = it.engineToneCurve() },
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine.isCanon) {
-                    val matrixLabels = mapOf(
-                        false to stringResource(R.string.settings_raw_canon_color_matrix_device),
-                        true to stringResource(R.string.settings_raw_canon_color_matrix_r5),
-                    )
-                    DropdownSettingItem(
-                        title = stringResource(R.string.settings_raw_canon_color_matrix),
-                        description = stringResource(R.string.settings_raw_canon_color_matrix_description),
-                        value = matrixLabels.getValue(rawCanonUseR5ColorMatrix),
-                        options = matrixLabels.values.toList(),
-                        isLoading = false,
-                        onExpanded = {},
-                        onOptionSelected = { selectedLabel ->
-                            rawCanonUseR5ColorMatrix = matrixLabels.entries
-                                .first { it.value == selectedLabel }.key
-                        },
-                    )
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine.isLeica) {
-                    val matrixLabels = mapOf(
-                        false to stringResource(R.string.settings_raw_leica_color_matrix_device),
-                        true to stringResource(R.string.settings_raw_leica_color_matrix_m9),
-                    )
-                    DropdownSettingItem(
-                        title = stringResource(R.string.settings_raw_leica_color_matrix),
-                        description = stringResource(R.string.settings_raw_leica_color_matrix_description),
-                        value = matrixLabels.getValue(rawLeicaUseM9ColorMatrix),
-                        options = matrixLabels.values.toList(),
-                        isLoading = false,
-                        onExpanded = {},
-                        onOptionSelected = { selectedLabel ->
-                            rawLeicaUseM9ColorMatrix = matrixLabels.entries
-                                .first { it.value == selectedLabel }.key
-                        },
-                    )
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine.isOppoMaster) {
-                    SwitchSettingItem(
-                        title = stringResource(R.string.settings_raw_oppo_master_vignette),
-                        description = stringResource(R.string.settings_raw_oppo_master_vignette_description),
-                        checked = rawOppoMasterVignetteEnabled,
-                        onCheckedChange = { rawOppoMasterVignetteEnabled = it },
-                    )
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine.isCanon) {
-                    Column {
-                        CanonPictureStyleSelector(
-                            selectedStyle = rawCanonPictureStyle,
-                            onSelectStyle = { rawCanonPictureStyle = it },
-                        )
-                        CanonExposureCompensationSetting(
-                            value = rawCanonExposureCompensationEv,
-                            onValueChange = { rawCanonExposureCompensationEv = it },
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine == RawRenderingEngine.Standard) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        HorizontalDivider(
-                            color = Color.White.copy(alpha = 0.05f),
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-
-                        val effectivePresetProfileId = rawDcpId ?: when {
-                            rawFilmToneMap -> DcpManager.BUILTIN_PROFILE_FILM
-                            else -> DcpManager.DEFAULT_PROFILE_ID
-                        }
-                        val presetProfileTakesOverCalibration =
-                            availableDcps.firstOrNull { it.id == effectivePresetProfileId }?.takesOverCameraCalibration == true
-
-                        RawCameraCalibrationSelector(
-                            selectedCalibrationDcpId = rawCalibrationDcpId,
-                            rawCalibrationDcpIdsByLens = rawCalibrationDcpIdsByLens,
-                            lensOptions = rawDcpLensOptions(cameraState.availableCameras),
-                            availableDcps = availableDcps,
-                            isTakenOverByProfile = presetProfileTakesOverCalibration,
-                            onSelectCalibrationDcp = { rawCalibrationDcpId = it },
-                            onRawCalibrationDcpIdsByLensChange = { rawCalibrationDcpIdsByLens = it },
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        RawDcpSelector(
-                            selectedDcpId = effectivePresetProfileId,
-                            availableDcps = availableDcps,
-                            onSelectDcp = { selectedId ->
-                                rawDcpId = selectedId
-                                rawFilmToneMap = false
-                            },
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = rawRenderingEngine == RawRenderingEngine.Spektrafilm) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        val currentStockLabel = SpectralFilmUiInfo.getFilmDisplayName(rawSpectralFilmStock ?: "kodak_portra_400")
-                        val stockMap = SpectralFilmUiInfo.availableFilms.associateWith { SpectralFilmUiInfo.getFilmDisplayName(it) }
                         DropdownSettingItem(
-                            title = stringResource(R.string.settings_negative_film),
-                            value = currentStockLabel,
-                            options = stockMap.values.toList(),
+                            title = stringResource(R.string.settings_raw_leica_color_matrix),
+                            description = stringResource(R.string.settings_raw_leica_color_matrix_description),
+                            value = matrixLabels.getValue(rawLeicaUseM9ColorMatrix),
+                            options = matrixLabels.values.toList(),
                             isLoading = false,
                             onExpanded = {},
-                            onOptionSelected = { selectedName ->
-                                val matchedKey = stockMap.entries.find { it.value == selectedName }?.key
-                                if (matchedKey != null) {
-                                    rawSpectralFilmStock = matchedKey
-                                }
-                            }
+                            onOptionSelected = { selectedLabel ->
+                                rawLeicaUseM9ColorMatrix = matrixLabels.entries
+                                    .first { it.value == selectedLabel }.key
+                            },
                         )
+                    }
 
-                        AnimatedVisibility(visible = !SpectralFilmUiInfo.isPositiveFilm(rawSpectralFilmStock)) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 8.dp))
+                    AnimatedVisibility(visible = rawRenderingEngine.isOppoMaster) {
+                        SwitchSettingItem(
+                            title = stringResource(R.string.settings_raw_oppo_master_vignette),
+                            description = stringResource(R.string.settings_raw_oppo_master_vignette_description),
+                            checked = rawOppoMasterVignetteEnabled,
+                            onCheckedChange = { rawOppoMasterVignetteEnabled = it },
+                        )
+                    }
 
-                                val currentPrintLabel = SpectralFilmUiInfo.getPrintDisplayName(rawSpectralFilmPrint ?: "kodak_2383")
-                                val printMap = SpectralFilmUiInfo.availablePrints.associateWith { SpectralFilmUiInfo.getPrintDisplayName(it) }
-                                DropdownSettingItem(
-                                    title = stringResource(R.string.settings_print_paper),
-                                    value = currentPrintLabel,
-                                    options = printMap.values.toList(),
-                                    isLoading = false,
-                                    onExpanded = {},
-                                    onOptionSelected = { selectedName ->
-                                        val matchedKey = printMap.entries.find { it.value == selectedName }?.key
-                                        if (matchedKey != null) {
-                                            rawSpectralFilmPrint = matchedKey
-                                        }
+                    AnimatedVisibility(visible = rawRenderingEngine.isCanon) {
+                        Column {
+                            CanonPictureStyleSelector(
+                                selectedStyle = rawCanonPictureStyle,
+                                onSelectStyle = { rawCanonPictureStyle = it },
+                            )
+                            CanonExposureCompensationSetting(
+                                value = rawCanonExposureCompensationEv,
+                                onValueChange = { rawCanonExposureCompensationEv = it },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = rawRenderingEngine == RawRenderingEngine.Standard) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.05f),
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+
+                            val effectivePresetProfileId = rawDcpId ?: when {
+                                rawFilmToneMap -> DcpManager.BUILTIN_PROFILE_FILM
+                                else -> DcpManager.DEFAULT_PROFILE_ID
+                            }
+                            val presetProfileTakesOverCalibration =
+                                availableDcps.firstOrNull { it.id == effectivePresetProfileId }?.takesOverCameraCalibration == true
+
+                            RawCameraCalibrationSelector(
+                                selectedCalibrationDcpId = rawCalibrationDcpId,
+                                rawCalibrationDcpIdsByLens = rawCalibrationDcpIdsByLens,
+                                lensOptions = rawDcpLensOptions(cameraState.availableCameras),
+                                availableDcps = availableDcps,
+                                isTakenOverByProfile = presetProfileTakesOverCalibration,
+                                onSelectCalibrationDcp = { rawCalibrationDcpId = it },
+                                onRawCalibrationDcpIdsByLensChange = { rawCalibrationDcpIdsByLens = it },
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            RawDcpSelector(
+                                selectedDcpId = effectivePresetProfileId,
+                                availableDcps = availableDcps,
+                                onSelectDcp = { selectedId ->
+                                    rawDcpId = selectedId
+                                    rawFilmToneMap = false
+                                },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = rawRenderingEngine == RawRenderingEngine.Spektrafilm) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val currentStockLabel = SpectralFilmUiInfo.getFilmDisplayName(rawSpectralFilmStock ?: "kodak_portra_400")
+                            val stockMap = SpectralFilmUiInfo.availableFilms.associateWith { SpectralFilmUiInfo.getFilmDisplayName(it) }
+                            DropdownSettingItem(
+                                title = stringResource(R.string.settings_negative_film),
+                                value = currentStockLabel,
+                                options = stockMap.values.toList(),
+                                isLoading = false,
+                                onExpanded = {},
+                                onOptionSelected = { selectedName ->
+                                    val matchedKey = stockMap.entries.find { it.value == selectedName }?.key
+                                    if (matchedKey != null) {
+                                        rawSpectralFilmStock = matchedKey
                                     }
-                                )
+                                }
+                            )
+
+                            AnimatedVisibility(visible = !SpectralFilmUiInfo.isPositiveFilm(rawSpectralFilmStock)) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 8.dp))
+
+                                    val currentPrintLabel = SpectralFilmUiInfo.getPrintDisplayName(rawSpectralFilmPrint ?: "kodak_2383")
+                                    val printMap = SpectralFilmUiInfo.availablePrints.associateWith { SpectralFilmUiInfo.getPrintDisplayName(it) }
+                                    DropdownSettingItem(
+                                        title = stringResource(R.string.settings_print_paper),
+                                        value = currentPrintLabel,
+                                        options = printMap.values.toList(),
+                                        isLoading = false,
+                                        onExpanded = {},
+                                        onOptionSelected = { selectedName ->
+                                            val matchedKey = printMap.entries.find { it.value == selectedName }?.key
+                                            if (matchedKey != null) {
+                                                rawSpectralFilmPrint = matchedKey
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                AnimatedVisibility(visible = rawRenderingEngine.isFotufilm) {
-                    rawFotufilmDocument?.let { document ->
-                        FotufilmControls(
-                            document = document,
-                            onDocumentChange = { rawFotufilmDocument = it },
-                            onAdjustmentStart = {},
-                            onAdjustmentEnd = {},
-                        )
+                    AnimatedVisibility(visible = rawRenderingEngine.isFotufilm) {
+                        rawFotufilmDocument?.let { document ->
+                            FotufilmControls(
+                                document = document,
+                                onDocumentChange = { rawFotufilmDocument = it },
+                                onAdjustmentStart = {},
+                                onAdjustmentEnd = {},
+                            )
+                        }
                     }
                 }
 

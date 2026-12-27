@@ -126,11 +126,12 @@ internal class FotufilmToneStage(private val quad: RawFullscreenQuad) {
                     )
                     if (windowed) {
                         // Bounds the GPU queue to one sub-tile, so a frame never holds the GPU (and
-                        // the memory its retired commands pin) for the whole frame at once; the
-                        // retired scratch is then freed, so the next window allocates its own sizes
-                        // (its frame-anchored grids may differ by a cell) instead of adding to them.
+                        // the memory its retired commands pin) for the whole frame at once. Keep
+                        // the full-resolution scratch for the next window of the same size; drop
+                        // the grids, whose frame-anchored sizes may differ by a cell, so they
+                        // cannot add to the held set.
                         GlesGpuCompletion.awaitSubmittedWork("Fotufilm sub-tile", RawGlesProgram::logErrors)
-                        renderer.trimScratch()
+                        renderer.trimScratchKeeping(workWidth, workHeight)
                     }
                     left = coreRight
                 }

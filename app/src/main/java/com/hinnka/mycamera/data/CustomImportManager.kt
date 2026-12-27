@@ -632,7 +632,7 @@ class CustomImportManager(private val context: Context) {
             FileOutputStream(destination).bufferedWriter(Charsets.UTF_8).use { writer ->
                 writer.write(source)
             }
-            val name = displayName ?: fileName.substringBeforeLast('.')
+            val name = displayName?.takeIf { it.isNotBlank() } ?: fileName.substringBeforeLast('.')
             saveRawNoiseProfileToConfig(profileId, name, normalizedFileName)
             PLog.d(TAG, "RAW noise profile imported successfully: $profileId ($name)")
             profileId
@@ -667,7 +667,7 @@ class CustomImportManager(private val context: Context) {
             } ?: return null
 
             // 生成显示名称
-            val name = displayName ?: fileName.substringBeforeLast('.')
+            val name = displayName?.takeIf { it.isNotBlank() } ?: fileName.substringBeforeLast('.')
 
             // 创建边框配置 JSON
             val designSize = FrameRenderer(context).readImageFrameDesignSize(imageFile.absolutePath)
@@ -866,8 +866,21 @@ class CustomImportManager(private val context: Context) {
      */
     fun importFont(uri: Uri): String? {
         return try {
-            val fileName = getFileName(uri) ?: "font_${UUID.randomUUID()}.ttf"
-            val fontFile = File(customFontDir, fileName)
+            val rawName = getFileName(uri) ?: "font_${UUID.randomUUID()}.ttf"
+            val sanitizedName = rawName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .trim()
+                .takeIf { it.isNotEmpty() && it != "." && it != ".." }
+                ?: "font_${UUID.randomUUID()}.ttf"
+            val fontDir = customFontDir
+            val fontFile = File(fontDir, sanitizedName)
+            val rootPath = fontDir.canonicalPath
+            val targetPath = fontFile.canonicalPath
+            if (targetPath != rootPath && !targetPath.startsWith(rootPath + File.separator)) {
+                PLog.w(TAG, "Rejected font path escaping custom_fonts: $rawName")
+                return null
+            }
 
             openInputStream(uri)?.use { inputStream ->
                 fontFile.outputStream().use { outputStream ->

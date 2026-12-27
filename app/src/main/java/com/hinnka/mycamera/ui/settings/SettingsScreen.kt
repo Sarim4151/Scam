@@ -2762,50 +2762,52 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    if (state.isProfessionalMode) {
+                        Spacer(modifier = Modifier.height(24.dp))
 
-                    SettingsSection(
-                        title = stringResource(R.string.settings_raw_group_development)
-                    ) {
-                        RawRenderingEngineSettingsPanel(
-                            selectedDcpId = rawDcpId,
-                            selectedCalibrationDcpId = rawCalibrationDcpId,
-                            rawCalibrationDcpIdsByLens = rawCalibrationDcpIdsByLens,
-                            dcpLensOptions = rawDcpLensOptions(state.availableCameras),
-                            availableDcps = availableDcps,
-                            rawRenderingEngine = rawColorEngine,
-                            rawExposureCompensation = rawExposureCompensationUi,
-                            rawToneMappingParameters = rawToneMappingParametersUi,
-                            spectralFilmSelection = rawSpectralFilmSelection
-                                ?: SpectralFilmSelection(rawSpectralFilmStock ?: "kodak_portra_400"),
-                            spectralFilmPrint = rawSpectralFilmPrint ?: "kodak_portra_endura",
-                            onSelectDcp = { viewModel.setRawDcpId(it) },
-                            onSelectCalibrationDcp = { viewModel.setRawCalibrationDcpId(it) },
-                            onRawCalibrationDcpIdsByLensChange = { viewModel.setRawCalibrationDcpIdsByLens(it) },
-                            onImportDcp = { targetRole ->
-                                pendingImportDcpRole = targetRole
-                                importDcpLauncher.launch(arrayOf("*/*"))
-                            },
-                            onDeleteDcp = { dcp ->
-                                viewModel.deleteRawDcp(dcp.id) { success ->
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        if (success) R.string.raw_dcp_delete_success else R.string.raw_dcp_delete_failed,
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            onRawColorEngineChange = { viewModel.setRawColorEngine(it) },
-                            onRawToneMappingParametersChange = { rawToneMappingParametersUi = it },
-                            onSpectralFilmSelectionChange = { viewModel.setRawSpectralFilmSelection(it) },
-                            onSpectralFilmPrintChange = { viewModel.setRawSpectralFilmPrint(it) },
-                            fotufilmDocument = rawFotufilmDocument,
-                            onFotufilmDocumentChange = { viewModel.setRawFotufilmDocument(it) },
-                            onAdjustmentStart = { isRawSliderAdjusting = true },
-                            onAdjustmentEnd = ::commitRawSliderValues,
-                            hncsFilmCurveMode = rawHncsFilmCurveMode,
-                            onHncsFilmCurveModeChange = viewModel::setRawHncsFilmCurveMode,
-                        )
+                        SettingsSection(
+                            title = stringResource(R.string.settings_raw_group_development)
+                        ) {
+                            RawRenderingEngineSettingsPanel(
+                                selectedDcpId = rawDcpId,
+                                selectedCalibrationDcpId = rawCalibrationDcpId,
+                                rawCalibrationDcpIdsByLens = rawCalibrationDcpIdsByLens,
+                                dcpLensOptions = rawDcpLensOptions(state.availableCameras),
+                                availableDcps = availableDcps,
+                                rawRenderingEngine = rawColorEngine,
+                                rawExposureCompensation = rawExposureCompensationUi,
+                                rawToneMappingParameters = rawToneMappingParametersUi,
+                                spectralFilmSelection = rawSpectralFilmSelection
+                                    ?: SpectralFilmSelection(rawSpectralFilmStock ?: "kodak_portra_400"),
+                                spectralFilmPrint = rawSpectralFilmPrint ?: "kodak_portra_endura",
+                                onSelectDcp = { viewModel.setRawDcpId(it) },
+                                onSelectCalibrationDcp = { viewModel.setRawCalibrationDcpId(it) },
+                                onRawCalibrationDcpIdsByLensChange = { viewModel.setRawCalibrationDcpIdsByLens(it) },
+                                onImportDcp = { targetRole ->
+                                    pendingImportDcpRole = targetRole
+                                    importDcpLauncher.launch(arrayOf("*/*"))
+                                },
+                                onDeleteDcp = { dcp ->
+                                    viewModel.deleteRawDcp(dcp.id) { success ->
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            if (success) R.string.raw_dcp_delete_success else R.string.raw_dcp_delete_failed,
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onRawColorEngineChange = { viewModel.setRawColorEngine(it) },
+                                onRawToneMappingParametersChange = { rawToneMappingParametersUi = it },
+                                onSpectralFilmSelectionChange = { viewModel.setRawSpectralFilmSelection(it) },
+                                onSpectralFilmPrintChange = { viewModel.setRawSpectralFilmPrint(it) },
+                                fotufilmDocument = rawFotufilmDocument,
+                                onFotufilmDocumentChange = { viewModel.setRawFotufilmDocument(it) },
+                                onAdjustmentStart = { isRawSliderAdjusting = true },
+                                onAdjustmentEnd = ::commitRawSliderValues,
+                                hncsFilmCurveMode = rawHncsFilmCurveMode,
+                                onHncsFilmCurveModeChange = viewModel::setRawHncsFilmCurveMode,
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))

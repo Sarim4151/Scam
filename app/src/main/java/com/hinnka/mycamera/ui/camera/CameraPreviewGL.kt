@@ -55,6 +55,7 @@ fun CameraPreviewGL(
     baselineLut: LutConfig?,
     currentLut: LutConfig?,
     enginePreviewSettings: StateFlow<RawEnginePreviewSettings?>,
+    isProfessionalMode: Boolean,
     baselineColorRecipeParams: ColorRecipeParams,
     colorRecipeParams: ColorRecipeParams,
     focusPoint: Pair<Float, Float>?,
@@ -105,8 +106,12 @@ fun CameraPreviewGL(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
 
     // AWB/CCM changes update only the engine pass, not the entire Compose/LUT layer.
-    LaunchedEffect(glSurfaceViewRef, enginePreviewSettings, resumeGeneration) {
+    LaunchedEffect(glSurfaceViewRef, enginePreviewSettings, resumeGeneration, isProfessionalMode) {
         val view = glSurfaceViewRef ?: return@LaunchedEffect
+        if (!isProfessionalMode) {
+            view.setEnginePreview(null)
+            return@LaunchedEffect
+        }
         enginePreviewSettings.collect { view.setEnginePreview(it) }
     }
 
@@ -326,7 +331,9 @@ fun CameraPreviewGL(
                             }
                         }
                         // 更新 LUT 设置
-                        glSurfaceView.setEnginePreview(enginePreviewSettings.value)
+                        glSurfaceView.setEnginePreview(
+                            enginePreviewSettings.value.takeIf { isProfessionalMode }
+                        )
                         glSurfaceView.setCameraPreviewLooks(
                             baselineLut, baselineColorRecipeParams, currentLut, colorRecipeParams,
                         )
