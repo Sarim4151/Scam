@@ -70,7 +70,7 @@ object ExposureFusionAligner {
 
         for ((level, pw) in pyramidWidths.withIndex()) {
             val (rw, rh, refMtb) = toMtb(reference, pw)
-            val (_, _, tgtMtb) = toMtb(target, pw)
+            val (tw, th, tgtMtb) = toMtb(target, pw)
             val searchRadius = if (level == 0) 6 else 2
             val startDx = estDx * (if (level == 0) 1 else 2)
             val startDy = estDy * (if (level == 0) 1 else 2)
@@ -86,12 +86,12 @@ object ExposureFusionAligner {
                     var valid = 0L
                     for (y in 4 until rh - 4) {
                         val ty = y + dy
-                        if (ty < 0 || ty >= rh) continue
+                        if (ty < 0 || ty >= th) continue
                         val rOff = y * rw
-                        val tOff = ty * rw
+                        val tOff = ty * tw
                         for (x in 4 until rw - 4) {
                             val tx = x + dx
-                            if (tx < 0 || tx >= rw) continue
+                            if (tx < 0 || tx >= tw) continue
                             val rv = refMtb[rOff + x]
                             val tv = tgtMtb[tOff + tx]
                             if (rv != 0.toByte() && tv != 0.toByte()) {

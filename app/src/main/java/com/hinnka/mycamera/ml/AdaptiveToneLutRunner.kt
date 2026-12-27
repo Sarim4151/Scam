@@ -91,10 +91,14 @@ object AdaptiveToneLutRunner {
             val inH = if (nchw) inputShape[2] else if (inputShape.size == 4) inputShape[1] else CLASSIFIER_SIZE
             val inW = if (nchw) inputShape[3] else if (inputShape.size == 4) inputShape[2] else CLASSIFIER_SIZE
 
-            val thumb = Bitmap.createScaledBitmap(source, inW.coerceAtLeast(16), inH.coerceAtLeast(16), true)
-            val px = IntArray(thumb.width * thumb.height)
-            thumb.getPixels(px, 0, thumb.width, 0, 0, thumb.width, thumb.height)
-            if (thumb !== source && !thumb.isRecycled) thumb.recycle()
+            val swSource = if (source.config == Bitmap.Config.HARDWARE) {
+                source.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+            } else source
+            try {
+                val thumb = Bitmap.createScaledBitmap(swSource, inW.coerceAtLeast(16), inH.coerceAtLeast(16), true)
+                val px = IntArray(thumb.width * thumb.height)
+                thumb.getPixels(px, 0, thumb.width, 0, 0, thumb.width, thumb.height)
+                if (thumb !== swSource && !thumb.isRecycled) thumb.recycle()
 
             val inBuf = ByteBuffer.allocateDirect(px.size * 3 * 4).order(ByteOrder.nativeOrder())
             if (nchw) {
@@ -133,10 +137,10 @@ object AdaptiveToneLutRunner {
             }
 
             // Apply fused 3D LUT with trilinear interpolation (basis stored RGB-interleaved B,G,R)
-            val w = source.width
-            val h = source.height
+            val w = swSource.width
+            val h = swSource.height
             val srcPixels = IntArray(w * h)
-            source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+            swSource.getPixels(srcPixels, 0, w, 0, 0, w, h)
             val dstPixels = IntArray(w * h)
             val maxIdx = LUT_DIM - 1
 
@@ -188,6 +192,9 @@ object AdaptiveToneLutRunner {
                 )
             }
             Bitmap.createBitmap(dstPixels, w, h, Bitmap.Config.ARGB_8888)
+            } finally {
+                if (swSource !== source && !swSource.isRecycled) swSource.recycle()
+            }
         }.onFailure {
             PLog.e(TAG, "AdaptiveToneLutRunner failed", it)
         }.getOrNull()

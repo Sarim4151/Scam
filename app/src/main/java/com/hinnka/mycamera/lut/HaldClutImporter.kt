@@ -22,7 +22,11 @@ object HaldClutImporter {
         if (!pngFile.isFile || pngFile.length() <= 0L) return false
         var bmp: Bitmap? = null
         return try {
-            val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            val opts = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inScaled = false
+                inPremultiplied = false
+            }
             bmp = BitmapFactory.decodeFile(pngFile.absolutePath, opts) ?: return false
             val w = bmp.width
             val h = bmp.height
@@ -46,11 +50,16 @@ object HaldClutImporter {
                 val scale = (haldDim - 1).toFloat() / (TARGET_CUBE_DIM - 1).toFloat()
                 for (bi in 0 until TARGET_CUBE_DIM) {
                     val b = (bi * scale).roundToInt().coerceIn(0, haldDim - 1)
+                    // Match L x L tiled square layout used by BakedLutExporter / LutConverter.
+                    val squareX = b % level
+                    val squareY = b / level
                     for (gi in 0 until TARGET_CUBE_DIM) {
                         val g = (gi * scale).roundToInt().coerceIn(0, haldDim - 1)
+                        val py = squareY * haldDim + g
                         for (ri in 0 until TARGET_CUBE_DIM) {
                             val r = (ri * scale).roundToInt().coerceIn(0, haldDim - 1)
-                            val linIdx = (b * haldDim + g) * haldDim + r
+                            val pxCoord = squareX * haldDim + r
+                            val linIdx = py * w + pxCoord
                             if (linIdx in px.indices) {
                                 val c = px[linIdx]
                                 writer.write(

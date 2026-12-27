@@ -37,8 +37,8 @@ data class LocalCurvePoint(
 
     companion object {
         fun fromJson(obj: JSONObject): LocalCurvePoint = LocalCurvePoint(
-            x = obj.optDouble("x", 0.0).toFloat().coerceIn(0f, 1f),
-            y = obj.optDouble("y", 0.0).toFloat().coerceIn(0f, 1f),
+            x = obj.optDouble("x", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+            y = obj.optDouble("y", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
         )
     }
 }
@@ -66,7 +66,7 @@ data class LocalToneCurves(
     companion object {
         private fun parseList(arr: JSONArray?): List<LocalCurvePoint> {
             if (arr == null) return emptyList()
-            return List(arr.length()) { i -> LocalCurvePoint.fromJson(arr.getJSONObject(i)) }
+            return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { LocalCurvePoint.fromJson(it) } }
         }
 
         fun fromJson(obj: JSONObject?): LocalToneCurves {
@@ -251,7 +251,7 @@ data class LocalAdjustmentProject(
             return runCatching {
                 val arr = JSONObject(json).optJSONArray("adjustments") ?: return LocalAdjustmentProject()
                 LocalAdjustmentProject(
-                    adjustments = List(arr.length()) { LocalAdjustment.fromJson(arr.getJSONObject(it)) },
+                    adjustments = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { LocalAdjustment.fromJson(it) } },
                 )
             }.getOrDefault(LocalAdjustmentProject())
         }

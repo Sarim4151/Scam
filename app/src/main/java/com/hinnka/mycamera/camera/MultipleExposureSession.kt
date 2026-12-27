@@ -27,8 +27,9 @@ class MultipleExposureSession(
     @Synchronized
     fun addFrame(frame: Bitmap): Bitmap {
         val current = composite
+        if (frame.isRecycled) return current ?: frame
         val next = if (current == null || current.isRecycled) {
-            frame.copy(Bitmap.Config.ARGB_8888, false)
+            frame.copy(Bitmap.Config.ARGB_8888, false) ?: frame
         } else {
             val weight = 1f / (capturedFrames + 1).toFloat()
             val blended = FocusPeakingAndIreProcessor.blendMultipleExposure(

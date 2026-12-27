@@ -1,6 +1,8 @@
 package com.hinnka.mycamera.ui.camera
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,13 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,8 +35,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * Live viewfinder overlay rendering Focus Peaking edges, IRE False-Color / Zebra warnings,
- * and a Luma Waveform / RGB Parade monitor. Zero overhead when all monitors are OFF.
+ * Live viewfinder overlay rendering Focus Peaking edges AND IRE False-Color / Zebra warnings
+ * (simultaneously when both are enabled) plus a Luma Waveform / RGB Parade monitor positioned
+ * clear of the bottom frosted control dock. Zero overhead when all monitors are OFF.
  */
 @Composable
 fun ProAssistOverlay(
@@ -43,24 +46,15 @@ fun ProAssistOverlay(
 ) {
     val cfg by ProAssistState.config.collectAsState()
     val hasWaveform = cfg.waveformMode != WaveformMonitorRenderer.Mode.OFF
-    val active = cfg.peakingStyle.isEnabled || cfg.ireSettings.enabled || cfg.ireSettings.falseColorEnabled || hasWaveform
+    val hasPeaking = cfg.peakingStyle.isEnabled
+    val hasIre = cfg.ireSettings.enabled || cfg.ireSettings.falseColorEnabled
+    val active = hasPeaking || hasIre || hasWaveform
     var overlayBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var waveformBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    DisposableEffect(active) {
-        onDispose {
-            overlayBitmap?.let { if (!it.isRecycled) it.recycle() }
-            overlayBitmap = null
-            waveformBitmap?.let { if (!it.isRecycled) it.recycle() }
-            waveformBitmap = null
-        }
-    }
-
     LaunchedEffect(active, cfg.peakingStyle, cfg.peakingColor, cfg.ireSettings, cfg.waveformMode) {
         if (!active) {
-            overlayBitmap?.let { if (!it.isRecycled) it.recycle() }
             overlayBitmap = null
-            waveformBitmap?.let { if (!it.isRecycled) it.recycle() }
             waveformBitmap = null
             return@LaunchedEffect
         }
@@ -90,14 +84,25 @@ fun ProAssistOverlay(
                 if (frame != null && !frame.isRecycled) {
                     val pair = withContext(Dispatchers.Default) {
                         try {
-                            val ov = when {
-                                cfg.peakingStyle.isEnabled -> FocusPeakingAndIreProcessor.renderPeakingOverlay(
+                            val peaking = if (hasPeaking) {
+                                FocusPeakingAndIreProcessor.renderPeakingOverlay(
                                     frame, cfg.peakingStyle, cfg.peakingColor,
                                 )
-                                cfg.ireSettings.enabled || cfg.ireSettings.falseColorEnabled -> FocusPeakingAndIreProcessor.renderIreOverlay(
+                            } else null
+                            val ire = if (hasIre) {
+                                FocusPeakingAndIreProcessor.renderIreOverlay(
                                     frame, cfg.ireSettings,
                                 )
-                                else -> null
+                            } else null
+                            val ov = when {
+                                peaking != null && ire != null -> {
+                                    val c = Canvas(ire)
+                                    c.drawBitmap(peaking, 0f, 0f, Paint())
+                                    if (!peaking.isRecycled) peaking.recycle()
+                                    ire
+                                }
+                                peaking != null -> peaking
+                                else -> ire
                             }
                             val wf = if (hasWaveform) {
                                 WaveformMonitorRenderer.render(frame, cfg.waveformMode)
@@ -107,12 +112,10 @@ fun ProAssistOverlay(
                             if (!frame.isRecycled) frame.recycle()
                         }
                     }
-                    val prevOv = overlayBitmap
                     overlayBitmap = pair.first
-                    if (prevOv != null && prevOv !== pair.first && !prevOv.isRecycled) prevOv.recycle()
-                    val prevWf = waveformBitmap
                     waveformBitmap = pair.second
-                    if (prevWf != null && prevWf !== pair.second && !prevWf.isRecycled) prevWf.recycle()
+                    // Wait one frame so Compose never reads a recycled Bitmap during draw.
+                    withFrameNanos { }
                 }
             }
             delay(180L)
@@ -124,21 +127,23 @@ fun ProAssistOverlay(
     if (active) {
         Box(modifier = modifier.fillMaxSize()) {
             if (bmp != null && !bmp.isRecycled) {
+                val img = remember(bmp) { bmp.asImageBitmap() }
                 Image(
-                    bitmap = bmp.asImageBitmap(),
+                    bitmap = img,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             if (hasWaveform && wfBmp != null && !wfBmp.isRecycled) {
+                val wfImg = remember(wfBmp) { wfBmp.asImageBitmap() }
                 Image(
-                    bitmap = wfBmp.asImageBitmap(),
+                    bitmap = wfImg,
                     contentDescription = "Waveform Monitor",
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 12.dp, bottom = 148.dp)
+                        .padding(start = 12.dp, bottom = 264.dp)
                         .size(width = 168.dp, height = 84.dp)
                         .clip(RoundedCornerShape(8.dp)),
                 )

@@ -66,7 +66,9 @@ data class EditVersionIndex(
                 val obj = JSONObject(json)
                 val arr = obj.optJSONArray("versions") ?: JSONArray()
                 EditVersionIndex(
-                    versions = List(arr.length()) { NamedEditVersion.fromJson(arr.getJSONObject(it)) },
+                    versions = (0 until arr.length()).mapNotNull { i ->
+                        arr.optJSONObject(i)?.let { NamedEditVersion.fromJson(it) }
+                    },
                     activeVersionId = obj.optString("activeVersionId").takeIf { it.isNotBlank() },
                 )
             }.getOrDefault(EditVersionIndex())

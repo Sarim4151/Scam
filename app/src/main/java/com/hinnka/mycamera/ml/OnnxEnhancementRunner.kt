@@ -48,17 +48,20 @@ object OnnxEnhancementRunner {
         // Try processor-tuned NNAPI FP16 + XNNPACK first; fall back cleanly to XNNPACK/CPU if unsupported.
         if (profile.useOnnxNnapiFp16) {
             val nnapiAttempt = runCatching {
-                val opts = OrtSession.SessionOptions().apply {
-                    setIntraOpNumThreads(profile.performanceThreads)
-                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                    addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
+                val opts = OrtSession.SessionOptions()
+                try {
+                    opts.setIntraOpNumThreads(profile.performanceThreads)
+                    opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                    opts.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
                     if (profile.useOnnxXnnpack) {
-                        runCatching { addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
+                        runCatching { opts.addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
                     }
-                }
-                ortEnv.createSession(file.absolutePath, opts).also {
-                    sessions[key] = it
-                    PLog.i(TAG, "Opened ONNX ${file.name} with NNAPI-FP16+XNNPACK (${profile.performanceThreads}T)")
+                    ortEnv.createSession(file.absolutePath, opts).also {
+                        sessions[key] = it
+                        PLog.i(TAG, "Opened ONNX ${file.name} with NNAPI-FP16+XNNPACK (${profile.performanceThreads}T)")
+                    }
+                } finally {
+                    runCatching { opts.close() }
                 }
             }.onFailure {
                 PLog.w(TAG, "NNAPI FP16 unsupported for ${file.name}, falling back to XNNPACK CPU: ${it.message}")
@@ -67,16 +70,19 @@ object OnnxEnhancementRunner {
         }
 
         return runCatching {
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(profile.performanceThreads)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            val opts = OrtSession.SessionOptions()
+            try {
+                opts.setIntraOpNumThreads(profile.performanceThreads)
+                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 if (profile.useOnnxXnnpack) {
-                    runCatching { addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
+                    runCatching { opts.addXnnpack(mapOf("intra_op_num_threads" to profile.performanceThreads.toString())) }
                 }
-            }
-            ortEnv.createSession(file.absolutePath, opts).also {
-                sessions[key] = it
-                PLog.i(TAG, "Opened ONNX ${file.name} with XNNPACK=${profile.useOnnxXnnpack} (${profile.performanceThreads}T)")
+                ortEnv.createSession(file.absolutePath, opts).also {
+                    sessions[key] = it
+                    PLog.i(TAG, "Opened ONNX ${file.name} with XNNPACK=${profile.useOnnxXnnpack} (${profile.performanceThreads}T)")
+                }
+            } finally {
+                runCatching { opts.close() }
             }
         }.onFailure {
             PLog.w(TAG, "Failed to open ONNX model ${file.name}: ${it.message}")
@@ -101,13 +107,30 @@ object OnnxEnhancementRunner {
         val ortEnv = env ?: return null
         val inputName = session.inputNames.firstOrNull() ?: return null
 
+        var swSrc: Bitmap? = null
         return runCatching {
-            val inW = source.width
-            val inH = source.height
+            val baseSrc = if (source.config == Bitmap.Config.HARDWARE) {
+                source.copy(Bitmap.Config.ARGB_8888, false)?.also { swSrc = it } ?: return null
+            } else source
+            // Cap input long edge for 4x SR so accumulator arrays stay safely within mobile RAM.
+            val maxInEdge = if (scale >= 4) 1024 else 1600
+            val longEdge = maxOf(baseSrc.width, baseSrc.height)
+            val working = if (longEdge > maxInEdge) {
+                val ratio = maxInEdge.toFloat() / longEdge.toFloat()
+                Bitmap.createScaledBitmap(
+                    baseSrc,
+                    (baseSrc.width * ratio).toInt().coerceAtLeast(tileSize),
+                    (baseSrc.height * ratio).toInt().coerceAtLeast(tileSize),
+                    true,
+                ).also { if (it !== baseSrc) swSrc?.let { old -> if (old !== source && !old.isRecycled) old.recycle() }; swSrc = it }
+            } else baseSrc
+
+            val inW = working.width
+            val inH = working.height
             val outW = inW * scale
             val outH = inH * scale
             val srcPx = IntArray(inW * inH)
-            source.getPixels(srcPx, 0, inW, 0, 0, inW, inH)
+            working.getPixels(srcPx, 0, inW, 0, 0, inW, inH)
 
             val accR = FloatArray(outW * outH)
             val accG = FloatArray(outW * outH)
@@ -141,7 +164,7 @@ object OnnxEnhancementRunner {
                     val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(inData), shape)
                     tensor.use { t ->
                         session.run(mapOf(inputName to t)).use { result ->
-                            val outTensor = result[0] as OnnxTensor
+                            val outTensor = result[0] as? OnnxTensor ?: return@use
                             val fb = outTensor.floatBuffer
                             val outTile = tileSize * scale
                             val outPlane = outTile * outTile
@@ -193,7 +216,9 @@ object OnnxEnhancementRunner {
             Bitmap.createBitmap(dstPx, outW, outH, Bitmap.Config.ARGB_8888)
         }.onFailure {
             PLog.e(TAG, "ONNX inference failed for $modelName", it)
-        }.getOrNull()
+        }.getOrNull().also {
+            swSrc?.let { b -> if (b !== source && !b.isRecycled) b.recycle() }
+        }
     }
 
     @Synchronized

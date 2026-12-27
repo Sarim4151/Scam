@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +56,8 @@ class CrashDiagnosticsActivity : ComponentActivity() {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -81,9 +85,13 @@ class CrashDiagnosticsActivity : ComponentActivity() {
                                     val share = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_SUBJECT, "Scam Crash Diagnostics")
-                                        putExtra(Intent.EXTRA_TEXT, logText.take(250_000))
+                                        putExtra(Intent.EXTRA_TEXT, logText.take(64_000))
                                     }
-                                    startActivity(Intent.createChooser(share, "Share Crash Log"))
+                                    runCatching {
+                                        startActivity(Intent.createChooser(share, "Share Crash Log"))
+                                    }.onFailure {
+                                        Toast.makeText(this@CrashDiagnosticsActivity, "No share target available", Toast.LENGTH_SHORT).show()
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -126,7 +134,7 @@ class CrashDiagnosticsActivity : ComponentActivity() {
 
         fun createIntent(context: Context, stackTrace: String? = null): Intent =
             Intent(context, CrashDiagnosticsActivity::class.java).apply {
-                if (!stackTrace.isNullOrBlank()) putExtra(EXTRA_STACK_TRACE, stackTrace)
+                if (!stackTrace.isNullOrBlank()) putExtra(EXTRA_STACK_TRACE, stackTrace.take(64_000))
             }
 
         private fun crashDirs(context: Context): List<File> = listOfNotNull(

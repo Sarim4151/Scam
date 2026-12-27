@@ -2,6 +2,7 @@ package com.hinnka.mycamera.camera
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -33,14 +34,15 @@ object LuminanceGrainProcessor {
             val g = Color.green(c)
             val b = Color.blue(c)
             val luma = (r * 0.2126f + g * 0.7152f + b * 0.0722f) / 255f
-            // Bell curve peaking near midtones (0.35), tapering gently in deep blacks and pure whites.
-            val midWeight = sqrt((4f * luma * (1f - luma)).coerceIn(0f, 1f)) * (1.15f - luma * 0.55f)
+            // Bell curve peaking near midtones with shadow floor so deep shadows keep natural grain.
+            val bell = sqrt((4f * luma * (1f - luma)).coerceIn(0f, 1f)) * (1.15f - luma * 0.55f)
+            val midWeight = maxOf(bell, 0.35f * (1f - luma))
 
             rng = rng xor (rng shl 13)
             rng = rng xor (rng ushr 17)
             rng = rng xor (rng shl 5)
             val n = ((rng and 0xFFFF) / 32767.5f) - 1f
-            val delta = (n * maxDelta * midWeight).toInt()
+            val delta = (n * maxDelta * midWeight).roundToInt()
 
             out[i] = Color.argb(
                 Color.alpha(c),

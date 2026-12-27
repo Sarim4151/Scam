@@ -142,28 +142,26 @@ fun GalleryLocalMaskDialog(
                         Slider(
                             value = active.exposureEv,
                             onValueChange = { ev ->
-                                updateProject(
-                                    project.copy(
-                                        adjustments = project.adjustments.map {
-                                            if (it.id == active.id) it.copy(exposureEv = ev) else it
-                                        },
-                                    ),
+                                project = project.copy(
+                                    adjustments = project.adjustments.map {
+                                        if (it.id == active.id) it.copy(exposureEv = ev) else it
+                                    },
                                 )
                             },
+                            onValueChangeFinished = { updateProject(project) },
                             valueRange = -2f..2f,
                         )
                         Text("Clarity: ${"%.2f".format(active.clarity)}", fontSize = 12.sp)
                         Slider(
                             value = active.clarity,
                             onValueChange = { cl ->
-                                updateProject(
-                                    project.copy(
-                                        adjustments = project.adjustments.map {
-                                            if (it.id == active.id) it.copy(clarity = cl) else it
-                                        },
-                                    ),
+                                project = project.copy(
+                                    adjustments = project.adjustments.map {
+                                        if (it.id == active.id) it.copy(clarity = cl) else it
+                                    },
                                 )
                             },
+                            onValueChangeFinished = { updateProject(project) },
                             valueRange = -1f..1f,
                         )
                     }
