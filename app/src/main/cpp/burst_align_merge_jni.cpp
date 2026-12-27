@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -29,7 +30,14 @@ Java_com_hinnka_mycamera_raw_NativeBurstSuperRes_alignAndMergeNative(
     if (!refFrame || !altFrames || !outMerged || width <= 0 || height <= 0) {
         return JNI_FALSE;
     }
-    const int pixelCount = width * height;
+    const int64_t pixelCount64 = static_cast<int64_t>(width) * static_cast<int64_t>(height);
+    if (pixelCount64 <= 0 || pixelCount64 > std::numeric_limits<int>::max()) {
+        return JNI_FALSE;
+    }
+    const int pixelCount = static_cast<int>(pixelCount64);
+    if (env->GetArrayLength(refFrame) < pixelCount || env->GetArrayLength(outMerged) < pixelCount) {
+        return JNI_FALSE;
+    }
     jfloat* refPtr = env->GetFloatArrayElements(refFrame, nullptr);
     jfloat* outPtr = env->GetFloatArrayElements(outMerged, nullptr);
     if (!refPtr || !outPtr) {
@@ -50,6 +58,10 @@ Java_com_hinnka_mycamera_raw_NativeBurstSuperRes_alignAndMergeNative(
     for (jsize f = 0; f < numAlts; ++f) {
         auto altArr = static_cast<jfloatArray>(env->GetObjectArrayElement(altFrames, f));
         if (!altArr) continue;
+        if (env->GetArrayLength(altArr) < pixelCount) {
+            env->DeleteLocalRef(altArr);
+            continue;
+        }
         jfloat* altPtr = env->GetFloatArrayElements(altArr, nullptr);
         if (!altPtr) {
             env->DeleteLocalRef(altArr);
@@ -126,6 +138,7 @@ Java_com_hinnka_mycamera_raw_NativeBurstSuperRes_alignAndMergeNative(
                         const int ax = std::clamp(rx + bestDx, 0, width - 1);
                         const float rv = refPtr[rOff + rx];
                         const float av = altPtr[aOff + ax];
+                        if (!std::isfinite(rv) || !std::isfinite(av)) continue;
                         const float sigma = std::sqrt(std::max(noiseAlpha * std::max(rv, 0.0f) + noiseBeta, 1e-8f));
                         const float w = huberWeight(av - rv, sigma);
                         outPtr[rOff + rx] += av * w;

@@ -59,8 +59,9 @@ object RollingShutterDeskew {
      * Applies row-wise deskew displacement to [src], returning a newly allocated corrected copy.
      */
     fun applyDeskew(src: Bitmap, table: RowShiftTable): Bitmap {
+        if (src.isRecycled || src.width <= 0 || src.height <= 0) return src
         val safeSrc = if (src.config == Bitmap.Config.HARDWARE) {
-            src.copy(Bitmap.Config.ARGB_8888, false)
+            src.copy(Bitmap.Config.ARGB_8888, false) ?: return src
         } else {
             src
         }

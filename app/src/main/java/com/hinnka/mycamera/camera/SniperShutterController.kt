@@ -6,6 +6,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -31,12 +33,15 @@ class SniperShutterController(
     private val gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
 
     private val armed = AtomicBoolean(false)
-    private var armedAtMs = 0L
-    private var bestVelocity = Float.MAX_VALUE
-    private var risingCount = 0
-    private var onFire: (() -> Unit)? = null
+    @Volatile private var armedAtMs = 0L
+    @Volatile private var bestVelocity = Float.MAX_VALUE
+    @Volatile private var risingCount = 0
+    @Volatile private var onFire: (() -> Unit)? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val timeoutRunnable = Runnable { fireOnce() }
 
     fun arm(hapticOnFire: Boolean = true, callback: () -> Unit) {
+        cancel()
         if (gyroSensor == null || sensorManager == null) {
             callback()
             return
@@ -49,13 +54,29 @@ class SniperShutterController(
         risingCount = 0
         armedAtMs = System.currentTimeMillis()
         armed.set(true)
-        sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_FASTEST)
+        runCatching {
+            sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+            mainHandler.postDelayed(timeoutRunnable, windowMs)
+        }.onFailure {
+            fireOnce()
+        }
     }
 
     fun cancel() {
         armed.set(false)
+        mainHandler.removeCallbacks(timeoutRunnable)
         onFire = null
         runCatching { sensorManager?.unregisterListener(this) }
+    }
+
+    private fun fireOnce() {
+        if (armed.compareAndSet(true, false)) {
+            mainHandler.removeCallbacks(timeoutRunnable)
+            val cb = onFire
+            onFire = null
+            runCatching { sensorManager?.unregisterListener(this) }
+            cb?.invoke()
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -80,12 +101,7 @@ class SniperShutterController(
         val timedOut = elapsed >= windowMs
 
         if (hitDeepStillness || passedLocalMinimum || timedOut) {
-            if (armed.compareAndSet(true, false)) {
-                val cb = onFire
-                onFire = null
-                runCatching { sensorManager?.unregisterListener(this) }
-                cb?.invoke()
-            }
+            fireOnce()
         }
     }
 

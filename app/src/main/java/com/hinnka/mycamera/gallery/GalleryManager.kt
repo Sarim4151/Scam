@@ -4193,48 +4193,50 @@ object GalleryManager {
             if (result == null) return@withContext
 
             if (metadata.isMirrored) {
-                result = BitmapUtils.flipHorizontal(result)
+                val unmirrored = result
+                result = BitmapUtils.flipHorizontal(unmirrored)
+                if (result !== unmirrored && !unmirrored.isRecycled) unmirrored.recycle()
             }
 
             val previewBitmap = result
-
-            val originalFile = writeInternalOriginalPhoto(photoDir, previewBitmap, photoQuality) ?: return@withContext
-            PLog.d(TAG, "saveYuvStackedPhoto internal original saved=${originalFile.name}")
-            markProcessingPhotoDisplayReady(photoId, originalFile, metadata)
-            if ((metadata.computationalAperture ?: 0f) > 0f) {
-                try {
+            try {
+                val originalFile = writeInternalOriginalPhoto(photoDir, previewBitmap, photoQuality) ?: return@withContext
+                PLog.d(TAG, "saveYuvStackedPhoto internal original saved=${originalFile.name}")
+                markProcessingPhotoDisplayReady(photoId, originalFile, metadata)
+                if ((metadata.computationalAperture ?: 0f) > 0f) {
                     finishBokehCapture(
                         context, photoId, metadata, previewBitmap, photoProcessor, shouldAutoSave, photoQuality,
                     )
-                } finally {
-                    if (!previewBitmap.isRecycled) previewBitmap.recycle()
+                    return@withContext
                 }
-                return@withContext
-            }
-            // Auto Save
-            if (shouldAutoSave) {
-                val metadata = loadMetadata(context, photoId) ?: return@withContext
-                val exportBitmap = if (hasHighQualityPhoto(context, photoId)) {
-                    null
-                } else {
-                    PLog.w(TAG, "Internal HEIC unavailable; exporting stacked preview bitmap")
-                    result
+                // Auto Save
+                if (shouldAutoSave) {
+                    val freshMetadata = loadMetadata(context, photoId) ?: return@withContext
+                    val exportBitmap = if (hasHighQualityPhoto(context, photoId)) {
+                        null
+                    } else {
+                        PLog.w(TAG, "Internal HEIC unavailable; exporting stacked preview bitmap")
+                        result
+                    }
+                    exportPhoto(
+                        context,
+                        photoId,
+                        exportBitmap,
+                        photoProcessor,
+                        freshMetadata,
+                        sharpeningValue,
+                        noiseReductionValue,
+                        chromaNoiseReductionValue,
+                        photoQuality
+                    )
                 }
-                exportPhoto(
-                    context,
-                    photoId,
-                    exportBitmap,
-                    photoProcessor,
-                    metadata,
-                    sharpeningValue,
-                    noiseReductionValue,
-                    chromaNoiseReductionValue,
-                    photoQuality
-                )
+            } finally {
+                if (!previewBitmap.isRecycled) previewBitmap.recycle()
             }
-            result.recycle()
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to savePhoto", e)
+        } finally {
+            images.forEach { runCatching { it.close() } }
         }
     }
 
@@ -5190,6 +5192,7 @@ object GalleryManager {
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to savePhoto", e)
         } finally {
+            images.forEach { runCatching { it.close() } }
             try {
                 withContext(NonCancellable) {
                     releaseProcessingRawHdrSidecar(photoId, hdrSidecarTexture)

@@ -299,7 +299,7 @@ internal object PhotonDenoiseShaders {
             float m = v[4];
             vec4 centre = sampleAt(p);
             float fineP = centre.x;
-            float sigma = sqrt(centre.z);
+            float sigma = sqrt(max(centre.z, 0.0));
             float dev = fineP - m;
             float delta = 0.0;
             if (sigma > 0.0 && abs(dev) > $PREFILTER_K * sigma) {
@@ -740,7 +740,7 @@ internal object PhotonDenoiseShaders {
             float theta = root > 0.0 ? 0.5 * atan(2.0 * jxy, jxx - jyy) + 0.5 * PI : 0.5 * PI;
             float c = cos(theta);
             float s = sin(theta);
-            float sigma = sqrt(noiseP);
+            float sigma = sqrt(max(noiseP, 0.0));
             // §6.1 step 2: the Huber weights are relative to the centre, so a noise sample a few σ
             // out would down-weight every neighbour and carry the energy by itself. The centre
             // enters only as a strong (≥ CENTRE_HIGH σ) point; sigma = 0 keeps it.
@@ -757,7 +757,7 @@ internal object PhotonDenoiseShaders {
                     den += w;
                 }
             }
-            float energy = max(num / den, 0.0);
+            float energy = den > 0.0 ? max(num / den, 0.0) : 0.0;
             float s1 = noiseP > 0.0 ? lapP * energy / (energy + uAlpha * noiseP + 1e-30) : lapP;
             return vec4(s1, anisotropy, c, s);
         }
@@ -777,7 +777,7 @@ internal object PhotonDenoiseShaders {
             float lumaBand = lap.x;
             if (LUMA_ENABLED) {
                 vec4 pilotP = pilotAt(p);
-                float sigma = sqrt(noise.x);
+                float sigma = sqrt(max(noise.x, 0.0));
                 float num = 0.0;
                 float den = 0.0;
                 for (int dy = -2; dy <= 2; ++dy) {
@@ -789,10 +789,12 @@ internal object PhotonDenoiseShaders {
                         den += w;
                     }
                 }
-                float energy = num / den;
+                float energy = den > 0.0 ? max(num / den, 0.0) : 0.0;
                 float gain = energy / (energy + uAlpha * noise.x + 1e-30);
                 // §6.1: gain^γ only where the gain shows detail; noise-only gains stay MMSE.
-                gain += smoothstep(GAMMA_LOW, GAMMA_HIGH, gain) * (pow(gain, uGamma) - gain);
+                if (gain > 0.0) {
+                    gain += smoothstep(GAMMA_LOW, GAMMA_HIGH, gain) * (pow(max(gain, 1e-6), uGamma) - gain);
+                }
                 float shrunk = noise.x > 0.0 ? lap.x * gain : lap.x;
                 lumaBand = shrunk + uGrain * (lap.x - shrunk);
             }

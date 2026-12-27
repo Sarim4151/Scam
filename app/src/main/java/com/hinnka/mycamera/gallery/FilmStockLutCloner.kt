@@ -24,8 +24,15 @@ object FilmStockLutCloner {
     )
 
     fun extractSignature(reference: Bitmap): LookSignature {
+        if (reference.isRecycled || reference.width <= 0 || reference.height <= 0) {
+            val id = FloatArray(256) { it / 255f }
+            return LookSignature(id, id.copyOf(), id.copyOf(), floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f, 0f))
+        }
         val safe = if (reference.config == Bitmap.Config.HARDWARE) {
-            reference.copy(Bitmap.Config.ARGB_8888, false)
+            reference.copy(Bitmap.Config.ARGB_8888, false) ?: run {
+                val id = FloatArray(256) { it / 255f }
+                return LookSignature(id, id.copyOf(), id.copyOf(), floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f, 0f))
+            }
         } else {
             reference
         }

@@ -18,8 +18,9 @@ object DualLightWbMixer {
      * @param strength overall correction intensity (0f..1f).
      */
     fun apply(src: Bitmap, blend: Float, strength: Float = 0.6f): Bitmap {
+        if (src.isRecycled || src.width <= 0 || src.height <= 0) return src
         val safeSrc = if (src.config == Bitmap.Config.HARDWARE) {
-            src.copy(Bitmap.Config.ARGB_8888, false)
+            src.copy(Bitmap.Config.ARGB_8888, false) ?: return src
         } else {
             src
         }

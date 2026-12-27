@@ -45,7 +45,7 @@ internal object LeicaToneShader {
                 // Shared adjustments require linear sRGB and the output pass encodes once.
                 bvec3 high = greaterThan(encodedSrgb, vec3(0.04045));
                 vec3 low = encodedSrgb / 12.92;
-                vec3 upper = pow((encodedSrgb + 0.055) / 1.055, vec3(2.4));
+                vec3 upper = pow(max((encodedSrgb + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
                 return uOutputTransform * vec3(high.r ? upper.r : low.r, high.g ? upper.g : low.g,
                             high.b ? upper.b : low.b);
             }

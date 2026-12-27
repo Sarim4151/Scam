@@ -74,7 +74,9 @@ class AudioConsoleController(private val context: Context) {
     private val _state = MutableStateFlow(AudioConsoleState())
     val state: StateFlow<AudioConsoleState> = _state.asStateFlow()
 
+    @Volatile
     private var meterJob: Job? = null
+    private val meterLock = Any()
 
     fun setGainDb(gainDb: Float) {
         _state.update { it.copy(gainDb = gainDb.coerceIn(-18f, 18f)) }
@@ -93,20 +95,24 @@ class AudioConsoleController(private val context: Context) {
     }
 
     fun startMetering() {
-        if (meterJob?.isActive == true) return
         val granted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return
 
-        meterJob = scope.launch {
+        synchronized(meterLock) {
+            if (meterJob?.isActive == true) return
+            lateinit var launched: Job
+            launched = scope.launch {
             val sampleRate = 48000
-            val minBuf = AudioRecord.getMinBufferSize(
+            val rawMinBuf = AudioRecord.getMinBufferSize(
                 sampleRate,
                 AudioFormat.CHANNEL_IN_STEREO,
                 AudioFormat.ENCODING_PCM_16BIT,
-            ).coerceAtLeast(2048)
+            )
+            if (rawMinBuf <= 0) return@launch
+            val minBuf = rawMinBuf.coerceAtLeast(2048)
             val recorder = runCatching {
                 AudioRecord(
                     MediaRecorder.AudioSource.CAMCORDER,
@@ -125,7 +131,7 @@ class AudioConsoleController(private val context: Context) {
             val buf = ShortArray(minBuf / 2)
             try {
                 recorder.startRecording()
-                _state.value = _state.value.copy(isMonitoring = true)
+                _state.update { it.copy(isMonitoring = true) }
                 while (isActive) {
                     val read = recorder.read(buf, 0, buf.size)
                     if (read <= 1) continue
@@ -163,14 +169,20 @@ class AudioConsoleController(private val context: Context) {
             } finally {
                 runCatching { recorder.stop() }
                 recorder.release()
-                _state.value = _state.value.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f)
+                if (meterJob === launched) {
+                    _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+                }
             }
+            }
+            meterJob = launched
         }
     }
 
     fun stopMetering() {
-        meterJob?.cancel()
-        meterJob = null
+        synchronized(meterLock) {
+            meterJob?.cancel()
+            meterJob = null
+        }
     }
 
     fun release() {

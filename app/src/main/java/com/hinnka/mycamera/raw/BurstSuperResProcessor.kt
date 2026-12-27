@@ -50,11 +50,7 @@ class BurstSuperResProcessor {
         if (frameBytes <= 0L) return 4
         // Keep at least 160 MB headroom and use up to 55% of remaining free RAM for burst frames
         val usable = ((availBytes - 160L * 1024L * 1024L) * 0.55).toLong().coerceAtLeast(frameBytes * 2L)
-        val maxFrames = (usable / frameBytes).toInt().coerceIn(2, 24)
-        if (snapshot?.resources?.isMemoryPressure == true) {
-            return min(maxFrames, 4)
-        }
-        return maxFrames
+        return (usable / frameBytes).toInt().coerceIn(2, 24)
     }
 
     /**

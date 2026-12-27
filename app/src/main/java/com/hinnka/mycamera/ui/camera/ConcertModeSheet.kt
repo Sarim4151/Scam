@@ -28,12 +28,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.ConcertModeProfile
+import com.hinnka.mycamera.camera.ScamFeaturesHub
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -48,6 +51,7 @@ fun ConcertModeSheet(
     modifier: Modifier = Modifier,
 ) {
     val cfg by ConcertModeProfile.config.collectAsState()
+    val context = LocalContext.current
 
     Box(
         modifier = modifier
@@ -87,7 +91,7 @@ fun ConcertModeSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = cfg.enabled,
-                        onCheckedChange = { ConcertModeProfile.setEnabled(it) },
+                        onCheckedChange = { ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_CONCERT_MODE, it) },
                     )
                     TextButton(onClick = onDismiss) {
                         Text("Done", color = Color.White, fontSize = 13.sp)
@@ -108,8 +112,11 @@ fun ConcertModeSheet(
                 ) {
                     ConcertModeProfile.VenuePreset.entries.forEach { preset ->
                         FilterChip(
-                            selected = cfg.preset == preset,
-                            onClick = { ConcertModeProfile.applyPreset(preset) },
+                            selected = cfg.enabled && cfg.preset == preset,
+                            onClick = {
+                                ConcertModeProfile.applyPreset(preset)
+                                ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_CONCERT_MODE, true)
+                            },
                             label = { Text(preset.label, fontSize = 12.sp) },
                         )
                     }
@@ -121,7 +128,7 @@ fun ConcertModeSheet(
                 // Exposure & Shutter
                 ConcertSliderRow(
                     label = "Spotlight EV Bias",
-                    valueText = String.format("%+.1f EV", cfg.evBias),
+                    valueText = String.format(Locale.US, "%+.1f EV", cfg.evBias),
                     value = cfg.evBias,
                     range = -3.0f..0.0f,
                     onValueChange = { v -> ConcertModeProfile.update { it.copy(evBias = (v * 10f).roundToInt() / 10f) } },

@@ -51,22 +51,31 @@ object GhostGuideOverlayState {
      * between two equal-sized or arbitrary small grayscale edge signatures.
      */
     fun computeEdgeSignature(bmp: Bitmap, gridSize: Int = 32): FloatArray {
-        val scaled = Bitmap.createScaledBitmap(bmp, gridSize, gridSize, true)
-        val luma = FloatArray(gridSize * gridSize)
-        for (y in 0 until gridSize) {
-            for (x in 0 until gridSize) {
-                val c = scaled.getPixel(x, y)
-                luma[y * gridSize + x] = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
-            }
+        val size = gridSize.coerceAtLeast(3)
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return FloatArray(size * size)
+        val safe = if (bmp.config == Bitmap.Config.HARDWARE) {
+            bmp.copy(Bitmap.Config.ARGB_8888, false) ?: return FloatArray(size * size)
+        } else {
+            bmp
         }
-        if (scaled !== bmp && !scaled.isRecycled) scaled.recycle()
+        val scaled = Bitmap.createScaledBitmap(safe, size, size, true)
+        val pixels = IntArray(size * size)
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+        if (scaled !== safe && !scaled.isRecycled) scaled.recycle()
+        if (safe !== bmp && !safe.isRecycled) safe.recycle()
 
-        val edges = FloatArray(gridSize * gridSize)
-        for (y in 1 until gridSize - 1) {
-            for (x in 1 until gridSize - 1) {
-                val gx = abs(luma[y * gridSize + (x + 1)] - luma[y * gridSize + (x - 1)])
-                val gy = abs(luma[(y + 1) * gridSize + x] - luma[(y - 1) * gridSize + x])
-                edges[y * gridSize + x] = (gx + gy).coerceIn(0f, 1f)
+        val luma = FloatArray(size * size)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            luma[i] = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+        }
+
+        val edges = FloatArray(size * size)
+        for (y in 1 until size - 1) {
+            for (x in 1 until size - 1) {
+                val gx = abs(luma[y * size + (x + 1)] - luma[y * size + (x - 1)])
+                val gy = abs(luma[(y + 1) * size + x] - luma[(y - 1) * size + x])
+                edges[y * size + x] = (gx + gy).coerceIn(0f, 1f)
             }
         }
         return edges

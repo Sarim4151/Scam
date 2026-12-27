@@ -23,19 +23,26 @@ object VirtualNdMotionBrush {
         blurStrength: Float = 0.85f,
     ): Bitmap? {
         if (frames.isEmpty()) return null
-        val safeFrames = frames.map {
-            if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it
+        val safePairs = frames.mapNotNull { orig ->
+            if (orig.isRecycled || orig.width <= 0 || orig.height <= 0) return@mapNotNull null
+            val safe = if (orig.config == Bitmap.Config.HARDWARE) {
+                orig.copy(Bitmap.Config.ARGB_8888, false) ?: return@mapNotNull null
+            } else {
+                orig
+            }
+            orig to safe
         }
-        val ref = safeFrames.first()
+        if (safePairs.isEmpty()) return null
+        val ref = safePairs.first().second
         val w = ref.width
         val h = ref.height
         val count = w * h
-        val arrays = safeFrames.filter { it.width == w && it.height == h }.map { bmp ->
+        val arrays = safePairs.map { it.second }.filter { it.width == w && it.height == h }.map { bmp ->
             IntArray(count).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
         }
         if (arrays.size < 2) {
-            safeFrames.forEachIndexed { idx, bmp ->
-                if (bmp !== frames[idx] && !bmp.isRecycled) bmp.recycle()
+            safePairs.forEach { (orig, bmp) ->
+                if (bmp !== orig && !bmp.isRecycled) bmp.recycle()
             }
             return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
                 setPixels(arrays.first(), 0, w, 0, 0, w, h)
@@ -79,8 +86,8 @@ object VirtualNdMotionBrush {
             out[i] = Color.argb(Color.alpha(base), nr, ng, nb)
         }
 
-        safeFrames.forEachIndexed { idx, bmp ->
-            if (bmp !== frames[idx] && !bmp.isRecycled) bmp.recycle()
+        safePairs.forEach { (orig, bmp) ->
+            if (bmp !== orig && !bmp.isRecycled) bmp.recycle()
         }
         return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
             setPixels(out, 0, w, 0, 0, w, h)

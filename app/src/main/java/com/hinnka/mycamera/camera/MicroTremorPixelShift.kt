@@ -36,7 +36,8 @@ object MicroTremorPixelShift {
         val dy = dPitchRad * focalLengthPx
         val fracX = dx - floor(dx)
         val fracY = dy - floor(dy)
-        val magOk = (abs(fracX) in minShiftPx..maxShiftPx) || (abs(fracY) in minShiftPx..maxShiftPx)
+        val isAnchor = abs(dx) < 0.1f && abs(dy) < 0.1f
+        val magOk = isAnchor || (abs(fracX) in minShiftPx..maxShiftPx) || (abs(fracY) in minShiftPx..maxShiftPx)
         val quadrant = when {
             fracX < 0.5f && fracY < 0.5f -> SubPixelQuadrant.Q00
             fracX >= 0.5f && fracY < 0.5f -> SubPixelQuadrant.Q10

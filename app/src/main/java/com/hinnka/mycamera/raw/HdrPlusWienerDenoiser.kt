@@ -45,21 +45,22 @@ class HdrPlusWienerDenoiser {
         require(frames.isNotEmpty()) { "HdrPlusWienerDenoiser requires >= 1 frame" }
         val tileCfg = TileConfig.forScene(avgLuma, iso)
         val superRes = BurstSuperResProcessor()
-        val maxFrames = superRes.maxBurstFramesForMemory(width, height, 6)
+        val maxFrames = superRes.maxBurstFramesForMemory(width, height, 12)
         val cappedFrames = frames.take(maxFrames)
 
         // 1. Sub-pixel motion-gated burst merge
-        val merged = superRes.mergeAlignedFrames(
+        val mergeResult = superRes.mergeAlignedFrames(
             frames = cappedFrames,
             width = width,
             height = height,
             noiseProfile = noiseProfile,
-        ).mergedLinear
+        )
+        val merged = mergeResult.mergedLinear
 
         // 2. Generalized Anscombe Variance-Stabilizing Transform + overlapping tile Wiener shrinkage
         val step = (tileCfg.tileSize - tileCfg.overlap).coerceAtLeast(8)
         val output = merged.copyOf()
-        val frameCount = cappedFrames.size.coerceAtLeast(1)
+        val frameCount = mergeResult.framesMerged.coerceAtLeast(1)
         val alpha = (noiseProfile.alpha / frameCount).coerceAtLeast(0f)
         val beta = (noiseProfile.beta / frameCount).coerceAtLeast(0f)
         val useAnscombe = alpha > 1e-6f

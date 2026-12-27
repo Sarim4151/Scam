@@ -275,12 +275,12 @@ internal class RawEngineTonePass(
             void main() {
                 vec3 profileColor = texture(uInputTexture, vTexCoord).rgb;
                 if (uInputTexelSize.x > 0.0) {
-                    // Run Polyblur before LTM so center and neighbor taps share the same pre-LTM linear domain.
-                    if (uPolyblurMode != 0 && uPolyblurStrength > 0.001) {
-                        profileColor = applyPolyblurAntiRing(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
-                    }
+                    // Run LTM first so center and neighbor taps strictly share the same uInputTexture domain.
                     if (uGuidedLtmStrength > 0.001) {
                         profileColor = applyGuidedLinearLtm(uInputTexture, vTexCoord, uInputTexelSize, profileColor, uGuidedLtmStrength);
+                    }
+                    if (uPolyblurMode != 0 && uPolyblurStrength > 0.001) {
+                        profileColor = applyPolyblurAntiRing(uInputTexture, vTexCoord, uInputTexelSize, profileColor);
                     }
                 }
                 profileColor = applyProfileGainTableMap(profileColor);

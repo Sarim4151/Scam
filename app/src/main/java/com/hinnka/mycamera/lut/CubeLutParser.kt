@@ -52,22 +52,32 @@ object CubeLutParser {
                     }
 
                     // 解析 LUT 尺寸
-                    trimmedLine.startsWith(KEYWORD_LUT_3D_SIZE) -> {
-                        size = trimmedLine.substringAfter(KEYWORD_LUT_3D_SIZE).trim().toIntOrNull() ?: 0
-                        if (size > 0) {
-                            // 找到 size 后，立即分配数组并写入已缓存的数据
-                            data = FloatArray(size * size * size * 3)
-                            authoredData = if (size in 2..LutAuthoredCubeStorage.MAX_SIZE) FloatArray(data.size) else null
-
-                            // 将临时数据写入数组
-                            for (values in tempDataList) {
-                                authoredData?.let { values.copyInto(it, dataIndex) }
-                                data[dataIndex++] = normalizeValue(values[0], domainMin[0], domainMax[0])
-                                data[dataIndex++] = normalizeValue(values[1], domainMin[1], domainMax[1])
-                                data[dataIndex++] = normalizeValue(values[2], domainMin[2], domainMax[2])
-                            }
-                            tempDataList.clear()  // 释放临时列表内存
+                    trimmedLine.startsWith(KEYWORD_LUT_3D_SIZE) &&
+                        trimmedLine.length > KEYWORD_LUT_3D_SIZE.length &&
+                        trimmedLine[KEYWORD_LUT_3D_SIZE.length].isWhitespace() -> {
+                        if (data != null) {
+                            throw IllegalArgumentException("Invalid .cube file: duplicate LUT_3D_SIZE")
                         }
+                        val parsedSize = trimmedLine.substringAfter(KEYWORD_LUT_3D_SIZE).trim().toIntOrNull() ?: 0
+                        require(parsedSize in 2..128) { "Invalid LUT_3D_SIZE: $parsedSize (expected 2..128)" }
+                        size = parsedSize
+                        val maxEntries = size * size * size
+                        if (tempDataList.size > maxEntries) {
+                            throw IllegalArgumentException("Too many LUT entries before LUT_3D_SIZE")
+                        }
+                        // 找到 size 后，立即分配数组并写入已缓存的数据
+                        data = FloatArray(maxEntries * 3)
+                        authoredData = if (size in 2..LutAuthoredCubeStorage.MAX_SIZE) FloatArray(data.size) else null
+
+                        // 将临时数据写入数组
+                        for (values in tempDataList) {
+                            if (dataIndex + 2 >= data.size) break
+                            authoredData?.let { values.copyInto(it, dataIndex) }
+                            data[dataIndex++] = normalizeValue(values[0], domainMin[0], domainMax[0])
+                            data[dataIndex++] = normalizeValue(values[1], domainMin[1], domainMax[1])
+                            data[dataIndex++] = normalizeValue(values[2], domainMin[2], domainMax[2])
+                        }
+                        tempDataList.clear()  // 释放临时列表内存
                     }
 
                     // 解析域最小值
@@ -94,6 +104,9 @@ object CubeLutParser {
                                 data[dataIndex++] = normalizeValue(values[2], domainMin[2], domainMax[2])
                             } else {
                                 // 还未分配数组，暂存数据
+                                if (tempDataList.size >= 128 * 128 * 128) {
+                                    throw IllegalArgumentException("LUT data exceeds maximum size")
+                                }
                                 tempDataList.add(values)
                             }
                         }
@@ -142,11 +155,10 @@ object CubeLutParser {
         if (parts.size < 3) return null
 
         return try {
-            floatArrayOf(
-                parts[0].toFloat(),
-                parts[1].toFloat(),
-                parts[2].toFloat()
-            )
+            val r = parts[0].toFloat()
+            val g = parts[1].toFloat()
+            val b = parts[2].toFloat()
+            if (!r.isFinite() || !g.isFinite() || !b.isFinite()) null else floatArrayOf(r, g, b)
         } catch (e: NumberFormatException) {
             null
         }
@@ -156,10 +168,9 @@ object CubeLutParser {
      * 将值标准化到 [0, 1] 范围
      */
     private fun normalizeValue(value: Float, min: Float, max: Float): Float {
-        return if (min == 0f && max == 1f) {
-            value.coerceIn(0f, 1f)
-        } else {
-            ((value - min) / (max - min)).coerceIn(0f, 1f)
-        }
+        if (!value.isFinite()) return 0f
+        val span = max - min
+        if (!span.isFinite() || span == 0f) return 0f
+        return ((value - min) / span).coerceIn(0f, 1f)
     }
 }

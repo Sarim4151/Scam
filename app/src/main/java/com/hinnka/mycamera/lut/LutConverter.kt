@@ -407,17 +407,28 @@ object LutConverter {
                         val spaceIdx = trimmed.indexOfFirst { it.isWhitespace() }
                         if (spaceIdx != -1) {
                             try {
-                                size = trimmed.substring(spaceIdx).trim().toInt()
+                                if (data != null) {
+                                    throw IllegalArgumentException("Duplicate LUT_3D_SIZE in .cube file")
+                                }
+                                val parsedSize = trimmed.substring(spaceIdx).trim().toInt()
+                                require(parsedSize in 2..128) { "Invalid LUT_3D_SIZE: $parsedSize (expected 2..128)" }
+                                size = parsedSize
+                                val maxEntries = size * size * size
+                                if (tempDataList.size > maxEntries) {
+                                    throw IllegalArgumentException("Too many LUT entries before LUT_3D_SIZE")
+                                }
                                 // 找到 size 后，立即分配数组并写入已缓存的数据
-                                data = ShortArray(size * size * size * 3)
+                                data = ShortArray(maxEntries * 3)
                                 authoredData = if (size in 2..LutAuthoredCubeStorage.MAX_SIZE) FloatArray(data.size) else null
 
                                 // 将临时数据写入数组
                                 for (rgb in tempDataList) {
+                                    if (dataIndex + 2 >= data.size) break
                                     authoredData?.let { rgb.copyInto(it, dataIndex) }
                                     for (i in 0..2) {
-                                        var value = (rgb[i] - domainMin[i]) / (domainMax[i] - domainMin[i])
-                                        value = max(0f, min(1f, value))
+                                        val span = domainMax[i] - domainMin[i]
+                                        val raw = if (span.isFinite() && span != 0f && rgb[i].isFinite()) (rgb[i] - domainMin[i]) / span else 0f
+                                        val value = max(0f, min(1f, raw))
                                         data[dataIndex++] = (value * 65535f + 0.5f).toInt().toShort()
                                     }
                                 }
@@ -449,12 +460,16 @@ object LutConverter {
                                 // 已经分配了数组，直接写入
                                 authoredData?.let { floatValues.copyInto(it, dataIndex) }
                                 for (i in 0..2) {
-                                    var value = (floatValues[i] - domainMin[i]) / (domainMax[i] - domainMin[i])
-                                    value = max(0f, min(1f, value))
+                                    val span = domainMax[i] - domainMin[i]
+                                    val raw = if (span.isFinite() && span != 0f && floatValues[i].isFinite()) (floatValues[i] - domainMin[i]) / span else 0f
+                                    val value = max(0f, min(1f, raw))
                                     data[dataIndex++] = (value * 65535f + 0.5f).toInt().toShort()
                                 }
                             } else {
                                 // 还未分配数组，暂存数据
+                                if (tempDataList.size >= 128 * 128 * 128) {
+                                    throw IllegalArgumentException("LUT data exceeds maximum size")
+                                }
                                 tempDataList.add(floatArrayOf(floatValues[0], floatValues[1], floatValues[2]))
                             }
                         }

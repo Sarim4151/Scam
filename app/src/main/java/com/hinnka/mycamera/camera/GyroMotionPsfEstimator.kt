@@ -17,47 +17,56 @@ class GyroMotionPsfEstimator(context: Context) : SensorEventListener {
     }.getOrNull()
     private val gyro = runCatching { sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) }.getOrNull()
 
-    @Volatile
+    private val lock = Any()
     private var lastTimestampNs = 0L
-    @Volatile
     private var accumX = 0f
-    @Volatile
     private var accumY = 0f
     @Volatile
     private var isCapturing = false
 
     fun startWindow() {
-        accumX = 0f
-        accumY = 0f
-        lastTimestampNs = 0L
-        isCapturing = true
+        synchronized(lock) {
+            accumX = 0f
+            accumY = 0f
+            lastTimestampNs = 0L
+            isCapturing = true
+        }
         if (gyro != null) {
-            runCatching { sensorManager?.registerListener(this, gyro, SensorManager.SENSOR_DELAY_FASTEST) }
+            runCatching { sensorManager?.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME) }
         }
     }
 
     /** Returns normalized 2D PSF motion vector (x, y) in texel units, clamped to [0..2.5]. */
     fun finishWindowAndEstimatePsf(): Pair<Float, Float> {
-        isCapturing = false
+        val ax: Float
+        val ay: Float
+        synchronized(lock) {
+            isCapturing = false
+            ax = accumX
+            ay = accumY
+        }
         runCatching { sensorManager?.unregisterListener(this) }
-        val mag = hypot(accumX, accumY)
+        val mag = hypot(ax, ay)
         if (mag < 1e-4f) return 0f to 0f
         val scale = (mag * 120f).coerceAtMost(2.5f) / mag
-        return (accumY * scale) to (accumX * scale)
+        return (ay * scale) to (ax * scale)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (!isCapturing || event.sensor.type != Sensor.TYPE_GYROSCOPE) return
-        val prev = lastTimestampNs
-        lastTimestampNs = event.timestamp
-        if (prev <= 0L) return
-        val dt = ((event.timestamp - prev).coerceIn(0L, 100_000_000L)) * 1e-9f
-        accumX += event.values[0] * dt
-        accumY += event.values[1] * dt
+        if (!isCapturing || event.sensor.type != Sensor.TYPE_GYROSCOPE || event.values.size < 2) return
+        synchronized(lock) {
+            if (!isCapturing) return
+            val prev = lastTimestampNs
+            lastTimestampNs = event.timestamp
+            if (prev <= 0L) return
+            val dt = ((event.timestamp - prev).coerceIn(0L, 100_000_000L)) * 1e-9f
+            accumX += event.values[0] * dt
+            accumY += event.values[1] * dt
+        }
     }
 
     fun release() {
-        isCapturing = false
+        synchronized(lock) { isCapturing = false }
         runCatching { sensorManager?.unregisterListener(this) }
     }
 

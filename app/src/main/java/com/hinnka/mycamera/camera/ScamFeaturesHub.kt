@@ -141,16 +141,13 @@ object ScamFeaturesHub {
         synchronized(this) {
             if (loaded) return
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            SensorSpecificTuningState.ensureLoaded(context)
+            val sensorOn = SensorSpecificTuningState.enabled.value
             val map = ALL_FEATURES.associate { spec ->
-                spec.id to prefs.getBoolean(spec.id, spec.defaultEnabled)
+                spec.id to if (spec.id == ID_SENSOR_TUNING) sensorOn else prefs.getBoolean(spec.id, spec.defaultEnabled)
             }
             _states.value = map
             loaded = true
-            SensorSpecificTuningState.ensureLoaded(context)
-            val sensorOn = SensorSpecificTuningState.enabled.value
-            if (map[ID_SENSOR_TUNING] != sensorOn) {
-                _states.value = map + (ID_SENSOR_TUNING to sensorOn)
-            }
         }
     }
 

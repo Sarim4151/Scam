@@ -6000,6 +6000,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         // Keep the texture identity for a retained GL surface, but release the Camera2 device.
         // A texture replacement on resume will supersede it through openCamera().
         PLog.i(TAG, "Camera screen paused: releasing Camera2 device")
+        runCatching { gyroMotionPsfEstimator.release() }
         cameraController.closeCamera()
     }
 
@@ -6847,6 +6848,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     settings = settings,
                 )
             } finally {
+                framesToProcess.forEach { runCatching { it.image.close() } }
                 if (settings.preferences.virtualNdStop != com.hinnka.mycamera.camera.VirtualNdStop.OFF) {
                     virtualNdCapture.reset()
                 }

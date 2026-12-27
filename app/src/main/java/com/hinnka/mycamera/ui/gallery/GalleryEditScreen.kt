@@ -368,9 +368,15 @@ fun GalleryEditScreen(
     val syncAdjustmentsToLut = viewModel.editSyncAdjustmentsToLut
 
     BackHandler {
-        pendingDepthModel = null
-        viewModel.exitEditMode()
-        onBack()
+        when {
+            showAiBrushEraser -> showAiBrushEraser = false
+            showAiSplitSlider -> showAiSplitSlider = false
+            else -> {
+                pendingDepthModel = null
+                viewModel.exitEditMode()
+                onBack()
+            }
+        }
     }
 
     // 预览 Bitmap 状态
@@ -1799,10 +1805,14 @@ fun GalleryEditScreen(
                                                         }
                                                     }
                                                     if (enhanced != null) {
+                                                        if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        pendingAiBitmap = enhanced
+                                                        pendingAiTag = "ai_restore"
+                                                        showingBeforeAi = false
                                                         previewBitmap = enhanced
                                                         Toast.makeText(
                                                             context,
-                                                            "Enhanced with ${tfliteFile.name}",
+                                                            "Enhanced with ${tfliteFile.name} — tap More → Export AI Edit to save",
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     } else {

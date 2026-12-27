@@ -66,8 +66,7 @@ object AcousticTransientTrigger {
         sampleRateHz: Int,
         targetHz: Float,
     ): Float {
-        val k = (0.5f + (length * targetHz) / sampleRateHz).toInt()
-        val omega = (2.0 * PI * k) / length
+        val omega = (2.0 * PI * targetHz) / sampleRateHz
         val coeff = 2.0 * cos(omega)
         var s0: Double
         var s1 = 0.0

@@ -10,6 +10,7 @@ import com.hinnka.mycamera.utils.PublicExportHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,7 +57,7 @@ class GyroflowCsvLogger {
                 reportCount = if (count % 40 == 0) count else -1
             }
             if (reportCount >= 0) {
-                _state.value = _state.value.copy(sampleCount = reportCount)
+                _state.update { it.copy(sampleCount = reportCount) }
             }
         }
 
@@ -64,17 +65,18 @@ class GyroflowCsvLogger {
     }
 
     fun setEnabled(enabled: Boolean) {
-        _state.value = _state.value.copy(enabled = enabled)
+        _state.update { it.copy(enabled = enabled) }
     }
 
     fun startRecording(context: Context) {
-        if (!_state.value.enabled || _state.value.isRecording) return
+        if (!_state.value.enabled) return
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val gyro = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) ?: run {
             PLog.w(TAG, "Gyroscope sensor unavailable")
             return
         }
         synchronized(lock) {
+            if (_state.value.isRecording) return
             if (tNs.size != MAX_SAMPLES) {
                 tNs = LongArray(MAX_SAMPLES)
                 gxArr = FloatArray(MAX_SAMPLES)
@@ -83,13 +85,11 @@ class GyroflowCsvLogger {
             }
             startNs = 0L
             count = 0
-        }
-        sensorManager = sm
-        _state.value = _state.value.copy(isRecording = true, sampleCount = 0)
-        runCatching {
-            sm.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_FASTEST)
-        }.onFailure {
-            sm.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager = sm
+            _state.update { it.copy(isRecording = true, sampleCount = 0) }
+            runCatching {
+                sm.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_GAME)
+            }
         }
     }
 
@@ -123,15 +123,14 @@ class GyroflowCsvLogger {
     )
 
     private fun detachSamples(): DetachedSamples {
-        sensorManager?.unregisterListener(listener)
-        sensorManager = null
-
         val n: Int
         val tCopy: LongArray
         val gxCopy: FloatArray
         val gyCopy: FloatArray
         val gzCopy: FloatArray
         synchronized(lock) {
+            runCatching { sensorManager?.unregisterListener(listener) }
+            sensorManager = null
             n = count
             tCopy = tNs.copyOf(n)
             gxCopy = gxArr.copyOf(n)
@@ -139,8 +138,8 @@ class GyroflowCsvLogger {
             gzCopy = gzArr.copyOf(n)
             count = 0
             startNs = 0L
+            _state.update { it.copy(isRecording = false, sampleCount = n) }
         }
-        _state.value = _state.value.copy(isRecording = false, sampleCount = n)
         return DetachedSamples(n, tCopy, gxCopy, gyCopy, gzCopy)
     }
 
@@ -174,7 +173,7 @@ class GyroflowCsvLogger {
             content = content,
             mimeType = "text/csv",
         )
-        _state.value = _state.value.copy(lastSavedPath = saved)
+        _state.update { it.copy(lastSavedPath = saved) }
         PLog.i(TAG, "Exported Gyroflow IMU log ($n samples): $saved")
         return saved
     }

@@ -17,24 +17,32 @@ object SoftwareCplFilter {
     fun suppressGlare(frames: List<Bitmap>, strength: Float = 0.75f): Bitmap? {
         if (frames.isEmpty()) return null
         val s = strength.coerceIn(0f, 1f)
-        val safeFrames = frames.map {
-            if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it
+        val safePairs = frames.mapNotNull { orig ->
+            if (orig.isRecycled || orig.width <= 0 || orig.height <= 0) return@mapNotNull null
+            val safe = if (orig.config == Bitmap.Config.HARDWARE) {
+                orig.copy(Bitmap.Config.ARGB_8888, false) ?: return@mapNotNull null
+            } else {
+                orig
+            }
+            orig to safe
         }
-        val ref = safeFrames.first()
+        if (safePairs.isEmpty()) return null
+        val ref = safePairs.first().second
         val w = ref.width
         val h = ref.height
         val count = w * h
 
         val refPixels = IntArray(count)
         ref.getPixels(refPixels, 0, w, 0, 0, w, h)
-        if (safeFrames.size == 1 || s <= 0.01f) {
+        if (safePairs.size == 1 || s <= 0.01f) {
             val copy = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             copy.setPixels(refPixels, 0, w, 0, 0, w, h)
-            if (ref !== frames.first() && !ref.isRecycled) ref.recycle()
+            val firstPair = safePairs.first()
+            if (firstPair.second !== firstPair.first && !firstPair.second.isRecycled) firstPair.second.recycle()
             return copy
         }
 
-        val others = safeFrames.drop(1).filter { it.width == w && it.height == h }.map { bmp ->
+        val others = safePairs.drop(1).map { it.second }.filter { it.width == w && it.height == h }.map { bmp ->
             IntArray(count).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
         }
         val outPixels = IntArray(count)
@@ -57,8 +65,8 @@ object SoftwareCplFilter {
             outPixels[i] = Color.argb(Color.alpha(base), r, g, b)
         }
 
-        safeFrames.forEachIndexed { idx, bmp ->
-            if (bmp !== frames[idx] && !bmp.isRecycled) bmp.recycle()
+        safePairs.forEach { (orig, bmp) ->
+            if (bmp !== orig && !bmp.isRecycled) bmp.recycle()
         }
         return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
             setPixels(outPixels, 0, w, 0, 0, w, h)
