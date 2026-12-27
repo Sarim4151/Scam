@@ -615,6 +615,8 @@ fun CameraGuideScreen(
                     "Universal / Sensor-Specific Tuning" to "100% universal by default; dedicated opt-in toggle under Settings → Sensor-Specific Tuning.",
                     "Concert Mode (Viewfinder → Concert)" to "Venue presets (Indoor Arena, Outdoor Festival, Laser & Strobe, Acoustic / Dim Club) with spotlight EV bias, anti-flicker shutter lock, ISO ceiling, stage WB Kelvin, bass pad/high-pass audio limiter, focus lock assist, gyro stabilization priority, and stealth dim HUD.",
                     "12 Novel Features (Features Hub)" to "Sniper Stillness Shutter, Micro-Tremor Pixel-Shift SR, Synthetic Global Shutter Deskew, Acoustic Transient & Wind Guard, Flicker Phase Lock (Anti-Band), Software CPL Glare Filter, Dual-Light WB Mixer, Virtual ND Motion Brush, Ghost Guide Re-Photography, Film Stock .cube LUT Cloner, Zone-Trap Focus Shutter, and Zero-Spoil Darkroom Roll.",
+                    "Open-Source Color & Edit Upgrades" to "Raw-Alchemy Log-LUT-to-RAW Bridge (S-Log3, F-Log2, C-Log, V-Log, LogC3), EmulsionPresets Lightroom .xmp Preset Importer, Chromacal D65-neutral 3×3 CCM Calibrator, Camera Color Matcher, and RapidRAW-style Non-Destructive Edit Stack.",
+                    "Sony IMX882 / LYT-600 Noise Profile" to "Selectable calibrated 1/1.95\" binned noise model under Settings → RAW Noise Profile (keeps Universal mode clean by default).",
                 ),
             )
 

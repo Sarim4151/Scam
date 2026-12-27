@@ -78,6 +78,13 @@ object ScamFeaturesHub {
     const val ID_DARKROOM_ROLL = "darkroom_roll_mode"
     const val ID_CONCERT_MODE = "concert_mode"
 
+    // Open-source color & non-destructive editing upgrades
+    const val ID_RAW_ALCHEMY_LOG_LUT = "raw_alchemy_log_lut_bridge"
+    const val ID_XMP_PRESET_IMPORT = "emulsion_xmp_preset_importer"
+    const val ID_CHROMACAL_CCM = "chromacal_ccm_calibrator"
+    const val ID_CAMERA_COLOR_MATCH = "camera_color_matcher"
+    const val ID_RAPIDRAW_EDIT_STACK = "rapidraw_edit_stack"
+
     val ALL_FEATURES = listOf(
         // Capture & Optics
         FeatureToggleSpec(ID_FAST_PHOTO_3FRAME, "Fast 3-Frame Photo Mode", "Lightweight 3-frame ZSL photo bursts in normal Photo mode", FeatureCategory.CAPTURE, defaultEnabled = true),
@@ -128,6 +135,13 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_FILM_CLONER, "Film Stock LUT Cloner", "Generate a custom .cube 3D LUT from any favorite photo in Gallery", FeatureCategory.COLOR),
         FeatureToggleSpec(ID_ZONE_TRAP_FOCUS, "Zone-Trap Focus Shutter", "Auto-fires when a subject crosses your locked manual focus plane", FeatureCategory.CAPTURE),
         FeatureToggleSpec(ID_DARKROOM_ROLL, "Zero-Spoil Darkroom Roll", "Shoot a sealed 12/24/36-frame roll and develop the contact sheet at once", FeatureCategory.CAPTURE),
+
+        // Open-Source Color & Non-Destructive Upgrades
+        FeatureToggleSpec(ID_RAW_ALCHEMY_LOG_LUT, "Log-LUT-to-RAW Bridge (Raw-Alchemy)", "Apply S-Log3 / F-Log2 / C-Log / V-Log / LogC3 LUTs accurately to RAW", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_XMP_PRESET_IMPORT, "Lightroom .xmp Preset Importer", "Import EmulsionPresets / ACR .xmp film recipes directly", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_CHROMACAL_CCM, "ColorChecker CCM Calibrator", "Fit D65-neutral 3×3 CCMs from reference color patches (Chromacal)", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_CAMERA_COLOR_MATCH, "Camera Color Matcher", "Match photo colors across camera bodies (Sony/Fuji/Leica/Canon)", FeatureCategory.GALLERY),
+        FeatureToggleSpec(ID_RAPIDRAW_EDIT_STACK, "Non-Destructive Edit Stack", "RapidRAW-style undo/redo replay stack for Gallery edits", FeatureCategory.GALLERY),
     )
 
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })
