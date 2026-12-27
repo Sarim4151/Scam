@@ -31,7 +31,7 @@ internal object SamsungIvoryToneShader {
                 // 2. Signature Samsung Ivory color balance:
                 //    Subtle cool-slate shadow depth + creamy warm-ivory highlight veil.
                 float yMid = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-                float shMask = 1.0 - smoothstep(0.0, 0.30, yMid);
+                float shMask = smoothstep(0.0, 0.03, yMid) * (1.0 - smoothstep(0.03, 0.30, yMid));
                 float hiMask = smoothstep(0.40, 0.92, yMid);
                 rgb += vec3(-0.005, 0.001, 0.008) * shMask;   // cool slate-teal shadow undertone
                 rgb += vec3(0.018, 0.011, -0.012) * hiMask;   // warm ivory cream highlights
@@ -45,18 +45,18 @@ internal object SamsungIvoryToneShader {
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 float sat = 0.93 - 0.14 * greenMask - 0.04 * skinMask;
                 rgb = mix(vec3(yPost), rgb, sat);
-                // Gentle peach-cream shift on skin midtones
-                rgb += vec3(0.006, 0.002, -0.003) * (skinMask * (1.0 - hiMask * 0.5));
+                // Gentle peach-cream shift on skin midtones (gated above pure black)
+                rgb += vec3(0.006, 0.002, -0.003) * (skinMask * (1.0 - hiMask * 0.5) * smoothstep(0.0, 0.03, yPost));
                 rgb = max(rgb, vec3(0.0));
 
                 // 4. Matte photographic highlight shoulder (zero glowing/emissive whites)
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 const float knee = 0.50;
-                const float ceiling = 0.95;
+                const float ceiling = 0.98;
                 if (luma > knee) {
                     float excess = luma - knee;
                     float head = ceiling - knee;
-                    float rolled = knee + head * (excess / (excess + head * 0.60));
+                    float rolled = knee + head * (excess / (excess + head));
                     float desat = smoothstep(0.56, 0.94, rolled) * 0.24;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0, 0.985, 0.955), desat) * rolled;

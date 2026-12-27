@@ -6,7 +6,7 @@ internal object AgXToneShader {
         ${RawEngineTonePass.RAW_TONE_MAPPING_COMBINED_UNIFORMS}
     """.trimIndent()
     val AGX_COMBINED_FUNCTIONS = """
-        ${AcesGamutCompressGlsl.GLSL_FUNCTIONS}
+        ${OklabGamutMapGlsl.GLSL_FUNCTIONS}
 
         const float DT_AGX_EPSILON = 0.000001;
         const float DT_AGX_DEFAULT_RANGE_EV = 16.5;
@@ -246,7 +246,8 @@ internal object AgXToneShader {
             transformed = pow(max(transformed, vec3(1e-6)), vec3(DT_AGX_CURVE_GAMMA));
 
             vec3 hsvAfter = agxRgbToHsv(transformed);
-            hsvAfter.x = agxLerpHue(hsvBefore.x, hsvAfter.x, DT_AGX_HUE_MIX);
+            float hueMixWeight = DT_AGX_HUE_MIX * smoothstep(0.0, 0.05, min(hsvBefore.y, hsvAfter.y));
+            hsvAfter.x = agxLerpHue(hsvBefore.x, hsvAfter.x, hueMixWeight);
             return agxHsvToRgb(hsvAfter);
         }
 
@@ -255,7 +256,7 @@ internal object AgXToneShader {
             vec3 renderingRgb = agxBaseToRendering(baseRgb);
             vec3 tonedRenderingRgb = agxToneMapping(renderingRgb);
             vec3 baseOut = agxRenderingToBase(tonedRenderingRgb);
-            return uOutputTransform * baseOut;
+            return uOutputTransform * gamutMapOklchRec2020(baseOut);
         }
     """.trimIndent()
 

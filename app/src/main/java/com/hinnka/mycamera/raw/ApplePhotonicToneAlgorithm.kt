@@ -58,11 +58,11 @@ internal object ApplePhotonicToneShader {
                 // then smoothly rolls off whites/clouds/HDR so whites look natural instead of glowing.
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 const float knee = 0.52;
-                const float ceiling = 0.96;
+                const float ceiling = 1.0;
                 if (luma > knee) {
                     float excess = luma - knee;
                     float head = ceiling - knee;
-                    float rolled = knee + head * (excess / (excess + head * 0.58));
+                    float rolled = knee + head * (excess / (excess + head));
                     float desat = smoothstep(0.58, 0.95, rolled) * 0.28;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
@@ -79,8 +79,9 @@ internal object ApplePhotonicToneShader {
                 // Conservative saturation with gentle skin warmth protection
                 float newLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 rgb = mix(vec3(newLuma), rgb, 0.96 + uApplePhotographicStyle.z * 0.35 * protect);
-                rgb += vec3(0.035, 0.005, -0.035) * uApplePhotographicStyle.y * protect * (0.35 + 0.65 * (1.0 - abs(2.0 * y - 1.0)));
-                rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin));
+                float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
+                rgb = max(rgb + vec3(0.035, 0.005, -0.035) * uApplePhotographicStyle.y * protect * midGate, vec3(0.0));
+                rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
 
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }

@@ -263,6 +263,11 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
             GLES30.glGetUniformLocation(program, "uHncsHdrRgbLimit"),
             renderPlan.gamma.hdrRgbLimit,
         )
+        GLES30.glUniform1i(
+            GLES30.glGetUniformLocation(program, "uHncsDiagnosticStage"),
+            0,
+        )
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         RawGlesProgram.logErrors("HncsToneAlgorithm.bindEngineResources")
     }
 
@@ -360,6 +365,7 @@ internal class HncsToneAlgorithm(quad: RawFullscreenQuad) :
             GLES30.GL_FLOAT,
             buffer,
         )
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         return textureId
     }
 

@@ -253,8 +253,8 @@ fun VirtualLightingStudioPanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     CompactFooterButton(
-                        label = if (config.enabled) "Off" else "On",
-                        highlighted = !config.enabled,
+                        label = if (config.enabled) "ON" else "OFF",
+                        highlighted = config.enabled,
                         accentColor = accentColor,
                         onClick = { onConfigChange(config.copy(enabled = !config.enabled, debugOverlayMode = 0)) },
                         modifier = Modifier.weight(0.7f),

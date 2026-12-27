@@ -46,7 +46,7 @@ internal object Jp2499ToneShader {
 
                 // 4. Purity attenuation (graceful highlight rolloff while keeping rich skin/foliage midtones)
                 vec3 ratio = inset / norm;
-                float hlAtten = smoothstep(0.32, 0.96, curved);
+                float hlAtten = smoothstep(0.45, 0.97, curved);
                 vec3 attenRatio = mix(ratio, vec3(1.0), hlAtten * 0.76);
                 vec3 toned = attenRatio * curved;
 
@@ -60,7 +60,7 @@ internal object Jp2499ToneShader {
 
                 // 6. Subtle filmic saturation preservation + OkLCh gamut mapping
                 vec3 lab = linearRec2020ToOklab(outRec2020);
-                lab.yz *= mix(1.06, 0.92, smoothstep(0.55, 0.95, lab.x));
+                lab.yz *= mix(1.05, 0.96, smoothstep(0.68, 0.96, lab.x));
                 return gamutMapOklchRec2020(oklabToLinearRec2020(lab));
             }
 

@@ -47,8 +47,8 @@ internal object Aces2ToneShader {
                 float J_out = okCbrt(yOut);
 
                 // 4. Analytical hue-locked colorfulness rolloff in highlights & deep shadows
-                float hlRolloff = 1.0 - smoothstep(0.62, 0.99, J_out) * 0.78;
-                float shRolloff = smoothstep(0.0, 0.14, J_out);
+                float hlRolloff = 1.0 - smoothstep(0.72, 0.995, J_out) * 0.70;
+                float shRolloff = smoothstep(0.0, 0.12, J_out);
                 float chromaScale = (J_in > 1e-5) ? clamp(J_out / J_in, 0.55, 1.35) : 1.0;
                 float C_out = C_in * mix(1.0, chromaScale, 0.45) * hlRolloff * mix(0.75, 1.0, shRolloff);
 

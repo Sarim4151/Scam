@@ -49,7 +49,8 @@ internal object OriginalToneShaders {
             float rookShoulder(float y, float knee) {
                 if (y <= knee) return y;
                 float excess = y - knee;
-                return knee + (1.0 - knee) * (excess / (excess + (1.0 - knee) * 0.45));
+                float head = 1.0 - knee;
+                return knee + head * (excess / (excess + head));
             }
 
             vec3 applyEngineTone(vec3 color) {

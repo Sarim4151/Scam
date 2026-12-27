@@ -117,7 +117,7 @@ internal object DarktableSigmoidToneShader {
             result = withChannelValue(result, order.x, outMin);
             result = withChannelValue(result, order.y, outMid);
             result = withChannelValue(result, order.z, outMax);
-            return result;
+            return clamp(result, 0.0, DT_SIGMOID_WHITE_TARGET);
         }
 
         vec3 applyDarktableSigmoid(vec3 color) {
