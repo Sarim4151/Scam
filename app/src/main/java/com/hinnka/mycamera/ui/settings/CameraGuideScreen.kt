@@ -610,6 +610,9 @@ fun CameraGuideScreen(
                     "Per-Lens Favorite Profile Memory" to "Remembers film stock, EV bias, rendering engine, and sharpening independently per lens ID.",
                     "EXIF Clipping & Dynamic Range Stats" to "Computes per-channel R/G/B highlight clip %, shadow crush %, and estimated EV dynamic range.",
                     "CVPR 2026 Model Catalog Entries" to "Added UnReflectAnything (reflection removal), UniCAC (aberration correction), and Mobile Spectral CC (mixed-lighting color).",
+                    "Wavelet Sharpen & Hot-Pixel Clean" to "RawTherapee-style 3-scale à trous wavelet detail sharpening + impulse outlier filter (Gallery → More → Wavelet Sharpen & Hot-Pixel Clean) — crisp texture without halos.",
+                    "MTB Exposure-Fusion Frame Aligner" to "Hugin-inspired coarse-to-fine Median Threshold Bitmap aligner for ghost-free handheld HDR brackets and stacks.",
+                    "Universal / Sensor-Specific Tuning" to "100% universal by default; dedicated opt-in toggle under Settings → Sensor-Specific Tuning.",
                 ),
             )
 

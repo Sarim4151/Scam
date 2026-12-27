@@ -1955,6 +1955,33 @@ fun GalleryEditScreen(
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("Wavelet Sharpen & Hot-Pixel Clean") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                try {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        com.hinnka.mycamera.raw.WaveletSharpenAndImpulseFilter.apply(srcBmp)
+                                                    }
+                                                    if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                    pendingAiBitmap = outBmp
+                                                    pendingAiTag = "wavelet_sharpen"
+                                                    showingBeforeAi = false
+                                                    previewBitmap = outBmp
+                                                    Toast.makeText(context, "Wavelet sharpened — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                } finally {
+                                                    isRunningAiRestore = false
+                                                }
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("Saved Edit Versions") },
                                         enabled = editSourcePhoto != null,
                                         onClick = {
