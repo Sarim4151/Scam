@@ -155,13 +155,22 @@ object DeviceCapabilityProfile {
             get() = if (trimMemoryLevel <= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) trimMemoryLevel else 0
 
         val isMemoryPressure: Boolean
-            get() = false
+            get() = lowMemory ||
+                activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                (totalMemBytes > 0L && availMemBytes in 1L until (totalMemBytes * 15L) / 100L) ||
+                availMemBytes in 1L..(900L * 1024L * 1024L)
 
         val isThermalThrottled: Boolean
-            get() = false
+            get() = thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
         val backoffScale: Float
-            get() = 1.0f
+            get() = when {
+                activeRunningTrimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                    availMemBytes in 1L..(450L * 1024L * 1024L) ||
+                    thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL -> 0.25f
+                isMemoryPressure || isThermalThrottled -> 0.50f
+                else -> 1.0f
+            }
 
         val thermalStatusLabel: String
             get() = when (thermalStatus) {
@@ -354,9 +363,22 @@ object DeviceCapabilityProfile {
         resources: RuntimeResourceState? = null,
         bytesPerPixel: Int = 2,
     ): Int {
-        // Thermal and RAM caps removed: always allow at least the default HDR+ burst budget
-        // without backing off on thermal status or memory-pressure flags.
-        return MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT.coerceAtLeast(15)
+        val res = resources ?: _profileFlow.value?.resources
+        val safeW = rawWidth.coerceAtLeast(1).toLong()
+        val safeH = rawHeight.coerceAtLeast(1).toLong()
+        val frameBytes = (safeW * safeH * bytesPerPixel.coerceAtLeast(1)).coerceAtLeast(1L)
+        val availBytes = res?.availMemBytes?.takeIf { it > 0L } ?: (900L * 1024L * 1024L)
+        val budgetBytes = (availBytes * 28L) / 100L
+        val ramCap = (budgetBytes / frameBytes).toInt().coerceIn(3, 10)
+        val backoff = res?.backoffScale ?: 1.0f
+        val scaledCap = when {
+            backoff <= 0.25f -> 3
+            backoff < 1.0f -> minOf(ramCap, 5)
+            availBytes >= 2_200L * 1024L * 1024L -> minOf(ramCap, 10)
+            availBytes >= 1_200L * 1024L * 1024L -> minOf(ramCap, 7)
+            else -> minOf(ramCap, 5)
+        }
+        return scaledCap.coerceIn(3, MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT.coerceAtLeast(10))
     }
 
     /** Returns fresh free system RAM in bytes straight from ActivityManager (never stale). */
@@ -368,29 +390,51 @@ object DeviceCapabilityProfile {
     }
 
     /**
-     * Super-Resolution output long-edge cap (RAM cap removed — always returns full 8192 px).
+     * Super-Resolution output long-edge cap scaled by live free RAM and heap limit.
      */
-    fun recommendedMaxOutputEdge(context: Context): Int = 8192
+    fun recommendedMaxOutputEdge(context: Context): Int {
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
+        return when {
+            availMb >= 1800L && heapMb >= 512L -> 6144
+            availMb >= 1100L && heapMb >= 384L -> 4608
+            availMb >= 700L -> 3840
+            else -> 2560
+        }
+    }
 
     /**
-     * Image decode long-edge for single- or multi-frame processors (RAM cap removed).
+     * Image decode long-edge for single- or multi-frame processors capped to prevent OOM and lag.
      */
     fun recommendedProcessingEdge(context: Context, frameCount: Int = 1): Int {
-        return if (frameCount <= 1) 4608 else 3072
+        val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
+        return if (frameCount <= 1) {
+            when {
+                availMb >= 1500L -> 4096
+                availMb >= 900L -> 3072
+                else -> 2560
+            }
+        } else {
+            when {
+                availMb >= 1500L -> 2560
+                availMb >= 900L -> 2048
+                else -> 1600
+            }
+        }
     }
 
     /**
      * Dynamically scales the in-memory LUT cache capacity from live free RAM and heap limit
-     * so scrolling and previewing 100+ LUTs stays instant without risking OOM crashes.
+     * so scrolling and previewing 400+ LUTs stays instant without risking OOM crashes.
      */
     fun recommendedLutCacheCount(context: Context): Int {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1400L && heapMb >= 512L -> 160
-            availMb >= 1000L && heapMb >= 384L -> 120
-            availMb >= 650L -> 72
-            else -> 36
+            availMb >= 1400L && heapMb >= 512L -> 96
+            availMb >= 1000L && heapMb >= 384L -> 64
+            availMb >= 650L -> 40
+            else -> 24
         }
     }
 
@@ -401,10 +445,10 @@ object DeviceCapabilityProfile {
         val availMb = readLiveAvailMemBytes(context) / (1024L * 1024L)
         val heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
         return when {
-            availMb >= 1400L && heapMb >= 512L -> 80
-            availMb >= 1000L && heapMb >= 384L -> 56
-            availMb >= 650L -> 36
-            else -> 20
+            availMb >= 1400L && heapMb >= 512L -> 48
+            availMb >= 1000L && heapMb >= 384L -> 32
+            availMb >= 650L -> 20
+            else -> 12
         }
     }
 

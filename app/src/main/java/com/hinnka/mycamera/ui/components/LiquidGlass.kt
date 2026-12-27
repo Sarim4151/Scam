@@ -173,7 +173,8 @@ internal fun Modifier.liquidGlassBackground(
     backgroundAlpha: () -> Float = { 1f },
 ): Modifier {
     var positionInRoot by remember { mutableStateOf(Offset.Unspecified) }
-    val shaders = remember { if (LENS_SUPPORTED) GlassShaders() else null }
+    val needsGlassShader = style.refractionAmount > 0.dp || style.highlightAlpha > 0f
+    val shaders = remember(needsGlassShader) { if (LENS_SUPPORTED && needsGlassShader) GlassShaders() else null }
     val imageAlpha = if (backdrop.usesImageFrames && BACKDROP_SUPPORTED) {
         val hasImage by remember(backdrop) { derivedStateOf { backdrop.imageFrame != null } }
         animateFloatAsState(
@@ -325,7 +326,9 @@ internal fun Modifier.liquidGlassBackground(
                     clipPath(outline) {
                         drawLayer(glassLayer)
                         drawRect(style.tint.copy(alpha = style.tint.alpha * alpha))
-                        drawIntoCanvas { it.drawPath(outline, highlightPaint) }
+                        if (style.highlightAlpha > 0f) {
+                            drawIntoCanvas { it.drawPath(outline, highlightPaint) }
+                        }
                     }
                 }
             }

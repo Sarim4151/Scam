@@ -654,6 +654,7 @@ private fun LightSlider(
     accentColor: Color,
     onValueChange: (Float) -> Unit,
 ) {
+    var dragValue by remember(value) { androidx.compose.runtime.mutableFloatStateOf(value.coerceIn(range.start, range.endInclusive)) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -663,8 +664,9 @@ private fun LightSlider(
             Text(readout, style = RangefinderTypography.TabularTelemetry, color = accentColor, fontSize = 10.sp)
         }
         Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
+            value = dragValue.coerceIn(range.start, range.endInclusive),
+            onValueChange = { dragValue = it },
+            onValueChangeFinished = { onValueChange(dragValue) },
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
