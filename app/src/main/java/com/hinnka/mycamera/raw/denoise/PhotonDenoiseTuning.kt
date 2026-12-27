@@ -55,11 +55,10 @@ internal object PhotonDenoiseTuning {
 
     private val DEFAULT_NODE = Node(
         n = 1f,
-        alpha = floatArrayOf(1f, 1f, 1f, 1.2f, 1.2f, 1.2f, 1.2f),
+        alpha = floatArrayOf(1.45f, 1.35f, 1.25f, 1.25f, 1.2f, 1.2f, 1.2f),
         grain = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f),
-        // MMSE halves detail as large as the noise (L1/L2 of a face at ISO 694 kept 0.52 / 0.54
-        // of it): γ = 0.5 keeps ≈0.7 there; noise-only gains (< 0.25) stay MMSE (§6.1).
-        gamma = floatArrayOf(0.5f, 0.5f, 0.5f, 1f, 1f, 1f, 1f),
+        // Balanced γ avoids amplifying fine-scale gritty noise in low light while preserving crisp texture.
+        gamma = floatArrayOf(0.85f, 0.80f, 0.75f, 1f, 1f, 1f, 1f),
         outlier = floatArrayOf(2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f),
         gateLuma = floatArrayOf(16.919f, 27.877f),
         gateChroma = floatArrayOf(5.991f, 13.816f),

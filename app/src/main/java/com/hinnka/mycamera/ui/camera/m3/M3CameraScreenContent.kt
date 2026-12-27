@@ -1154,7 +1154,8 @@ internal fun M3CameraLayout(
         com.hinnka.mycamera.ui.camera.FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             accentColor = adaptiveAccent,
-            showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen,
+            showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen && !moreBentoOpen && !showSceneModesSheet && !virtualNdPanelOpen,
+            modifier = Modifier.fillMaxSize().zIndex(45f),
         )
 
         if (vLightStudioOpen && !stealthPureGlass) {

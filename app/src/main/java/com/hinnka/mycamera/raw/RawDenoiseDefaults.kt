@@ -25,8 +25,8 @@ internal object SingleImageDenoiseTuning {
     const val MISSING_REFERENCE_SIGNAL = 0.18f
     const val CHROMA_MEDIAN_FILTER_TYPE = PhotonDenoiseTuning.CHROMA_MEDIAN_DUAL_3_POINT
     val frequencyResponse = PhotonDenoiseFrequencyResponse.DEFAULT
-    val lumaStrengthScale = PhotonPyramidScales.uniform(0.3125f)
-    val lumaReconstructionBlendScale = PhotonPyramidScales.uniform(0.125f)
-    val lumaOutlierDistanceScale = PhotonPyramidScales.uniform(0.8125f)
-    val chromaStrengthScale = PhotonPyramidScales.uniform(0.125f)
+    val lumaStrengthScale = PhotonPyramidScales.uniform(0.625f)
+    val lumaReconstructionBlendScale = PhotonPyramidScales.uniform(0.50f)
+    val lumaOutlierDistanceScale = PhotonPyramidScales.uniform(0.65f)
+    val chromaStrengthScale = PhotonPyramidScales.uniform(0.625f)
 }
