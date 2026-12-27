@@ -57,7 +57,8 @@ internal object AdobeCurveToneShader {
             if (!(value > 1.0)) {
                 return sampleProfileToneCurve(max(value, 0.0));
             }
-            const float dx = 0.001;
+            // Step >= 1 texel on 256-entry curve LUTs to avoid flat/zero slope above v = 16.0
+            const float dx = 0.004;
             float y1 = sampleProfileToneCurve(1.0);
             float slope = (y1 - sampleProfileToneCurve(1.0 - dx)) / dx;
             return y1 + slope * (value - 1.0);

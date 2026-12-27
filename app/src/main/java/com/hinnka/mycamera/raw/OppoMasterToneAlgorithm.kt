@@ -30,6 +30,7 @@ internal data class OppoMasterScene(val column: Int, val columnMix: Float, val r
         fun measure(image: FotufilmMeteringImage): OppoMasterScene {
             val rgb = image.buffer.asFloatBuffer()
             val luma = FloatArray(image.width * image.height)
+            if (luma.isEmpty()) return PREVIEW
             for (i in luma.indices) {
                 val p = 4 * i
                 // Display P3 linear Y. Approximate the three proprietary frame statistics

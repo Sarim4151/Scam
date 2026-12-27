@@ -73,7 +73,7 @@ internal object ApplePhotonicToneShader {
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 float skin = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
                     (1.0 - smoothstep(0.08, 0.26, abs((rgb.r - rgb.g) - (rgb.g - rgb.b)))) *
-                    smoothstep(0.015, 0.14, chroma) * (1.0 - smoothstep(0.55, 0.90, chroma));
+                    smoothstep(0.004, 0.08, chroma) * (1.0 - smoothstep(0.55, 0.90, chroma));
                 float protect = 1.0 - 0.65 * skin;
 
                 // Conservative saturation with gentle skin warmth protection
