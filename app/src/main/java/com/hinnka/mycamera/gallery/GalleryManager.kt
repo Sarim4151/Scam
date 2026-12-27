@@ -3583,6 +3583,7 @@ object GalleryManager {
                     chromaNoiseReduction = chromaNoiseReductionValue,
                     applyMirror = true,
                     preparedSdrBitmap = bokehBitmap,
+                    preparedGuideBitmap = bitmap,
                 )
             } else {
                 null
@@ -5123,6 +5124,7 @@ object GalleryManager {
                     chromaNoiseReduction = chromaNoiseReductionValue,
                     applyMirror = true,
                     preparedSdrBitmap = bokehBitmap,
+                    preparedGuideBitmap = bitmap,
                 )
             } else {
                 null
@@ -5297,7 +5299,11 @@ object GalleryManager {
             var bitmap = rawResult.sdrBitmap
 
             if (updatedMetadata.isMirrored) {
-                bitmap = BitmapUtils.flipHorizontal(bitmap)
+                val mirrored = BitmapUtils.flipHorizontal(bitmap)
+                if (mirrored !== bitmap && !bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+                bitmap = mirrored
             }
             updatedMetadata = updatedMetadata.copy(
                 width = bitmap.width,
@@ -5333,6 +5339,7 @@ object GalleryManager {
                     chromaNoiseReduction = chromaNoiseReductionValue,
                     applyMirror = true,
                     preparedSdrBitmap = bokehBitmap,
+                    preparedGuideBitmap = bitmap,
                 )
             } else {
                 null
