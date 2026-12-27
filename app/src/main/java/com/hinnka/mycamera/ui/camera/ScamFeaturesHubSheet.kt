@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,6 +47,7 @@ import com.hinnka.mycamera.camera.DarkroomRollManager
 import com.hinnka.mycamera.camera.FeatureCategory
 import com.hinnka.mycamera.camera.LiveNovelFeaturesBridge
 import com.hinnka.mycamera.camera.ScamFeaturesHub
+import com.hinnka.mycamera.ui.icons.AppIcons
 import com.hinnka.mycamera.preview.GhostGuideOverlayState
 
 /**
@@ -219,51 +223,55 @@ fun FeaturesHubAndProAssistLayer(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x99121216))
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                        .clickable { sheetOpen = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xAA121216))
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                        .clickable { sheetOpen = true },
                 ) {
-                    Text(
-                        text = "Features",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    Icon(
+                        imageVector = AppIcons.Tune,
+                        contentDescription = "Features Hub",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x99121216))
-                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                        .clickable { concertOpen = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xAA121216))
+                        .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
+                        .clickable { concertOpen = true },
                 ) {
-                    Text(
-                        text = "Concert",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    Icon(
+                        imageVector = AppIcons.AutoAwesome,
+                        contentDescription = "Concert Mode",
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x99121216))
-                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                        .clickable { calibrateOpen = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xAA121216))
+                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), CircleShape)
+                        .clickable { calibrateOpen = true },
                 ) {
-                    Text(
-                        text = "Calibrate",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    Icon(
+                        imageVector = AppIcons.Palette,
+                        contentDescription = "Custom Engine Studio",
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
