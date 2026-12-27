@@ -52,6 +52,10 @@ object UniversalNightModePlanner {
         val chromaCleanup: Boolean = true,
         val darkFrameSubtraction: Boolean = false,
         val redNightUi: Boolean = false,
+        val darkShadingCorrection: Boolean = true,
+        val motionRejectAlign: Boolean = true,
+        val starFieldAlign: Boolean = true,
+        val bilateralLocalTone: Boolean = true,
     )
 
     data class NightModePlan(
@@ -98,6 +102,10 @@ object UniversalNightModePlanner {
                 chromaCleanup = prefs.getBoolean("chroma_cleanup", true),
                 darkFrameSubtraction = prefs.getBoolean("dark_frame", false),
                 redNightUi = prefs.getBoolean("red_night_ui", false),
+                darkShadingCorrection = prefs.getBoolean("dark_shading", true),
+                motionRejectAlign = prefs.getBoolean("motion_reject", true),
+                starFieldAlign = prefs.getBoolean("star_align", true),
+                bilateralLocalTone = prefs.getBoolean("bilateral_tone", true),
             )
             loaded = true
         }
@@ -119,6 +127,10 @@ object UniversalNightModePlanner {
                 .putBoolean("chroma_cleanup", next.chromaCleanup)
                 .putBoolean("dark_frame", next.darkFrameSubtraction)
                 .putBoolean("red_night_ui", next.redNightUi)
+                .putBoolean("dark_shading", next.darkShadingCorrection)
+                .putBoolean("motion_reject", next.motionRejectAlign)
+                .putBoolean("star_align", next.starFieldAlign)
+                .putBoolean("bilateral_tone", next.bilateralLocalTone)
                 .apply()
         }
     }

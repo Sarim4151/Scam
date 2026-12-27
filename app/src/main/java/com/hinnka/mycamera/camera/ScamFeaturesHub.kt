@@ -93,6 +93,7 @@ object ScamFeaturesHub {
 
     // Universal Night Mode
     const val ID_NIGHT_MODE = "universal_night_mode"
+    const val ID_NIGHT_ADVANCED_STACK = "night_advanced_stack"
 
     val ALL_FEATURES = listOf(
         // Capture & Optics
@@ -156,6 +157,7 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_STEREO_AUDIO_HUD, "Live Stereo Audio Meter (L/R)", "Compact left-edge L/R dBFS bars during video capture", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_VIDEO_REMAINING_TIME, "Live Recording Time Remaining", "Storage-aware minutes/hours left badge in video mode", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_NIGHT_MODE, "Universal Night Mode (Night Sight)", "Gyro-adaptive burst, ISO splitting, highlight guard & Astro mode for every phone", FeatureCategory.CAPTURE, defaultEnabled = false),
+        FeatureToggleSpec(ID_NIGHT_ADVANCED_STACK, "Night Mode Pro Stack (PMN/HDR+/Astro)", "Dark-shading fix, pyramid anti-ghost align, star drift tracking & bilateral tone lift", FeatureCategory.CAPTURE, defaultEnabled = true),
     )
 
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })

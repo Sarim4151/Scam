@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
@@ -80,6 +82,7 @@ fun NightModeSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .fillMaxHeight(0.78f)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(Color(0xFF121216))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -88,6 +91,7 @@ fun NightModeSheet(
                     indication = null,
                     onClick = {},
                 )
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -236,6 +240,30 @@ fun NightModeSheet(
                     UniversalNightModePlanner.update(context) { it.copy(redNightUi = v) }
                     viewModel.nightSightPipeline.updateAstroConfig { it.copy(redNightUi = v) }
                 },
+            )
+            NightToggleRow(
+                title = "Dark-Shading Banding Fix (PMN)",
+                subtitle = "Removes thermal row banding in deep shadows",
+                checked = cfg.darkShadingCorrection,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(darkShadingCorrection = v) } },
+            )
+            NightToggleRow(
+                title = "Pyramid Anti-Ghost Align (HDR+)",
+                subtitle = "2-level tile alignment rejects moving people/cars",
+                checked = cfg.motionRejectAlign,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(motionRejectAlign = v) } },
+            )
+            NightToggleRow(
+                title = "Star-Field Drift Align (AstroShoot)",
+                subtitle = "Median star-centroid tracking prevents star trailing",
+                checked = cfg.starFieldAlign,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(starFieldAlign = v) } },
+            )
+            NightToggleRow(
+                title = "Bilateral Local Tone Lift (HDRNet)",
+                subtitle = "Lifts dark subjects while keeping skies deep black",
+                checked = cfg.bilateralLocalTone,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(bilateralLocalTone = v) } },
             )
         }
     }
