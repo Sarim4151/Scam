@@ -582,6 +582,24 @@ fun CameraGuideScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             GuideCard(
+                title = "New Features & Performance Upgrades",
+                accent = Color(0xFF22D3EE),
+                items = listOf(
+                    "Pro-Only Rendering Engines" to "Custom RAW rendering engines (Fotufilm, ACES2, AgX, Spektrafilm, etc.) now run strictly in Pro mode so normal Photo mode opens faster and shoots with minimal lag.",
+                    "Faster RAW Pipeline (Zero Quality Loss)" to "Ports upstream bit-exact C++ RAW kernels, pooled denoise scratch textures, fused sharpening pass, uniform caching in Fotufilm, and guide-bitmap reuse across all engines.",
+                    "8 New Glass & Editorial Frames" to "Added GeoTag, Liquid, Liquid Glass, Liquid Sand, Golden Glass Particles, Inset Glass, Camera Signature, and Editorial Lens Credit frames.",
+                    "Auto Tone (AI 3D LUT)" to "Bundled Image-Adaptive 3D LUT model in Gallery → More → Auto Tone (AI 3D LUT) with preview-before-export.",
+                    "ONNX Night-to-Day & Low-Light 4× SR" to "Added ONNX Runtime support for Night-to-Day v2/v3, PMRID Bayer RAW denoise, and RRDBNet Low-Light 4× SR (filesDir/onnx_models/).",
+                    "Pro Assist & Multiple Exposure" to "Settings → Pro Assist & Multiple Exposure controls Focus Peaking styles/colors, live IRE False Color & Zebra clipping, and 2–9 frame Multiple Exposure blends.",
+                    "Saved Edit Versions & Local Masks" to "Gallery → More now includes Saved Edit Versions (named A/B snapshots) and Local Adjustment Masks (Brush, Radial, Linear, Luminance, Subject with undo/redo).",
+                    "In-App Crash Diagnostics" to "Fatal crashes automatically save to app storage and can be viewed, copied, or shared under Settings → Crash Diagnostics.",
+                    "Spektra Film Profiles & Retro Presets" to "Bundled 28 calibrated Kodak/Fujifilm spectral profiles (Portra, Kodachrome, Velvia, Vision3) and Retro Camera presets.",
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GuideCard(
                 title = "Pro Lab — Triggers & Focus Tab",
                 accent = Color(0xFFA78BFA),
                 items = listOf(

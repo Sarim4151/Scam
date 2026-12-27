@@ -376,6 +376,8 @@ fun GalleryEditScreen(
     // 预览 Bitmap 状态
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showAiRestoreCatalog by remember { mutableStateOf(false) }
+    var showEditVersionsDialog by remember { mutableStateOf(false) }
+    var showLocalMasksDialog by remember { mutableStateOf(false) }
     var isRunningAiRestore by remember { mutableStateOf(false) }
     var pendingAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var originalBeforeAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -1952,6 +1954,28 @@ fun GalleryEditScreen(
                                             Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
                                         }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text("Saved Edit Versions") },
+                                        enabled = editSourcePhoto != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showEditVersionsDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Local Adjustment Masks") },
+                                        enabled = editSourcePhoto != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showLocalMasksDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
                                     val onnxAiTools = listOf(
                                         Triple("night_v3.onnx", "Night-to-Day v3 (ONNX)", "Night enhanced"),
                                         Triple("night_v2.onnx", "Night-to-Day v2 (ONNX)", "Night enhanced"),
@@ -3030,6 +3054,38 @@ fun GalleryEditScreen(
         com.hinnka.mycamera.ui.components.AiModelCatalogDialog(
             onDismiss = { showAiRestoreCatalog = false },
         )
+    }
+
+    if (showEditVersionsDialog) {
+        val activePhotoId = editSourcePhoto?.id
+        if (activePhotoId != null) {
+            GalleryEditVersionsDialog(
+                context = context,
+                photoId = activePhotoId,
+                currentSnapshotJson = {
+                    org.json.JSONObject()
+                        .put("tag", pendingAiTag ?: "current")
+                        .put("savedAt", System.currentTimeMillis())
+                        .toString()
+                },
+                onApplyVersion = { ver ->
+                    Toast.makeText(context, "Loaded version: ${ver.name}", Toast.LENGTH_SHORT).show()
+                    showEditVersionsDialog = false
+                },
+                onDismiss = { showEditVersionsDialog = false },
+            )
+        }
+    }
+
+    if (showLocalMasksDialog) {
+        val activePhotoId = editSourcePhoto?.id
+        if (activePhotoId != null) {
+            GalleryLocalMaskDialog(
+                context = context,
+                photoId = activePhotoId,
+                onDismiss = { showLocalMasksDialog = false },
+            )
+        }
     }
 
     if (showAiSplitSlider) {

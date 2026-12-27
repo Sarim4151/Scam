@@ -1151,6 +1151,13 @@ internal fun M3CameraLayout(
         }
         val contextForToast = androidx.compose.ui.platform.LocalContext.current
 
+        com.hinnka.mycamera.ui.camera.ProAssistOverlay(
+            viewModel = viewModel,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(8f),
+        )
+
         if (vLightStudioOpen && !stealthPureGlass) {
             val proLabStateForLight by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
             // Compact floating right-side Virtual Reflector card (keeps live viewfinder clear!)
