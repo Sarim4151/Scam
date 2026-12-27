@@ -12,10 +12,16 @@ internal object OppoLumoToneShader {
     const val OPPO_DCP_ASSET_PATH = "dcp/OPPO Find X8 Ultra back camera 8.67mm f1.8 Adobe Standard.dcp"
     const val HASSELBLAD_DCP_ASSET_PATH = "dcp/Hasselblad X1D-50 Adobe Standard.dcp"
 
-    private val FALLBACK_MATRIX = floatArrayOf(
-        1.055f, -0.035f, -0.020f,
-        -0.018f, 1.028f, -0.010f,
-        -0.008f, -0.030f, 1.038f,
+    // Clean D65-neutral (row sums = 1.000) fallback matrices giving OPPO & Hasselblad distinct character
+    private val OPPO_FALLBACK_MATRIX = floatArrayOf(
+        1.040f, -0.025f, -0.015f,
+        -0.012f, 1.020f, -0.008f,
+        -0.006f, -0.024f, 1.030f,
+    )
+    private val HASSELBLAD_FALLBACK_MATRIX = floatArrayOf(
+        1.072f, -0.048f, -0.024f,
+        -0.024f, 1.038f, -0.014f,
+        -0.010f, -0.036f, 1.046f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp {
@@ -23,13 +29,13 @@ internal object OppoLumoToneShader {
             context = context,
             assetPath = OPPO_DCP_ASSET_PATH,
             id = "oppo_find_x8_ultra_adobe_standard",
-            fallbackMatrix = FALLBACK_MATRIX,
+            fallbackMatrix = OPPO_FALLBACK_MATRIX,
         )
         val hasselblad = EngineDcpLoader.load(
             context = context,
             assetPath = HASSELBLAD_DCP_ASSET_PATH,
             id = "hasselblad_x1d_50_adobe_standard",
-            fallbackMatrix = FALLBACK_MATRIX,
+            fallbackMatrix = HASSELBLAD_FALLBACK_MATRIX,
         )
         val blended = FloatArray(9) { idx ->
             0.55f * oppo.srgbMatrix[idx] + 0.45f * hasselblad.srgbMatrix[idx]
@@ -57,9 +63,9 @@ internal object OppoLumoToneShader {
                     float shaped = 0.18 * pow(y / 0.18, 1.10) * (1.0 - 0.09 * exp(-y * 7.5));
                     rgb *= shaped / y;
                 }
-                // Subtle cool shadow / rich amber midtone split characteristic of Hasselblad HNCS
+                // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
-                float shW = (1.0 - smoothstep(0.0, 0.28, ySplit));
+                float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));
                 float mdW = 4.0 * ySplit * (1.0 - ySplit);
                 rgb += vec3(-0.004, 0.0, 0.007) * shW + vec3(0.008, 0.002, -0.007) * mdW;
                 rgb = max(rgb, vec3(0.0));

@@ -378,8 +378,7 @@ internal object DarktableFilmicToneShader {
             ychFinal = darktableFilmicDesaturateV4(ychOriginal, ychFinal, 0.0);
             ychFinal = darktableFilmicGamutCheckYrg(ychFinal);
 
-            vec3 srgb = darktableFilmicGamutCheckRgb(ychFinal, true);
-            return darktableFilmicLmsToBt2020(darktableFilmicSrgbToLms(srgb));
+            return darktableFilmicGamutCheckRgb(ychFinal, false);
         }
 
         vec3 applyEngineTone(vec3 color) {
