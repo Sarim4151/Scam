@@ -613,6 +613,8 @@ fun CameraGuideScreen(
                     "Wavelet Sharpen & Hot-Pixel Clean" to "RawTherapee-style 3-scale à trous wavelet detail sharpening + impulse outlier filter (Gallery → More → Wavelet Sharpen & Hot-Pixel Clean) — crisp texture without halos.",
                     "MTB Exposure-Fusion Frame Aligner" to "Hugin-inspired coarse-to-fine Median Threshold Bitmap aligner for ghost-free handheld HDR brackets and stacks.",
                     "Universal / Sensor-Specific Tuning" to "100% universal by default; dedicated opt-in toggle under Settings → Sensor-Specific Tuning.",
+                    "Concert Mode (Viewfinder → Concert)" to "Venue presets (Indoor Arena, Outdoor Festival, Laser & Strobe, Acoustic / Dim Club) with spotlight EV bias, anti-flicker shutter lock, ISO ceiling, stage WB Kelvin, bass pad/high-pass audio limiter, focus lock assist, gyro stabilization priority, and stealth dim HUD.",
+                    "12 Novel Features (Features Hub)" to "Sniper Stillness Shutter, Micro-Tremor Pixel-Shift SR, Synthetic Global Shutter Deskew, Acoustic Transient & Wind Guard, Flicker Phase Lock (Anti-Band), Software CPL Glare Filter, Dual-Light WB Mixer, Virtual ND Motion Brush, Ghost Guide Re-Photography, Film Stock .cube LUT Cloner, Zone-Trap Focus Shutter, and Zero-Spoil Darkroom Roll.",
                 ),
             )
 

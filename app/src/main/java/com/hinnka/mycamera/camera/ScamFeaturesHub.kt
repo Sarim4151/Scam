@@ -2,6 +2,7 @@ package com.hinnka.mycamera.camera
 
 import android.content.Context
 import com.hinnka.mycamera.preview.FocusPeakingStyle
+import com.hinnka.mycamera.preview.GhostGuideOverlayState
 import com.hinnka.mycamera.preview.ProAssistState
 import com.hinnka.mycamera.preview.WaveformMonitorRenderer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,21 @@ object ScamFeaturesHub {
     const val ID_ONNX_NIGHT_SR = "onnx_night_and_sr"
     const val ID_CRASH_DIAGNOSTICS = "crash_diagnostics_capture"
 
+    // Novel computational & creative modes
+    const val ID_SNIPER_SHUTTER = "sniper_stillness_shutter"
+    const val ID_MICRO_TREMOR_SR = "micro_tremor_pixel_shift"
+    const val ID_ROLLING_SHUTTER_DESKEW = "rolling_shutter_deskew"
+    const val ID_ACOUSTIC_TRANSIENT = "acoustic_transient_trigger"
+    const val ID_FLICKER_PHASE_LOCK = "flicker_phase_lock"
+    const val ID_SOFTWARE_CPL = "software_cpl_filter"
+    const val ID_DUAL_LIGHT_WB = "dual_light_wb_mixer"
+    const val ID_VIRTUAL_ND_BRUSH = "virtual_nd_motion_brush"
+    const val ID_GHOST_GUIDE = "ghost_guide_overlay"
+    const val ID_FILM_CLONER = "film_stock_lut_cloner"
+    const val ID_ZONE_TRAP_FOCUS = "zone_trap_focus_shutter"
+    const val ID_DARKROOM_ROLL = "darkroom_roll_mode"
+    const val ID_CONCERT_MODE = "concert_mode"
+
     val ALL_FEATURES = listOf(
         // Capture & Optics
         FeatureToggleSpec(ID_FAST_PHOTO_3FRAME, "Fast 3-Frame Photo Mode", "Lightweight 3-frame ZSL photo bursts in normal Photo mode", FeatureCategory.CAPTURE, defaultEnabled = true),
@@ -97,6 +113,21 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_EXIF_CLIPPING, "EXIF Clipping & DR Stats", "Per-channel R/G/B clip % & estimated EV dynamic range", FeatureCategory.GALLERY, defaultEnabled = true),
         FeatureToggleSpec(ID_ONNX_NIGHT_SR, "ONNX Night-to-Day & 4× SR", "Hardware-accelerated ONNX Runtime models in Gallery", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_CRASH_DIAGNOSTICS, "Auto Crash Diagnostics", "Auto-save fatal stack traces to Settings → Crash Diagnostics", FeatureCategory.GALLERY, defaultEnabled = true),
+
+        // Novel Computational & Concert Mode
+        FeatureToggleSpec(ID_CONCERT_MODE, "Concert Mode", "Spotlight EV guard, anti-flicker shutter, bass pad/limiter & stealth dim HUD", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_SNIPER_SHUTTER, "Sniper Stillness Shutter", "Fires at the exact gyro stillness minimum between pulse/breath beats", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_MICRO_TREMOR_SR, "Micro-Tremor Pixel-Shift", "Uses natural hand tremor (0.25–0.75 px) for true sub-pixel burst SR", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_ROLLING_SHUTTER_DESKEW, "Synthetic Global Shutter Deskew", "Straightens leaning verticals using per-row gyro readout compensation", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_ACOUSTIC_TRANSIENT, "Acoustic Transient & Wind Guard", "Trigger on clap/splash/thunder peaks & detect tripod wind shake", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_FLICKER_PHASE_LOCK, "Flicker Phase Lock (Anti-Band)", "Detects 50/60/100/120/240 Hz LED banding & locks safe shutter speed", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_SOFTWARE_CPL, "Software CPL Glare Filter", "Suppresses glass & water reflections from micro-tilted burst frames", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_DUAL_LIGHT_WB, "Dual-Light WB Mixer", "Balance mismatched warm/cool indoor lighting across shadows & highlights", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_VIRTUAL_ND_BRUSH, "Virtual ND Motion Brush", "Variance-gated long exposure: silky motion, crisp static subjects", FeatureCategory.GALLERY),
+        FeatureToggleSpec(ID_GHOST_GUIDE, "Ghost Guide Re-Photography", "Onion-skin reference overlay with live edge-match alignment score", FeatureCategory.MONITORS),
+        FeatureToggleSpec(ID_FILM_CLONER, "Film Stock LUT Cloner", "Generate a custom .cube 3D LUT from any favorite photo in Gallery", FeatureCategory.COLOR),
+        FeatureToggleSpec(ID_ZONE_TRAP_FOCUS, "Zone-Trap Focus Shutter", "Auto-fires when a subject crosses your locked manual focus plane", FeatureCategory.CAPTURE),
+        FeatureToggleSpec(ID_DARKROOM_ROLL, "Zero-Spoil Darkroom Roll", "Shoot a sealed 12/24/36-frame roll and develop the contact sheet at once", FeatureCategory.CAPTURE),
     )
 
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })
@@ -181,6 +212,20 @@ object ScamFeaturesHub {
             }
             ID_SENSOR_TUNING -> {
                 SensorSpecificTuningState.setEnabled(context, enabled)
+            }
+            ID_CONCERT_MODE -> {
+                ConcertModeProfile.setEnabled(enabled)
+            }
+            ID_GHOST_GUIDE -> {
+                GhostGuideOverlayState.setEnabled(enabled)
+            }
+            ID_ZONE_TRAP_FOCUS -> {
+                if (!enabled) ZoneTrapFocusController.disarm() else ZoneTrapFocusController.arm()
+            }
+            ID_DARKROOM_ROLL -> {
+                if (enabled && DarkroomRollManager.activeRoll.value == null) {
+                    DarkroomRollManager.startNewRoll(filmStockId = "default")
+                }
             }
         }
     }

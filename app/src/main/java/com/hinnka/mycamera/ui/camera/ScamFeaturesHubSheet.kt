@@ -190,35 +190,64 @@ fun FeaturesHubAndProAssistLayer(
     showPill: Boolean,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = sheetOpen) { sheetOpen = false }
+    var concertOpen by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen) {
+        if (concertOpen) concertOpen = false else sheetOpen = false
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         ProAssistOverlay(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen) {
-            Box(
+        if (showPill && !sheetOpen && !concertOpen) {
+            Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x99121216))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                    .clickable { sheetOpen = true }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(start = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = "Features",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x99121216))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                        .clickable { sheetOpen = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = "Features",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x99121216))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .clickable { concertOpen = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = "Concert",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
         if (sheetOpen) {
             ScamFeaturesHubSheet(
                 accentColor = accentColor,
                 onDismiss = { sheetOpen = false },
+            )
+        }
+        if (concertOpen) {
+            ConcertModeSheet(
+                accentColor = accentColor,
+                onDismiss = { concertOpen = false },
             )
         }
     }
