@@ -59,7 +59,7 @@ internal object Jp2499ToneShader {
                 vec3 outRec2020 = jpOutset * toned;
 
                 // 6. Subtle filmic saturation preservation + OkLCh gamut mapping
-                vec3 lab = linearRec2020ToOklab(max(outRec2020, vec3(0.0)));
+                vec3 lab = linearRec2020ToOklab(outRec2020);
                 lab.yz *= mix(1.06, 0.92, smoothstep(0.55, 0.95, lab.x));
                 return gamutMapOklchRec2020(oklabToLinearRec2020(lab));
             }

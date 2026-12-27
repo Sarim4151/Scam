@@ -140,7 +140,7 @@ internal object OppoMasterToneShader {
             vec3 oppoMasterHlgToHdrLinear(vec3 h) {
                 vec3 light = mix(h * h / 3.0, (exp((h - 0.55991073) * 5.59181631) + 0.28466892) / 12.0,
                                  greaterThan(h, vec3(0.5)));
-                float ootfLuma = dot(light, vec3(0.2627, 0.678, 0.0593));
+                float ootfLuma = dot(light, vec3(0.228975, 0.691739, 0.079286));
                 return light * (ootfLuma > 0.0 ? pow(ootfLuma, 0.2) : 0.0);
             }
             vec3 oppoMasterHlgToSdrLinear(vec3 h, vec3 light) {

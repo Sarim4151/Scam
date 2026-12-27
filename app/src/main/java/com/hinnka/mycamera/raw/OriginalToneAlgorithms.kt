@@ -22,7 +22,7 @@ internal object OriginalToneShaders {
         }
 
         val postShoulder = if (params.monochrome) {
-            "return vec3(outY);"
+            "return uOutputTransform * vec3(outY);"
         } else {
             val chromaExpr = if (params.highlightDesaturation > 0.0f) {
                 "${params.baseChromaScale} * (1.0 - ${params.highlightDesaturation} * smoothstep(0.60, 1.0, outY))"
@@ -41,7 +41,7 @@ internal object OriginalToneShaders {
                         fit = min(fit, -outY / delta[c]);
                     }
                 }
-                return vec3(outY) + delta * clamp(fit, 0.0, 1.0);
+                return uOutputTransform * (vec3(outY) + delta * clamp(fit, 0.0, 1.0));
             """.trimIndent()
         }
 
@@ -53,8 +53,9 @@ internal object OriginalToneShaders {
             }
 
             vec3 applyEngineTone(vec3 color) {
-                // Clamp negative out-of-gamut components before hue-ratio fitting to avoid chroma inversion.
-                vec3 rgb = max(uOutputTransform * color, vec3(0.0));
+                // Tone-map in linear sRGB working space so Rec.709 luma coeffs stay exact
+                // regardless of whether uOutputTransform targets sRGB or Display P3.
+                vec3 rgb = max(color, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 if (y <= 0.000001) return vec3(0.0);
                 $shapeLine

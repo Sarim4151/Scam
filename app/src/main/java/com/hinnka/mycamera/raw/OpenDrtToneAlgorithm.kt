@@ -52,7 +52,7 @@ internal object OpenDrtToneShader {
                     -0.205560,  1.220922, -0.132407,
                     -0.097293, -0.133870,  1.182882
                 );
-                vec3 outRec2020 = max(openDrtOutset * toned, vec3(0.0));
+                vec3 outRec2020 = openDrtOutset * toned;
 
                 // 6. Hue- and lightness-locked OkLCh gamut map before uOutputTransform
                 return gamutMapOklchRec2020(outRec2020);

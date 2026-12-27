@@ -26,7 +26,7 @@ internal object ApplePhotonicToneShader {
     private val FALLBACK_MATRIX = floatArrayOf(
         1.035f, -0.025f, -0.010f,
         -0.012f, 1.012f, 0.000f,
-        -0.005f, -0.020f, 0.990f,
+        -0.005f, -0.020f, 1.025f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp =

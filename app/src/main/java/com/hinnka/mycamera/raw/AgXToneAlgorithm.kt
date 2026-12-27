@@ -40,7 +40,7 @@ internal object AgXToneShader {
         }
 
         vec3 agxCompressIntoGamut(vec3 color) {
-            const vec3 luminanceCoeffs = vec3(0.2658180370, 0.5984698605, 0.1357121025);
+            const vec3 luminanceCoeffs = vec3(0.2627, 0.6780, 0.0593);
             float inputY = dot(color, luminanceCoeffs);
             float maxRgb = max(color.r, max(color.g, color.b));
 

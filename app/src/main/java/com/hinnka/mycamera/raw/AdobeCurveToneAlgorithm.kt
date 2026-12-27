@@ -474,11 +474,12 @@ internal object AdobeCurveToneShader {
             color = applyAdobeCurve(color);
             color = applyRgbToneCurves(color);
             color = applyDcpRgbTable(color);
-            color = uOutputTransform * color;
             if (uConvertToGrayscale != 0) {
-                float gray = max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 0.0);
+                // ProPhoto RGB (ROMM, D50) luminance coefficients before uOutputTransform.
+                float gray = max(dot(color, vec3(0.2880402, 0.7118741, 0.0000857)), 0.0);
                 color = vec3(gray);
             }
+            color = uOutputTransform * color;
             return color;
         }
     """.trimIndent()

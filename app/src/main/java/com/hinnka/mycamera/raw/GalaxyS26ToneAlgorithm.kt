@@ -14,7 +14,7 @@ internal object GalaxyS26ToneShader {
     private val FALLBACK_MATRIX = floatArrayOf(
         0.995f, -0.010f, 0.015f,
         -0.005f, 0.990f, 0.015f,
-        -0.005f, -0.025f, 1.045f,
+        -0.005f, -0.025f, 1.030f,
     )
 
     fun loadDcp(context: Context): EngineDcpLoader.LoadedDcp =

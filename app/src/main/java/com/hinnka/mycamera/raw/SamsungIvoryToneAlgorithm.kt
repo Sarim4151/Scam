@@ -23,7 +23,7 @@ internal object SamsungIvoryToneShader {
                 //    with gently lifted matte shadows (no harsh crushed blacks).
                 if (y > 1e-5) {
                     float lifted = 0.18 * pow(y / 0.18, 0.94);
-                    float matteToe = 0.006 * (1.0 - smoothstep(0.0, 0.22, y));
+                    float matteToe = 0.006 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.22, y));
                     float shaped = max(lifted + matteToe, 0.0);
                     rgb *= shaped / y;
                 }
