@@ -153,6 +153,72 @@ enum class RawRenderingEngine(
         defaultExposureCompensationEv = 0f,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
+    GooglePixelHdr(
+        shaderId = 24,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    NikonRichPortrait(
+        shaderId = 25,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    XiaomiLeicaAuth(
+        shaderId = 26,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    SonySCinetone(
+        shaderId = 27,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    FujifilmClassicChrome(
+        shaderId = 28,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    FujifilmClassicNeg(
+        shaderId = 29,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    FujifilmEterna(
+        shaderId = 30,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    RicohPositiveFilm(
+        shaderId = 31,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    ArriReveal(
+        shaderId = 32,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    Kodak2383(
+        shaderId = 33,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
+    RedIpp2(
+        shaderId = 34,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = 0f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
     ;
 
     val isFotufilm: Boolean

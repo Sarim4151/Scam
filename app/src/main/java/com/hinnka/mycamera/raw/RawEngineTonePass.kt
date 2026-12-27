@@ -98,6 +98,17 @@ internal class RawEngineTonePass(
     private val oppoLumoAlgorithm = OppoLumoToneAlgorithm(quad)
     private val galaxyS26Algorithm = GalaxyS26ToneAlgorithm(quad)
     private val samsungIvoryAlgorithm = SamsungIvoryToneAlgorithm(quad)
+    private val googlePixelHdrAlgorithm = GooglePixelHdrToneAlgorithm(quad)
+    private val nikonRichPortraitAlgorithm = NikonRichPortraitToneAlgorithm(quad)
+    private val xiaomiLeicaAuthAlgorithm = XiaomiLeicaAuthToneAlgorithm(quad)
+    private val sonySCinetoneAlgorithm = SonySCinetoneToneAlgorithm(quad)
+    private val fujifilmClassicChromeAlgorithm = FujifilmClassicChromeToneAlgorithm(quad)
+    private val fujifilmClassicNegAlgorithm = FujifilmClassicNegToneAlgorithm(quad)
+    private val fujifilmEternaAlgorithm = FujifilmEternaToneAlgorithm(quad)
+    private val ricohPositiveFilmAlgorithm = RicohPositiveFilmToneAlgorithm(quad)
+    private val arriRevealAlgorithm = ArriRevealToneAlgorithm(quad)
+    private val kodak2383Algorithm = Kodak2383ToneAlgorithm(quad)
+    private val redIpp2Algorithm = RedIpp2ToneAlgorithm(quad)
     private val aces2Algorithm = Aces2ToneAlgorithm(quad)
     private val jp2499Algorithm = Jp2499ToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
@@ -232,6 +243,17 @@ internal class RawEngineTonePass(
             RawRenderingEngine.OppoLumoHasselblad -> oppoLumoAlgorithm
             RawRenderingEngine.GalaxyS26 -> galaxyS26Algorithm
             RawRenderingEngine.SamsungIvory -> samsungIvoryAlgorithm
+            RawRenderingEngine.GooglePixelHdr -> googlePixelHdrAlgorithm
+            RawRenderingEngine.NikonRichPortrait -> nikonRichPortraitAlgorithm
+            RawRenderingEngine.XiaomiLeicaAuth -> xiaomiLeicaAuthAlgorithm
+            RawRenderingEngine.SonySCinetone -> sonySCinetoneAlgorithm
+            RawRenderingEngine.FujifilmClassicChrome -> fujifilmClassicChromeAlgorithm
+            RawRenderingEngine.FujifilmClassicNeg -> fujifilmClassicNegAlgorithm
+            RawRenderingEngine.FujifilmEterna -> fujifilmEternaAlgorithm
+            RawRenderingEngine.RicohPositiveFilm -> ricohPositiveFilmAlgorithm
+            RawRenderingEngine.ArriReveal -> arriRevealAlgorithm
+            RawRenderingEngine.Kodak2383 -> kodak2383Algorithm
+            RawRenderingEngine.RedIpp2 -> redIpp2Algorithm
             RawRenderingEngine.Aces2 -> aces2Algorithm
             RawRenderingEngine.Jp2499 -> jp2499Algorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
@@ -599,6 +621,17 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.OppoLumoHasselblad -> OppoLumoToneShader.DEFINITION
                 RawRenderingEngine.GalaxyS26 -> GalaxyS26ToneShader.DEFINITION
                 RawRenderingEngine.SamsungIvory -> SamsungIvoryToneShader.DEFINITION
+                RawRenderingEngine.GooglePixelHdr -> GooglePixelHdrToneShader.DEFINITION
+                RawRenderingEngine.NikonRichPortrait -> NikonRichPortraitToneShader.DEFINITION
+                RawRenderingEngine.XiaomiLeicaAuth -> XiaomiLeicaAuthToneShader.DEFINITION
+                RawRenderingEngine.SonySCinetone -> SonySCinetoneToneShader.DEFINITION
+                RawRenderingEngine.FujifilmClassicChrome -> FujifilmClassicChromeToneShader.DEFINITION
+                RawRenderingEngine.FujifilmClassicNeg -> FujifilmClassicNegToneShader.DEFINITION
+                RawRenderingEngine.FujifilmEterna -> FujifilmEternaToneShader.DEFINITION
+                RawRenderingEngine.RicohPositiveFilm -> RicohPositiveFilmToneShader.DEFINITION
+                RawRenderingEngine.ArriReveal -> ArriRevealToneShader.DEFINITION
+                RawRenderingEngine.Kodak2383 -> Kodak2383ToneShader.DEFINITION
+                RawRenderingEngine.RedIpp2 -> RedIpp2ToneShader.DEFINITION
                 RawRenderingEngine.Aces2 -> Aces2ToneShader.DEFINITION
                 RawRenderingEngine.Jp2499 -> Jp2499ToneShader.DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION

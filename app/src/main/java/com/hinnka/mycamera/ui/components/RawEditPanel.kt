@@ -1513,6 +1513,17 @@ private fun rawRenderingEngineName(engine: RawRenderingEngine): String {
         RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
         RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
         RawRenderingEngine.SamsungIvory -> "Samsung Ivory"
+        RawRenderingEngine.GooglePixelHdr -> "Google Pixel HDR+"
+        RawRenderingEngine.NikonRichPortrait -> "Nikon Rich Portrait"
+        RawRenderingEngine.XiaomiLeicaAuth -> "Xiaomi Leica Auth"
+        RawRenderingEngine.SonySCinetone -> "Sony S-Cinetone"
+        RawRenderingEngine.FujifilmClassicChrome -> "Fuji Classic Chrome"
+        RawRenderingEngine.FujifilmClassicNeg -> "Fuji Classic Neg"
+        RawRenderingEngine.FujifilmEterna -> "Fuji Eterna"
+        RawRenderingEngine.RicohPositiveFilm -> "Ricoh GR Positive"
+        RawRenderingEngine.ArriReveal -> "ARRI LogC3 Reveal"
+        RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print"
+        RawRenderingEngine.RedIpp2 -> "RED IPP2"
         RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
         RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
     }
@@ -1541,6 +1552,17 @@ private fun rawColorEngineDescription(engine: RawRenderingEngine): String {
         RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo_description)
         RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26_description)
         RawRenderingEngine.SamsungIvory -> "Creamy natural skin tones, warm ivory highlights, soft velvety contrast, and muted refined colors."
+        RawRenderingEngine.GooglePixelHdr -> "Pixel 9 Pro / 10 HDR+ & Real Tone: natural balanced contrast, cool-clean shadows, accurate skin tones, wide highlight retention."
+        RawRenderingEngine.NikonRichPortrait -> "Nikon Z8 / Zf Rich Tone Portrait: warm-neutral skin separation, subtle yellow-green foliage warmth, progressive highlight protection."
+        RawRenderingEngine.XiaomiLeicaAuth -> "Xiaomi 14 / 15 Ultra Leica Authentic: deep documentary shadows, rich Leica reds, restrained earthy saturation, moody -0.25 EV look."
+        RawRenderingEngine.SonySCinetone -> "Sony PP11 S-Cinetone (VENICE lineage): smooth 70% knee roll-off, protected I-line skin tones, rich dark cinema floor."
+        RawRenderingEngine.FujifilmClassicChrome -> "Fujifilm Classic Chrome: matte documentary print with subdued reds/yellows, cool cyan shadows, and gentle roll-off."
+        RawRenderingEngine.FujifilmClassicNeg -> "Fujifilm Classic Negative (Superia): signature cyan-green shadows, warm amber highlights, and punchy daylight contrast."
+        RawRenderingEngine.FujifilmEterna -> "Fujifilm Eterna Cinema: low saturation, soft lifted cinema blacks, and long gentle highlight latitude."
+        RawRenderingEngine.RicohPositiveFilm -> "Ricoh GR III Positive Film: punchy slide-film S-curve, dense saturation, subtle teal greens, and gritty street contrast."
+        RawRenderingEngine.ArriReveal -> "ARRI LogC3 / Reveal Display (Alexa Mini LF): wide tonal latitude, smooth rolled-off highlights, and natural skin rendition."
+        RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print Film: deep teal-slate blacks, warm golden highlights, and subtractive theatrical print saturation."
+        RawRenderingEngine.RedIpp2 -> "RED IPP2 (Log3G10 Medium / Soft): punchy modern cinema contrast, rich reds/blues, and graceful extended highlight roll-off."
         RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2_description)
         RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499_description)
     }

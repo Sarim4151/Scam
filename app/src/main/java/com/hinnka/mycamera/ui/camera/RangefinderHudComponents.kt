@@ -588,6 +588,17 @@ private fun engineColorDna(engine: RawRenderingEngine): List<Color> = when (engi
     RawRenderingEngine.SonyInspiredNatural -> listOf(Color(0xFF15181C), Color(0xFF4F6478), Color(0xFFD4A286), Color(0xFFF4F6F9))
     RawRenderingEngine.GalaxyS26 -> listOf(Color(0xFF121820), Color(0xFF3E6B89), Color(0xFFDBA78C), Color(0xFFF5F8FC))
     RawRenderingEngine.SamsungIvory -> listOf(Color(0xFF16242E), Color(0xFF5D7682), Color(0xFFE7CEB5), Color(0xFFFAF3E6))
+    RawRenderingEngine.GooglePixelHdr -> listOf(Color(0xFF181C22), Color(0xFF5C6B7C), Color(0xFFD6A891), Color(0xFFF6F7F9))
+    RawRenderingEngine.NikonRichPortrait -> listOf(Color(0xFF1E1B16), Color(0xFF70644F), Color(0xFFE0B18F), Color(0xFFFBF6EE))
+    RawRenderingEngine.XiaomiLeicaAuth -> listOf(Color(0xFF111113), Color(0xFF58403A), Color(0xFFC96F5E), Color(0xFFEBE4DC))
+    RawRenderingEngine.SonySCinetone -> listOf(Color(0xFF121417), Color(0xFF56606A), Color(0xFFD39F86), Color(0xFFF2F3F5))
+    RawRenderingEngine.FujifilmClassicChrome -> listOf(Color(0xFF1A2226), Color(0xFF4F6973), Color(0xFFC5A996), Color(0xFFECEAE4))
+    RawRenderingEngine.FujifilmClassicNeg -> listOf(Color(0xFF0E2120), Color(0xFF396963), Color(0xFFD9956D), Color(0xFFF5E6D3))
+    RawRenderingEngine.FujifilmEterna -> listOf(Color(0xFF202226), Color(0xFF5E656B), Color(0xFFB5ABA4), Color(0xFFE8E6E3))
+    RawRenderingEngine.RicohPositiveFilm -> listOf(Color(0xFF0E1414), Color(0xFF2D5D5C), Color(0xFFD97254), Color(0xFFF4EDE4))
+    RawRenderingEngine.ArriReveal -> listOf(Color(0xFF14181E), Color(0xFF4E5C6B), Color(0xFFD6AD94), Color(0xFFF4F1EC))
+    RawRenderingEngine.Kodak2383 -> listOf(Color(0xFF0B1C20), Color(0xFF2D5D63), Color(0xFFE0A46B), Color(0xFFFAF0DC))
+    RawRenderingEngine.RedIpp2 -> listOf(Color(0xFF121216), Color(0xFF495264), Color(0xFFC95A52), Color(0xFFF3F1EF))
     RawRenderingEngine.Aces2 -> listOf(Color(0xFF111318), Color(0xFF47627E), Color(0xFFD9A386), Color(0xFFF8F7F4))
     RawRenderingEngine.Jp2499 -> listOf(Color(0xFF161312), Color(0xFF6B5349), Color(0xFFE0A485), Color(0xFFF7F2EA))
     RawRenderingEngine.ApplePhotonic -> listOf(Color(0xFF181615), Color(0xFF6C635C), Color(0xFFE2AE8F), Color(0xFFFAF6F0))
@@ -618,6 +629,17 @@ private fun engineShortLabel(engine: RawRenderingEngine): String = when (engine)
     RawRenderingEngine.OppoLumoHasselblad -> "LUMO×H"
     RawRenderingEngine.GalaxyS26 -> "S26"
     RawRenderingEngine.SamsungIvory -> "IVORY"
+    RawRenderingEngine.GooglePixelHdr -> "PIXEL"
+    RawRenderingEngine.NikonRichPortrait -> "NIKON"
+    RawRenderingEngine.XiaomiLeicaAuth -> "XIAOMI"
+    RawRenderingEngine.SonySCinetone -> "SCINE"
+    RawRenderingEngine.FujifilmClassicChrome -> "FUJI CC"
+    RawRenderingEngine.FujifilmClassicNeg -> "FUJI NC"
+    RawRenderingEngine.FujifilmEterna -> "ETERNA"
+    RawRenderingEngine.RicohPositiveFilm -> "GR POS"
+    RawRenderingEngine.ArriReveal -> "ARRI"
+    RawRenderingEngine.Kodak2383 -> "2383"
+    RawRenderingEngine.RedIpp2 -> "RED"
     RawRenderingEngine.Aces2 -> "ACES2"
     RawRenderingEngine.Jp2499 -> "JP2499"
 }

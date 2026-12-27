@@ -481,6 +481,17 @@ fun PresetEditorScreen(
                             RawRenderingEngine.OppoLumoHasselblad -> stringResource(R.string.settings_raw_color_engine_oppo_lumo)
                             RawRenderingEngine.GalaxyS26 -> stringResource(R.string.settings_raw_color_engine_galaxy_s26)
                             RawRenderingEngine.SamsungIvory -> "Samsung Ivory"
+                            RawRenderingEngine.GooglePixelHdr -> "Google Pixel HDR+"
+                            RawRenderingEngine.NikonRichPortrait -> "Nikon Rich Portrait"
+                            RawRenderingEngine.XiaomiLeicaAuth -> "Xiaomi Leica Auth"
+                            RawRenderingEngine.SonySCinetone -> "Sony S-Cinetone"
+                            RawRenderingEngine.FujifilmClassicChrome -> "Fuji Classic Chrome"
+                            RawRenderingEngine.FujifilmClassicNeg -> "Fuji Classic Neg"
+                            RawRenderingEngine.FujifilmEterna -> "Fuji Eterna"
+                            RawRenderingEngine.RicohPositiveFilm -> "Ricoh GR Positive"
+                            RawRenderingEngine.ArriReveal -> "ARRI LogC3 Reveal"
+                            RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print"
+                            RawRenderingEngine.RedIpp2 -> "RED IPP2"
                             RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
                             RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
                         }

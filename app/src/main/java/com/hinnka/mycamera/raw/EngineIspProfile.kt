@@ -1,7 +1,7 @@
 package com.hinnka.mycamera.raw
 
 /**
- * Individual per-engine ISP tuning profile for all 22 RAW rendering engines so
+ * Individual per-engine ISP tuning profile for all 33 RAW rendering engines so
  * luminance noise retention, chroma cleanliness, optical sharpening, and highlight
  * clipping thresholds authentically match each camera/film engine's character.
  *
@@ -99,6 +99,83 @@ data class EngineIspProfile(
                 chromaDenoiseMultiplier = 1.08f,
                 sharpeningMultiplier = 0.92f,
                 highlightClipThreshold = 0.95f,
+            )
+
+            RawRenderingEngine.GooglePixelHdr -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.95f,
+                chromaDenoiseMultiplier = 1.15f,
+                sharpeningMultiplier = 1.04f,
+                highlightClipThreshold = 0.96f,
+            )
+
+            RawRenderingEngine.NikonRichPortrait -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.90f,
+                chromaDenoiseMultiplier = 1.05f,
+                sharpeningMultiplier = 1.00f,
+                highlightClipThreshold = 0.94f,
+            )
+
+            RawRenderingEngine.XiaomiLeicaAuth -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.78f,
+                chromaDenoiseMultiplier = 1.00f,
+                sharpeningMultiplier = 0.85f,
+                highlightClipThreshold = 0.95f,
+            )
+
+            RawRenderingEngine.SonySCinetone -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.88f,
+                chromaDenoiseMultiplier = 1.06f,
+                sharpeningMultiplier = 0.76f,
+                highlightClipThreshold = 0.98f,
+            )
+
+            RawRenderingEngine.FujifilmClassicChrome -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.80f,
+                chromaDenoiseMultiplier = 1.02f,
+                sharpeningMultiplier = 0.82f,
+                highlightClipThreshold = 0.96f,
+            )
+
+            RawRenderingEngine.FujifilmClassicNeg -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.76f,
+                chromaDenoiseMultiplier = 1.00f,
+                sharpeningMultiplier = 0.86f,
+                highlightClipThreshold = 0.98f,
+            )
+
+            RawRenderingEngine.FujifilmEterna -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.88f,
+                chromaDenoiseMultiplier = 1.06f,
+                sharpeningMultiplier = 0.70f,
+                highlightClipThreshold = 0.95f,
+            )
+
+            RawRenderingEngine.RicohPositiveFilm -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.72f,
+                chromaDenoiseMultiplier = 0.96f,
+                sharpeningMultiplier = 0.96f,
+                highlightClipThreshold = 0.99f,
+            )
+
+            RawRenderingEngine.ArriReveal -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.80f,
+                chromaDenoiseMultiplier = 1.10f,
+                sharpeningMultiplier = 0.65f,
+                highlightClipThreshold = 0.98f,
+            )
+
+            RawRenderingEngine.Kodak2383 -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.74f,
+                chromaDenoiseMultiplier = 1.18f,
+                sharpeningMultiplier = 0.72f,
+                highlightClipThreshold = 0.96f,
+            )
+
+            RawRenderingEngine.RedIpp2 -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.85f,
+                chromaDenoiseMultiplier = 1.15f,
+                sharpeningMultiplier = 0.82f,
+                highlightClipThreshold = 0.99f,
             )
 
             // Sony Inspired Natural (true-to-life optical texture, gentle chroma cleanup)

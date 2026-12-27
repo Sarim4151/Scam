@@ -3525,7 +3525,18 @@ class RawDemosaicProcessor {
                 RawRenderingEngine.SoftPortrait,
                 RawRenderingEngine.SilverMonochrome,
                 RawRenderingEngine.SonyInspiredNatural,
-                RawRenderingEngine.SamsungIvory -> true
+                RawRenderingEngine.SamsungIvory,
+                RawRenderingEngine.GooglePixelHdr,
+                RawRenderingEngine.NikonRichPortrait,
+                RawRenderingEngine.XiaomiLeicaAuth,
+                RawRenderingEngine.SonySCinetone,
+                RawRenderingEngine.FujifilmClassicChrome,
+                RawRenderingEngine.FujifilmClassicNeg,
+                RawRenderingEngine.FujifilmEterna,
+                RawRenderingEngine.RicohPositiveFilm,
+                RawRenderingEngine.ArriReveal,
+                RawRenderingEngine.Kodak2383,
+                RawRenderingEngine.RedIpp2 -> true
             }
             val outputTargetSpace = resolveTargetColorSpace(useP3ColorSpace)
             android.util.Log.d(

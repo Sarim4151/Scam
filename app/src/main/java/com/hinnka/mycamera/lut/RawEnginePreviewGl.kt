@@ -300,6 +300,17 @@ internal class RawEnginePreviewGl {
                 engine == RawRenderingEngine.OppoLumoHasselblad ||
                 engine == RawRenderingEngine.GalaxyS26 ||
                 engine == RawRenderingEngine.SamsungIvory ||
+                engine == RawRenderingEngine.GooglePixelHdr ||
+                engine == RawRenderingEngine.NikonRichPortrait ||
+                engine == RawRenderingEngine.XiaomiLeicaAuth ||
+                engine == RawRenderingEngine.SonySCinetone ||
+                engine == RawRenderingEngine.FujifilmClassicChrome ||
+                engine == RawRenderingEngine.FujifilmClassicNeg ||
+                engine == RawRenderingEngine.FujifilmEterna ||
+                engine == RawRenderingEngine.RicohPositiveFilm ||
+                engine == RawRenderingEngine.ArriReveal ||
+                engine == RawRenderingEngine.Kodak2383 ||
+                engine == RawRenderingEngine.RedIpp2 ||
                 engine == RawRenderingEngine.NeutralTone ||
                 engine == RawRenderingEngine.SoftPortrait ||
                 engine == RawRenderingEngine.SilverMonochrome ||
