@@ -95,6 +95,10 @@ class MyCameraApplication : Application() {
                 )
             }.getOrNull()
             runCatching {
+                val crashDir = java.io.File(filesDir, "crash_logs").apply { mkdirs() }
+                java.io.File(crashDir, "scam_crash_$stamp.txt").writeText(trace, Charsets.UTF_8)
+            }
+            runCatching {
                 getExternalFilesDir(null)?.let { dir ->
                     java.io.File(dir, "last_crash.txt").writeText(trace)
                 }
