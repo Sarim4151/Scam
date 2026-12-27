@@ -3412,6 +3412,27 @@ fun SettingsScreen(
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
 
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            com.hinnka.mycamera.camera.SensorSpecificTuningState.ensureLoaded(context)
+                        }
+                        val sensorTuningEnabled by com.hinnka.mycamera.camera.SensorSpecificTuningState.enabled.collectAsState()
+                        NavigationSettingItem(
+                            title = "Sensor-Specific Tuning: ${if (sensorTuningEnabled) "ON" else "OFF (Universal)"}",
+                            description = if (sensorTuningEnabled) {
+                                "Using sensor/device-specific tuning for your hardware (${android.os.Build.MODEL}). Tap to switch back to Universal."
+                            } else {
+                                "Universal mode active — works identically on any Android phone. Tap to opt into tuning for your sensor (${android.os.Build.MODEL})."
+                            },
+                            onClick = {
+                                com.hinnka.mycamera.camera.SensorSpecificTuningState.toggle(context)
+                            },
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
                         NavigationSettingItem(
                             title = "Modified by Mohammad Sarim Siddiqui",
                             description = "Custom computational photography build (Scam)",
