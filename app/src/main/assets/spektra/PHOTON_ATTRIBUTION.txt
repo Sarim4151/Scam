@@ -1,0 +1,17 @@
+Film modeling powered by spektrafilm, by Andrea Volpato.
+Reference: https://github.com/andreavolpato/spektrafilm
+Reviewed source: 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc
+
+Android native engine: Spektrafilm Android contributors.
+https://github.com/thetechgeekko/Spektrafilm-android
+Pinned revision: 15fb120996f03fc1e58a9a9d819e335f65d7a092
+
+Photon integration: Dinesh custom-build contributors, 2026-10-25.
+Photon adds build, pixel-layout and per-frame grain-seed bridges,
+lifetime/worker-session and cancellation boundaries. See PHOTON_INTEGRATION.md,
+LICENSE and NOTICE.md in the corresponding source package.
+
+Engine code is GPLv3; upstream notices and asset-specific licenses remain applicable.
+This notice is attribution, not a claim of permission to relicense other components.
+Build 1.28.3.43 adds opt-in SDR photo/RAW processing, pointwise live looks and full
+offline SDR video export. Native HDR and phone performance are not validated.

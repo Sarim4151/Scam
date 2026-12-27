@@ -1,0 +1,172 @@
+package com.hinnka.mycamera.ml
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import com.hinnka.mycamera.utils.PLog
+import java.io.File
+import java.nio.FloatBuffer
+
+/**
+ * ONNX Runtime inference runner for optional neural RAW/low-light/SR models:
+ * - `pmrid_bayer.onnx` (4-channel Bayer RAW, 384x384 tiles)
+ * - `ffdnet_color.onnx` (color denoiser)
+ * - `night_v2.onnx` / `night_v3.onnx` (256x256 tiled Night-to-Day enhancement)
+ * - `rrdb_sr.onnx` (128x128 tiled 4x low-light super-resolution)
+ */
+object OnnxEnhancementRunner {
+    private const val TAG = "OnnxEnhancementRunner"
+    private const val MODELS_DIR = "onnx_models"
+
+    @Volatile
+    private var env: OrtEnvironment? = null
+
+    private val sessions = LinkedHashMap<String, OrtSession>()
+
+    fun modelsDir(context: Context): File = File(context.filesDir, MODELS_DIR).apply { mkdirs() }
+
+    fun modelFile(context: Context, modelName: String): File = File(modelsDir(context), modelName)
+
+    fun isModelAvailable(context: Context, modelName: String): Boolean {
+        val f = modelFile(context, modelName)
+        return f.isFile && f.length() > 1024L
+    }
+
+    @Synchronized
+    private fun getSession(file: File): OrtSession? {
+        val key = file.absolutePath
+        sessions[key]?.let { return it }
+        return runCatching {
+            val ortEnv = env ?: OrtEnvironment.getEnvironment().also { env = it }
+            val opts = OrtSession.SessionOptions().apply {
+                setIntraOpNumThreads(4)
+                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            }
+            ortEnv.createSession(file.absolutePath, opts).also { sessions[key] = it }
+        }.onFailure {
+            PLog.w(TAG, "Failed to open ONNX model ${file.name}: ${it.message}")
+        }.getOrNull()
+    }
+
+    /**
+     * Runs a tiled RGB NCHW ONNX image model (e.g. `night_v2.onnx`, `night_v3.onnx`, `rrdb_sr.onnx`)
+     * with overlap feathering so tile seams are invisible.
+     */
+    fun runTiledRgb(
+        context: Context,
+        modelName: String,
+        source: Bitmap,
+        tileSize: Int = 256,
+        overlap: Int = 24,
+        scale: Int = 1,
+    ): Bitmap? {
+        val file = modelFile(context, modelName)
+        if (!file.isFile) return null
+        val session = getSession(file) ?: return null
+        val ortEnv = env ?: return null
+        val inputName = session.inputNames.firstOrNull() ?: return null
+
+        return runCatching {
+            val inW = source.width
+            val inH = source.height
+            val outW = inW * scale
+            val outH = inH * scale
+            val srcPx = IntArray(inW * inH)
+            source.getPixels(srcPx, 0, inW, 0, 0, inW, inH)
+
+            val accR = FloatArray(outW * outH)
+            val accG = FloatArray(outW * outH)
+            val accB = FloatArray(outW * outH)
+            val accW = FloatArray(outW * outH)
+
+            val step = (tileSize - overlap).coerceAtLeast(tileSize / 2)
+            val planeSize = tileSize * tileSize
+            val inData = FloatArray(3 * planeSize)
+
+            var y0 = 0
+            while (y0 < inH) {
+                val ty = minOf(y0, (inH - tileSize).coerceAtLeast(0))
+                var x0 = 0
+                while (x0 < inW) {
+                    val tx = minOf(x0, (inW - tileSize).coerceAtLeast(0))
+                    for (py in 0 until tileSize) {
+                        val sy = (ty + py).coerceIn(0, inH - 1)
+                        val rowOff = sy * inW
+                        for (px in 0 until tileSize) {
+                            val sx = (tx + px).coerceIn(0, inW - 1)
+                            val c = srcPx[rowOff + sx]
+                            val idx = py * tileSize + px
+                            inData[idx] = Color.red(c) / 255f
+                            inData[planeSize + idx] = Color.green(c) / 255f
+                            inData[2 * planeSize + idx] = Color.blue(c) / 255f
+                        }
+                    }
+
+                    val shape = longArrayOf(1L, 3L, tileSize.toLong(), tileSize.toLong())
+                    val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(inData), shape)
+                    tensor.use { t ->
+                        session.run(mapOf(inputName to t)).use { result ->
+                            val outTensor = result[0] as OnnxTensor
+                            val fb = outTensor.floatBuffer
+                            val outTile = tileSize * scale
+                            val outPlane = outTile * outTile
+                            val outData = FloatArray(fb.remaining())
+                            fb.get(outData)
+                            if (outData.size >= 3 * outPlane) {
+                                val fade = (overlap * scale).coerceAtLeast(1)
+                                for (oy in 0 until outTile) {
+                                    val gy = ty * scale + oy
+                                    if (gy >= outH) continue
+                                    val wy = minOf(
+                                        1f,
+                                        minOf(oy + 1, outTile - oy).toFloat() / fade,
+                                    ).coerceAtLeast(0.05f)
+                                    for (ox in 0 until outTile) {
+                                        val gx = tx * scale + ox
+                                        if (gx >= outW) continue
+                                        val wx = minOf(
+                                            1f,
+                                            minOf(ox + 1, outTile - ox).toFloat() / fade,
+                                        ).coerceAtLeast(0.05f)
+                                        val wgt = wx * wy
+                                        val oIdx = oy * outTile + ox
+                                        val gIdx = gy * outW + gx
+                                        accR[gIdx] += outData[oIdx].coerceIn(0f, 1f) * wgt
+                                        accG[gIdx] += outData[outPlane + oIdx].coerceIn(0f, 1f) * wgt
+                                        accB[gIdx] += outData[2 * outPlane + oIdx].coerceIn(0f, 1f) * wgt
+                                        accW[gIdx] += wgt
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (tx + tileSize >= inW) break
+                    x0 += step
+                }
+                if (ty + tileSize >= inH) break
+                y0 += step
+            }
+
+            val dstPx = IntArray(outW * outH)
+            for (i in dstPx.indices) {
+                val w = accW[i].takeIf { it > 0f } ?: 1f
+                val r = ((accR[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                val g = ((accG[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                val b = ((accB[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                dstPx[i] = Color.argb(255, r, g, b)
+            }
+            Bitmap.createBitmap(dstPx, outW, outH, Bitmap.Config.ARGB_8888)
+        }.onFailure {
+            PLog.e(TAG, "ONNX inference failed for $modelName", it)
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun closeAll() {
+        sessions.values.forEach { runCatching { it.close() } }
+        sessions.clear()
+    }
+}

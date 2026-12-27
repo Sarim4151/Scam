@@ -181,4 +181,7 @@ dependencies {
 
     // MediaPipe Tasks Vision for real-time 468/478-landmark 3D Face Mesh in Virtual Lighting Studio
     implementation("com.google.mediapipe:tasks-vision:0.10.20")
+
+    // ONNX Runtime for PMRID Bayer RAW denoise, FFDNet, Night-to-Day v2/v3, and RRDB Low-Light 4x SR
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }

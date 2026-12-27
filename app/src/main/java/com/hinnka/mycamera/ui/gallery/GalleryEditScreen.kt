@@ -1921,6 +1921,37 @@ fun GalleryEditScreen(
                                             Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
                                         }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text("Auto Tone (AI 3D LUT)") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                try {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        com.hinnka.mycamera.ml.AdaptiveToneLutRunner.apply(context, srcBmp)
+                                                    }
+                                                    if (outBmp != null) {
+                                                        if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        pendingAiBitmap = outBmp
+                                                        pendingAiTag = "adaptive_tone"
+                                                        showingBeforeAi = false
+                                                        previewBitmap = outBmp
+                                                        Toast.makeText(context, "Auto Tone applied — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "Auto Tone skipped", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                } finally {
+                                                    isRunningAiRestore = false
+                                                }
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
                                     val galleryAiTools = listOf(
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DENOISE, "AI Denoise (NAFNet SIDD)", "Denoised"),
                                         Triple(com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.ID_NAFNET_DEBLUR, "AI Motion Deblur (NAFNet GoPro)", "Deblurred"),

@@ -3368,6 +3368,21 @@ fun SettingsScreen(
                         )
 
                         NavigationSettingItem(
+                            title = "Crash Diagnostics",
+                            description = "View, copy, or share stored crash logs",
+                            onClick = {
+                                context.startActivity(
+                                    com.hinnka.mycamera.utils.CrashDiagnosticsActivity.createIntent(context)
+                                )
+                            },
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        NavigationSettingItem(
                             title = "Modified by Mohammad Sarim Siddiqui",
                             description = "Custom computational photography build (Scam)",
                             onClick = {},
