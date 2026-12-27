@@ -2530,7 +2530,7 @@ class Camera2Controller(private val context: Context) {
 
     private fun startBackgroundThread() {
         if (cameraThread != null) return
-        cameraThread = HandlerThread("CameraBackground").also { it.start() }
+        cameraThread = HandlerThread("CameraBackground", android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE).also { it.start() }
         cameraHandler = Handler(cameraThread!!.looper)
     }
 

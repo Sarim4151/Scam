@@ -6095,6 +6095,7 @@ class RawDemosaicProcessor {
     private fun logGlResourceLimits(): Boolean {
         val vendor = GLES30.glGetString(GLES30.GL_VENDOR).orEmpty()
         val renderer = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty()
+        com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.updateGlRenderer(renderer)
         val version = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
         val shadingLanguageVersion =
             GLES30.glGetString(GLES30.GL_SHADING_LANGUAGE_VERSION).orEmpty()

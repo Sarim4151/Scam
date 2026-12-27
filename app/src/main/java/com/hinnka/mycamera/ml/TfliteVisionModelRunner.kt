@@ -133,9 +133,10 @@ object TfliteVisionModelRunner {
                 val mapped = FileInputStream(file).channel.use { ch ->
                     ch.map(FileChannel.MapMode.READ_ONLY, 0L, ch.size())
                 }
+                val accel = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current()
                 val opts = Interpreter.Options()
-                    .setUseXNNPACK(true)
-                    .setNumThreads(2)
+                    .setUseXNNPACK(accel.useLiteRtXnnpack)
+                    .setNumThreads(accel.performanceThreads)
                 val interpreter = Interpreter(mapped, opts)
                 interpreter.allocateTensors()
                 val labels = resolveLabels(context.applicationContext, file, modelId)

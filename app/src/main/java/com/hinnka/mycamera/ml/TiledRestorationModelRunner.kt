@@ -117,7 +117,8 @@ class TiledRestorationModelRunner(private val context: Context) {
             activeBackend = opt.backend
         } else {
             PLog.w(TAG, "Preferred backend ${opt.backend.label} failed for $name, falling back to XNNPACK CPU: ${built.exceptionOrNull()?.message}")
-            val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(2)
+            val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
+            val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
             interpreter = Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
             activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
         }

@@ -543,9 +543,10 @@ object SpecializedImageRestoreRunner {
             val mapped = FileInputStream(file).use { fis ->
                 fis.channel.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
             }
+            val accel = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current()
             val opts = Interpreter.Options().apply {
-                setNumThreads(2)
-                setUseXNNPACK(true)
+                setNumThreads(accel.performanceThreads)
+                setUseXNNPACK(accel.useLiteRtXnnpack)
             }
             val interp = Interpreter(mapped, opts)
             Loaded(stamp, interp).also { cache[modelId] = it }
