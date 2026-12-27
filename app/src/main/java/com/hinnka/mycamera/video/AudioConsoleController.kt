@@ -129,6 +129,7 @@ class AudioConsoleController(private val context: Context) {
             }
 
             val buf = ShortArray(minBuf / 2)
+            var lastEmitMs = 0L
             try {
                 recorder.startRecording()
                 _state.update { it.copy(isMonitoring = true) }
@@ -153,6 +154,9 @@ class AudioConsoleController(private val context: Context) {
                         peak = max(peak, max(abs(l), abs(r)))
                         i += 2
                     }
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastEmitMs < 60L) continue
+                    lastEmitMs = nowMs
                     val samples = max(1, read / 2)
                     val rmsL = sqrt(sumL / samples).toFloat().coerceAtLeast(1e-5f)
                     val rmsR = sqrt(sumR / samples).toFloat().coerceAtLeast(1e-5f)
@@ -169,8 +173,11 @@ class AudioConsoleController(private val context: Context) {
             } finally {
                 runCatching { recorder.stop() }
                 recorder.release()
-                if (meterJob === launched) {
-                    _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+                synchronized(meterLock) {
+                    if (meterJob === launched) {
+                        meterJob = null
+                        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+                    }
                 }
             }
             }
@@ -183,6 +190,7 @@ class AudioConsoleController(private val context: Context) {
             meterJob?.cancel()
             meterJob = null
         }
+        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
     }
 
     fun release() {

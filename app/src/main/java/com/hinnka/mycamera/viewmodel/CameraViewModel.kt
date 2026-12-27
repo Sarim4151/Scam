@@ -3400,7 +3400,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             bmp, (cx - 20).coerceAtLeast(0), (cy - 20).coerceAtLeast(0),
             40.coerceAtMost(bmp.width), 40.coerceAtMost(bmp.height),
         )
-        bmp.recycle()
+        if (patch !== bmp) bmp.recycle()
         val px = IntArray(patch.width * patch.height)
         patch.getPixels(px, 0, patch.width, 0, 0, patch.width, patch.height)
         patch.recycle()
@@ -6526,6 +6526,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     currentState.currentCameraId
                 ] ?: 0
                 gyroflowLogger.startRecording(getApplication())
+                audioConsoleController.stopMetering()
                 cameraController.startVideoRecording(
                     creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
                     creativeRecipeParams = look.recipe,
@@ -7561,6 +7562,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val cameraState = state.value
         val profile = cameraState.videoConfig.logProfile
         if (cameraState.captureMode != CaptureMode.VIDEO || !profile.isEnabled || lutId == "none") return true
+        if (lutId.startsWith("samsung_log_") && cameraState.videoConfig.logLutMode == VideoLogLutMode.MONITOR_ONLY) return true
         val info = contentRepository.lutManager.getLutInfo(lutId) ?: return true
         return profile.matchesLut(info.inputCurve, info.inputColorSpace)
     }

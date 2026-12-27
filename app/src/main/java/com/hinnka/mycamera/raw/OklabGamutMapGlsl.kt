@@ -58,7 +58,8 @@ internal object OklabGamutMapGlsl {
             if (lab.x <= 0.001) return vec3(0.0);
             float lo = 0.0;
             float hi = 1.0;
-            vec3 best = vec3(lab.x);
+            float yGray = lab.x * lab.x * lab.x;
+            vec3 best = vec3(yGray);
             for (int i = 0; i < 6; i++) {
                 float mid = 0.5 * (lo + hi);
                 vec3 cand = oklabToLinearRec2020(vec3(lab.x, lab.y * mid, lab.z * mid));
@@ -80,7 +81,8 @@ internal object OklabGamutMapGlsl {
             if (lab.x <= 0.001) return vec3(0.0);
             float lo = 0.0;
             float hi = 1.0;
-            vec3 best = vec3(lab.x);
+            float yGray = lab.x * lab.x * lab.x;
+            vec3 best = outputTransform * vec3(yGray);
             for (int i = 0; i < 6; i++) {
                 float mid = 0.5 * (lo + hi);
                 vec3 candTarget = outputTransform * oklabToLinearRec2020(vec3(lab.x, lab.y * mid, lab.z * mid));

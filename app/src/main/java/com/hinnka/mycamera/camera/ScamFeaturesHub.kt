@@ -8,6 +8,7 @@ import com.hinnka.mycamera.preview.WaveformMonitorRenderer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Central persistent toggle registry for every added feature so each one can be
@@ -190,8 +191,7 @@ object ScamFeaturesHub {
 
     fun setEnabled(context: Context, id: String, enabled: Boolean) {
         ensureLoaded(context)
-        val updated = _states.value.toMutableMap().apply { put(id, enabled) }
-        _states.value = updated
+        _states.update { it + (id to enabled) }
         runCatching {
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()

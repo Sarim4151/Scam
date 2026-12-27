@@ -1433,7 +1433,7 @@ class Camera2Controller(private val context: Context) {
                 return
             }
         }
-        val pendingResult = pendingResults.remove(timestamp)
+        val pendingResult = if (shot != null) pendingResults.remove(timestamp) else null
         if (pendingResult != null && shot != null) {
             processAndTriggerCapture(image, pendingResult, shot)
         } else {

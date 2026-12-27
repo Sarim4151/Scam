@@ -47,6 +47,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
     @Volatile
     private var isMonitoring = false
 
+    @Synchronized
     fun startGyroMonitoring() {
         if (isMonitoring) return
         isMonitoring = true
@@ -57,6 +58,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         }
     }
 
+    @Synchronized
     fun stopGyroMonitoring() {
         if (!isMonitoring) return
         isMonitoring = false
@@ -64,6 +66,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         synchronized(samples) {
             samples.clear()
         }
+        _motionState.value = MotionState()
     }
 
     fun updateAstroConfig(transform: (AstroConfig) -> AstroConfig) {
@@ -136,31 +139,35 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         noiseVariance: Float = 0.0005f,
     ): FloatArray {
         require(frames.isNotEmpty()) { "Night stack cannot be empty" }
-        val size = width * height * 3
-        val cleanFrames = if (darkFrame != null && darkFrame.size == size) {
-            frames.map { f -> FloatArray(size) { i -> max(0f, f[i] - darkFrame[i]) } }
-        } else {
-            frames
+        require(width > 0 && height > 0) { "Invalid frame dimensions: ${width}x$height" }
+        val sizeLong = width.toLong() * height.toLong() * 3L
+        require(sizeLong in 1L..Int.MAX_VALUE.toLong()) { "Frame buffer size overflow" }
+        val size = sizeLong.toInt()
+        require(frames.all { it.size >= size }) { "Frame smaller than expected $size floats" }
+        val useDark = darkFrame != null && darkFrame.size >= size
+        val ref = frames[0]
+        if (frames.size == 1) {
+            return if (useDark) FloatArray(size) { i -> max(0f, ref[i] - darkFrame!![i]) } else ref.copyOf()
         }
-        val ref = cleanFrames[0]
-        if (cleanFrames.size == 1) return ref.copyOf()
 
-        val safeVar = noiseVariance.coerceAtLeast(1e-7f)
+        val safeVar = noiseVariance.takeIf { it.isFinite() }?.coerceAtLeast(1e-7f) ?: 0.0005f
         val astroThreshold = ASTRO_OUTLIER_SIGMA * sqrt(safeVar)
         val out = FloatArray(size)
         for (i in 0 until size) {
-            val baseVal = ref[i]
+            val rawBase = if (useDark) max(0f, ref[i] - darkFrame!![i]) else ref[i]
+            val baseVal = if (rawBase.isFinite()) rawBase else 0f
             var sum = baseVal
             var wSum = 1f
-            for (fIdx in 1 until cleanFrames.size) {
-                val cand = cleanFrames[fIdx][i]
-                val diff = cand - baseVal
+            for (fIdx in 1 until frames.size) {
+                val rawCand = if (useDark) max(0f, frames[fIdx][i] - darkFrame!![i]) else frames[fIdx][i]
+                if (!rawCand.isFinite()) continue
+                val diff = rawCand - baseVal
                 if (isAstro && abs(diff) > astroThreshold) {
                     // Reject hot pixels & airplane streaks
                     continue
                 }
                 val w = exp(-(diff * diff) / (6f * safeVar)).coerceIn(0f, 1f)
-                sum += cand * w
+                sum += rawCand * w
                 wSum += w
             }
             out[i] = sum / max(wSum, 1e-6f)
@@ -264,7 +271,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
     }
 
     private fun laplacianSharpnessScore(luma: FloatArray, width: Int, height: Int): Float {
-        if (width < 4 || height < 4) return 0f
+        if (width < 4 || height < 4 || luma.size.toLong() < width.toLong() * height.toLong()) return 0f
         var sum = 0.0
         var count = 0
         val step = max(2, minOf(width, height) / 64)
@@ -275,8 +282,10 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 val c = luma[y * width + x]
                 val lap = 4f * c - luma[y * width + x - 1] - luma[y * width + x + 1] -
                     luma[(y - 1) * width + x] - luma[(y + 1) * width + x]
-                sum += abs(lap)
-                count++
+                if (lap.isFinite()) {
+                    sum += abs(lap)
+                    count++
+                }
                 x += step
             }
             y += step

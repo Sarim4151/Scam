@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,16 +57,31 @@ fun NightModeSheet(
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         UniversalNightModePlanner.ensureLoaded(context)
-        viewModel.nightSightPipeline.startGyroMonitoring()
+        if (UniversalNightModePlanner.config.value.enabled) {
+            viewModel.nightSightPipeline.startGyroMonitoring()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!UniversalNightModePlanner.config.value.enabled) {
+                viewModel.nightSightPipeline.stopGyroMonitoring()
+            }
+        }
     }
 
     val cfg by UniversalNightModePlanner.config.collectAsState()
     val motion by viewModel.nightSightPipeline.motionState.collectAsState()
-    val plan = remember(cfg, motion) {
+    val cameraState by viewModel.state.collectAsState()
+    val camInfo = cameraState.getCurrentCameraInfo()
+    val plan = remember(cfg, motion, camInfo?.supportsRaw, camInfo?.focalLength35mmEquivalent) {
         UniversalNightModePlanner.computePlan(
             config = cfg,
             motion = motion,
-            device = UniversalNightModePlanner.DeviceConstraints(supportsRaw = true, hasOis = true),
+            device = UniversalNightModePlanner.DeviceConstraints(
+                supportsRaw = camInfo?.supportsRaw ?: false,
+                hasOis = false,
+                focalLength35mm = camInfo?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 26f,
+            ),
         )
     }
 

@@ -72,7 +72,7 @@ internal object GooglePixelHdrToneShader {
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
-                if (y > 1e-5) rgb *= (cmScurve(y, 1.08) + 0.002 * (1.0 - smoothstep(0.0, 0.08, y))) / y;
+                if (y > 1e-5) rgb *= (cmScurve(y, 1.08) + 0.002 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.08, y))) / y;
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.004, 0.0, 0.006) * (1.0 - 0.65 * skin), vec3(0.0), 0.20, 0.75);
@@ -173,7 +173,7 @@ internal object SonySCinetoneToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    float shaped = cmScurve(y, 1.12) + 0.006 * (1.0 - smoothstep(0.0, 0.10, y));
+                    float shaped = cmScurve(y, 1.12) + 0.006 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.10, y));
                     rgb *= shaped / y;
                 }
                 float y2 = dot(rgb, LUMA709);
@@ -280,7 +280,7 @@ internal object FujifilmEternaToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    float shaped = cmScurve(y, 0.88) + 0.016 * (1.0 - smoothstep(0.0, 0.24, y));
+                    float shaped = cmScurve(y, 0.88) + 0.016 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.24, y));
                     rgb *= shaped / y;
                 }
                 float y2 = dot(rgb, LUMA709);
@@ -358,7 +358,7 @@ internal object ArriRevealToneShader {
                     // Wide-latitude display S-curve anchored at LogC3 18% grey (0.391)
                     float centered = clamp((lc - 0.391) * 1.42 + 0.5, 0.0, 1.0);
                     float s = centered * centered * (3.0 - 2.0 * centered);
-                    float linOut = 0.004 + pow(max(s, 1e-6), 2.2) * 0.98;
+                    float linOut = 0.004 * smoothstep(0.0, 0.015, y) + pow(max(s, 1e-6), 2.2) * 0.98;
                     rgb *= linOut / y;
                 }
                 float y2 = dot(rgb, LUMA709);
@@ -408,7 +408,9 @@ internal object Kodak2383ToneShader {
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, 1.04), vec3(0.0));
-                rgb *= 1.0 - 0.14 * pow(clamp(chroma, 0.0, 1.0), 1.35);
+                if (chroma > 1e-5) {
+                    rgb *= 1.0 - 0.14 * pow(clamp(chroma, 1e-5, 1.0), 1.35);
+                }
                 rgb = cmShoulder(rgb, 0.56, 0.975, 0.24, vec3(1.0, 0.975, 0.935));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
@@ -445,7 +447,7 @@ internal object RedIpp2ToneShader {
                     // Medium Contrast S-curve anchored at Log3G10 18% grey (1/3 = 0.3333)
                     float centered = clamp((l3 - 0.333333) * 1.56 + 0.5, 0.0, 1.0);
                     float s = centered * centered * (3.0 - 2.0 * centered);
-                    float linOut = 0.002 + pow(max(s, 1e-6), 2.2) * 0.99;
+                    float linOut = 0.002 * smoothstep(0.0, 0.015, y) + pow(max(s, 1e-6), 2.2) * 0.99;
                     rgb *= linOut / y;
                 }
                 float y2 = dot(rgb, LUMA709);

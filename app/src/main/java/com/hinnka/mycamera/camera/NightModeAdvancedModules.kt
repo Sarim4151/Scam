@@ -112,7 +112,10 @@ object PyramidMotionAligner {
         tileSize: Int = 16,
         searchRadius: Int = 6,
     ): TileShift {
-        if (refLuma.size < width * height || candLuma.size < width * height) {
+        if (width <= 0 || height <= 0 || tileSize <= 0 ||
+            refLuma.size.toLong() < width.toLong() * height.toLong() ||
+            candLuma.size.toLong() < width.toLong() * height.toLong()
+        ) {
             return TileShift(0, 0, 0f)
         }
         val safeR = searchRadius.coerceIn(1, 12)
@@ -197,7 +200,7 @@ object StarFieldDriftAligner {
 
     /** Detects up to [maxStars] crisp local-peak stars above adaptive `mean + 4*sigma`. */
     fun detectStars(luma: FloatArray, width: Int, height: Int, maxStars: Int = 40): List<StarPoint> {
-        if (width < 8 || height < 8 || luma.size < width * height) return emptyList()
+        if (maxStars <= 0 || width < 8 || height < 8 || luma.size.toLong() < width.toLong() * height.toLong()) return emptyList()
         val step = max(2, min(width, height) / 96)
         var sum = 0.0
         var sumSq = 0.0
@@ -267,9 +270,10 @@ object StarFieldDriftAligner {
 
     /** Integer-shifted copy of a linear RGB frame to cancel star drift before stacking. */
     fun shiftLinearRgb(rgb: FloatArray, width: Int, height: Int, dx: Float, dy: Float): FloatArray {
+        if (!dx.isFinite() || !dy.isFinite() || width <= 0 || height <= 0) return rgb
         val sx = dx.roundToInt()
         val sy = dy.roundToInt()
-        if (sx == 0 && sy == 0 || rgb.size < width * height * 3) return rgb
+        if (sx == 0 && sy == 0 || rgb.size.toLong() < width.toLong() * height.toLong() * 3L) return rgb
         val out = FloatArray(rgb.size)
         for (y in 0 until height) {
             val srcY = (y + sy).coerceIn(0, height - 1)

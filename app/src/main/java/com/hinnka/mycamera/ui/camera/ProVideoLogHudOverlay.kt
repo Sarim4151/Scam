@@ -127,12 +127,13 @@ fun ProVideoLiveEdgeBadges(
         }
     }
 
-    if (showAudio && !isRecording) {
+    val audioConsoleState by viewModel.audioConsoleController.state.collectAsState()
+    if (showAudio && !isRecording && !audioConsoleState.isMonitoring) {
         val hasMic = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
-        LaunchedEffect(hasMic, isRecording) {
+        LaunchedEffect(hasMic, isRecording, audioConsoleState.isMonitoring) {
             if (!hasMic || isRecording) return@LaunchedEffect
             withContext(Dispatchers.IO) {
                 val sampleRate = 48000
@@ -212,8 +213,8 @@ fun ProVideoLiveEdgeBadges(
                     verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.height(32.dp),
                 ) {
-                    StereoMeterColumn(leftNorm, accentColor)
-                    StereoMeterColumn(rightNorm, accentColor)
+                    StereoMeterColumn({ leftNorm }, accentColor)
+                    StereoMeterColumn({ rightNorm }, accentColor)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("L", color = Color.White.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -251,26 +252,25 @@ fun ProVideoLiveEdgeBadges(
 }
 
 @Composable
-private fun StereoMeterColumn(level: Float, accentColor: Color) {
-    val barColor = when {
-        level > 0.90f -> Color(0xFFFF5252)
-        level > 0.72f -> Color(0xFFFACC15)
-        else -> accentColor
-    }
-    Box(
+private fun StereoMeterColumn(levelProvider: () -> Float, accentColor: Color) {
+    Canvas(
         modifier = Modifier
             .width(5.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(3.dp))
             .background(Color.White.copy(alpha = 0.16f)),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(level.coerceIn(0.05f, 1f))
-                .clip(RoundedCornerShape(3.dp))
-                .background(barColor),
+        val level = levelProvider().coerceIn(0.05f, 1f)
+        val barColor = when {
+            level > 0.90f -> Color(0xFFFF5252)
+            level > 0.72f -> Color(0xFFFACC15)
+            else -> accentColor
+        }
+        val barH = size.height * level
+        drawRect(
+            color = barColor,
+            topLeft = Offset(0f, size.height - barH),
+            size = Size(size.width, barH),
         )
     }
 }

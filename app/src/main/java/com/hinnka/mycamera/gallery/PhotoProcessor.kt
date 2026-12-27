@@ -1184,11 +1184,11 @@ class PhotoProcessor(
                 ))
             }
 
-            replaceBitmap(applyPostEditGeometry(result, metadata, "bitmap", recycleIntermediates = forDetailTiles))
+            replaceBitmap(applyPostEditGeometry(result, metadata, "bitmap", recycleIntermediates = true))
             if (applyFrameWatermark) replaceBitmap(applyFrame(result, metadata))
             result
         } catch (error: Throwable) {
-            if (forDetailTiles && result !== input) result.recycle()
+            if (result !== input && !result.isRecycled) result.recycle()
             throw error
         }
     }

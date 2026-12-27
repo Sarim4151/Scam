@@ -1152,7 +1152,7 @@ internal fun M3CameraLayout(
         com.hinnka.mycamera.ui.camera.FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             accentColor = adaptiveAccent,
-            showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen && !moreBentoOpen && !showSceneModesSheet && !virtualNdPanelOpen,
+            showPill = !stealthPureGlass && !showProLabSheet && !vLightStudioOpen && !moreBentoOpen && !showSceneModesSheet && !virtualNdPanelOpen && !showQuickModelMenu,
             modifier = Modifier.fillMaxSize().zIndex(45f),
         )
 
@@ -1470,12 +1470,14 @@ internal fun M3CameraLayout(
                     onCloseParameterRuler()
                     moreBentoOpen = false
                     showProLabSheet = false
+                    showQuickModelMenu = false
                     showSceneModesSheet = !showSceneModesSheet
                 },
                 onProLabClick = {
                     onCloseParameterRuler()
                     moreBentoOpen = false
                     showSceneModesSheet = false
+                    showQuickModelMenu = false
                     showProLabSheet = !showProLabSheet
                 },
                 onSelectTab = { nextTab ->
@@ -2041,6 +2043,7 @@ internal fun M3CameraLayout(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(26f)
+                    .background(Color.Black.copy(alpha = 0.55f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

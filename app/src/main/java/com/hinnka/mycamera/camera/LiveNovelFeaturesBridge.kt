@@ -8,6 +8,7 @@ import com.hinnka.mycamera.video.MultiLensDirectorController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Central lifecycle-safe runtime bridge connecting all 12 novel computational features,
@@ -47,16 +48,16 @@ object LiveNovelFeaturesBridge {
             onFire()
             return
         }
-        _telemetry.value = _telemetry.value.copy(sniperArmed = true)
+        _telemetry.update { it.copy(sniperArmed = true) }
         ensureSniper(context).arm(hapticOnFire = true) {
-            _telemetry.value = _telemetry.value.copy(sniperArmed = false)
+            _telemetry.update { it.copy(sniperArmed = false) }
             onFire()
         }
     }
 
     fun probeFlickerAndSyncConcert(rowLumaMeans: FloatArray, readoutMs: Float = 16.6f): FlickerPhaseLock.DetectionResult {
         val result = FlickerPhaseLock.detectFlicker(rowLumaMeans, readoutMs)
-        _telemetry.value = _telemetry.value.copy(detectedFlickerHz = result.detectedHz)
+        _telemetry.update { it.copy(detectedFlickerHz = result.detectedHz) }
         if (result.detectedHz > 0f &&
             ScamFeaturesHub.isEnabled(ScamFeaturesHub.ID_FLICKER_PHASE_LOCK) &&
             ConcertModeProfile.config.value.enabled
@@ -149,6 +150,6 @@ object LiveNovelFeaturesBridge {
 
     fun release() {
         runCatching { sniperController?.cancel() }
-        _telemetry.value = _telemetry.value.copy(sniperArmed = false)
+        _telemetry.update { it.copy(sniperArmed = false) }
     }
 }
