@@ -594,6 +594,13 @@ fun CameraGuideScreen(
                     "Saved Edit Versions & Local Masks" to "Gallery → More now includes Saved Edit Versions (named A/B snapshots) and Local Adjustment Masks (Brush, Radial, Linear, Luminance, Subject with undo/redo).",
                     "In-App Crash Diagnostics" to "Fatal crashes automatically save to app storage and can be viewed, copied, or shared under Settings → Crash Diagnostics.",
                     "Spektra Film Profiles & Retro Presets" to "Bundled 28 calibrated Kodak/Fujifilm spectral profiles (Portra, Kodachrome, Velvia, Vision3) and Retro Camera presets.",
+                    "Processor-Aware Acceleration" to "Auto-detects MediaTek Dimensity/Helio, Qualcomm Snapdragon, Exynos, and Google Tensor (Settings → Processor Acceleration) to tune performance threads, XNNPACK, NNAPI FP16, FenceSync, and mediump shaders.",
+                    "Waveform Monitor & RGB Parade" to "Live Luma Waveform and RGB Parade overlay inside Settings → Pro Assist & Multiple Exposure.",
+                    "Gyroflow .gcsv Sidecar Export" to "GyroflowCsvLogger records timestamped gyroscope & accelerometer IMU data (v1.3 .gcsv) for cinema-grade stabilization in Gyroflow.",
+                    "Multi-Zone Mixed-Lighting WB" to "Applies smooth luma-weighted cool-shadow and warm-highlight white balance gains for difficult mixed lighting.",
+                    "Semantic Layer Finishing" to "Per-layer tuning that cleans sky gradients, boosts foliage clarity, and protects natural skin texture without extra model RAM.",
+                    "Custom Tone Profile (.json)" to "Shareable JSON look packages storing rendering engine, film stock, grain, halation, vignette, WB shifts, and contrast.",
+                    "Fast 3-Frame Photo Mode" to "Lightweight 3-frame ZSL photo configuration keeping normal Photo mode instant while reserving full multi-frame Sabre/Fotufilm power for Pro mode.",
                 ),
             )
 

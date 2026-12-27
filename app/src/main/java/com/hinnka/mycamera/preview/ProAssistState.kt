@@ -14,6 +14,7 @@ data class ProAssistConfig(
     val peakingStyle: FocusPeakingStyle = FocusPeakingStyle.OFF,
     val peakingColor: FocusPeakingColor = FocusPeakingColor.RED,
     val ireSettings: IreSettings = IreSettings.DEFAULT,
+    val waveformMode: WaveformMonitorRenderer.Mode = WaveformMonitorRenderer.Mode.OFF,
     val multipleExposureEnabled: Boolean = false,
     val multipleExposureBlend: MultipleExposureBlend = MultipleExposureBlend.SCREEN,
     val multipleExposureShutter: MultipleExposureShutter = MultipleExposureShutter.MANUAL_2,
@@ -33,6 +34,10 @@ object ProAssistState {
 
     fun setIreSettings(settings: IreSettings) {
         _config.value = _config.value.copy(ireSettings = settings)
+    }
+
+    fun setWaveformMode(mode: WaveformMonitorRenderer.Mode) {
+        _config.value = _config.value.copy(waveformMode = mode)
     }
 
     fun setMultipleExposureEnabled(enabled: Boolean) {

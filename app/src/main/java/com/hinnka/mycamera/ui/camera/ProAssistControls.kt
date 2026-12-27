@@ -27,6 +27,7 @@ import com.hinnka.mycamera.model.MultipleExposureShutter
 import com.hinnka.mycamera.preview.FocusPeakingColor
 import com.hinnka.mycamera.preview.FocusPeakingStyle
 import com.hinnka.mycamera.preview.ProAssistState
+import com.hinnka.mycamera.preview.WaveformMonitorRenderer
 
 /**
  * Compact Pro Assist dialog for Focus Peaking styles/colors, IRE False-Color/Zebra thresholds,
@@ -107,6 +108,20 @@ fun ProAssistDialog(onDismiss: () -> Unit) {
                         onValueChange = { ProAssistState.setIreSettings(cfg.ireSettings.copy(zebraHighlightIre = it)) },
                         valueRange = 70f..100f,
                     )
+                }
+
+                Text("Waveform Monitor", fontSize = 13.sp, color = Color(0xFFA1A1AA))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WaveformMonitorRenderer.Mode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = cfg.waveformMode == mode,
+                            onClick = { ProAssistState.setWaveformMode(mode) },
+                            label = { Text(mode.label, fontSize = 12.sp) },
+                        )
+                    }
                 }
 
                 Row(
