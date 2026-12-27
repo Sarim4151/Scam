@@ -367,18 +367,6 @@ fun GalleryEditScreen(
     var showRawBaselineLutSelectorSheet by remember { mutableStateOf(false) }
     val syncAdjustmentsToLut = viewModel.editSyncAdjustmentsToLut
 
-    BackHandler {
-        when {
-            showAiBrushEraser -> showAiBrushEraser = false
-            showAiSplitSlider -> showAiSplitSlider = false
-            else -> {
-                pendingDepthModel = null
-                viewModel.exitEditMode()
-                onBack()
-            }
-        }
-    }
-
     // 预览 Bitmap 状态
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showAiRestoreCatalog by remember { mutableStateOf(false) }
@@ -391,6 +379,18 @@ fun GalleryEditScreen(
     var pendingAiTag by remember { mutableStateOf<String?>(null) }
     var showAiSplitSlider by remember { mutableStateOf(false) }
     var showAiBrushEraser by remember { mutableStateOf(false) }
+
+    BackHandler {
+        when {
+            showAiBrushEraser -> showAiBrushEraser = false
+            showAiSplitSlider -> showAiSplitSlider = false
+            else -> {
+                pendingDepthModel = null
+                viewModel.exitEditMode()
+                onBack()
+            }
+        }
+    }
     val aiRestoreScope = rememberCoroutineScope()
     var cropPreviewBitmap by remember(editSourcePhoto?.id) { mutableStateOf<Bitmap?>(null) }
     var thumbnailBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -1992,6 +1992,66 @@ fun GalleryEditScreen(
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("Dual-Light WB Balance") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                try {
+                                                    val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        com.hinnka.mycamera.gallery.DualLightWbMixer.apply(srcBmp, blend = 0.55f, strength = 0.65f)
+                                                    }
+                                                    if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                    pendingAiBitmap = outBmp
+                                                    pendingAiTag = "dual_light_wb"
+                                                    showingBeforeAi = false
+                                                    previewBitmap = outBmp
+                                                    Toast.makeText(context, "Dual-Light WB applied — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                } finally {
+                                                    isRunningAiRestore = false
+                                                }
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Clone Film Look (.cube LUT)") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            val srcBmp = previewBitmap ?: return@DropdownMenuItem
+                                            isRunningAiRestore = true
+                                            aiRestoreScope.launch {
+                                                try {
+                                                    val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                        val sig = com.hinnka.mycamera.gallery.FilmStockLutCloner.extractSignature(srcBmp)
+                                                        val tmp = java.io.File(context.cacheDir, "scam_cloned_${System.currentTimeMillis()}.cube")
+                                                        com.hinnka.mycamera.gallery.FilmStockLutCloner.exportCubeLut(sig, tmp)
+                                                        val text = tmp.readText(Charsets.UTF_8)
+                                                        tmp.delete()
+                                                        com.hinnka.mycamera.utils.PublicExportHelper.saveTextToDownloads(
+                                                            context = context,
+                                                            subDir = "Scam_LUTs",
+                                                            fileName = "scam_cloned_${System.currentTimeMillis()}.cube",
+                                                            content = text,
+                                                            mimeType = "text/plain",
+                                                        )
+                                                    }
+                                                    Toast.makeText(context, "Cloned LUT saved: ${savedPath ?: "Downloads/Scam_LUTs"}", Toast.LENGTH_SHORT).show()
+                                                } finally {
+                                                    isRunningAiRestore = false
+                                                }
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("Saved Edit Versions") },
                                         enabled = editSourcePhoto != null,
                                         onClick = {
@@ -3102,11 +3162,18 @@ fun GalleryEditScreen(
                 currentSnapshotJson = {
                     org.json.JSONObject()
                         .put("tag", pendingAiTag ?: "current")
+                        .put("showingBefore", showingBeforeAi)
                         .put("savedAt", System.currentTimeMillis())
                         .toString()
                 },
                 onApplyVersion = { ver ->
-                    Toast.makeText(context, "Loaded version: ${ver.name}", Toast.LENGTH_SHORT).show()
+                    runCatching {
+                        val obj = org.json.JSONObject(ver.snapshotJson)
+                        val tag = obj.optString("tag").takeIf { it.isNotBlank() && it != "current" }
+                        pendingAiTag = tag
+                        showingBeforeAi = obj.optBoolean("showingBefore", false)
+                    }
+                    Toast.makeText(context, "Restored version: ${ver.name}", Toast.LENGTH_SHORT).show()
                     showEditVersionsDialog = false
                 },
                 onDismiss = { showEditVersionsDialog = false },
@@ -3120,6 +3187,25 @@ fun GalleryEditScreen(
             GalleryLocalMaskDialog(
                 context = context,
                 photoId = activePhotoId,
+                onApplyProject = { proj ->
+                    val baseBmp = originalBeforeAiBitmap ?: previewBitmap ?: return@GalleryLocalMaskDialog
+                    if (proj.adjustments.isEmpty()) {
+                        previewBitmap = baseBmp
+                        pendingAiBitmap = null
+                        pendingAiTag = null
+                        return@GalleryLocalMaskDialog
+                    }
+                    aiRestoreScope.launch {
+                        val masked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            com.hinnka.mycamera.gallery.LocalAdjustmentApplier.apply(baseBmp, proj)
+                        }
+                        if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = baseBmp
+                        pendingAiBitmap = masked
+                        pendingAiTag = "local_masks"
+                        showingBeforeAi = false
+                        previewBitmap = masked
+                    }
+                },
                 onDismiss = { showLocalMasksDialog = false },
             )
         }

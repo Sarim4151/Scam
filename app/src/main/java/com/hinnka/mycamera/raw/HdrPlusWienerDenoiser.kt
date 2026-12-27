@@ -57,9 +57,10 @@ class HdrPlusWienerDenoiser {
         )
         val merged = mergeResult.mergedLinear
 
-        // 2. Generalized Anscombe Variance-Stabilizing Transform + overlapping tile Wiener shrinkage
+        // 2. Generalized Anscombe Variance-Stabilizing Transform + Hann-windowed tile Wiener shrinkage
         val step = (tileCfg.tileSize - tileCfg.overlap).coerceAtLeast(8)
-        val output = merged.copyOf()
+        val accum = FloatArray(merged.size)
+        val weightSum = FloatArray(width * height)
         val frameCount = mergeResult.framesMerged.coerceAtLeast(1)
         val alpha = (noiseProfile.alpha / frameCount).coerceAtLeast(0f)
         val beta = (noiseProfile.beta / frameCount).coerceAtLeast(0f)
@@ -73,9 +74,11 @@ class HdrPlusWienerDenoiser {
         var ty = 0
         while (ty < height) {
             val yEnd = min(height, ty + tileCfg.tileSize)
+            val th = (yEnd - ty).coerceAtLeast(1)
             var tx = 0
             while (tx < width) {
                 val xEnd = min(width, tx + tileCfg.tileSize)
+                val tw = (xEnd - tx).coerceAtLeast(1)
                 var sumY = 0f
                 var count = 0
                 for (y in ty until yEnd) {
@@ -90,8 +93,12 @@ class HdrPlusWienerDenoiser {
                 val sigma2 = if (useAnscombe) 1.0f else noiseProfile.varianceAt(meanY) / frameCount
 
                 for (y in (ty + 1) until (yEnd - 1)) {
+                    val wy = 0.5f - 0.5f * kotlin.math.cos(2.0 * Math.PI * (y - ty) / th).toFloat()
                     for (x in (tx + 1) until (xEnd - 1)) {
-                        val p = (y * width + x) * 3
+                        val wx = 0.5f - 0.5f * kotlin.math.cos(2.0 * Math.PI * (x - tx) / tw).toFloat()
+                        val w = (wy * wx).coerceAtLeast(1e-3f)
+                        val pix = y * width + x
+                        val p = pix * 3
                         val l = (y * width + x - 1) * 3
                         val r = (y * width + x + 1) * 3
                         val u = ((y - 1) * width + x) * 3
@@ -106,17 +113,34 @@ class HdrPlusWienerDenoiser {
                             val wienerGain = (signalVar / (signalVar + sigma2 + 1e-7f))
                                 .coerceIn(tileCfg.noiseShapingRetention, 1f)
                             val filtered = localMean + detail * wienerGain
-                            output[p + c] = if (useAnscombe) {
+                            val value = if (useAnscombe) {
                                 AnscombeNoisePass.anscombeInverse(filtered, alpha, beta)
                             } else {
                                 filtered
                             }
+                            accum[p + c] += value * w
                         }
+                        weightSum[pix] += w
                     }
                 }
                 tx += step
             }
             ty += step
+        }
+
+        val output = FloatArray(merged.size)
+        for (pix in 0 until width * height) {
+            val w = weightSum[pix]
+            val p = pix * 3
+            if (w > 1e-5f) {
+                output[p] = accum[p] / w
+                output[p + 1] = accum[p + 1] / w
+                output[p + 2] = accum[p + 2] / w
+            } else {
+                output[p] = merged[p]
+                output[p + 1] = merged[p + 1]
+                output[p + 2] = merged[p + 2]
+            }
         }
 
         val snapshot = DeviceCapabilityProfile.current()

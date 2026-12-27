@@ -142,9 +142,14 @@ object ScamFeaturesHub {
             if (loaded) return
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             SensorSpecificTuningState.ensureLoaded(context)
+            ConcertModeProfile.ensureLoaded(context)
             val sensorOn = SensorSpecificTuningState.enabled.value
             val map = ALL_FEATURES.associate { spec ->
-                spec.id to if (spec.id == ID_SENSOR_TUNING) sensorOn else prefs.getBoolean(spec.id, spec.defaultEnabled)
+                spec.id to when (spec.id) {
+                    ID_SENSOR_TUNING -> sensorOn
+                    ID_CONCERT_MODE -> ConcertModeProfile.config.value.enabled
+                    else -> prefs.getBoolean(spec.id, spec.defaultEnabled)
+                }
             }
             _states.value = map
             loaded = true
@@ -212,6 +217,7 @@ object ScamFeaturesHub {
             }
             ID_CONCERT_MODE -> {
                 ConcertModeProfile.setEnabled(enabled)
+                ConcertModeProfile.persist(context)
             }
             ID_GHOST_GUIDE -> {
                 GhostGuideOverlayState.setEnabled(enabled)

@@ -57,7 +57,10 @@ fun ConcertModeSheet(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(onClick = onDismiss),
+            .clickable(onClick = {
+                ConcertModeProfile.persist(context)
+                onDismiss()
+            }),
     ) {
         Column(
             modifier = Modifier
@@ -93,7 +96,10 @@ fun ConcertModeSheet(
                         checked = cfg.enabled,
                         onCheckedChange = { ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_CONCERT_MODE, it) },
                     )
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = {
+                        ConcertModeProfile.persist(context)
+                        onDismiss()
+                    }) {
                         Text("Done", color = Color.White, fontSize = 13.sp)
                     }
                 }

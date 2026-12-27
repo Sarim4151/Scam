@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,7 @@ object LocalAdjustmentStore {
 fun GalleryLocalMaskDialog(
     context: Context,
     photoId: String,
+    onApplyProject: (LocalAdjustmentProject) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val history = remember(photoId) { LocalAdjustmentHistory(LocalAdjustmentStore.load(context, photoId)) }
@@ -67,6 +69,7 @@ fun GalleryLocalMaskDialog(
         history.commit(next)
         project = next
         LocalAdjustmentStore.save(context, photoId, next)
+        onApplyProject(next)
     }
 
     AlertDialog(
@@ -102,6 +105,7 @@ fun GalleryLocalMaskDialog(
                         onClick = {
                             project = history.undo()
                             LocalAdjustmentStore.save(context, photoId, project)
+                            onApplyProject(project)
                         },
                     ) { Text("Undo") }
                     TextButton(
@@ -109,13 +113,17 @@ fun GalleryLocalMaskDialog(
                         onClick = {
                             project = history.redo()
                             LocalAdjustmentStore.save(context, photoId, project)
+                            onApplyProject(project)
                         },
                     ) { Text("Redo") }
                 }
                 if (project.adjustments.isEmpty()) {
                     Text("Add a mask above (Brush, Radial, Linear, Luminance, or Subject).", fontSize = 12.sp, color = Color(0xFFA1A1AA))
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 200.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         items(project.adjustments, key = { it.id }) { adj ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -151,13 +159,26 @@ fun GalleryLocalMaskDialog(
                             onValueChangeFinished = { updateProject(project) },
                             valueRange = -2f..2f,
                         )
-                        Text("Clarity: ${"%.2f".format(active.clarity)}", fontSize = 12.sp)
+                        Text("Contrast: ${"%.2f".format(active.contrast)}", fontSize = 12.sp)
                         Slider(
-                            value = active.clarity,
-                            onValueChange = { cl ->
+                            value = active.contrast,
+                            onValueChange = { c ->
                                 project = project.copy(
                                     adjustments = project.adjustments.map {
-                                        if (it.id == active.id) it.copy(clarity = cl) else it
+                                        if (it.id == active.id) it.copy(contrast = c) else it
+                                    },
+                                )
+                            },
+                            onValueChangeFinished = { updateProject(project) },
+                            valueRange = -1f..1f,
+                        )
+                        Text("Saturation: ${"%.2f".format(active.saturation)}", fontSize = 12.sp)
+                        Slider(
+                            value = active.saturation,
+                            onValueChange = { s ->
+                                project = project.copy(
+                                    adjustments = project.adjustments.map {
+                                        if (it.id == active.id) it.copy(saturation = s) else it
                                     },
                                 )
                             },
@@ -169,7 +190,10 @@ fun GalleryLocalMaskDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = {
+                onApplyProject(project)
+                onDismiss()
+            }) { Text("Done") }
         },
     )
 }

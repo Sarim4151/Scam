@@ -1,5 +1,6 @@
 package com.hinnka.mycamera.camera
 
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -112,6 +113,64 @@ object ConcertModeProfile {
 
     private val _config = MutableStateFlow(Config())
     val config: StateFlow<Config> = _config.asStateFlow()
+
+    private const val PREFS_NAME = "scam_concert_mode_prefs"
+    @Volatile private var loaded = false
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val presetId = p.getString("preset", VenuePreset.INDOOR_ARENA.id)
+            val preset = VenuePreset.entries.firstOrNull { it.id == presetId } ?: VenuePreset.INDOOR_ARENA
+            _config.value = Config(
+                enabled = p.getBoolean("enabled", false),
+                preset = preset,
+                evBias = p.getFloat("evBias", preset.evBias),
+                maxIso = p.getInt("maxIso", preset.maxIso),
+                lockedShutterDenom = p.getInt("lockedShutterDenom", preset.lockedShutterDenom),
+                antiFlickerHz = p.getFloat("antiFlickerHz", 60f),
+                whiteBalanceKelvin = p.getInt("whiteBalanceKelvin", preset.whiteBalanceKelvin),
+                targetFps = p.getInt("targetFps", preset.targetFps),
+                audioHighPassHz = p.getInt("audioHighPassHz", preset.audioHighPassHz),
+                audioPadDb = p.getInt("audioPadDb", preset.audioPadDb),
+                audioLimiterEnabled = p.getBoolean("audioLimiterEnabled", true),
+                spotlightHighlightGuard = p.getBoolean("spotlightHighlightGuard", preset.spotlightHighlightGuard),
+                stealthDimUi = p.getBoolean("stealthDimUi", preset.stealthDimUi),
+                stealthDimAlpha = p.getFloat("stealthDimAlpha", 0.28f),
+                lockFocusEnabled = p.getBoolean("lockFocusEnabled", preset.lockFocusHint),
+                keepScreenAwake = p.getBoolean("keepScreenAwake", true),
+                gyroStabilizationPreferred = p.getBoolean("gyroStabilizationPreferred", true),
+            )
+            loaded = true
+        }
+    }
+
+    fun persist(context: Context) {
+        val c = _config.value
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean("enabled", c.enabled)
+                .putString("preset", c.preset.id)
+                .putFloat("evBias", c.evBias)
+                .putInt("maxIso", c.maxIso)
+                .putInt("lockedShutterDenom", c.lockedShutterDenom)
+                .putFloat("antiFlickerHz", c.antiFlickerHz)
+                .putInt("whiteBalanceKelvin", c.whiteBalanceKelvin)
+                .putInt("targetFps", c.targetFps)
+                .putInt("audioHighPassHz", c.audioHighPassHz)
+                .putInt("audioPadDb", c.audioPadDb)
+                .putBoolean("audioLimiterEnabled", c.audioLimiterEnabled)
+                .putBoolean("spotlightHighlightGuard", c.spotlightHighlightGuard)
+                .putBoolean("stealthDimUi", c.stealthDimUi)
+                .putFloat("stealthDimAlpha", c.stealthDimAlpha)
+                .putBoolean("lockFocusEnabled", c.lockFocusEnabled)
+                .putBoolean("keepScreenAwake", c.keepScreenAwake)
+                .putBoolean("gyroStabilizationPreferred", c.gyroStabilizationPreferred)
+                .apply()
+        }
+    }
 
     fun setEnabled(enabled: Boolean) {
         _config.value = _config.value.copy(enabled = enabled)

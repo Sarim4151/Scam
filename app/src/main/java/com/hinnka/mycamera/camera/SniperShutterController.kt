@@ -55,7 +55,11 @@ class SniperShutterController(
         armedAtMs = System.currentTimeMillis()
         armed.set(true)
         runCatching {
-            sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+            val sm = sensorManager ?: run {
+                fireOnce()
+                return
+            }
+            sm.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
             mainHandler.postDelayed(timeoutRunnable, windowMs)
         }.onFailure {
             fireOnce()
