@@ -822,117 +822,117 @@ private class VideoLutShaderProgram(
 
         GLES30.glUseProgram(programId)
         GLES30.glUniform1i(
-            GLES30.glGetUniformLocation(programId, "uSourceLogEnabled"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uSourceLogEnabled"),
             if (effect.sourceLogProfile.isEnabled) 1 else 0,
         )
-        logInput.bind(GLES30.glGetUniformLocation(programId, "uInverseAcr3Texture"), textureUnit = 4)
+        logInput.bind(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uInverseAcr3Texture"), textureUnit = 4)
 
         // 绑定输入视频纹理 (GL_TEXTURE0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uImageTexture"), 0)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uImageTexture"), 0)
 
         // 绑定 3D LUT 纹理 (GL_TEXTURE1)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         if (currentLutConfig != null && lutTextureId != 0) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTextureId)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutTexture"), 1)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutTexture"), 1)
             
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uLutSize"), currentLutConfig.size.toFloat())
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uLutIntensity"), currentRecipeParams?.lutIntensity ?: 1.0f)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutEnabled"), 1)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutMaskType"), 0) // 默认不加遮罩
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutCurve"), currentLutConfig.curve.shaderId)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutColorSpace"), LutShaderMappings.colorSpaceId(currentLutConfig.colorSpace))
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutSize"), currentLutConfig.size.toFloat())
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutIntensity"), currentRecipeParams?.lutIntensity ?: 1.0f)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutEnabled"), 1)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutMaskType"), 0) // 默认不加遮罩
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutCurve"), currentLutConfig.curve.shaderId)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutColorSpace"), LutShaderMappings.colorSpaceId(currentLutConfig.colorSpace))
         } else {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutTexture"), 1)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uLutEnabled"), 0)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutTexture"), 1)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLutEnabled"), 0)
         }
 
         // 绑定色彩曲线纹理 (GL_TEXTURE3)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
         if (curveActive && curveTextureId != 0) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, curveTextureId)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uCurveTexture"), 3)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uCurveEnabled"), 1)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uCurveTexture"), 3)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uCurveEnabled"), 1)
         } else {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexId)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uCurveTexture"), 3)
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uCurveEnabled"), 0)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uCurveTexture"), 3)
+            GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uCurveEnabled"), 0)
         }
 
         basicToneTextures.bind(
             context = context.applicationContext,
             textureUnit = 2,
-            samplerLocation = GLES30.glGetUniformLocation(programId, "uBasicToneLut"),
-            intensityLocation = GLES30.glGetUniformLocation(programId, "uBasicToneIntensity"),
+            samplerLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uBasicToneLut"),
+            intensityLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uBasicToneIntensity"),
             amount = currentRecipeParams?.tonality ?: 0f,
         )
 
         // 设置色彩配方 uniforms
         val colorRecipeEnabled = currentRecipeParams != null && !currentRecipeParams.isDefault()
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uColorRecipeEnabled"), if (colorRecipeEnabled) 1 else 0)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uColorRecipeEnabled"), if (colorRecipeEnabled) 1 else 0)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(programId, "uFilmGrain"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uFilmGrain"),
             if (deferFilmGrain) 0f else currentRecipeParams?.filmGrain ?: 0f,
         )
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(programId, "uFilmGrainSeed"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uFilmGrainSeed"),
             FilmGrainShaders.videoFrameSeed(presentationTimeUs),
         )
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(programId, "uFilmGrainPixelScale"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uFilmGrainPixelScale"),
             FilmGrainShaders.pixelScale(inputWidth, inputHeight),
         )
         
         if (colorRecipeEnabled) {
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uExposure"), currentRecipeParams.exposure)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uContrast"), currentRecipeParams.contrast)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uSaturation"), currentRecipeParams.saturation)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uTemperature"), currentRecipeParams.temperature)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uTint"), currentRecipeParams.tint)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uFade"), currentRecipeParams.fade)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uVibrance"), currentRecipeParams.color)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uExposure"), currentRecipeParams.exposure)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uContrast"), currentRecipeParams.contrast)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uSaturation"), currentRecipeParams.saturation)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uTemperature"), currentRecipeParams.temperature)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uTint"), currentRecipeParams.tint)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uFade"), currentRecipeParams.fade)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uVibrance"), currentRecipeParams.color)
             ShadowsHighlightsShader.bindUniforms(
                 programId,
                 currentRecipeParams.highlights,
                 currentRecipeParams.shadows
             )
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uVignette"), currentRecipeParams.vignette)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uFlash"), currentRecipeParams.flash)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uBleachBypass"), currentRecipeParams.bleachBypass)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uNoise"), currentRecipeParams.noise)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uNoiseSeed"), (presentationTimeUs % 10000000L) / 1000000f)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uLowRes"), currentRecipeParams.lowRes)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uVignette"), currentRecipeParams.vignette)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uFlash"), currentRecipeParams.flash)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uBleachBypass"), currentRecipeParams.bleachBypass)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uNoise"), currentRecipeParams.noise)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uNoiseSeed"), (presentationTimeUs % 10000000L) / 1000000f)
+            GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLowRes"), currentRecipeParams.lowRes)
             GLES30.glUniform1f(
-                GLES30.glGetUniformLocation(programId, "uAspectRatio"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uAspectRatio"),
                 inputWidth.toFloat() / inputHeight.toFloat()
             )
             GLES30.glUniform3f(
-                GLES30.glGetUniformLocation(programId, "uGradingHues"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uGradingHues"),
                 currentRecipeParams.gradingShadowHue,
                 currentRecipeParams.gradingMidtoneHue,
                 currentRecipeParams.gradingHighlightHue
             )
             GLES30.glUniform3f(
-                GLES30.glGetUniformLocation(programId, "uGradingAmounts"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uGradingAmounts"),
                 currentRecipeParams.gradingShadowAmount,
                 currentRecipeParams.gradingMidtoneAmount,
                 currentRecipeParams.gradingHighlightAmount
             )
             GLES30.glUniform3f(
-                GLES30.glGetUniformLocation(programId, "uGradingLuminances"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uGradingLuminances"),
                 currentRecipeParams.gradingShadowLuminance,
                 currentRecipeParams.gradingMidtoneLuminance,
                 currentRecipeParams.gradingHighlightLuminance,
             )
             GLES30.glUniform1f(
-                GLES30.glGetUniformLocation(programId, "uGradingBalance"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uGradingBalance"),
                 currentRecipeParams.gradingBalance
             )
             GLES30.glUniform1f(
-                GLES30.glGetUniformLocation(programId, "uGradingBlending"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uGradingBlending"),
                 currentRecipeParams.gradingBlending
             )
 
@@ -952,33 +952,33 @@ private class VideoLutShaderProgram(
                 currentRecipeParams.yellowLightness, currentRecipeParams.greenLightness, currentRecipeParams.cyanLightness,
                 currentRecipeParams.blueLightness, currentRecipeParams.purpleLightness, currentRecipeParams.magentaLightness
             )
-            GLES30.glUniform1fv(GLES30.glGetUniformLocation(programId, "uLchHueAdjustments"), 9, lchHue, 0)
-            GLES30.glUniform1fv(GLES30.glGetUniformLocation(programId, "uLchChromaAdjustments"), 9, lchChroma, 0)
-            GLES30.glUniform1fv(GLES30.glGetUniformLocation(programId, "uLchLightnessAdjustments"), 9, lchLightness, 0)
+            GLES30.glUniform1fv(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLchHueAdjustments"), 9, lchHue, 0)
+            GLES30.glUniform1fv(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLchChromaAdjustments"), 9, lchChroma, 0)
+            GLES30.glUniform1fv(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uLchLightnessAdjustments"), 9, lchLightness, 0)
 
             // Primary Calibration Matrix 3x3 (split into 3 row vectors to bypass Media3 mat3 uniform limitation)
             val primaryCalibrationMatrix = CameraRawCalibrationMatrix.build(currentRecipeParams)
             GLES30.glUniform3fv(
-                GLES30.glGetUniformLocation(programId, "uPrimaryCalibrationRow0"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uPrimaryCalibrationRow0"),
                 1, floatArrayOf(primaryCalibrationMatrix[0], primaryCalibrationMatrix[3], primaryCalibrationMatrix[6]), 0
             )
             GLES30.glUniform3fv(
-                GLES30.glGetUniformLocation(programId, "uPrimaryCalibrationRow1"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uPrimaryCalibrationRow1"),
                 1, floatArrayOf(primaryCalibrationMatrix[1], primaryCalibrationMatrix[4], primaryCalibrationMatrix[7]), 0
             )
             GLES30.glUniform3fv(
-                GLES30.glGetUniformLocation(programId, "uPrimaryCalibrationRow2"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uPrimaryCalibrationRow2"),
                 1, floatArrayOf(primaryCalibrationMatrix[2], primaryCalibrationMatrix[5], primaryCalibrationMatrix[8]), 0
             )
         }
 
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uInputColorSpace"), 0) // 默认 sRGB
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uInputColorSpace"), 0) // 默认 sRGB
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(programId, "uChromaticAberration"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uChromaticAberration"),
             currentRecipeParams?.chromaticAberration ?: 0f,
         )
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(programId, "uSharpening"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(programId, "uSharpening"),
             currentRecipeParams?.sharpness?.coerceIn(-1f, 1f) ?: 0f,
         )
 

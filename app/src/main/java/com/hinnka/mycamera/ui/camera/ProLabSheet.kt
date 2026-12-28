@@ -125,7 +125,9 @@ fun ProLabSheet(
         val ufx by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
         val cPro by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
         val sLab by com.hinnka.mycamera.utils.SmartLabStore.state.collectAsState()
-        val tabs = listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2", "Studio 3")
+        val tabs = remember {
+            listOf("Optics", "Video", "Analog", "Stack/3D", "Triggers", "Export", "AI Lab", "Cinema FX", "Street", "All Engines", "Cinema Pro", "Smart Lab", "Studio 2", "Studio 3")
+        }
 
         Column(
             modifier = Modifier

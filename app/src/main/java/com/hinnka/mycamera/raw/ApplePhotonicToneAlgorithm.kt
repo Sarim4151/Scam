@@ -103,7 +103,7 @@ internal class ApplePhotonicToneAlgorithm(quad: RawFullscreenQuad) :
         super.bindEngineResources(program, input)
         val matrix = input.appleDcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
-            GLES30.glGetUniformLocation(program, "uAppleDcpMatrix"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uAppleDcpMatrix"),
             1,
             false,
             RawToneMappingGl.transposeMatrix3x3(matrix),
@@ -111,7 +111,7 @@ internal class ApplePhotonicToneAlgorithm(quad: RawFullscreenQuad) :
         )
         val style = input.toneMappingParameters.applePhotonicStyle
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uApplePhotographicStyle"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uApplePhotographicStyle"),
             style.tone,
             style.warmth,
             style.colour,

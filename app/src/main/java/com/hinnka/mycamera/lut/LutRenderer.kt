@@ -2335,10 +2335,10 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glDeleteShader(passFs)
             
             if (passthroughProgramId != 0) {
-                uPassMVPMatrixLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uMVPMatrix")
-                uPassSTMatrixLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uSTMatrix")
-                uPassCropRectLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uCropRect")
-                uPassCameraTextureLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uCameraTexture")
+                uPassMVPMatrixLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uMVPMatrix")
+                uPassSTMatrixLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uSTMatrix")
+                uPassCropRectLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uCropRect")
+                uPassCameraTextureLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uCameraTexture")
                 aPassPositionLocation = GLES30.glGetAttribLocation(passthroughProgramId, "aPosition")
                 aPassTexCoordLocation = GLES30.glGetAttribLocation(passthroughProgramId, "aTexCoord")
             }
@@ -2354,10 +2354,10 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         if (copyProgramId == 0) {
             PLog.e(TAG, "Failed to link copy program")
         } else {
-            uCopyTextureLoc = GLES30.glGetUniformLocation(copyProgramId, "uCameraTexture")
-            uCopyMVPMatrixLoc = GLES30.glGetUniformLocation(copyProgramId, "uMVPMatrix")
-            uCopySTMatrixLoc = GLES30.glGetUniformLocation(copyProgramId, "uSTMatrix")
-            uCopyCropRectLoc = GLES30.glGetUniformLocation(copyProgramId, "uCropRect")
+            uCopyTextureLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(copyProgramId, "uCameraTexture")
+            uCopyMVPMatrixLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(copyProgramId, "uMVPMatrix")
+            uCopySTMatrixLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(copyProgramId, "uSTMatrix")
+            uCopyCropRectLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(copyProgramId, "uCropRect")
             aCopyPositionLoc = GLES30.glGetAttribLocation(copyProgramId, "aPosition")
             aCopyTexCoordLoc = GLES30.glGetAttribLocation(copyProgramId, "aTexCoord")
         }
@@ -2981,9 +2981,9 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glDeleteShader(fragmentShader)
 
         if (passthroughProgramId != 0) {
-            uPassMVPMatrixLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uMVPMatrix")
-            uPassSTMatrixLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uSTMatrix")
-            uPassCameraTextureLocation = GLES30.glGetUniformLocation(passthroughProgramId, "uCameraTexture")
+            uPassMVPMatrixLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uMVPMatrix")
+            uPassSTMatrixLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uSTMatrix")
+            uPassCameraTextureLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(passthroughProgramId, "uCameraTexture")
             aPassPositionLocation = GLES30.glGetAttribLocation(passthroughProgramId, "aPosition")
             aPassTexCoordLocation = GLES30.glGetAttribLocation(passthroughProgramId, "aTexCoord")
         }
@@ -4587,9 +4587,9 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glDeleteShader(vs)
         GLES30.glDeleteShader(peakFrag)
         if (focusPeakingProgramId != 0) {
-            uPeakInputTexLoc = GLES30.glGetUniformLocation(focusPeakingProgramId, "uInputTexture")
-            uPeakTexelSizeLoc = GLES30.glGetUniformLocation(focusPeakingProgramId, "uTexelSize")
-            uPeakColorLoc = GLES30.glGetUniformLocation(focusPeakingProgramId, "uPeakColor")
+            uPeakInputTexLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(focusPeakingProgramId, "uInputTexture")
+            uPeakTexelSizeLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(focusPeakingProgramId, "uTexelSize")
+            uPeakColorLoc = com.hinnka.mycamera.lut.GlUniformCache.loc(focusPeakingProgramId, "uPeakColor")
             aPeakPositionLoc = GLES30.glGetAttribLocation(focusPeakingProgramId, "aPosition")
             aPeakTexCoordLoc = GLES30.glGetAttribLocation(focusPeakingProgramId, "aTexCoord")
         }

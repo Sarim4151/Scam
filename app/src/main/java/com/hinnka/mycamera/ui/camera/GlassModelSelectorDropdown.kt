@@ -467,7 +467,7 @@ fun BoxScope.ViewfinderQuickOverlays(
                             toRecycle.recycle()
                         }
                     }
-                    kotlinx.coroutines.delay(400L)
+                    kotlinx.coroutines.delay(750L)
                 }
             } else {
                 kotlinx.coroutines.delay(500L)

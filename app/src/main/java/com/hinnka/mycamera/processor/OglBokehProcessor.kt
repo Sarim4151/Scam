@@ -323,6 +323,7 @@ class OglBokehProcessor {
                 val renderFinishedAtMs = SystemClock.elapsedRealtime()
 
                 val result = readback(originalImage, outputTex, halfFloatOutput) ?: return null
+                com.hinnka.mycamera.raw.GlProgramBinaryCache.invalidateColorAttachment()
                 val readbackFinishedAtMs = SystemClock.elapsedRealtime()
                 passTiming?.report()
                 PLog.d(
@@ -498,7 +499,7 @@ class OglBokehProcessor {
         uniform2i(focalSamplesProgramId, "uImageSize", width, height)
         GLES31.glBindBufferBase(GLES31.GL_SHADER_STORAGE_BUFFER, 0, buffer)
         GLES31.glUniform4i(
-            GLES31.glGetUniformLocation(focalSamplesProgramId, "uBounds"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(focalSamplesProgramId, "uBounds"),
             (x - 1f).roundToInt().coerceIn(0, width - 1),
             (y - 1f).roundToInt().coerceIn(0, height - 1),
             ((x + 1f).roundToInt() - 1).coerceIn(0, width - 1),
@@ -697,7 +698,7 @@ class OglBokehProcessor {
             bindSampler(cocSpreadProgramId, "uCocTexture", 0, source)
             uniform1f(cocSpreadProgramId, "uRadius", domain.cocSpreadRadius)
             GLES30.glUniform2i(
-                GLES30.glGetUniformLocation(cocSpreadProgramId, "uDirection"),
+                com.hinnka.mycamera.lut.GlUniformCache.loc(cocSpreadProgramId, "uDirection"),
                 if (horizontal) 1 else 0,
                 if (horizontal) 0 else 1,
             )
@@ -723,14 +724,14 @@ class OglBokehProcessor {
 
     private fun setMatteBounds(program: Int, name: String, bounds: SubjectMaskRegion) {
         GLES30.glUniform4f(
-            GLES30.glGetUniformLocation(program, name),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, name),
             bounds.left, bounds.top, bounds.right, bounds.bottom,
         )
     }
 
     private fun setCocUniforms(program: Int, focalRange: LensBlurFocalRange, params: LensBlurParams) {
         GLES30.glUniform4f(
-            GLES30.glGetUniformLocation(program, "uFocalRange"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uFocalRange"),
             focalRange.lowerNone, focalRange.lowerFull, focalRange.upperFull, focalRange.upperNone,
         )
         uniform1f(program, "uBlurAmount", params.blurAmount)
@@ -746,9 +747,9 @@ class OglBokehProcessor {
         uniform1f(bandCoverageProgramId, "uMaxRadius", layout.maxRadius)
         val firstBins = layout.bands.map(layout::firstBin).toIntArray()
         val lastBins = layout.bands.map(layout::lastBin).toIntArray()
-        GLES30.glUniform3iv(GLES30.glGetUniformLocation(bandCoverageProgramId, "uFirstBin"), 1, firstBins, 0)
-        GLES30.glUniform3iv(GLES30.glGetUniformLocation(bandCoverageProgramId, "uLastBin"), 1, lastBins, 0)
-        val offsetLocation = GLES30.glGetUniformLocation(bandCoverageProgramId, "uRowOffset")
+        GLES30.glUniform3iv(com.hinnka.mycamera.lut.GlUniformCache.loc(bandCoverageProgramId, "uFirstBin"), 1, firstBins, 0)
+        GLES30.glUniform3iv(com.hinnka.mycamera.lut.GlUniformCache.loc(bandCoverageProgramId, "uLastBin"), 1, lastBins, 0)
+        val offsetLocation = com.hinnka.mycamera.lut.GlUniformCache.loc(bandCoverageProgramId, "uRowOffset")
         var offset = 0
         for ((index, target) in targets.withIndex()) {
             bindSampler(bandCoverageProgramId, "uCocTexture", 0, target.cocTexture)
@@ -954,9 +955,9 @@ class OglBokehProcessor {
         bindSampler(program, "uGuideTexture", 2, guideTex)
         bindSampler(program, "uFullCocTexture", 3, fullCocTex)
         uniform1i(program, "uHasSharpLayer", if (hasSharpLayer) 1 else 0)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uDomainSize"), target.width, target.height)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDomainSize"), target.width, target.height)
         uniform1i(program, "uSourceRow", strip.sourceLow)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uStripRows"), strip.rowLow, strip.rowHigh)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uStripRows"), strip.rowLow, strip.rowHigh)
         uniform1i(program, "uNearField", if (nearField) 1 else 0)
         uniform4f(program, "uBandTent", band)
         uniform4f(program, "uDomainTent", domain.tent)
@@ -1240,20 +1241,20 @@ class OglBokehProcessor {
     private fun bindSampler(program: Int, name: String, unit: Int, texture: Int) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, name), unit)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), unit)
     }
 
     private fun uniform1f(program: Int, name: String, value: Float) =
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, name), value)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), value)
 
     private fun uniform1i(program: Int, name: String, value: Int) =
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, name), value)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), value)
 
     private fun uniform2i(program: Int, name: String, x: Int, y: Int) =
-        GLES30.glUniform2i(GLES30.glGetUniformLocation(program, name), x, y)
+        GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), x, y)
 
     private fun uniform4f(program: Int, name: String, tent: LensBlurTent) =
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(program, name), tent.a, tent.b, tent.c, tent.d)
+        GLES30.glUniform4f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), tent.a, tent.b, tent.c, tent.d)
 
     private fun requireFramebufferComplete(label: String) {
         val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)

@@ -284,12 +284,12 @@ class GpuReferenceGainmapProducer : GainmapProducer {
             val colorResidual = createRenderTarget(width, height, GLES30.GL_RGBA16F)
             try {
                 drawColorPair(colorResidual, program, sdrTexture, hdrTexture, width, height) {
-                    GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uExposure"), alignedExposure)
+                    GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uExposure"), alignedExposure)
                     GLES30.glUniform1f(
-                        GLES30.glGetUniformLocation(program, "uStrength"), HdrGainmapStrength.coerce(strength),
+                        com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uStrength"), HdrGainmapStrength.coerce(strength),
                     )
-                    GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uOffset"), offset)
-                    GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uScalarMode"), if (scalarMode) 1 else 0)
+                    GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uOffset"), offset)
+                    GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uScalarMode"), if (scalarMode) 1 else 0)
                 }
                 colorResidual to alignedExposure
             } catch (failure: Throwable) {
@@ -306,7 +306,7 @@ class GpuReferenceGainmapProducer : GainmapProducer {
                 drawColorPass(encoded, program) {
                     bindSampler(program, "uSource", 0, residual.textureId)
                     GLES30.glUniform2f(
-                        GLES30.glGetUniformLocation(program, "uGainRange"), range.minEv, range.maxEv,
+                        com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uGainRange"), range.minEv, range.maxEv,
                     )
                 }
                 val bitmap = if (scalarMode) {
@@ -363,9 +363,9 @@ class GpuReferenceGainmapProducer : GainmapProducer {
             try {
                 drawColorPass(packed, packProgram) {
                     bindSampler(packProgram, "uSource", 0, source.textureId)
-                    GLES30.glUniform2i(GLES30.glGetUniformLocation(packProgram, "uSourceSize"), source.width, source.height)
-                    GLES30.glUniform1i(GLES30.glGetUniformLocation(packProgram, "uPackedWidth"), packed.width)
-                    GLES30.glUniform1i(GLES30.glGetUniformLocation(packProgram, "uRowBytes"), bitmap.rowBytes)
+                    GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(packProgram, "uSourceSize"), source.width, source.height)
+                    GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(packProgram, "uPackedWidth"), packed.width)
+                    GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(packProgram, "uRowBytes"), bitmap.rowBytes)
                 }
                 readColorPixels(packed) { bitmap.copyPixelsFromBuffer(it) } ?: return null
                 success = true
@@ -394,7 +394,7 @@ class GpuReferenceGainmapProducer : GainmapProducer {
                     drawColorPass(next, rangeProgram) {
                         bindSampler(rangeProgram, "uSource", 0, input.textureId)
                         GLES30.glUniform1i(
-                            GLES30.glGetUniformLocation(rangeProgram, "uReadResidual"),
+                            com.hinnka.mycamera.lut.GlUniformCache.loc(rangeProgram, "uReadResidual"),
                             if (input === residual) 1 else 0,
                         )
                     }
@@ -429,8 +429,8 @@ class GpuReferenceGainmapProducer : GainmapProducer {
     ) = drawColorPass(target, program) {
         bindSampler(program, "uSdr", 0, sdrTexture)
         bindSampler(program, "uHdr", 1, hdrTexture)
-        GLES30.glUniform2i(GLES30.glGetUniformLocation(program, "uGridSize"), width, height)
-        GLES30.glUniform2i(GLES30.glGetUniformLocation(program, "uDrawSize"), target.width, target.height)
+        GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uGridSize"), width, height)
+        GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDrawSize"), target.width, target.height)
         settings()
     }
 
@@ -533,13 +533,13 @@ class GpuReferenceGainmapProducer : GainmapProducer {
         bindSampler(program, "uSdrTexture", 1, sdrTexture)
         bindSampler(program, "uHdrTexture", 2, hdrTexture.id)
         if (hdrTexture.width > 0) {
-            GLES30.glUniform2i(GLES30.glGetUniformLocation(program, "uHdrSidecarSize"), hdrTexture.width, hdrTexture.height)
-            GLES30.glUniform2i(GLES30.glGetUniformLocation(program, "uTargetSize"), target.width, target.height)
+            GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uHdrSidecarSize"), hdrTexture.width, hdrTexture.height)
+            GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uTargetSize"), target.width, target.height)
         }
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uMinGainRatio"), RAW_CONFIG.minGainRatio)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uMaxGainRatio"), RAW_CONFIG.maxGainRatio)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uOffset"), EPSILON)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uStrength"), strength)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uMinGainRatio"), RAW_CONFIG.minGainRatio)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uMaxGainRatio"), RAW_CONFIG.maxGainRatio)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uOffset"), EPSILON)
+        GLES30.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uStrength"), strength)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         checkGlError("renderRawLumaResidualPass")
     }
@@ -547,7 +547,7 @@ class GpuReferenceGainmapProducer : GainmapProducer {
     private fun bindSampler(program: Int, name: String, unit: Int, texture: Int) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, name), unit)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), unit)
     }
     private fun downsampleDimension(value: Int, downsample: Int): Int {
         val safeDownsample = downsample.coerceAtLeast(1)
@@ -612,9 +612,9 @@ class GpuReferenceGainmapProducer : GainmapProducer {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, packed.framebufferId)
         GLES30.glViewport(0, 0, packed.width, packed.height)
         bindSampler(program, "uSource", 0, source.textureId)
-        GLES30.glUniform2i(GLES30.glGetUniformLocation(program, "uSourceSize"), source.width, source.height)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uPackedWidth"), packed.width)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uRowBytes"), rowBytes)
+        GLES30.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uSourceSize"), source.width, source.height)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uPackedWidth"), packed.width)
+        GLES30.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uRowBytes"), rowBytes)
 
         // Copy already-quantized RGBA8 values. Keep the residual pass's dithering state intact.
         val ditherWasEnabled = GLES30.glIsEnabled(GLES30.GL_DITHER)

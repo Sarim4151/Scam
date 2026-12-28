@@ -81,14 +81,14 @@ internal class GalaxyS26ToneAlgorithm(quad: RawFullscreenQuad) :
         super.bindEngineResources(program, input)
         val matrix = input.galaxyS26DcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
-            GLES30.glGetUniformLocation(program, "uGalaxyS26DcpMatrix"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uGalaxyS26DcpMatrix"),
             1,
             false,
             RawToneMappingGl.transposeMatrix3x3(matrix),
             0,
         )
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uGalaxyS26Vivid"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uGalaxyS26Vivid"),
             if (input.toneMappingParameters.galaxyS26Vivid) 1f else 0f,
         )
     }

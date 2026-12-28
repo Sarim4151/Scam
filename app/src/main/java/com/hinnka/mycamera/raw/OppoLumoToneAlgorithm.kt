@@ -98,7 +98,7 @@ internal class OppoLumoToneAlgorithm(quad: RawFullscreenQuad) :
         super.bindEngineResources(program, input)
         val matrix = input.oppoLumoDcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
-            GLES30.glGetUniformLocation(program, "uOppoLumoDcpMatrix"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uOppoLumoDcpMatrix"),
             1,
             false,
             RawToneMappingGl.transposeMatrix3x3(matrix),

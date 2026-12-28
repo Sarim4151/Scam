@@ -1192,7 +1192,7 @@ class GlesYuvStacker(
         GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(p010LumaProgram)
         bindTexture(p010LumaProgram, "uInput", 0, inputTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(p010LumaProgram, "uSize"), width, height)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(p010LumaProgram, "uSize"), width, height)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass("convertP010Luma $label")
     }
@@ -1202,7 +1202,7 @@ class GlesYuvStacker(
         GLES30.glViewport(0, 0, chromaWidth, chromaHeight)
         GLES30.glUseProgram(p010ChromaProgram)
         bindTexture(p010ChromaProgram, "uInput", 0, inputTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(p010ChromaProgram, "uSize"), chromaWidth, chromaHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(p010ChromaProgram, "uSize"), chromaWidth, chromaHeight)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass("convertP010Chroma $label")
     }
@@ -1220,10 +1220,10 @@ class GlesYuvStacker(
         GLES30.glUseProgram(planarChroma8Program)
         bindTexture(planarChroma8Program, "uCb", 0, planarUStaging)
         bindTexture(planarChroma8Program, "uCr", 1, planarVStaging)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(planarChroma8Program, "uCbSize"), cbTextureWidth, chromaHeight)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(planarChroma8Program, "uCrSize"), crTextureWidth, chromaHeight)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(planarChroma8Program, "uCbStep"), cbStep)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(planarChroma8Program, "uCrStep"), crStep)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma8Program, "uCbSize"), cbTextureWidth, chromaHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma8Program, "uCrSize"), crTextureWidth, chromaHeight)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma8Program, "uCbStep"), cbStep)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma8Program, "uCrStep"), crStep)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass("convertPlanarChroma8 $label")
     }
@@ -1241,10 +1241,10 @@ class GlesYuvStacker(
         GLES30.glUseProgram(planarChroma16Program)
         bindTexture(planarChroma16Program, "uCb", 0, planarUStaging)
         bindTexture(planarChroma16Program, "uCr", 1, planarVStaging)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(planarChroma16Program, "uCbSize"), cbTextureWidth, chromaHeight)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(planarChroma16Program, "uCrSize"), crTextureWidth, chromaHeight)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(planarChroma16Program, "uCbStep"), cbStep)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(planarChroma16Program, "uCrStep"), crStep)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma16Program, "uCbSize"), cbTextureWidth, chromaHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma16Program, "uCrSize"), crTextureWidth, chromaHeight)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma16Program, "uCbStep"), cbStep)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(planarChroma16Program, "uCrStep"), crStep)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass("convertPlanarChroma16 $label")
     }
@@ -1776,24 +1776,24 @@ class GlesYuvStacker(
             bindTexture(program, "uLumaAccumulator", 0, lumaAccumulatorTexture)
             bindTexture(program, "uChromaAccumulator", 1, chromaAccumulatorTexture)
         }
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uInputSize"), width, height)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uInputSize"), width, height)
         val transform = if (outputUpscaleEnabled) computeOutputResampleTransform() else computeRenderTransform()
         GLES31.glUniform3f(
-            GLES31.glGetUniformLocation(program, "uTransformX"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uTransformX"),
             transform[0],
             transform[1],
             transform[2],
         )
         GLES31.glUniform3f(
-            GLES31.glGetUniformLocation(program, "uTransformY"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uTransformY"),
             transform[3],
             transform[4],
             transform[5],
         )
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(program, "uIsP010"), if (highPrecisionInput) 1 else 0)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uIsP010"), if (highPrecisionInput) 1 else 0)
         val directOffset = computeDirectSourceOffset()
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(program, "uDirectSource"), if (cpuRotateReadback) 1 else 0)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uDirectOffset"), directOffset[0], directOffset[1])
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDirectSource"), if (cpuRotateReadback) 1 else 0)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDirectOffset"), directOffset[0], directOffset[1])
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass(label)
     }
@@ -1810,24 +1810,24 @@ class GlesYuvStacker(
         GLES30.glUseProgram(program)
         bindTexture(program, "uCurrentY", 0, yTexture)
         bindTexture(program, "uCurrentCbCr", 1, cbCrTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uInputSize"), width, height)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(program, "uIsP010"), if (highPrecisionInput) 1 else 0)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uInputSize"), width, height)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uIsP010"), if (highPrecisionInput) 1 else 0)
         val transform = if (outputUpscaleEnabled) computeOutputResampleTransform() else computeRenderTransform()
         GLES31.glUniform3f(
-            GLES31.glGetUniformLocation(program, "uTransformX"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uTransformX"),
             transform[0],
             transform[1],
             transform[2],
         )
         GLES31.glUniform3f(
-            GLES31.glGetUniformLocation(program, "uTransformY"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uTransformY"),
             transform[3],
             transform[4],
             transform[5],
         )
         val directOffset = computeDirectSourceOffset()
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(program, "uDirectSource"), if (cpuRotateReadback) 1 else 0)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(program, "uDirectOffset"), directOffset[0], directOffset[1])
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDirectSource"), if (cpuRotateReadback) 1 else 0)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uDirectOffset"), directOffset[0], directOffset[1])
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass(label)
     }
@@ -1979,12 +1979,12 @@ class GlesYuvStacker(
         bindMertensTarget(target)
         bindTexture(mertensWeightProgram, "uImage", 0, imageTexture)
         bindTexture(mertensWeightProgram, "uReferenceImage", 1, referenceTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(mertensWeightProgram, "uImageSize"), target.width, target.height)
-        GLES31.glUniform1f(GLES31.glGetUniformLocation(mertensWeightProgram, "uContrastWeight"), DEFAULT_MERTENS_CONTRAST_WEIGHT)
-        GLES31.glUniform1f(GLES31.glGetUniformLocation(mertensWeightProgram, "uSaturationWeight"), DEFAULT_MERTENS_SATURATION_WEIGHT)
-        GLES31.glUniform1f(GLES31.glGetUniformLocation(mertensWeightProgram, "uExposureWeight"), DEFAULT_MERTENS_EXPOSURE_WEIGHT)
-        GLES31.glUniform1f(GLES31.glGetUniformLocation(mertensWeightProgram, "uExposureScale"), exposureScale)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(mertensWeightProgram, "uUseDeghostMask"), if (useDeghostMask) 1 else 0)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uImageSize"), target.width, target.height)
+        GLES31.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uContrastWeight"), DEFAULT_MERTENS_CONTRAST_WEIGHT)
+        GLES31.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uSaturationWeight"), DEFAULT_MERTENS_SATURATION_WEIGHT)
+        GLES31.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uExposureWeight"), DEFAULT_MERTENS_EXPOSURE_WEIGHT)
+        GLES31.glUniform1f(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uExposureScale"), exposureScale)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensWeightProgram, "uUseDeghostMask"), if (useDeghostMask) 1 else 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishMertensPass("renderMertensWeight")
     }
@@ -2005,7 +2005,7 @@ class GlesYuvStacker(
         GLES30.glUseProgram(mertensPyrDownProgram)
         bindMertensTarget(target)
         bindTexture(mertensPyrDownProgram, "uInputTexture", 0, sourceTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(mertensPyrDownProgram, "uSourceSize"), sourceWidth, sourceHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensPyrDownProgram, "uSourceSize"), sourceWidth, sourceHeight)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishMertensPass("renderMertensPyrDown")
     }
@@ -2022,7 +2022,7 @@ class GlesYuvStacker(
         bindMertensTarget(target)
         bindTexture(mertensLaplacianProgram, "uBaseTexture", 0, baseTexture)
         bindTexture(mertensLaplacianProgram, "uNextTexture", 1, nextTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(mertensLaplacianProgram, "uNextSize"), nextWidth, nextHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensLaplacianProgram, "uNextSize"), nextWidth, nextHeight)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishMertensPass("renderMertensLaplacian")
     }
@@ -2055,7 +2055,7 @@ class GlesYuvStacker(
         bindMertensTarget(target)
         bindTexture(mertensReconstructProgram, "uBaseTexture", 0, baseTexture)
         bindTexture(mertensReconstructProgram, "uNextTexture", 1, nextTexture)
-        GLES31.glUniform2i(GLES31.glGetUniformLocation(mertensReconstructProgram, "uNextSize"), nextWidth, nextHeight)
+        GLES31.glUniform2i(com.hinnka.mycamera.lut.GlUniformCache.loc(mertensReconstructProgram, "uNextSize"), nextWidth, nextHeight)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishMertensPass("renderMertensReconstruct")
     }
@@ -2189,11 +2189,11 @@ class GlesYuvStacker(
         GLES30.glUseProgram(readbackResolveProgram)
         bindTexture(readbackResolveProgram, "uInputTexture", 0, inputTexture)
         GLES31.glUniform2i(
-            GLES31.glGetUniformLocation(readbackResolveProgram, "uInputSize"),
+            com.hinnka.mycamera.lut.GlUniformCache.loc(readbackResolveProgram, "uInputSize"),
             gpuOutputWidth,
             gpuOutputHeight,
         )
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(readbackResolveProgram, "uRotation"), normalizedRotation)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(readbackResolveProgram, "uRotation"), normalizedRotation)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         finishFramebufferPass(label)
         return rotatedTexture
@@ -2271,7 +2271,7 @@ class GlesYuvStacker(
     private fun bindTexture(program: Int, name: String, unit: Int, texture: Int) {
         GLES31.glActiveTexture(GLES31.GL_TEXTURE0 + unit)
         GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, texture)
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(program, name), unit)
+        GLES31.glUniform1i(com.hinnka.mycamera.lut.GlUniformCache.loc(program, name), unit)
     }
 
     private fun linkGraphicsProgram(vertexSource: String, fragmentSource: String, name: String): Int {
@@ -2517,7 +2517,7 @@ class GlesYuvStacker(
 
     private fun uniform(program: Int, name: String): Int =
         uniformLocations.getOrPut(program) { HashMap() }.getOrPut(name) {
-            GLES30.glGetUniformLocation(program, name)
+            com.hinnka.mycamera.lut.GlUniformCache.loc(program, name)
         }
 
     private fun ceilDiv(value: Int, divisor: Int): Int =
