@@ -33,12 +33,14 @@ private const val COMMON_HELPERS_GLSL = """
 
     vec3 cmShoulder(vec3 rgb, float knee, float ceiling, float desatAmt, vec3 targetWhite) {
         float luma = dot(rgb, LUMA709);
-        if (luma > knee) {
-            float excess = luma - knee;
+        float peak = max(rgb.r, max(rgb.g, rgb.b));
+        float driver = max(luma, peak);
+        if (driver > knee) {
+            float excess = driver - knee;
             float head = max(ceiling - knee, 1e-4);
             float rolled = knee + head * (excess / (excess + head));
             float desat = smoothstep(knee + 0.03, ceiling - 0.02, rolled) * desatAmt;
-            vec3 chromaDir = rgb / max(luma, 1e-5);
+            vec3 chromaDir = rgb / max(driver, 1e-5);
             rgb = mix(chromaDir, targetWhite, desat) * rolled;
         }
         return rgb;
@@ -248,8 +250,8 @@ internal object FujifilmClassicNegToneShader {
                 // Signature 3D split: cyan-green shadows, warm amber-magenta highlights
                 rgb = cmSplitTone(
                     rgb,
-                    vec3(-0.016, 0.007, 0.010) * (1.0 - 0.65 * skin),
-                    vec3(0.018, -0.004, -0.012),
+                    vec3(-0.006, 0.003, 0.004) * (1.0 - 0.65 * skin),
+                    vec3(0.012, -0.003, -0.008),
                     0.32,
                     0.56
                 );
@@ -280,12 +282,12 @@ internal object FujifilmEternaToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    float shaped = cmScurve(y, 0.88) + 0.016 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.24, y));
+                    float shaped = cmScurve(y, 0.90) + 0.006 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.24, y));
                     rgb *= shaped / y;
                 }
                 float y2 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y2), rgb, 0.88), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.62, 0.975, 0.22, vec3(1.0));
+                rgb = cmShoulder(rgb, 0.72, 0.99, 0.18, vec3(1.0));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiEterna(color); }
@@ -371,7 +373,7 @@ internal object ArriRevealToneShader {
                 rgb = cmSplitTone(rgb, vec3(-0.004, -0.001, 0.005) * (1.0 - 0.6 * skin), vec3(0.0), 0.16, 0.72);
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.02, 1.00, skin)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.72, 0.99, 0.18, vec3(1.0));
+                rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyArriReveal(color); }
@@ -404,8 +406,8 @@ internal object Kodak2383ToneShader {
                 // Signature 2383 cool teal-slate blacks + warm golden highlights
                 rgb = cmSplitTone(
                     rgb,
-                    vec3(-0.014, 0.003, 0.012) * (1.0 - 0.65 * skin),
-                    vec3(0.018, 0.005, -0.022),
+                    vec3(-0.005, 0.001, 0.005) * (1.0 - 0.65 * skin),
+                    vec3(0.012, 0.004, -0.012),
                     0.28,
                     0.54
                 );
@@ -465,7 +467,7 @@ internal object RedIpp2ToneShader {
                 rgb = cmSplitTone(rgb, vec3(-0.002, 0.0, 0.003) * (1.0 - 0.6 * skin), vec3(0.0), 0.10, 0.80);
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.68, 0.995, 0.18, vec3(1.0));
+                rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRedIpp2(color); }

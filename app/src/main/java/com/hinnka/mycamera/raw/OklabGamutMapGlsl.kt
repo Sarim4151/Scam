@@ -73,6 +73,7 @@ internal object OklabGamutMapGlsl {
             return clamp(best, 0.0, 1.0);
         }
         vec3 gamutMapOklchToTarget(vec3 rec2020, mat3 outputTransform) {
+            if (any(isnan(rec2020)) || any(isinf(rec2020))) return vec3(0.0);
             vec3 target = outputTransform * rec2020;
             if (inUnitGamut(target)) return target;
             vec3 lab = linearRec2020ToOklab(rec2020);

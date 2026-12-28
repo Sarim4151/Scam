@@ -47,9 +47,10 @@ object FilmEmulationShader {
                 float g3 = pcgNoise(p / 4, s + 53u);
                 float octave = g1 * 0.55 + g2 * 0.30 + g3 * 0.15;
                 float y = dot(outRgb, vec3(0.2126, 0.7152, 0.0722));
-                // Midtone-weighted organic silver-halide envelope
-                float weight = 4.0 * clamp(y, 0.0, 1.0) * (1.0 - clamp(y, 0.0, 1.0));
-                outRgb = max(outRgb + vec3(octave * weight * uFilmPcgGrain * 0.16), vec3(0.0));
+                // Perceptual midtone-weighted organic silver-halide envelope (peaks near 18% grey, not highlights)
+                float py = sqrt(clamp(y, 0.0, 1.0));
+                float weight = 4.0 * py * (1.0 - py);
+                outRgb = max(outRgb + vec3(octave * weight * uFilmPcgGrain * 0.08), vec3(0.0));
             }
             return outRgb;
         }

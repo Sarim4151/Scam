@@ -267,7 +267,7 @@ fun AudioConsolePanel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = if (state.clippingDetected) "CLIPPING" else "${state.leftDbfs.toInt()} dBFS",
+                    text = if (state.clippingDetected) "CLIPPING" else "${kotlin.math.max(state.leftDbfs, state.rightDbfs).toInt()} dBFS",
                     color = if (state.clippingDetected) Color(0xFFFF5252) else AccentColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,

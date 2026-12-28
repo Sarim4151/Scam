@@ -22,7 +22,7 @@ internal object SpektrafilmToneShader {
             vec3 clamped = max(color, vec3(0.0));
             vec3 isHigh = step(vec3(0.001953125), clamped);
             vec3 lowPart = 16.0 * clamped;
-            vec3 highPart = pow(clamped, vec3(1.0 / 1.8));
+            vec3 highPart = pow(max(clamped, vec3(1e-6)), vec3(1.0 / 1.8));
             return mix(lowPart, highPart, isHigh);
         }
 
@@ -30,7 +30,7 @@ internal object SpektrafilmToneShader {
             vec3 clamped = clamp(color, 0.0, 1.0);
             vec3 isHigh = step(vec3(0.03125), clamped);
             vec3 lowPart = clamped / 16.0;
-            vec3 highPart = pow(clamped, vec3(1.8));
+            vec3 highPart = pow(max(clamped, vec3(1e-6)), vec3(1.8));
             return mix(lowPart, highPart, isHigh);
         }
 
@@ -44,7 +44,7 @@ internal object SpektrafilmToneShader {
             if (uSpectralFilmSize <= 1) {
                 return color;
             }
-            vec3 encodedColor = linearToProPhoto(color / uSpectralInputScale);
+            vec3 encodedColor = linearToProPhoto(color / max(uSpectralInputScale, 1e-6));
             vec3 filmResult = texture(
                 uSpectralFilmTexture,
                 spectralLutCoordinate(encodedColor, uSpectralFilmSize)
@@ -52,7 +52,7 @@ internal object SpektrafilmToneShader {
             if (uSpectralPrintSize > 1) {
                 // The film LUT contains normalized CMY densities. Map those
                 // directly to the independent print/scanner lattice's domain.
-                vec3 printInput = filmResult / uSpectralPrintInputScale;
+                vec3 printInput = filmResult / max(uSpectralPrintInputScale, 1e-6);
                 filmResult = texture(
                     uSpectralPrintTexture,
                     spectralLutCoordinate(printInput, uSpectralPrintSize)

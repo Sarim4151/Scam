@@ -134,16 +134,16 @@ internal object VirtualLightingShader {
             vec3 subjectLight = vec3(ambientBase * (1.0 - 0.32 * shadowSide))
                 + keyTint * (keyFactor * 0.92)
                 + oppTint * (rimFactor * 0.85 + uVLightFill * shadowSide * 0.24);
-            vec3 subjectLit = linearRgb * subjectLight + keyTint * (specFactor * 0.22);
+            float specBlackGate = smoothstep(0.01, 0.12, dot(linearRgb, vec3(0.2126, 0.7152, 0.0722)));
+            vec3 subjectLit = linearRgb * subjectLight + keyTint * (specFactor * 0.22 * specBlackGate);
 
-            // Background stays clean without foreground directional key-light bleed
+            // Background stays clean without foreground directional key-light bleed or highlight dulling
             float bgDim = mix(0.72, 1.0, clamp(uVLightFill, 0.0, 1.0));
             vec3 bgLit = linearRgb * bgDim;
 
-            vec3 lit = mix(bgLit, subjectLit, subjectMask);
-
-            // Energy-conserving highlight shoulder so skin highlights stay textured instead of clipping
-            lit = lit / (1.0 + max(lit - vec3(0.72), vec3(0.0)) * 0.85);
+            // Apply highlight shoulder strictly to subject highlights so background whites stay crisp
+            vec3 subjectCompressed = subjectLit / (1.0 + max(subjectLit - vec3(0.72), vec3(0.0)) * 0.85);
+            vec3 lit = mix(bgLit, subjectCompressed, subjectMask);
 
             return clamp(lit, vec3(0.0), vec3(1.0));
         }

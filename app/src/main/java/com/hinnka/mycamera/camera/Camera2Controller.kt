@@ -6535,7 +6535,9 @@ class Camera2Controller(private val context: Context) {
             }
             if (currentState.captureMode == CaptureMode.VIDEO) {
                 val vTune = com.hinnka.mycamera.video.VideoTuningController.config.value
-                if (vTune.edgeMode != com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST) {
+                if (vTune.edgeMode != com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST ||
+                    vTune.nrMode != com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST
+                ) {
                     com.hinnka.mycamera.video.VideoTuningController.applyToCaptureRequest(builder)
                 }
                 com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()?.let { concert ->

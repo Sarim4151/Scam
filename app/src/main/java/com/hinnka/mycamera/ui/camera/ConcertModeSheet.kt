@@ -90,7 +90,10 @@ fun ConcertModeSheet(
                 Column {
                     Text("Concert Mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = if (cfg.enabled) "${cfg.preset.label} • ${cfg.targetFps} fps • 1/${cfg.lockedShutterDenom}s" else "Off",
+                        text = if (cfg.enabled) {
+                            val sh = if (cfg.lockedShutterDenom > 0) "1/${cfg.lockedShutterDenom}s" else "Auto"
+                            "${cfg.preset.label} • ${cfg.targetFps} fps • $sh"
+                        } else "Off",
                         color = accentColor,
                         fontSize = 12.sp,
                     )

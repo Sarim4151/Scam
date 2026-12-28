@@ -42,11 +42,14 @@ internal object GalaxyS26ToneShader {
                     rgb *= shaped / y;
                 }
 
-                // Tame only hyper-saturated neon greens while protecting skin & keeping skies vibrant
-                float greenExcess = max(rgb.g - max(rgb.r, rgb.b), 0.0);
-                float greenMask = smoothstep(0.03, 0.24, greenExcess);
-                float skinMask = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
-                    (1.0 - smoothstep(0.08, 0.25, abs((rgb.r - rgb.g) - (rgb.g - rgb.b))));
+                // Luma-normalized masks so dark skin tones and shadow foliage stay accurately protected
+                float yNorm = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+                float invY = 1.0 / yNorm;
+                float greenExcess = max((rgb.g - max(rgb.r, rgb.b)) * invY, 0.0);
+                float greenMask = smoothstep(0.08, 0.60, greenExcess) * smoothstep(0.005, 0.03, yNorm);
+                float skinMask = smoothstep(0.0, 0.35, (rgb.r - rgb.b) * invY) *
+                    (1.0 - smoothstep(0.25, 0.75, abs((rgb.r - rgb.g) - (rgb.g - rgb.b)) * invY)) *
+                    smoothstep(0.005, 0.03, yNorm);
 
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 float satNatural = 1.06 - 0.06 * greenMask - 0.04 * skinMask;

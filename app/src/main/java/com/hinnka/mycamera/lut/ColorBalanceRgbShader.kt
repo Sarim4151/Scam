@@ -49,11 +49,11 @@ object ColorBalanceRgbShader {
             // Perceptual brilliance & saturation (protects extreme highlights and skin locus)
             float yNew = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
             float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
-            float skinMask = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
+            float skinMask = smoothstep(0.0, 0.04, rgb.r - rgb.b) *
                 (1.0 - smoothstep(0.08, 0.25, abs((rgb.r - rgb.g) - (rgb.g - rgb.b))));
             float satGain = 1.0 + uCbSaturation * (0.45 * (1.0 - 0.5 * skinMask));
-            float brillGain = 1.0 + uCbBrilliance * smoothstep(0.02, 0.45, chroma) * 0.28;
-            rgb = mix(vec3(yNew), rgb, satGain) * brillGain;
+            float brillGain = 1.0 + uCbBrilliance * smoothstep(0.02, 0.45, chroma) * 0.28 * (1.0 - 0.5 * skinMask);
+            rgb = max(mix(vec3(yNew), rgb, satGain), vec3(0.0)) * brillGain;
             return max(rgb, vec3(0.0));
         }
     """.trimIndent()

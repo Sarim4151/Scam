@@ -129,7 +129,7 @@ class DepthBokehProcessor(context: Context) {
         }
         val renderStartedAt = SystemClock.elapsedRealtime()
         ensureGrainMatchLoaded(appContext)
-        val grainSigma = (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
+        val grainSigma = if (_grainMatchScale.value <= 0f) 0f else (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
         val result = processor.applyBokeh(
             originalImage,
             baseDepth,
@@ -158,7 +158,7 @@ class DepthBokehProcessor(context: Context) {
         val matte = SharedPortraitMatteEstimator.estimateMask(appContext, guideImage) ?: return originalImage
         val renderStartedAt = SystemClock.elapsedRealtime()
         ensureGrainMatchLoaded(appContext)
-        val grainSigma = (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
+        val grainSigma = if (_grainMatchScale.value <= 0f) 0f else (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
         val result = processor.applyBokeh(
             originalImage,
             lowResDepthMap = null,
@@ -226,7 +226,7 @@ class DepthBokehProcessor(context: Context) {
             // 25th percentile isolates the flattest midtone areas so edges/hair never inflate the estimate
             val q25 = mads[(mads.size / 4).coerceIn(0, mads.lastIndex)]
             val sigma = q25 * 1.2533f
-            if (sigma < 0.0055f) 0f else sigma.coerceAtMost(0.06f)
+            if (sigma < 0.0085f) 0f else sigma.coerceAtMost(0.06f)
         }.getOrDefault(0f)
     }
 
