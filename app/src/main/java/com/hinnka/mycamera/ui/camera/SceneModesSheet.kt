@@ -68,6 +68,20 @@ fun SceneModesSheet(
     var favoriteIds by remember(favPrefs) {
         mutableStateOf(favPrefs.getStringSet("ids", emptySet())?.toSet().orEmpty())
     }
+    var recentIds by remember(favPrefs) {
+        mutableStateOf(
+            favPrefs.getString("recent_ids", "")
+                .orEmpty()
+                .split(",")
+                .filter { it.isNotBlank() }
+                .take(4),
+        )
+    }
+    fun recordRecent(id: String) {
+        val next = (listOf(id) + recentIds.filter { it != id }).take(4)
+        recentIds = next
+        favPrefs.edit().putString("recent_ids", next.joinToString(",")).apply()
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -165,6 +179,38 @@ fun SceneModesSheet(
                 CategoryPill("All", selectedCategory == null, accentColor) { selectedCategory = null }
                 SoulProfileCategory.entries.forEach { cat ->
                     CategoryPill(cat.label, selectedCategory == cat, accentColor) { selectedCategory = cat }
+                }
+            }
+
+            val recentProfiles = remember(recentIds) {
+                recentIds.mapNotNull { id -> CameraSoulProfile.ALL.firstOrNull { it.id == id } }
+            }
+            if (recentProfiles.isNotEmpty() && selectedCategory == null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Recent:", color = Color(0xFF9CA3AF), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    recentProfiles.forEach { rp ->
+                        val rpActive = rp.id == activeProfileId
+                        Text(
+                            text = if (rpActive) "${rp.name} •" else rp.name,
+                            color = if (rpActive) Color.Black else Color(0xFFE5E7EB),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (rpActive) accentColor else Color(0xFF23232B))
+                                .clickable {
+                                    recordRecent(rp.id)
+                                    onSelectProfile(rp)
+                                }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -288,7 +334,10 @@ fun SceneModesSheet(
                                 color = if (selected) accentColor else Color(0xFF2A2A2A),
                                 shape = RoundedCornerShape(12.dp),
                             )
-                            .clickable { onSelectProfile(profile) }
+                            .clickable {
+                                recordRecent(profile.id)
+                                onSelectProfile(profile)
+                            }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -319,8 +368,14 @@ fun SceneModesSheet(
                                 lineHeight = 14.sp,
                             )
                         }
+                        val evHint = recommendedModeEvHint(profile.id)
                         Text(
-                            text = if (selected) "ON · Tap off" else if (keepSelectedEngine) "Your Engine" else profile.engine.name,
+                            text = if (selected) {
+                                "ON · Tap off"
+                            } else {
+                                val base = if (keepSelectedEngine) "Your Engine" else profile.engine.name
+                                if (evHint != null) "$base · $evHint" else base
+                            },
                             color = if (selected) accentColor else Color(0xFF9CA3AF),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
@@ -338,6 +393,17 @@ fun SceneModesSheet(
             }
         }
     }
+}
+
+private fun recommendedModeEvHint(profileId: String): String? = when (profileId) {
+    "neon_rain_reflections" -> "-0.7 EV"
+    "blue_hour_city" -> "-0.5 EV"
+    "concert_performer" -> "-0.7 EV"
+    "candlelight_table" -> "-0.3 EV"
+    "alpine_snow" -> "+0.3 EV"
+    "milky_way_clear" -> "-0.3 EV"
+    "tokyo_rain" -> "-0.3 EV"
+    else -> null
 }
 
 @Composable

@@ -154,7 +154,7 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_CAMERA_COLOR_MATCH, "Camera Color Matcher", "Match photo colors across camera bodies (Sony/Fuji/Leica/Canon)", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_RAPIDRAW_EDIT_STACK, "Non-Destructive Edit Stack", "RapidRAW-style undo/redo replay stack for Gallery edits", FeatureCategory.GALLERY),
         FeatureToggleSpec(ID_CUSTOM_ENGINE_STUDIO, "Custom Engine Calibration Studio", "Build, save & export your own rendering engine as .cube 3D LUT or JSON", FeatureCategory.COLOR, defaultEnabled = true),
-        FeatureToggleSpec(ID_PRO_VIDEO_LOG_HUD, "Pro Video Log LUT Preview & Size Matrix", "Samsung-style Log LUT preview strip, split info card, and 24–120 fps matrix", FeatureCategory.MONITORS, defaultEnabled = true),
+        FeatureToggleSpec(ID_PRO_VIDEO_LOG_HUD, "Video Edge HUD (L/R Meter & Time)", "Native L/R stereo meter & remaining recording time in Video mode (Log LUTs live in LUTs -> Log, 48/100 fps in Video FPS)", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_STEREO_AUDIO_HUD, "Live Stereo Audio Meter (L/R)", "Compact left-edge L/R dBFS bars during video capture", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_VIDEO_REMAINING_TIME, "Live Recording Time Remaining", "Storage-aware minutes/hours left badge in video mode", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_NIGHT_MODE, "Universal Night Mode (Night Sight)", "Gyro-adaptive burst, ISO splitting, highlight guard & Astro mode for every phone", FeatureCategory.CAPTURE, defaultEnabled = false),

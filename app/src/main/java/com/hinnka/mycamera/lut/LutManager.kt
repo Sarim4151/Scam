@@ -194,6 +194,10 @@ class LutManager(private val context: Context) {
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.registerTrimMemoryListener(trimMemoryListener)
     }
 
+    fun release() {
+        com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(trimMemoryListener)
+    }
+
     // LUT 色彩倾向缓存 (ID -> [R, G, B])，线程安全避免并发读写崩溃
     private val tendencyCache = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
 

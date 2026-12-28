@@ -205,15 +205,11 @@ fun FeaturesHubAndProAssistLayer(
     val concertOpen by ConcertModeProfile.sheetOpen.collectAsState()
     val concertCfg by ConcertModeProfile.config.collectAsState()
     var calibrateOpen by remember { mutableStateOf(false) }
-    var proVideoHudOpen by remember { mutableStateOf(false) }
     val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
-    val hubStates by ScamFeaturesHub.states.collectAsState()
     val nightCfg by UniversalNightModePlanner.config.collectAsState()
-    val showProVideoBtn = hubStates[ScamFeaturesHub.ID_PRO_VIDEO_LOG_HUD] ?: true
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || proVideoHudOpen || nightOpen) {
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen) {
         when {
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
-            proVideoHudOpen -> proVideoHudOpen = false
             calibrateOpen -> calibrateOpen = false
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
             else -> sheetOpen = false
@@ -227,7 +223,7 @@ fun FeaturesHubAndProAssistLayer(
                     .background(Color(0x28FF1A1A)),
             )
         }
-        if (!sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen && !nightOpen) {
+        if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
         }
@@ -235,7 +231,7 @@ fun FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !proVideoHudOpen && !nightOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !nightOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -293,24 +289,6 @@ fun FeaturesHubAndProAssistLayer(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                if (showProVideoBtn) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xAA121216))
-                            .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.55f), CircleShape)
-                            .clickable { proVideoHudOpen = true },
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Videocam,
-                            contentDescription = "Pro Video LUT & Size",
-                            tint = Color(0xFFFACC15),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
             }
         }
         if (sheetOpen) {
@@ -329,13 +307,6 @@ fun FeaturesHubAndProAssistLayer(
             CustomEngineCalibrationSheet(
                 accentColor = accentColor,
                 onDismiss = { calibrateOpen = false },
-            )
-        }
-        if (proVideoHudOpen) {
-            ProVideoLogHudSheet(
-                viewModel = viewModel,
-                accentColor = accentColor,
-                onDismiss = { proVideoHudOpen = false },
             )
         }
         if (nightOpen) {
