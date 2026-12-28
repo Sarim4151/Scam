@@ -1508,7 +1508,7 @@ fun SettingsScreen(
                             checked = enableLogicalMultiCameraDiscovery,
                             onCheckedChange = {
                                 enableLogicalMultiCameraDiscovery = it
-                                cameraViewModel.refreshCameraDiscoveryCacheAndList()
+                                viewModel.refreshCameraDiscoveryCacheAndList()
                             }
                         )
 
