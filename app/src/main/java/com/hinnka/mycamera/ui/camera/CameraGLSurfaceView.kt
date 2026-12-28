@@ -636,6 +636,7 @@ class CameraGLSurfaceView @JvmOverloads constructor(
         // 释放 Surface
         currentSurface?.release()
         currentSurface = null
+        currentYuvEnginePreviewPlan = null
 
         // super has joined the GL thread and destroyed its EGL context. Queuing cleanup
         // now would never run, leaving the old EIS consumer holding every future image.

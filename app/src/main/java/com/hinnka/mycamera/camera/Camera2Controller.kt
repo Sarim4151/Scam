@@ -3558,7 +3558,11 @@ class Camera2Controller(private val context: Context) {
                 )
 
                 val readerMaxImages = resolveImageReaderMaxImages(captureSize, captureFormat)
-                imageReaderMaxImages = readerMaxImages
+                imageReaderMaxImages = if (ultraProfile != null) {
+                    MultiFrameConfig.MAX_ULTRA_HIGH_RESOLUTION_FRAME_COUNT
+                } else {
+                    readerMaxImages
+                }
 
                 PLog.d(
                     TAG,
@@ -6601,7 +6605,15 @@ class Camera2Controller(private val context: Context) {
             } else {
                 selectedNrLevel
             }
-            val noiseReductionMode = when (effectiveNrLevel) {
+            val videoNrOverride = if (isVideo) {
+                when (com.hinnka.mycamera.video.VideoTuningController.config.value.nrMode) {
+                    com.hinnka.mycamera.video.VideoTuningController.HardwareMode.OFF -> CaptureRequest.NOISE_REDUCTION_MODE_OFF
+                    com.hinnka.mycamera.video.VideoTuningController.HardwareMode.MINIMAL -> CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL
+                    com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST -> null
+                    com.hinnka.mycamera.video.VideoTuningController.HardwareMode.HIGH_QUALITY -> CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
+                }
+            } else null
+            val noiseReductionMode = videoNrOverride ?: when (effectiveNrLevel) {
                 NoiseReductionLevel.OFF -> CaptureRequest.NOISE_REDUCTION_MODE_OFF
                 NoiseReductionLevel.MINIMAL -> if (availableNoiseReductionModes.contains(CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL)) {
                     CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL
@@ -9418,6 +9430,11 @@ class Camera2Controller(private val context: Context) {
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to capture", e)
             PLog.e(TAG, "拍照失败", e)
+            val failedShot = activePhotoCapture
+            if (failedShot != null) {
+                activePhotoCapture = null
+                failPhotoCapture(failedShot, "capture exception: ${e.message}")
+            }
             _state.value = _state.value.copy(isCapturing = false)
             burstGyroRecorder.stop()
             resetPreviewAfterCapture()

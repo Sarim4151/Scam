@@ -68,6 +68,8 @@ fun GalleryAiBeforeAfterSlider(
 ) {
     var split by remember { mutableFloatStateOf(0.5f) }
     var viewW by remember { mutableIntStateOf(1) }
+    val beforeImage = remember(beforeBitmap) { beforeBitmap.asImageBitmap() }
+    val afterImage = remember(afterBitmap) { afterBitmap.asImageBitmap() }
 
     Box(
         modifier = modifier
@@ -109,7 +111,7 @@ fun GalleryAiBeforeAfterSlider(
             // Draw AFTER on right side
             clipRect(left = splitX, top = 0f, right = size.width, bottom = size.height) {
                 drawImage(
-                    image = afterBitmap.asImageBitmap(),
+                    image = afterImage,
                     dstOffset = dstOff,
                     dstSize = dstSz,
                 )
@@ -117,7 +119,7 @@ fun GalleryAiBeforeAfterSlider(
             // Draw BEFORE on left side
             clipRect(left = 0f, top = 0f, right = splitX, bottom = size.height) {
                 drawImage(
-                    image = beforeBitmap.asImageBitmap(),
+                    image = beforeImage,
                     dstOffset = dstOff,
                     dstSize = dstSz,
                 )
@@ -228,15 +230,30 @@ fun GalleryAiBrushEraserOverlay(
 
     var viewW by remember { mutableIntStateOf(1) }
     var viewH by remember { mutableIntStateOf(1) }
-    // Track drawn image rect in view coordinates so brush strokes map 1:1 to source pixels
-    var imgOffX by remember { mutableFloatStateOf(0f) }
-    var imgOffY by remember { mutableFloatStateOf(0f) }
-    var imgDstW by remember { mutableFloatStateOf(1f) }
-    var imgDstH by remember { mutableFloatStateOf(1f) }
+    var strokeVersion by remember { mutableIntStateOf(0) }
+    val sourceImage = remember(sourceBitmap) { sourceBitmap.asImageBitmap() }
+
+    fun imageRect(w: Float, h: Float): FloatArray {
+        val imgAspect = sourceBitmap.width.toFloat() / sourceBitmap.height.coerceAtLeast(1)
+        val boxAspect = w / h.coerceAtLeast(1f)
+        val dstW: Float
+        val dstH: Float
+        if (imgAspect > boxAspect) {
+            dstW = w
+            dstH = w / imgAspect
+        } else {
+            dstH = h
+            dstW = h * imgAspect
+        }
+        val offX = (w - dstW) / 2f
+        val offY = (h - dstH) / 2f
+        return floatArrayOf(offX, offY, dstW, dstH)
+    }
 
     fun toNorm(pos: Offset): Offset {
-        val nx = ((pos.x - imgOffX) / imgDstW.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        val ny = ((pos.y - imgOffY) / imgDstH.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val r = imageRect(viewW.toFloat(), viewH.toFloat())
+        val nx = ((pos.x - r[0]) / r[2].coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val ny = ((pos.y - r[1]) / r[3].coerceAtLeast(1f)).coerceIn(0f, 1f)
         return Offset(nx, ny)
     }
 
@@ -257,41 +274,34 @@ fun GalleryAiBrushEraserOverlay(
                     detectTapGestures { offset ->
                         val p = toNorm(offset)
                         strokes.add(BrushStroke(mutableListOf(p, p), activeRadiusFrac))
+                        strokeVersion++
                     }
                 }
                 .pointerInput(sizeIdx) {
                     detectDragGestures(
                         onDragStart = { offset ->
                             strokes.add(BrushStroke(mutableListOf(toNorm(offset)), activeRadiusFrac))
+                            strokeVersion++
                         },
                         onDrag = { change, _ ->
                             change.consume()
                             strokes.lastOrNull()?.points?.add(toNorm(change.position))
+                            strokeVersion++
                         },
                     )
                 },
         ) {
             if (sourceBitmap.isRecycled) return@Canvas
-            val imgAspect = sourceBitmap.width.toFloat() / sourceBitmap.height.coerceAtLeast(1)
-            val boxAspect = size.width / size.height.coerceAtLeast(1f)
-            val dstW: Float
-            val dstH: Float
-            if (imgAspect > boxAspect) {
-                dstW = size.width
-                dstH = size.width / imgAspect
-            } else {
-                dstH = size.height
-                dstW = size.height * imgAspect
-            }
-            val offX = (size.width - dstW) / 2f
-            val offY = (size.height - dstH) / 2f
-            imgOffX = offX
-            imgOffY = offY
-            imgDstW = dstW
-            imgDstH = dstH
+            @Suppress("UNUSED_EXPRESSION")
+            strokeVersion
+            val r = imageRect(size.width, size.height)
+            val offX = r[0]
+            val offY = r[1]
+            val dstW = r[2]
+            val dstH = r[3]
 
             drawImage(
-                image = sourceBitmap.asImageBitmap(),
+                image = sourceImage,
                 dstOffset = IntOffset(offX.roundToInt(), offY.roundToInt()),
                 dstSize = IntSize(dstW.roundToInt().coerceAtLeast(1), dstH.roundToInt().coerceAtLeast(1)),
             )

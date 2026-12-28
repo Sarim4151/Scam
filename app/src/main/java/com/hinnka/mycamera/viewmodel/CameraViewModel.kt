@@ -787,6 +787,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _currentEnginePreviewSettings = MutableStateFlow<RawEnginePreviewSettings?>(null)
     val currentEnginePreviewSettings = _currentEnginePreviewSettings.asStateFlow()
+    @Volatile
     private var yuvEnginePreviewPlan: RawEnginePreviewPlan? = null
 
     val horizonLockStabilizer = com.hinnka.mycamera.camera.HorizonLockStabilizer(getApplication())
@@ -8894,6 +8895,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun setPreferredMainCameraId(cameraId: String?) {
         viewModelScope.launch {
             userPreferencesRepository.update { preferredMainCameraId = cameraId }
+            cameraDiscovery.clearCache()
             cameraController.refreshCameraList()
         }
     }

@@ -844,7 +844,7 @@ class VideoRecorder(
                                 hpPrevOutR = y
                                 sample = y
                             }
-                            ch = ch xor 1
+                            if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         }
                         sample *= audioCfg.gainLinear
                         if (audioCfg.limiterEnabled && kotlin.math.abs(sample) > 0.85f) {

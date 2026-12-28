@@ -559,6 +559,11 @@ object ModelCatalog {
                         val buf = ByteArray(64 * 1024)
                         var downloaded = 0L
                         while (true) {
+                            kotlinx.coroutines.currentCoroutineContext().let { ctx ->
+                                if (!ctx[kotlinx.coroutines.Job]?.isActive.let { it == null || it }) {
+                                    throw kotlinx.coroutines.CancellationException("Download cancelled")
+                                }
+                            }
                             val n = input.read(buf)
                             if (n <= 0) break
                             out.write(buf, 0, n)
@@ -596,6 +601,10 @@ object ModelCatalog {
                             try {
                                 FileOutputStream(outFile).use { fos ->
                                     zis.copyTo(fos, bufferSize = 64 * 1024)
+                                }
+                                if (outFile.length() <= 1024L) {
+                                    outFile.delete()
+                                    error("Extracted model file is empty or corrupt: ${ze.name}")
                                 }
                                 extractedTflite = outFile
                             } catch (t: Throwable) {

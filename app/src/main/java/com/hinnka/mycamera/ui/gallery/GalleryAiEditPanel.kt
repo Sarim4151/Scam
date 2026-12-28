@@ -25,8 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,9 +52,7 @@ import com.hinnka.mycamera.ml.OnnxEnhancementRunner
 import com.hinnka.mycamera.ml.SpecializedImageRestoreRunner
 import com.hinnka.mycamera.ml.TiledRestorationModelRunner
 import com.hinnka.mycamera.ui.icons.AppIcons
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Definition of an AI model or instant enhancement tool selectable inside Gallery Edit's AI tab.
@@ -359,6 +355,7 @@ fun GalleryAiEditPanel(
                                     )
                                     downloadProgress.remove(item.id)
                                     if (result.isSuccess) {
+                                        com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.invalidate(catalogEntry.id)
                                         installVersion++
                                         Toast.makeText(
                                             context,
@@ -484,7 +481,7 @@ private fun GalleryAiToolCard(
             .clip(RoundedCornerShape(14.dp))
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .clickable(enabled = !isRunning || isDownloading, onClick = onClick)
+            .clickable(enabled = !isRunning && !isDownloading, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

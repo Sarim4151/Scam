@@ -223,7 +223,7 @@ object OnnxEnhancementRunner {
 
     @Synchronized
     fun invalidate(modelName: String) {
-        sessions.entries.filter { it.key.endsWith(modelName) || it.key == modelName }.forEach { (k, s) ->
+        sessions.entries.filter { it.key.endsWith(File.separator + modelName) || it.key == modelName }.forEach { (k, s) ->
             runCatching { s.close() }
             sessions.remove(k)
         }

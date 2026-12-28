@@ -117,6 +117,7 @@ class TiledRestorationModelRunner(private val context: Context) {
             activeBackend = opt.backend
         } else {
             PLog.w(TAG, "Preferred backend ${opt.backend.label} failed for $name, falling back to XNNPACK CPU: ${built.exceptionOrNull()?.message}")
+            mapped.rewind()
             val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
             val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
             interpreter = Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
@@ -433,7 +434,12 @@ class TiledRestorationModelRunner(private val context: Context) {
                         !lower.startsWith("selfie_multiclass") &&
                         !lower.startsWith("mlsd") &&
                         !lower.startsWith("ppocr") &&
-                        !lower.startsWith("mediapipe_")
+                        !lower.startsWith("mediapipe_") &&
+                        !lower.startsWith("metric3d") &&
+                        !lower.startsWith("tipsv2") &&
+                        !lower.startsWith("midas") &&
+                        !lower.startsWith("yolox") &&
+                        !lower.startsWith("hair_segmenter")
                 }
                 .sortedByDescending { f ->
                     // Prefer fast mobile SRNet/ESRGAN W8A8/float models for automatic post-capture.

@@ -4631,7 +4631,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
      * 保存编辑（只更新元数据，不修改原图）
      */
     fun saveEditMetadata(photo: MediaData, onComplete: (Boolean) -> Unit = {}) {
-        if (isSavingEditMetadata) return
+        if (isSavingEditMetadata) {
+            onComplete(false)
+            return
+        }
         val look = editLook.value
         // 检查 VIP 权限
         val currentLut = availableLuts.find { it.id == look.lutId }

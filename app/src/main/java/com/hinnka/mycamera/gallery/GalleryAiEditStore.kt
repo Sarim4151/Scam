@@ -51,7 +51,6 @@ object GalleryAiEditStore {
             tmp.delete()
             return@withContext false
         }
-        if (target.exists()) target.delete()
         val moved = tmp.renameTo(target) || run {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()

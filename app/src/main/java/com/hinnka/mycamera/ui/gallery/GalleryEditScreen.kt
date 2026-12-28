@@ -373,20 +373,22 @@ fun GalleryEditScreen(
     var showAiRestoreCatalog by remember { mutableStateOf(false) }
     var showEditVersionsDialog by remember { mutableStateOf(false) }
     var showLocalMasksDialog by remember { mutableStateOf(false) }
-    var isRunningAiRestore by remember { mutableStateOf(false) }
-    var runningAiLabel by remember { mutableStateOf<String?>(null) }
-    var pendingAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var originalBeforeAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var showingBeforeAi by remember { mutableStateOf(false) }
-    var pendingAiTag by remember { mutableStateOf<String?>(null) }
-    var showAiSplitSlider by remember { mutableStateOf(false) }
-    var showAiBrushEraser by remember { mutableStateOf(false) }
+    var isRunningAiRestore by remember(editSourcePhoto?.id) { mutableStateOf(false) }
+    var runningAiLabel by remember(editSourcePhoto?.id) { mutableStateOf<String?>(null) }
+    var pendingAiBitmap by remember(editSourcePhoto?.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var originalBeforeAiBitmap by remember(editSourcePhoto?.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var showingBeforeAi by remember(editSourcePhoto?.id) { mutableStateOf(false) }
+    var pendingAiTag by remember(editSourcePhoto?.id) { mutableStateOf<String?>(null) }
+    var showAiSplitSlider by remember(editSourcePhoto?.id) { mutableStateOf(false) }
+    var showAiBrushEraser by remember(editSourcePhoto?.id) { mutableStateOf(false) }
     val appliedAiSteps = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<String>() }
     val aiUndoStack = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<Pair<android.graphics.Bitmap, String>>() }
 
     LaunchedEffect(editSourcePhoto?.id) {
         val id = editSourcePhoto?.id ?: return@LaunchedEffect
-        val savedSteps = com.hinnka.mycamera.gallery.GalleryAiEditStore.loadAppliedSteps(context, id)
+        val savedSteps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.hinnka.mycamera.gallery.GalleryAiEditStore.loadAppliedSteps(context, id)
+        }
         if (savedSteps.isNotEmpty() && appliedAiSteps.isEmpty()) {
             appliedAiSteps.addAll(savedSteps)
         }
@@ -666,7 +668,11 @@ fun GalleryEditScreen(
                     cropPreviewBitmap = bitmap
                 }
             } else {
-                previewBitmap = bitmap
+                if (pendingAiBitmap != null && !showingBeforeAi) {
+                    if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = bitmap
+                } else {
+                    previewBitmap = bitmap
+                }
                 if (maxEdge >= 4096) {
                     settledFullSignature = renderSignature
                 }
@@ -727,6 +733,8 @@ fun GalleryEditScreen(
         editChromaNoiseReduction <= 0.001f
     val isLiveGpuPreviewSupported = editSourcePhoto?.isVideo == false &&
         editTab != EDIT_TAB_CROP &&
+        editTab != EDIT_TAB_AI &&
+        pendingAiBitmap == null &&
         editFrameId == null &&
         (!showOrigin || canRenderOriginOnLiveGpu)
     val isLiveGpuPreviewActive = isLiveGpuPreviewSupported &&
@@ -1731,12 +1739,20 @@ fun GalleryEditScreen(
                                         isSaving = true
                                         aiRestoreScope.launch {
                                             val aiBmp = pendingAiBitmap
+                                            val targetId = currentEditSourcePhoto.id
                                             if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
-                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
-                                                    context, currentPhoto.id, aiBmp, appliedAiSteps.toList()
+                                                val ok = com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
+                                                    context, targetId, aiBmp, appliedAiSteps.toList()
                                                 )
-                                            } else if (appliedAiSteps.isEmpty()) {
-                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                                if (!ok) {
+                                                    isSaving = false
+                                                    Toast.makeText(context, "Failed to save AI edit layer", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                            } else if (aiBmp == null && appliedAiSteps.isEmpty()) {
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, targetId)
+                                                }
                                             }
                                             viewModel.saveEditMetadata(currentPhoto) { success ->
                                                 isSaving = false
@@ -1777,12 +1793,20 @@ fun GalleryEditScreen(
                                         isSaving = true
                                         aiRestoreScope.launch {
                                             val aiBmp = pendingAiBitmap
+                                            val targetId = currentEditSourcePhoto.id
                                             if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
-                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
-                                                    context, currentPhoto.id, aiBmp, appliedAiSteps.toList()
+                                                val ok = com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
+                                                    context, targetId, aiBmp, appliedAiSteps.toList()
                                                 )
-                                            } else if (appliedAiSteps.isEmpty()) {
-                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                                if (!ok) {
+                                                    isSaving = false
+                                                    Toast.makeText(context, "Failed to save AI edit layer", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                            } else if (aiBmp == null && appliedAiSteps.isEmpty()) {
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, targetId)
+                                                }
                                             }
                                             viewModel.saveEditMetadata(currentPhoto) { success ->
                                                 isSaving = false
@@ -3075,7 +3099,9 @@ fun GalleryEditScreen(
                                                     pendingAiTag = null
                                                     showingBeforeAi = false
                                                     showAiSplitSlider = false
-                                                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                                    aiRestoreScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                        com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentEditSourcePhoto.id)
+                                                    }
                                                     Toast.makeText(context, "AI edits cleared", Toast.LENGTH_SHORT).show()
                                                 },
                                                 onOpenLocalMasks = { showLocalMasksDialog = true },
@@ -3379,7 +3405,9 @@ fun GalleryEditScreen(
                     showingBeforeAi = false
                     aiUndoStack.clear()
                     appliedAiSteps.clear()
-                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                    aiRestoreScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentEditSourcePhoto.id)
+                    }
                     Toast.makeText(context, "AI edit discarded", Toast.LENGTH_SHORT).show()
                 },
                 onDone = { showAiSplitSlider = false },

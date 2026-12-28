@@ -136,7 +136,7 @@ object VideoTuningController {
         val c = _config.value
         val edgeValue = when (c.edgeMode) {
             HardwareMode.OFF -> CaptureRequest.EDGE_MODE_OFF
-            HardwareMode.MINIMAL -> CaptureRequest.EDGE_MODE_ZERO_SHUTTER_LAG
+            HardwareMode.MINIMAL -> CaptureRequest.EDGE_MODE_OFF
             HardwareMode.FAST -> CaptureRequest.EDGE_MODE_FAST
             HardwareMode.HIGH_QUALITY -> CaptureRequest.EDGE_MODE_HIGH_QUALITY
         }

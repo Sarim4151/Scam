@@ -205,7 +205,7 @@ internal class RawEnginePreviewGl {
         fotufilmBake.release()
         engines.release()
         inverseAcr.release()
-        programs.values.forEach { if (it != 0) GLES30.glDeleteProgram(it) }
+        programs.values.forEach { if (it != 0) GlUtils.deleteProgram(it) }
         releaseTarget()
         reset()
     }
