@@ -1610,14 +1610,14 @@ class Camera2Controller(private val context: Context) {
         }.coerceAtLeast(1L)
         val resources = DeviceCapabilityProfile.current()?.resources
         val budgetMb = when {
-            resources == null -> 320L
-            resources.isMemoryPressure -> 256L
-            resources.totalMemBytes in 1L until (6L * 1024L * 1024L * 1024L) -> 256L
-            else -> 384L
+            resources == null -> 512L
+            resources.isMemoryPressure -> 384L
+            resources.totalMemBytes in 1L until (6L * 1024L * 1024L * 1024L) -> 384L
+            else -> 640L
         }
         val budgetBytes = budgetMb * 1024L * 1024L
         val maxByBudget = (budgetBytes / bytesPerFrame).toInt()
-        return maxByBudget.coerceIn(BURST_CAPTURE_BATCH_SIZE, 24)
+        return maxByBudget.coerceIn(16, 32)
     }
 
     private fun captureImageRequestCount(state: CameraState, reader: ImageReader): Int = when {
