@@ -55,28 +55,26 @@ object CustomModesStore {
     fun saveMode(context: Context, name: String, engineName: String, evBiasTenths: Int = 0) {
         ensureLoaded(context)
         val trimmed = name.trim().ifEmpty { "My Mode" }
-        val entry = CustomModeEntry(
-            id = "custom_${System.currentTimeMillis()}",
-            name = trimmed,
-            engineName = engineName,
-            evBiasTenths = evBiasTenths,
-        )
-        var snapshot = emptyList<CustomModeEntry>()
-        _modes.update { cur ->
-            snapshot = listOf(entry) + cur
-            snapshot
+        synchronized(this) {
+            val entry = CustomModeEntry(
+                id = "custom_${java.util.UUID.randomUUID()}",
+                name = trimmed,
+                engineName = engineName,
+                evBiasTenths = evBiasTenths,
+            )
+            val updated = listOf(entry) + _modes.value.filterNot { it.name.equals(trimmed, ignoreCase = true) }
+            _modes.value = updated
+            persist(context, updated)
         }
-        persist(context, snapshot)
     }
 
     fun deleteMode(context: Context, id: String) {
         ensureLoaded(context)
-        var snapshot = emptyList<CustomModeEntry>()
-        _modes.update { cur ->
-            snapshot = cur.filterNot { it.id == id }
-            snapshot
+        synchronized(this) {
+            val updated = _modes.value.filterNot { it.id == id }
+            _modes.value = updated
+            persist(context, updated)
         }
-        persist(context, snapshot)
     }
 
     private fun persist(context: Context, list: List<CustomModeEntry>) {

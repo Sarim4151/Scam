@@ -10861,18 +10861,23 @@ class Camera2Controller(private val context: Context) {
         if (handler != null) {
             val latch = java.util.concurrent.CountDownLatch(1)
             releaseCloseLatch = latch
-            handler.post {
+            val posted = handler.post {
                 closeCamera()
                 if (cameraDeviceLifecycle == CameraDeviceLifecycle.CLOSED) {
                     latch.countDown()
                 }
             }
-            try {
-                latch.await(2000, java.util.concurrent.TimeUnit.MILLISECONDS)
-            } catch (e: InterruptedException) {
-                PLog.e(TAG, "Interrupted while waiting for camera close during release", e)
-            } finally {
+            if (posted) {
+                try {
+                    latch.await(2000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                } catch (e: InterruptedException) {
+                    PLog.e(TAG, "Interrupted while waiting for camera close during release", e)
+                } finally {
+                    releaseCloseLatch = null
+                }
+            } else {
                 releaseCloseLatch = null
+                closeCamera()
             }
         } else {
             closeCamera()

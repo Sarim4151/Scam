@@ -111,6 +111,11 @@ class LutCreatorViewModel(application: Application) : AndroidViewModel(applicati
     fun resetToIdle() {
         _uiState.value = LutCreatorUiState.Idle
     }
+
+    override fun onCleared() {
+        lutManager.release()
+        super.onCleared()
+    }
 }
 
 data class LocalImagePairInput(

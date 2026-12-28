@@ -510,6 +510,11 @@ object ModelCatalog {
             if (tflite.exists()) tflite.delete()
             if (task.exists()) task.delete()
             if (zip.exists()) zip.delete()
+            val onnx = File(OnnxEnhancementRunner.modelsDir(context), "${entry.id}.onnx")
+            if (onnx.exists()) {
+                OnnxEnhancementRunner.invalidate(onnx.name)
+                onnx.delete()
+            }
             entry.title
         }
     }

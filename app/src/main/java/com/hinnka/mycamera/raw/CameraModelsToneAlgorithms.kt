@@ -358,8 +358,13 @@ internal object ArriRevealToneShader {
                     // Wide-latitude display S-curve anchored at LogC3 18% grey (0.391)
                     float centered = clamp((lc - 0.391) * 1.42 + 0.5, 0.0, 1.0);
                     float s = centered * centered * (3.0 - 2.0 * centered);
-                    float linOut = 0.004 * smoothstep(0.0, 0.015, y) + pow(max(s, 1e-6), 2.2) * 0.98;
-                    rgb *= linOut / y;
+                    float c0 = clamp((arriLogC3(0.0) - 0.391) * 1.42 + 0.5, 0.0, 1.0);
+                    float s0 = c0 * c0 * (3.0 - 2.0 * c0);
+                    float toe = smoothstep(0.0, 0.015, y);
+                    float rawLin = max(pow(max(s, 1e-6), 2.2) - pow(max(s0, 1e-6), 2.2), 0.0) * 0.98;
+                    float linOut = (0.004 + rawLin) * toe;
+                    float gain = clamp(linOut / max(y, 1e-5), 0.0, 6.0);
+                    rgb *= gain;
                 }
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
@@ -447,8 +452,13 @@ internal object RedIpp2ToneShader {
                     // Medium Contrast S-curve anchored at Log3G10 18% grey (1/3 = 0.3333)
                     float centered = clamp((l3 - 0.333333) * 1.56 + 0.5, 0.0, 1.0);
                     float s = centered * centered * (3.0 - 2.0 * centered);
-                    float linOut = 0.002 * smoothstep(0.0, 0.015, y) + pow(max(s, 1e-6), 2.2) * 0.99;
-                    rgb *= linOut / y;
+                    float c0 = clamp((redLog3G10(0.0) - 0.333333) * 1.56 + 0.5, 0.0, 1.0);
+                    float s0 = c0 * c0 * (3.0 - 2.0 * c0);
+                    float toe = smoothstep(0.0, 0.015, y);
+                    float rawLin = max(pow(max(s, 1e-6), 2.2) - pow(max(s0, 1e-6), 2.2), 0.0) * 0.99;
+                    float linOut = (0.002 + rawLin) * toe;
+                    float gain = clamp(linOut / max(y, 1e-5), 0.0, 6.0);
+                    rgb *= gain;
                 }
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);

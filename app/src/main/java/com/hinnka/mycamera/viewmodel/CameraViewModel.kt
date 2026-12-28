@@ -972,6 +972,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }.getOrDefault(com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST)
         classifier.setBackend(savedScene)
     }
+    private val _magicTouchPointNorm = MutableStateFlow<Pair<Float, Float>?>(null)
+    val magicTouchPointNorm: StateFlow<Pair<Float, Float>?> = _magicTouchPointNorm.asStateFlow()
+
+    fun setMagicTouchPoint(normX: Float, normY: Float) {
+        _magicTouchPointNorm.value = normX.coerceIn(0f, 1f) to normY.coerceIn(0f, 1f)
+    }
+
+    private var macroPreviousFocusPeaking: Boolean? = null
+
     private val _subjectMaskBackend = MutableStateFlow(
         runCatching {
             com.hinnka.mycamera.ml.SubjectMaskBackend.valueOf(
@@ -1227,11 +1236,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.ORMBG,
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.MODNET,
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.UNISAL_SALIENCY,
-                                        com.hinnka.mycamera.ml.SubjectMaskBackend.HAIR_SEGMENTER,
-                                        com.hinnka.mycamera.ml.SubjectMaskBackend.MAGIC_TOUCH ->
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.HAIR_SEGMENTER ->
                                             chosenMask.catalogModelId?.takeIf {
                                                 com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it)
                                             }
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.MAGIC_TOUCH -> null
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST -> {
                                             val preferSelfie = state.value.captureMode == CaptureMode.PORTRAIT ||
                                                 cameraController.getLensFacing() == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
@@ -1261,7 +1270,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         }
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.ML_KIT_SUBJECT -> null
                                     }
-                                    val segResult = if (targetSegId != null) {
+                                    val segResult = if (chosenMask == com.hinnka.mycamera.ml.SubjectMaskBackend.MAGIC_TOUCH &&
+                                        com.hinnka.mycamera.ml.MediaPipeTasksRunner.isModelAvailable(
+                                            appCtx,
+                                            com.hinnka.mycamera.ml.MediaPipeTasksRunner.ID_MAGIC_TOUCH,
+                                        )
+                                    ) {
+                                        val tp = _magicTouchPointNorm.value
+                                        com.hinnka.mycamera.ml.MediaPipeTasksRunner.segmentAtPoint(
+                                            context = appCtx,
+                                            bitmap = frame,
+                                            tapX = tp?.first ?: 0.5f,
+                                            tapY = tp?.second ?: 0.5f,
+                                        )
+                                    } else if (targetSegId != null) {
                                         com.hinnka.mycamera.ml.TfliteVisionModelRunner.segmentForeground(appCtx, targetSegId, frame)
                                     } else null
                                     if (segResult != null) {
@@ -1687,7 +1709,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             curLens.copy(enabled = profile.enableLensCorrection)
         }
-        _macroModeState.value = _macroModeState.value.copy(enabled = profile.enableMacro)
+        setMacroModeEnabled(profile.enableMacro)
         if (_focusPeakingEnabled.value != profile.enableFocusPeaking) {
             _focusPeakingEnabled.value = profile.enableFocusPeaking
             glSurfaceView?.setFocusPeaking(profile.enableFocusPeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
@@ -1708,7 +1730,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _zeroDceNightEnabled.value = false
         _neuralWbEnabled.value = false
         _lensOpticalConfig.value = _lensOpticalConfig.value.copy(enabled = false)
-        _macroModeState.value = _macroModeState.value.copy(enabled = false)
+        setMacroModeEnabled(false)
         if (_focusPeakingEnabled.value) {
             _focusPeakingEnabled.value = false
             glSurfaceView?.setFocusPeaking(false, androidx.compose.ui.graphics.Color(0xFFFF4D36))
@@ -3689,7 +3711,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setMacroModeEnabled(enabled: Boolean) {
-        val closest = if (enabled) com.hinnka.mycamera.camera.MacroModeController.selectClosestFocusLens() else null
+        val closest = if (enabled) {
+            com.hinnka.mycamera.camera.MacroModeController.selectClosestFocusLens(
+                preference = _macroModeState.value.lensPreference,
+            )
+        } else null
         val prevPreset = _macroModeState.value.preset
         _macroModeState.value = _macroModeState.value.copy(
             enabled = enabled,
@@ -3748,9 +3774,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             setExposureCompensation(0)
         }
-        if (next.focusPeakingEnabled != _focusPeakingEnabled.value && next.enabled) {
+        if (next.enabled && !prev.enabled && macroPreviousFocusPeaking == null) {
+            macroPreviousFocusPeaking = _focusPeakingEnabled.value
+        }
+        if (next.enabled && next.focusPeakingEnabled != _focusPeakingEnabled.value) {
             _focusPeakingEnabled.value = next.focusPeakingEnabled
             glSurfaceView?.setFocusPeaking(next.focusPeakingEnabled, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+        } else if (!next.enabled && prev.enabled) {
+            macroPreviousFocusPeaking?.let { restorePeaking ->
+                macroPreviousFocusPeaking = null
+                if (_focusPeakingEnabled.value != restorePeaking) {
+                    _focusPeakingEnabled.value = restorePeaking
+                    glSurfaceView?.setFocusPeaking(restorePeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+                }
+            }
         }
     }
 
@@ -10218,6 +10255,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.invalidate()
         com.hinnka.mycamera.ml.MediaPipeTasksRunner.closeAll()
         com.hinnka.mycamera.ml.SpecializedImageRestoreRunner.closeAll()
+        com.hinnka.mycamera.ml.OnnxEnhancementRunner.closeAll()
+        com.hinnka.mycamera.ml.AdaptiveToneLutRunner.close()
         previewEyeFocusProcessor.close()
         locationManager.stopUpdates()
         cameraController.release()
@@ -10228,7 +10267,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
         // Accepted photo jobs retain their own images until the process-wide queue finishes.
         burstImageCount = 0
-        multipleExposureState.previewBitmap?.recycle()
+        multipleExposureState.previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+        multipleExposureState = MultipleExposureSessionState()
         multipleExposureState.sessionId?.let { GalleryManager.clearMultipleExposureSession(getApplication(), it) }
         super.onCleared()
     }

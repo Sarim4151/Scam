@@ -72,9 +72,11 @@ fun VideoTuningSheet(
     val vCfg = uiState.videoConfig
     val vCaps = uiState.videoCapabilities
 
-    // Push live Video Tuning sliders & selected 33-engine look straight into the Video GL shader.
-    LaunchedEffect(cfg) {
-        viewModel.applyLiveVideoTuningRecipe(VideoEngineLookMapper.toLiveColorRecipe(cfg))
+    // Push live Video Tuning sliders & selected 33-engine look into the Video GL shader only while in Video mode.
+    LaunchedEffect(cfg, uiState.captureMode) {
+        if (uiState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO) {
+            viewModel.applyLiveVideoTuningRecipe(VideoEngineLookMapper.toLiveColorRecipe(cfg))
+        }
     }
 
     Box(
@@ -140,7 +142,8 @@ fun VideoTuningSheet(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                VideoBitratePreset.entries.forEach { br ->
+                val bitrates = vCaps.availableBitrates.ifEmpty { VideoBitratePreset.entries }
+                bitrates.forEach { br ->
                     FilterChip(
                         selected = vCfg.bitrate == br,
                         onClick = { viewModel.setVideoBitrate(br) },
@@ -225,7 +228,6 @@ fun VideoTuningSheet(
                         selected = cfg.selectedEngineLookName == engine.name,
                         onClick = {
                             VideoTuningController.update(context) { it.copy(selectedEngineLookName = engine.name) }
-                            viewModel.setRawColorEngine(engine)
                         },
                         label = { Text(engine.name, fontSize = 11.sp) },
                     )

@@ -2927,8 +2927,13 @@ internal fun M3CameraLayout(
                 viewModel.updateCinemaMonitoring { it.copy(anamorphic = it.anamorphic.next()) }
             },
             onAudioConsoleToggle = { enabled ->
-                if (enabled) viewModel.audioConsoleController.startMetering()
-                else viewModel.audioConsoleController.stopMetering()
+                if (enabled) {
+                    if (!viewModel.state.value.videoRecordingState.isRecording) {
+                        viewModel.audioConsoleController.startMetering()
+                    }
+                } else {
+                    viewModel.audioConsoleController.stopMetering()
+                }
             },
             onTeleprompterToggle = { enabled ->
                 viewModel.updateTeleprompter { it.copy(visible = enabled) }

@@ -60,6 +60,6 @@ object NpuDelegateHelper {
             setNumThreads(cpuThreads)
             setUseXNNPACK(true)
         }
-        return OptionsResult(cpuOpts, if (preferNpu) Backend.NNAPI_NPU else Backend.XNNPACK_CPU)
+        return OptionsResult(cpuOpts, Backend.XNNPACK_CPU)
     }
 }

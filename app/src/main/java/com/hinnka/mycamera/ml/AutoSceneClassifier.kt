@@ -138,12 +138,10 @@ enum class SubjectMaskBackend(
     fun isReady(context: Context): Boolean {
         if (isBundled) return true
         val id = catalogModelId ?: return false
-        if (TfliteVisionModelRunner.isModelAvailable(context, id)) return true
         if (this == MAGIC_TOUCH) {
-            return java.io.File(context.filesDir, "ai_models/mediapipe_magic_touch.task").isFile ||
-                java.io.File(context.filesDir, "models/mediapipe_magic_touch.task").isFile
+            return MediaPipeTasksRunner.isModelAvailable(context, id)
         }
-        return false
+        return TfliteVisionModelRunner.isModelAvailable(context, id)
     }
 
     fun next(): SubjectMaskBackend {

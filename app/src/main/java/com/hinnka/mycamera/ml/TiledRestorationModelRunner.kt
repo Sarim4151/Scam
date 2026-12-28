@@ -156,16 +156,23 @@ class TiledRestorationModelRunner(private val context: Context) {
             val maxScale = maxOf(scaleX, scaleY)
             val maxInEdge = (maxOutputLongEdge / maxScale).toInt().coerceAtLeast(tileW)
             val srcLong = maxOf(bitmap.width, bitmap.height)
-            val workBmp = if (srcLong > maxInEdge) {
-                val r = maxInEdge.toFloat() / srcLong
-                Bitmap.createScaledBitmap(
-                    bitmap,
-                    (bitmap.width * r).toInt().coerceAtLeast(1),
-                    (bitmap.height * r).toInt().coerceAtLeast(1),
-                    true,
-                )
+            val baseSrc = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return@synchronized bitmap
             } else {
                 bitmap
+            }
+            val workBmp = if (srcLong > maxInEdge) {
+                val r = maxInEdge.toFloat() / srcLong
+                val scaled = Bitmap.createScaledBitmap(
+                    baseSrc,
+                    (baseSrc.width * r).toInt().coerceAtLeast(1),
+                    (baseSrc.height * r).toInt().coerceAtLeast(1),
+                    true,
+                )
+                if (baseSrc !== bitmap && !baseSrc.isRecycled) baseSrc.recycle()
+                scaled
+            } else {
+                baseSrc
             }
             workingBitmap = workBmp
 

@@ -369,10 +369,10 @@ object DeviceCapabilityProfile {
         val frameBytes = (safeW * safeH * bytesPerPixel.coerceAtLeast(1)).coerceAtLeast(1L)
         val availBytes = res?.availMemBytes?.takeIf { it > 0L } ?: (900L * 1024L * 1024L)
         val budgetBytes = (availBytes * 28L) / 100L
-        val ramCap = (budgetBytes / frameBytes).toInt().coerceIn(3, 10)
+        val ramCap = (budgetBytes / frameBytes).toInt().coerceIn(1, 10)
         val backoff = res?.backoffScale ?: 1.0f
         val scaledCap = when {
-            backoff <= 0.25f -> 3
+            backoff <= 0.25f -> minOf(ramCap, 2)
             backoff < 1.0f -> minOf(ramCap, 5)
             availBytes >= 2_200L * 1024L * 1024L -> minOf(ramCap, 10)
             availBytes >= 1_200L * 1024L * 1024L -> minOf(ramCap, 7)
@@ -560,8 +560,11 @@ object DeviceCapabilityProfile {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
-        // Auto-clear transient foreground trim flags once free RAM recovers
-        if (!memInfo.lowMemory && memInfo.availMem > 384L * 1024L * 1024L) {
+        // Clear foreground trim flags only after memory comfortably recovers (hysteresis >25% total RAM)
+        val recoveryThreshold = maxOf(512L * 1024L * 1024L, memInfo.totalMem / 4L)
+        if (!memInfo.lowMemory && memInfo.availMem > recoveryThreshold &&
+            currentTrimMemoryLevel < ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
             currentTrimMemoryLevel = 0
         }
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager

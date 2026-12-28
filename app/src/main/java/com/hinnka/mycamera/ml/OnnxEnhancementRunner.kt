@@ -113,7 +113,7 @@ object OnnxEnhancementRunner {
                 source.copy(Bitmap.Config.ARGB_8888, false)?.also { swSrc = it } ?: return null
             } else source
             // Cap input long edge for 4x SR so accumulator arrays stay safely within mobile RAM.
-            val maxInEdge = if (scale >= 4) 1024 else 1600
+            val maxInEdge = if (scale >= 4) 512 else 1280
             val longEdge = maxOf(baseSrc.width, baseSrc.height)
             val working = if (longEdge > maxInEdge) {
                 val ratio = maxInEdge.toFloat() / longEdge.toFloat()
@@ -218,6 +218,14 @@ object OnnxEnhancementRunner {
             PLog.e(TAG, "ONNX inference failed for $modelName", it)
         }.getOrNull().also {
             swSrc?.let { b -> if (b !== source && !b.isRecycled) b.recycle() }
+        }
+    }
+
+    @Synchronized
+    fun invalidate(modelName: String) {
+        sessions.entries.filter { it.key.endsWith(modelName) || it.key == modelName }.forEach { (k, s) ->
+            runCatching { s.close() }
+            sessions.remove(k)
         }
     }
 

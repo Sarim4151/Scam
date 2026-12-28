@@ -522,13 +522,17 @@ object SpecializedImageRestoreRunner {
     }
 
     fun invalidate(modelId: String) {
-        cache.remove(modelId)?.let { runCatching { it.interpreter.close() } }
+        cache.remove(modelId)?.let { entry ->
+            synchronized(entry.lock) { runCatching { entry.interpreter.close() } }
+        }
     }
 
     fun closeAll() {
         val keys = cache.keys().toList()
         for (k in keys) {
-            cache.remove(k)?.let { runCatching { it.interpreter.close() } }
+            cache.remove(k)?.let { entry ->
+                synchronized(entry.lock) { runCatching { entry.interpreter.close() } }
+            }
         }
     }
 
@@ -538,7 +542,9 @@ object SpecializedImageRestoreRunner {
         val stamp = file.lastModified() xor file.length()
         val existing = cache[modelId]
         if (existing != null && existing.stamp == stamp) return existing
-        existing?.let { runCatching { it.interpreter.close() } }
+        existing?.let { entry ->
+            synchronized(entry.lock) { runCatching { entry.interpreter.close() } }
+        }
         return runCatching {
             val mapped = FileInputStream(file).use { fis ->
                 fis.channel.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())

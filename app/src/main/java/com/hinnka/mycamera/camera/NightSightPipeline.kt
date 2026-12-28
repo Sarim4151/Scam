@@ -221,7 +221,8 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         strength: Float = 0.72f,
     ): FloatArray {
         val s = strength.coerceIn(0f, 1f)
-        if (s <= 0.01f || width < 3 || height < 3 || linearRgb.size < width * height * 3) {
+        val sizeLong = width.toLong() * height.toLong() * 3L
+        if (s <= 0.01f || width < 3 || height < 3 || sizeLong !in 1L..Int.MAX_VALUE.toLong() || linearRgb.size.toLong() < sizeLong) {
             return linearRgb
         }
         val out = linearRgb.copyOf()

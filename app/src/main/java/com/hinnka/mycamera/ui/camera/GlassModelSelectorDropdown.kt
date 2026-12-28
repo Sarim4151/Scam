@@ -604,6 +604,6 @@ fun BoxScope.ViewfinderQuickOverlays(
         modifier = Modifier
             .align(Alignment.TopStart)
             .padding(top = 128.dp, start = 14.dp, end = 14.dp)
-            .zIndex(18f),
+            .zIndex(21f),
     )
 }

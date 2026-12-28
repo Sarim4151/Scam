@@ -3424,7 +3424,13 @@ fun SettingsScreen(
                                 "Universal mode active — works identically on any Android phone. Tap to opt into tuning for your sensor (${android.os.Build.MODEL})."
                             },
                             onClick = {
-                                com.hinnka.mycamera.camera.SensorSpecificTuningState.toggle(context)
+                                val next = !sensorTuningEnabled
+                                com.hinnka.mycamera.camera.SensorSpecificTuningState.setEnabled(context, next)
+                                com.hinnka.mycamera.camera.ScamFeaturesHub.setEnabled(
+                                    context,
+                                    com.hinnka.mycamera.camera.ScamFeaturesHub.ID_SENSOR_TUNING,
+                                    next,
+                                )
                             },
                         )
 

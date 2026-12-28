@@ -70,9 +70,15 @@ class FrameManager(private val context: Context) {
                 templateCache.trimToSize(4)
                 locationCache.trimToSize(32)
             }
-            level == 0 ||
-                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
-                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                templateCache.trimToSize(8)
+                locationCache.trimToSize(64)
+            }
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                templateCache.trimToSize(12)
+                locationCache.trimToSize(128)
+            }
+            level == 0 -> {
                 templateCache.resize(DeviceCapabilityProfile.recommendedFrameCacheCount(context))
                 locationCache.resize(DeviceCapabilityProfile.recommendedLocationCacheCount(context))
             }
@@ -81,6 +87,12 @@ class FrameManager(private val context: Context) {
 
     init {
         DeviceCapabilityProfile.registerTrimMemoryListener(trimMemoryListener)
+    }
+
+    fun release() {
+        DeviceCapabilityProfile.unregisterTrimMemoryListener(trimMemoryListener)
+        templateCache.evictAll()
+        locationCache.evictAll()
     }
     
     // 可用边框列表

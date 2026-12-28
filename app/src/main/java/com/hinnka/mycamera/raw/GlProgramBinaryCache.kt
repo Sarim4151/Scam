@@ -43,9 +43,14 @@ internal object GlProgramBinaryCache {
      * Tells tile-based GPUs (Mali / Adreno) that [GLES30.GL_COLOR_ATTACHMENT0] is dead after the
      * current pass has finished reading it, avoiding wasteful DRAM write-back. Bit-identical output.
      */
+    private val defaultColorAttachment = intArrayOf(GLES30.GL_COLOR)
+
     fun invalidateColorAttachment(framebufferTarget: Int = GLES30.GL_FRAMEBUFFER) {
         runCatching {
-            GLES30.glInvalidateFramebuffer(framebufferTarget, 1, colorAttachment0, 0)
+            val bound = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, bound, 0)
+            val att = if (bound[0] == 0) defaultColorAttachment else colorAttachment0
+            GLES30.glInvalidateFramebuffer(framebufferTarget, 1, att, 0)
         }
     }
 
@@ -96,9 +101,10 @@ internal object GlProgramBinaryCache {
             buf.put(raw, 8, length)
             buf.position(0)
             GLES30.glProgramBinary(program, format, buf, length)
+            val binaryErr = GLES30.glGetError()
             val linked = IntArray(1)
             GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, linked, 0)
-            if (linked[0] != GLES30.GL_FALSE) {
+            if (binaryErr == GLES30.GL_NO_ERROR && linked[0] != GLES30.GL_FALSE) {
                 program
             } else {
                 GLES30.glDeleteProgram(program)
@@ -135,7 +141,7 @@ internal object GlProgramBinaryCache {
         val buf = ByteBuffer.allocateDirect(expectedLen).order(ByteOrder.nativeOrder())
         val ok = runCatching {
             GLES30.glGetProgramBinary(program, expectedLen, actualLen, 0, formatOut, 0, buf)
-            true
+            GLES30.glGetError() == GLES30.GL_NO_ERROR
         }.getOrDefault(false)
         if (!ok || actualLen[0] <= 0 || actualLen[0] > expectedLen) return
 
@@ -157,8 +163,7 @@ internal object GlProgramBinaryCache {
                 val target = File(dir, "$key.bin")
                 tmp.writeBytes(bytes)
                 if (!tmp.renameTo(target)) {
-                    target.writeBytes(bytes)
-                    tmp.delete()
+                    runCatching { tmp.delete() }
                 }
             }
         }

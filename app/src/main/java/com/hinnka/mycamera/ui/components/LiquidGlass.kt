@@ -223,7 +223,11 @@ internal fun Modifier.liquidGlassBackground(
                 sampleBottomLeftInRoot.isSpecified -> sampleBottomLeftInRoot - Offset(0f, height)
                 else -> Offset.Unspecified
             }
-            if (!BACKDROP_SUPPORTED || !surfacePosition.isSpecified || !backdropPosition.isSpecified ||
+            val isFlatPanel = style.blurRadius == 0.dp &&
+                style.refractionAmount == 0.dp &&
+                style.saturation == 1f &&
+                style.highlightAlpha <= 0f
+            if (isFlatPanel || !BACKDROP_SUPPORTED || !surfacePosition.isSpecified || !backdropPosition.isSpecified ||
                 backdropSize == IntSize.Zero
             ) {
                 return@drawWithCache onDrawBehind {

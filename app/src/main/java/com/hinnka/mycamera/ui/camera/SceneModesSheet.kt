@@ -48,7 +48,7 @@ import com.hinnka.mycamera.camera.UniversalNightModePlanner
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Opaque dark modal picker exposing all 31 calibrated pro photography scene modes.
+ * Opaque dark modal picker exposing all 48 calibrated pro photography scene modes.
  * Honors [keepSelectedEngine]: when ON, selecting any mode keeps the user's current
  * rendering engine while applying every scene-specific setting automatically.
  */
@@ -522,18 +522,23 @@ fun SceneModesSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = if (isFav) "★" else "☆",
-                            color = if (isFav) Color(0xFFFACC15) else Color(0xFF6B7280),
-                            fontSize = 15.sp,
+                        androidx.compose.foundation.layout.Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .padding(end = 8.dp)
+                                .padding(end = 4.dp)
                                 .clickable {
                                     val next = if (isFav) favoriteIds - profile.id else favoriteIds + profile.id
                                     favoriteIds = next
                                     favPrefs.edit().putStringSet("ids", next).apply()
-                                },
-                        )
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = if (isFav) "★" else "☆",
+                                color = if (isFav) Color(0xFFFACC15) else Color(0xFF6B7280),
+                                fontSize = 15.sp,
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = profile.name,

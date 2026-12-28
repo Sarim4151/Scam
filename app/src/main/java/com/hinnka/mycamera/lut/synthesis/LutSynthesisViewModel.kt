@@ -334,6 +334,7 @@ class LutSynthesisViewModel(application: Application) : AndroidViewModel(applica
         super.onCleared()
         renderJob?.cancel()
         imageProcessor.release()
+        lutManager.release()
     }
 }
 

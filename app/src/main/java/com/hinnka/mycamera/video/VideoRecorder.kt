@@ -494,9 +494,15 @@ class VideoRecorder(
             }
             val resolvedColorConfig = resolveVideoEncoderColorConfig(codecInfo, requestedCodecMime, requestedColorConfig)
             preparedEncoderColorConfig = resolvedColorConfig
+            val resolvedBitrate = codecInfo?.let { info ->
+                runCatching {
+                    val range = info.getCapabilitiesForType(requestedCodecMime).videoCapabilities.bitrateRange
+                    videoBitrate.coerceIn(range.lower, range.upper)
+                }.getOrDefault(videoBitrate)
+            } ?: videoBitrate
             val format = MediaFormat.createVideoFormat(requestedCodecMime, width, height).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate)
+                setInteger(MediaFormat.KEY_BIT_RATE, resolvedBitrate)
                 setInteger(MediaFormat.KEY_FRAME_RATE, requestedFps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL)
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
@@ -512,6 +518,8 @@ class VideoRecorder(
                 PLog.e(TAG, "Failed to start video encoder with primary config: ${e.message}")
                 if (isCbrSupported) {
                     PLog.i(TAG, "Retrying with VBR as fallback...")
+                    inputSurface?.release()
+                    inputSurface = null
                     format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                     reset()
                     configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

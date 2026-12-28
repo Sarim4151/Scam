@@ -177,11 +177,15 @@ class LutManager(private val context: Context) {
     private val trimMemoryListener: (Int) -> Unit = { level ->
         when {
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                lutCache.trimToSize((CACHE_SIZE / 4).coerceAtLeast(4))
+            }
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
                 lutCache.trimToSize((CACHE_SIZE / 2).coerceAtLeast(8))
             }
-            level == 0 ||
-                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
-                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                lutCache.trimToSize(((CACHE_SIZE * 3) / 4).coerceAtLeast(12))
+            }
+            level == 0 -> {
                 val target = runCatching {
                     com.hinnka.mycamera.camera.DeviceCapabilityProfile.recommendedLutCacheCount(context)
                 }.getOrDefault(CACHE_SIZE).coerceAtLeast(CACHE_SIZE)
@@ -196,6 +200,8 @@ class LutManager(private val context: Context) {
 
     fun release() {
         com.hinnka.mycamera.camera.DeviceCapabilityProfile.unregisterTrimMemoryListener(trimMemoryListener)
+        lutCache.evictAll()
+        tendencyCache.clear()
     }
 
     // LUT 色彩倾向缓存 (ID -> [R, G, B])，线程安全避免并发读写崩溃
