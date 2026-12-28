@@ -30,9 +30,10 @@ import com.hinnka.mycamera.ml.SceneDetectorBackend
 import com.hinnka.mycamera.ml.SubjectMaskBackend
 
 /**
- * Complete in-app reference guide explaining every camera mode, all 22 RAW rendering engines,
+ * Complete in-app reference guide explaining every camera mode, all 33 RAW rendering engines,
+ * all 48 Pro Scene Modes, Concert/Macro/Night/Custom Modes, Video Tuning & Audio DSP,
  * all 14 Pro Lab tabs (with instant live search), every AI/computational model, Virtual Lighting
- * Studio, noise/detail tech, and Pro video tools.
+ * Studio, noise/detail tech, and performance/audit safeguards.
  */
 @Composable
 fun CameraGuideScreen(
@@ -434,6 +435,9 @@ fun CameraGuideScreen(
                     "Oppo LUMO×H / Oppo Master / Apple Photonic / Galaxy S26 / Sony" to "Flagship smartphone color science with velvety shadows, skin protection, and restrained foliage greens.",
                     "Spektrafilm / Fotufilm / AgX / Sigmoid / Filmic" to "Physical film & scene-referred darkroom curves (with RGC neon protection on AgX/Sigmoid/Filmic).",
                     "Neutral / Soft Portrait / Silver Monochrome / Standard" to "Reference neutral, gentle portrait tones, true high-contrast B&W, and Adobe DCP baseline.",
+                    "Google Pixel HDR / Nikon Rich Portrait / Xiaomi Leica Auth" to "Calibrated mobile & mirrorless profiles with natural shadow lift, rich skin depth, and Leica-inspired contrast.",
+                    "Sony S-Cinetone / Fujifilm Classic Chrome / Classic Neg / Eterna" to "Rich cinema & documentary film simulations with balanced greens, soft rolloff, and authentic tonal separation.",
+                    "Ricoh Positive Film / ARRI Reveal / Kodak 2383 / RED IPP2" to "Street slide pop and theatrical cinema print transforms with smooth near-black toe & gain safety.",
                 ),
             )
 
@@ -618,6 +622,16 @@ fun CameraGuideScreen(
                     "Open-Source Color & Edit Upgrades" to "Raw-Alchemy Log-LUT-to-RAW Bridge (S-Log3, F-Log2, C-Log, V-Log, LogC3), EmulsionPresets Lightroom .xmp Preset Importer, Chromacal D65-neutral 3×3 CCM Calibrator, Camera Color Matcher, and RapidRAW-style Non-Destructive Edit Stack.",
                     "Sony IMX882 / LYT-600 Noise Profile" to "Selectable calibrated 1/1.95\" binned noise model under Settings → RAW Noise Profile (keeps Universal mode clean by default).",
                     "Custom Engine Studio (Viewfinder → Calibrate)" to "Calibrate your own rendering engine: base tone curve, EV, contrast, highlight shoulder, shadow/black lift, WB temp & tint, saturation, split-tone, sharpening, denoise scales, grain, and halation. Save multiple named engines, copy JSON, or export directly as a .cube 3D LUT to Downloads/Scam_LUTs/.",
+                    "Modes Tab: 48 Presets, Favorites & Recent" to "Click any active mode again to toggle it off. Pin favorites with ★, jump via the Recent strip, and view per-mode EV hints directly in Modes.",
+                    "Concert Mode (Modes → Concert Mode)" to "Moved cleanly inside the Modes tab. Turning it ON auto-opens settings and shows a compact 34dp active-only icon on the viewfinder, plus live 50/60 Hz Camera2 anti-flicker & bass pad/limiter.",
+                    "Pro Macro Mode (Modes → Pro Macro Mode)" to "Auto/Ultra-Wide/Telemacro lens preference, focus peaking (restores on exit), centered 4×/8× Loupe reticle, 5/7/9-frame focus stacking wired to shutter, 2s anti-shake timer, and diffuse warm-white fill-light overlay.",
+                    "Custom Modes (Modes → Custom Modes)" to "Save your active rendering engine & EV bias as a reusable named mode with UUID persistence, tap to apply anytime, or delete with ✕.",
+                    "Universal Night Mode + 4 Pro Stack Modules" to "Auto/Handheld/Tripod/Astro planner (Dark Shading, Pyramid Motion Align, Star Drift Align, Fast Bilateral Tone) wired to shutter planning with settings inside Night tab & Modes → Night.",
+                    "Native Samsung Log LUTs & 48/100 fps" to "5 Resolve-based 65³ Samsung Log LUTs live natively in LUTs → Log, and 48/100 fps live natively inside Video FPS (no separate popup).",
+                    "Video Image Tuning & 33-Engine Live Look" to "Tap the yellow Video icon in Video mode for live sharpening (including engine clarity), hardware EDGE/NR ISP modes, contrast/saturation/warmth/tint/highlights/shadows, device-validated bitrate, resolution, FPS, stabilization, Log, and all 33 engine looks (without changing your RAW photo engine).",
+                    "Live Video Audio Console DSP" to "In-place stereo PCM gain, tanh soft-knee safety limiter, LOW_CUT (120 Hz) & VOICE_FOCUS (200 Hz + 2 dB lift) high-pass filtering, plus safe AudioRecord handoff before recording starts.",
+                    "MagicTouch (Tap to Segment)" to "Fixed live preview & photo dispatch to MediaPipe InteractiveSegmenter (.task) with accurate readiness check and tap-point support.",
+                    "RAM Caps, GL Binary Cache & Menu Lag Fix" to "Persistent glProgramBinary shader caching, flat LiquidGlass fast-path for smooth menus, restored dynamic RAM/thermal caps across ZSL/burst/LUT/frame caches, leak fixes, and universal Sensor-Specific Tuning gating (OFF by default).",
                 ),
             )
 
