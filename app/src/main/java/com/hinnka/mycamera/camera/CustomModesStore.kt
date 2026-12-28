@@ -77,6 +77,42 @@ object CustomModesStore {
         }
     }
 
+    fun exportAllJson(): String {
+        val arr = JSONArray()
+        _modes.value.forEach { m ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", m.id)
+                    put("name", m.name)
+                    put("engineName", m.engineName)
+                    put("evBiasTenths", m.evBiasTenths)
+                },
+            )
+        }
+        return arr.toString(2)
+    }
+
+    fun importJson(context: Context, rawJson: String): Int {
+        ensureLoaded(context)
+        return runCatching {
+            val arr = JSONArray(rawJson.trim())
+            var imported = 0
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val name = o.optString("name", "").trim()
+                if (name.isEmpty()) continue
+                saveMode(
+                    context = context,
+                    name = name,
+                    engineName = o.optString("engineName", "Standard"),
+                    evBiasTenths = o.optInt("evBiasTenths", 0),
+                )
+                imported++
+            }
+            imported
+        }.getOrDefault(0)
+    }
+
     private fun persist(context: Context, list: List<CustomModeEntry>) {
         runCatching {
             val arr = JSONArray()

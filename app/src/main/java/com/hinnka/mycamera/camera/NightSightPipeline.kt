@@ -294,6 +294,40 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         return if (count > 0) (sum / count).toFloat() else 0f
     }
 
+    /**
+     * Executes the complete Universal Night Mode Pro Stack across linear RGB frames,
+     * chaining dark shading thermal-banding removal, sigma-clipped merge, chroma cleanup,
+     * and fast bilateral local tone mapping.
+     */
+    fun executePlannedMerge(
+        frames: List<FloatArray>,
+        width: Int,
+        height: Int,
+        config: UniversalNightModePlanner.NightModeConfig,
+        plan: UniversalNightModePlanner.NightModePlan,
+        darkFrame: FloatArray? = null,
+    ): FloatArray? {
+        if (frames.isEmpty() || width < 8 || height < 8) return null
+        val prepared = frames.map { frame ->
+            if (config.darkShadingCorrection) {
+                DarkShadingCorrector.removeThermalBanding(frame, width, height)
+            } else frame
+        }
+        val merged = mergeNightOrAstroStack(
+            frames = prepared,
+            width = width,
+            height = height,
+            darkFrame = darkFrame,
+            isAstro = plan.enableSigmaOutlierClip,
+        )
+        val cleaned = if (config.chromaCleanup && plan.enableChromaDenoise) {
+            applyFastChromaDenoise(merged, width, height, config.shadowCleanStrength)
+        } else merged
+        return if (config.bilateralLocalTone) {
+            FastBilateralNightTone.apply(cleaned, width, height)
+        } else cleaned
+    }
+
     companion object {
         private const val GYRO_WINDOW_NS = 1_460_000_000L // ~1.46s smoothing window
         private const val TRIPOD_STILL_THRESHOLD_RAD_S = 0.015f

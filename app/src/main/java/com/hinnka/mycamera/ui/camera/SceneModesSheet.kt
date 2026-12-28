@@ -376,17 +376,54 @@ fun SceneModesSheet(
                                         fontSize = 10.sp,
                                     )
                                 }
-                                Text(
-                                    text = if (showCreateCustom) "Cancel" else "+ Save Current",
-                                    color = Color.Black,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Color(0xFF38BDF8))
-                                        .clickable { showCreateCustom = !showCreateCustom }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Export",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF1F2937))
+                                            .clickable {
+                                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Scam Custom Modes", CustomModesStore.exportAllJson()))
+                                                android.widget.Toast.makeText(context, "Copied ${customModes.size} custom modes JSON", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    )
+                                    Text(
+                                        text = "Import",
+                                        color = Color(0xFF34D399),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF1F2937))
+                                            .clickable {
+                                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                                val raw = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                                val n = CustomModesStore.importJson(context, raw)
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    if (n > 0) "Imported $n custom mode(s)" else "Clipboard has no valid modes JSON",
+                                                    android.widget.Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    )
+                                    Text(
+                                        text = if (showCreateCustom) "Cancel" else "+ Save",
+                                        color = Color.Black,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF38BDF8))
+                                            .clickable { showCreateCustom = !showCreateCustom }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
                             }
                             if (showCreateCustom) {
                                 Row(

@@ -122,7 +122,7 @@ fun MacroModeSheet(
 
             Text("Magnification Loupe", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 4, 8).forEach { z ->
+                listOf(1, 2, 4, 8).forEach { z ->
                     FilterChip(
                         selected = state.loupeZoomFactor == z,
                         onClick = { onUpdate(state.copy(loupeZoomFactor = z)) },

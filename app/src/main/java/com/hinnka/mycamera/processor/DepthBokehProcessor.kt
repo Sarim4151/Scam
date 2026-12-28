@@ -21,6 +21,29 @@ import kotlinx.coroutines.sync.withLock
 class DepthBokehProcessor(context: Context) {
     companion object {
         private const val TAG = "DepthBokehProcessor"
+        private const val PREFS_NAME = "scam_bokeh_grain_prefs"
+        private const val KEY_GRAIN_MATCH = "grain_match_scale"
+
+        private val _grainMatchScale = kotlinx.coroutines.flow.MutableStateFlow(1.0f)
+        val grainMatchScale: kotlinx.coroutines.flow.StateFlow<Float> = _grainMatchScale
+
+        fun ensureGrainMatchLoaded(context: Context) {
+            val saved = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getFloat(KEY_GRAIN_MATCH, 1.0f)
+                .coerceIn(0f, 2.0f)
+            _grainMatchScale.value = saved
+        }
+
+        fun setGrainMatchScale(context: Context, scale: Float) {
+            val clamped = scale.coerceIn(0f, 2.0f)
+            _grainMatchScale.value = clamped
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putFloat(KEY_GRAIN_MATCH, clamped)
+                .apply()
+        }
     }
 
     private val appContext = context.applicationContext
@@ -97,7 +120,8 @@ class DepthBokehProcessor(context: Context) {
             PortraitBokehDepth.fromMatte(baseDepth, it, fallbackDisparity)
         }
         val renderStartedAt = SystemClock.elapsedRealtime()
-        val grainSigma = estimateFilmGrainSigma(guideImage)
+        ensureGrainMatchLoaded(appContext)
+        val grainSigma = (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
         val result = processor.applyBokeh(
             originalImage,
             baseDepth,
@@ -125,7 +149,8 @@ class DepthBokehProcessor(context: Context) {
         val startedAt = SystemClock.elapsedRealtime()
         val matte = SharedPortraitMatteEstimator.estimateMask(appContext, guideImage) ?: return originalImage
         val renderStartedAt = SystemClock.elapsedRealtime()
-        val grainSigma = estimateFilmGrainSigma(guideImage)
+        ensureGrainMatchLoaded(appContext)
+        val grainSigma = (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
         val result = processor.applyBokeh(
             originalImage,
             lowResDepthMap = null,

@@ -245,8 +245,8 @@ fun FeaturesHubAndProAssistLayer(
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(112.dp)
-                    .border(1.5.dp, Color(0xFF34D399).copy(alpha = 0.8f), CircleShape),
+                    .size(if (macroState.loupeZoomFactor >= 8) 92.dp else if (macroState.loupeZoomFactor >= 4) 112.dp else 136.dp)
+                    .border(1.5.dp, Color(0xFF34D399).copy(alpha = 0.85f), CircleShape),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Text(

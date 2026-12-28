@@ -3524,6 +3524,35 @@ private fun BokehStyleSelector(
                 )
             }
         }
+        Spacer(modifier = Modifier.height(10.dp))
+        val grainCtx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(grainCtx) {
+            com.hinnka.mycamera.processor.DepthBokehProcessor.ensureGrainMatchLoaded(grainCtx)
+        }
+        val grainMatch by com.hinnka.mycamera.processor.DepthBokehProcessor.grainMatchScale.collectAsState()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Background Grain Match",
+                color = if (isM3) colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+            )
+            Text(
+                text = "${(grainMatch * 100f).toInt()}%",
+                color = if (isM3) colorScheme.primary else Color(0xFFFF4D36),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Slider(
+            value = grainMatch,
+            onValueChange = { com.hinnka.mycamera.processor.DepthBokehProcessor.setGrainMatchScale(grainCtx, it) },
+            valueRange = 0f..2f,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
