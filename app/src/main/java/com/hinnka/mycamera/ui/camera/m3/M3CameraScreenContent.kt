@@ -2014,6 +2014,19 @@ internal fun M3CameraLayout(
                         ).show()
                     },
                     onClose = { showSceneModesSheet = false },
+                    currentEngineName = prefsSnapshot.rawRenderingEngine.name,
+                    currentEvTenths = ((state.exposureCompensation / 3f) * 10f).roundToInt(),
+                    macroEnabled = macroHudState.enabled,
+                    onMacroToggle = { on -> viewModel.setMacroModeEnabled(on) },
+                    onApplyCustomMode = { entry ->
+                        viewModel.applyCustomMode(entry.engineName, entry.evBiasTenths)
+                        showSceneModesSheet = false
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Applied ${entry.name} (${entry.engineName})",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding(),

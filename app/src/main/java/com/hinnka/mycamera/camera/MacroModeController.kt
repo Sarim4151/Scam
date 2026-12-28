@@ -1,6 +1,9 @@
 package com.hinnka.mycamera.camera
 
 import android.hardware.camera2.CameraCharacteristics
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Lens-aware Macro Mode with close-up presets, selecting the closest-focus back lens
@@ -41,6 +44,13 @@ data class MacroModeState(
 )
 
 object MacroModeController {
+    private val _sheetOpen = MutableStateFlow(false)
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
+
+    fun setSheetOpen(open: Boolean) {
+        _sheetOpen.value = open
+    }
+
     /**
      * Picks the back-facing lens best suited for close-up macro focusing from
      * [DeviceCapabilityProfile], honoring [preference]:

@@ -3721,6 +3721,45 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateMacroModeState(next: com.hinnka.mycamera.camera.MacroModeState) {
+        val prev = _macroModeState.value
+        val closest = if (next.enabled) {
+            com.hinnka.mycamera.camera.MacroModeController.selectClosestFocusLens(preference = next.lensPreference)
+        } else {
+            null
+        }
+        _macroModeState.value = next.copy(selectedCameraId = closest?.cameraId ?: if (next.enabled) next.selectedCameraId else null)
+        if (next.enabled && (!prev.enabled || prev.lensPreference != next.lensPreference)) {
+            if (!prev.enabled && macroPreviousCameraId == null) {
+                macroPreviousCameraId = state.value.currentCameraId
+            }
+            if (closest != null && closest.cameraId != state.value.currentCameraId) {
+                PLog.d(TAG, "Macro mode switching to ${next.lensPreference.label} lens=${closest.cameraId}")
+                cameraController.switchToCameraId(closest.cameraId)
+            }
+            if (!prev.enabled) {
+                setExposureCompensation((next.preset.exposureBiasEv * 3f).roundToInt())
+            }
+        } else if (!next.enabled && prev.enabled) {
+            val restoreId = macroPreviousCameraId
+            macroPreviousCameraId = null
+            if (restoreId != null && restoreId != state.value.currentCameraId) {
+                cameraController.switchToCameraId(restoreId)
+            }
+            setExposureCompensation(0)
+        }
+        if (next.focusPeakingEnabled != _focusPeakingEnabled.value && next.enabled) {
+            _focusPeakingEnabled.value = next.focusPeakingEnabled
+            glSurfaceView?.setFocusPeaking(next.focusPeakingEnabled, androidx.compose.ui.graphics.Color(0xFFFF4D36))
+        }
+    }
+
+    fun applyCustomMode(engineName: String, evBiasTenths: Int) {
+        val engine = RawRenderingEngine.fromPersistedName(engineName)
+        setRawColorEngine(engine)
+        setExposureCompensation(((evBiasTenths / 10f) * 3f).roundToInt().coerceIn(-6, 6))
+    }
+
     fun setScenePreset(preset: com.hinnka.mycamera.camera.ScenePreset) {
         _scenePreset.value = preset
         setExposureCompensation((preset.evBias * 3f).roundToInt())

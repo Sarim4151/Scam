@@ -207,12 +207,15 @@ fun FeaturesHubAndProAssistLayer(
     var calibrateOpen by remember { mutableStateOf(false) }
     val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
     val nightCfg by UniversalNightModePlanner.config.collectAsState()
+    val macroOpen by com.hinnka.mycamera.camera.MacroModeController.sheetOpen.collectAsState()
+    val macroState by viewModel.macroModeState.collectAsState()
     val videoTuningOpen by com.hinnka.mycamera.video.VideoTuningController.sheetOpen.collectAsState()
     val camUiState by viewModel.state.collectAsState()
     val isVideoMode = camUiState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen || videoTuningOpen) {
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen || macroOpen || videoTuningOpen) {
         when {
             videoTuningOpen -> com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false)
+            macroOpen -> com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false)
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             calibrateOpen -> calibrateOpen = false
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
@@ -227,7 +230,7 @@ fun FeaturesHubAndProAssistLayer(
                     .background(Color(0x28FF1A1A)),
             )
         }
-        if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !videoTuningOpen) {
+        if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !macroOpen && !videoTuningOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
         }
@@ -235,7 +238,7 @@ fun FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !videoTuningOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !macroOpen && !videoTuningOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -336,6 +339,15 @@ fun FeaturesHubAndProAssistLayer(
                 viewModel = viewModel,
                 accentColor = accentColor,
                 onDismiss = { com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false) },
+            )
+        }
+        if (macroOpen) {
+            MacroModeSheet(
+                state = macroState,
+                accentColor = accentColor,
+                onUpdate = { viewModel.updateMacroModeState(it) },
+                onDismiss = { com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false) },
+                modifier = Modifier.fillMaxSize(),
             )
         }
         if (nightOpen) {

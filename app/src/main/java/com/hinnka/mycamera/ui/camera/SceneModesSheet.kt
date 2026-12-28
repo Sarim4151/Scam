@@ -20,9 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.CameraSoulProfile
 import com.hinnka.mycamera.camera.ConcertModeProfile
+import com.hinnka.mycamera.camera.CustomModesStore
+import com.hinnka.mycamera.camera.MacroModeController
 import com.hinnka.mycamera.camera.ScamFeaturesHub
 import com.hinnka.mycamera.camera.SoulProfileCategory
 import com.hinnka.mycamera.camera.UniversalNightModePlanner
@@ -58,10 +63,19 @@ fun SceneModesSheet(
     onReset: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    currentEngineName: String = "Standard",
+    currentEvTenths: Int = 0,
+    macroEnabled: Boolean = false,
+    onMacroToggle: (Boolean) -> Unit = {},
+    onApplyCustomMode: (CustomModesStore.CustomModeEntry) -> Unit = {},
 ) {
     var selectedCategory by remember { mutableStateOf<SoulProfileCategory?>(null) }
     val concertCfg by ConcertModeProfile.config.collectAsState()
     val context = LocalContext.current
+    LaunchedEffect(context) { CustomModesStore.ensureLoaded(context) }
+    val customModes by CustomModesStore.modes.collectAsState()
+    var showCreateCustom by remember { mutableStateOf(false) }
+    var customModeName by remember { mutableStateOf("") }
     val favPrefs = remember(context) {
         context.applicationContext.getSharedPreferences("scam_favorite_modes_prefs", android.content.Context.MODE_PRIVATE)
     }
@@ -280,6 +294,172 @@ fun SceneModesSheet(
                                     }
                                 },
                             )
+                        }
+                    }
+                }
+                if (selectedCategory == null || selectedCategory == SoulProfileCategory.NATURE || selectedCategory == SoulProfileCategory.PEOPLE) {
+                    item(key = "macro_mode_entry", contentType = "macro_shortcut") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (macroEnabled) Color(0xFF17261C) else Color(0xFF1A1A1F))
+                                .border(
+                                    1.dp,
+                                    if (macroEnabled) Color(0xFF34D399) else Color(0xFF2E2E36),
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable {
+                                    onClose()
+                                    MacroModeController.setSheetOpen(true)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "Pro Macro Mode",
+                                    color = if (macroEnabled) Color(0xFF34D399) else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (macroEnabled) {
+                                        "ON · Tap for peaking, loupe, focus stack & fill light"
+                                    } else {
+                                        "Ultra-wide/Telemacro lens, peaking, focus stack & 2s timer"
+                                    },
+                                    color = Color(0xFFB4B4BC),
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Switch(
+                                checked = macroEnabled,
+                                onCheckedChange = { on ->
+                                    onMacroToggle(on)
+                                    if (on) {
+                                        onClose()
+                                        MacroModeController.setSheetOpen(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                if (selectedCategory == null) {
+                    item(key = "custom_modes_card", contentType = "custom_modes") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF161922))
+                                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Custom Modes (${customModes.size})",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "Save current engine ($currentEngineName) & EV (${String.format(java.util.Locale.US, "%+.1f", currentEvTenths / 10f)})",
+                                        color = Color(0xFFB4B4BC),
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                                Text(
+                                    text = if (showCreateCustom) "Cancel" else "+ Save Current",
+                                    color = Color.Black,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF38BDF8))
+                                        .clickable { showCreateCustom = !showCreateCustom }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                            if (showCreateCustom) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    OutlinedTextField(
+                                        value = customModeName,
+                                        onValueChange = { customModeName = it.take(32) },
+                                        singleLine = true,
+                                        placeholder = { Text("Mode name (e.g. Moody Street)", fontSize = 11.sp, color = Color(0xFF9CA3AF)) },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White,
+                                            focusedBorderColor = Color(0xFF38BDF8),
+                                            unfocusedBorderColor = Color(0xFF3F3F46),
+                                            cursorColor = Color(0xFF38BDF8),
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = "Save",
+                                        color = Color.Black,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF38BDF8))
+                                            .clickable {
+                                                CustomModesStore.saveMode(
+                                                    context = context,
+                                                    name = customModeName,
+                                                    engineName = currentEngineName,
+                                                    evBiasTenths = currentEvTenths,
+                                                )
+                                                customModeName = ""
+                                                showCreateCustom = false
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                            customModes.forEach { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF1E222E))
+                                        .clickable { onApplyCustomMode(entry) }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(entry.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = "${entry.engineName} · ${String.format(java.util.Locale.US, "%+.1f", entry.evBiasTenths / 10f)} EV",
+                                            color = Color(0xFF9CA3AF),
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    Text(
+                                        text = "✕",
+                                        color = Color(0xFF9CA3AF),
+                                        fontSize = 13.sp,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { CustomModesStore.deleteMode(context, entry.id) }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
