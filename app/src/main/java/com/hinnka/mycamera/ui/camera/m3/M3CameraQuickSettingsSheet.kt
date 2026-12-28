@@ -786,7 +786,10 @@ private fun M3QuickSettingsSheetContent(
                             text = "All Features",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
                         )
                         Icon(
                             imageVector = AppIcons.Tune,
@@ -806,7 +809,7 @@ private fun M3QuickSettingsSheetContent(
                             actions.onDismiss()
                             com.hinnka.mycamera.camera.ScamFeaturesHub.setCalibrateOpen(true)
                         }
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -817,7 +820,10 @@ private fun M3QuickSettingsSheetContent(
                             text = "Custom Engine",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
                         )
                         Icon(
                             imageVector = AppIcons.Palette,

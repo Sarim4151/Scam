@@ -430,24 +430,27 @@ fun BoxScope.ViewfinderQuickOverlays(
     val captureWideForMinimap = viewModel.zoomRatioByMain in 0.95f..1.85f
     val captureLiveForMinimap = viewModel.zoomRatioByMain >= 2.0f
     val minimapCameraId = viewModel.state.collectAsState().value.currentCameraId
-    LaunchedEffect(minimapCameraId, captureLiveForMinimap) {
+    val minimapGen = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    LaunchedEffect(minimapCameraId) {
+        minimapGen.incrementAndGet()
+        minimapWideBitmap = null
+        minimapLiveBitmap = null
+    }
+    LaunchedEffect(captureLiveForMinimap) {
         if (!captureLiveForMinimap) {
-            minimapLiveBitmap?.takeIf { !it.isRecycled }?.recycle()
             minimapLiveBitmap = null
         }
-        // Always discard stale wide reference when camera/lens changes or while zoomed in so live view never freezes.
-        minimapWideBitmap?.takeIf { !it.isRecycled }?.recycle()
-        minimapWideBitmap = null
     }
     LaunchedEffect(captureWideForMinimap, captureLiveForMinimap, minimapCameraId) {
         if (!captureWideForMinimap && !captureLiveForMinimap) return@LaunchedEffect
+        val myGen = minimapGen.get()
         var wideCaptured = false
         while (true) {
             val view = viewModel.glSurfaceView
-            if (view != null && !minimapDisposedRef.get()) {
+            if (view != null && !minimapDisposedRef.get() && minimapGen.get() == myGen) {
                 if (captureLiveForMinimap) {
                     view.captureNextPreviewFrame(160) { bmp ->
-                        if (minimapDisposedRef.get()) {
+                        if (minimapDisposedRef.get() || minimapGen.get() != myGen) {
                             if (!bmp.isRecycled) bmp.recycle()
                             return@captureNextPreviewFrame
                         }
@@ -458,12 +461,12 @@ fun BoxScope.ViewfinderQuickOverlays(
                             toRecycle.recycle()
                         }
                     }
-                    kotlinx.coroutines.delay(250L)
+                    kotlinx.coroutines.delay(500L)
                 } else if (captureWideForMinimap) {
                     if (!wideCaptured) {
                         wideCaptured = true
                         view.captureNextPreviewFrame(160) { bmp ->
-                            if (minimapDisposedRef.get()) {
+                            if (minimapDisposedRef.get() || minimapGen.get() != myGen) {
                                 if (!bmp.isRecycled) bmp.recycle()
                                 return@captureNextPreviewFrame
                             }
@@ -479,7 +482,7 @@ fun BoxScope.ViewfinderQuickOverlays(
                     wideCaptured = false
                 }
             } else {
-                kotlinx.coroutines.delay(300L)
+                kotlinx.coroutines.delay(350L)
             }
         }
     }

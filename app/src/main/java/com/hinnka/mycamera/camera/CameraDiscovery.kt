@@ -47,10 +47,13 @@ class CameraDiscovery(private val context: Context) {
     private val userPreferencesRepository = UserPreferencesRepository(context)
 
     // 缓存已发现的摄像头 ID 列表
+    @Volatile
     private var cachedCameraIds: List<String>? = null
+    @Volatile
     private var cachedCameraIdsWithDuplicateMain: List<String>? = null
+    @Volatile
     private var cachedRawCameraIdList: List<String>? = null
-    private val cameraCharacteristicsCache = mutableMapOf<String, CameraCharacteristics>()
+    private val cameraCharacteristicsCache = java.util.concurrent.ConcurrentHashMap<String, CameraCharacteristics>()
 
     /**
      * 发现所有可用的摄像头（不依赖 CameraX）
@@ -1583,6 +1586,7 @@ class CameraDiscovery(private val context: Context) {
     /**
      * 清除缓存
      */
+    @Synchronized
     fun clearCache() {
         cachedCameraIds = null
         cachedCameraIdsWithDuplicateMain = null

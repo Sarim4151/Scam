@@ -847,7 +847,7 @@ class VideoRecorder(
                             if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         }
                         sample *= audioCfg.gainLinear
-                        if (audioCfg.limiterEnabled && kotlin.math.abs(sample) > 0.85f) {
+                        if (audioCfg.limiterEnabled) {
                             sample = kotlin.math.tanh(sample.toDouble()).toFloat()
                         }
                         val out = (sample.coerceIn(-1f, 1f) * 32767f).toInt()

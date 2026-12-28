@@ -571,8 +571,8 @@ object ModelCatalog {
                     }
                     val activeConn = conn!!
                     val contentType = activeConn.contentType.orEmpty().lowercase()
-                    if (contentType.contains("text/html") && !isDirectTflite && !isDirectTask) {
-                        error("${entry.title} points to a repository page. Please download the model file manually and import it.")
+                    if (contentType.contains("text/html")) {
+                        error("${entry.title} returned an HTML page instead of a model file.")
                     }
                     val totalBytes = activeConn.contentLengthLong
                     activeConn.inputStream.use { input ->
@@ -604,7 +604,7 @@ object ModelCatalog {
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     partFile.delete()
                     throw e
-                } catch (e: Throwable) {
+                } catch (e: Exception) {
                     lastError = e
                     partFile.delete()
                     if (attempt < 2) {
@@ -617,6 +617,10 @@ object ModelCatalog {
             if (!downloadedOk) throw (lastError ?: IllegalStateException("Download failed for ${entry.title}"))
 
             if (isDirectTflite || isDirectTask) {
+                if (!targetFile.exists() || targetFile.length() <= 1024L) {
+                    targetFile.delete()
+                    error("Downloaded model file is empty or corrupt: ${entry.title}")
+                }
                 onProgress(1f)
                 return@runCatching targetFile
             }

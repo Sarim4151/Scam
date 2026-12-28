@@ -5411,7 +5411,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                     .takeIf { it.exists() && it.length() > 0L }
                                 val exported = if (aiEditFile != null) {
                                     withContext(Dispatchers.IO) {
-                                        val fileName = "scam_ai_${System.currentTimeMillis()}.jpg"
+                                        val safeId = photoId.takeLast(12).replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                        val fileName = "scam_ai_${safeId}_${System.currentTimeMillis()}.jpg"
                                         com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, aiEditFile, fileName) != null
                                     }
                                 } else {

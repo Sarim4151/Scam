@@ -57,9 +57,17 @@ object GalleryAiEditStore {
             true
         }
         if (moved) {
-            runCatching {
-                stepsFile(context, photoId).writeText(appliedSteps.joinToString("\n"), Charsets.UTF_8)
-            }
+            val stepsOk = runCatching {
+                val sf = stepsFile(context, photoId)
+                val sfTmp = File(sf.parentFile, "${sf.name}.tmp")
+                sfTmp.writeText(appliedSteps.joinToString("\n"), Charsets.UTF_8)
+                sfTmp.renameTo(sf) || run {
+                    sfTmp.copyTo(sf, overwrite = true)
+                    sfTmp.delete()
+                    true
+                }
+            }.getOrDefault(false)
+            return@withContext stepsOk
         }
         moved
     }

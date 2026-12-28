@@ -742,24 +742,26 @@ internal fun GlassZoomCapsule(
         }.getOrNull()
     }
     fun fireTickHaptic(isDetent: Boolean = false) {
-        runCatching {
-            if (vibrator != null && vibrator.hasVibrator()) {
+        val vib = vibrator
+        if (vib != null && vib.hasVibrator()) {
+            runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    vibrator.vibrate(
+                    vib.vibrate(
                         VibrationEffect.createPredefined(
                             if (isDetent) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK
                         )
                     )
                 } else {
-                    vibrator.vibrate(VibrationEffect.createOneShot(if (isDetent) 14L else 8L, if (isDetent) 190 else 110))
+                    vib.vibrate(VibrationEffect.createOneShot(if (isDetent) 14L else 8L, if (isDetent) 190 else 110))
                 }
             }
+            return
         }
         haptic.performHapticFeedback(if (isDetent) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
-        hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     var isScrubbing by remember { mutableStateOf(false) }
+    var isDragging by remember { mutableStateOf(false) }
     var scrubZoom by remember { mutableStateOf(zoomRatio) }
     var lastHapticTick by remember { mutableStateOf(-1) }
     var lastInteractionSeq by remember { mutableStateOf(0) }
@@ -768,15 +770,16 @@ internal fun GlassZoomCapsule(
     val currentMaxRef = rememberUpdatedState(maxZoom)
 
     LaunchedEffect(zoomRatio, currentCameraId) {
-        if (!isScrubbing) scrubZoom = zoomRatio
+        if (!isDragging) scrubZoom = zoomRatio
     }
     LaunchedEffect(currentCameraId) {
+        isDragging = false
         isScrubbing = false
         lastHapticTick = -1
     }
-    LaunchedEffect(isScrubbing, lastInteractionSeq) {
-        if (isScrubbing) {
-            kotlinx.coroutines.delay(1800L)
+    LaunchedEffect(isScrubbing, isDragging, lastInteractionSeq) {
+        if (isScrubbing && !isDragging) {
+            kotlinx.coroutines.delay(1400L)
             isScrubbing = false
             lastHapticTick = -1
         }
@@ -922,6 +925,7 @@ internal fun GlassZoomCapsule(
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = {
+                            isDragging = true
                             isScrubbing = true
                             lastInteractionSeq++
                             scrubZoom = currentZoomRef.value.coerceIn(currentMinRef.value, currentMaxRef.value)
@@ -929,10 +933,11 @@ internal fun GlassZoomCapsule(
                             fireTickHaptic(isMajorZoomDetent(scrubZoom))
                         },
                         onDragEnd = {
-                            isScrubbing = false
-                            lastHapticTick = -1
+                            isDragging = false
+                            lastInteractionSeq++
                         },
                         onDragCancel = {
+                            isDragging = false
                             isScrubbing = false
                             lastHapticTick = -1
                         },

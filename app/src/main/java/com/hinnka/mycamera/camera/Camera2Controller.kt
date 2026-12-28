@@ -1617,7 +1617,7 @@ class Camera2Controller(private val context: Context) {
         }
         val budgetBytes = budgetMb * 1024L * 1024L
         val maxByBudget = (budgetBytes / bytesPerFrame).toInt()
-        return maxByBudget.coerceIn(16, 32)
+        return maxByBudget.coerceIn(8, 32)
     }
 
     private fun captureImageRequestCount(state: CameraState, reader: ImageReader): Int = when {
@@ -3568,7 +3568,7 @@ class Camera2Controller(private val context: Context) {
                     TAG,
                     "拍照尺寸: ${captureSize.width}x${captureSize.height}, 预览尺寸: ${previewSize.width}x${previewSize.height}, " +
                         "格式: ${imageFormatToString(captureFormat)}, stream=$outputCameraIdForStreams, " +
-                        "isP3Supported: $isP3Supported, imageReaderMaxImages: $readerMaxImages"
+                        "isP3Supported: $isP3Supported, imageReaderMaxImages: $imageReaderMaxImages"
                 )
                 try {
                     val captureReader = if (ultraProfile != null) {
@@ -11023,7 +11023,13 @@ class Camera2Controller(private val context: Context) {
             pendingContinuousBurstCapture = shot
             PLog.d(TAG, "Starting continuous burst torch warm-up")
             runMultiFrameTorchWarmupSequence {
-                if (!_state.value.burstCapturing) return@runMultiFrameTorchWarmupSequence
+                if (!_state.value.burstCapturing) {
+                    if (pendingContinuousBurstCapture === shot) {
+                        pendingContinuousBurstCapture = null
+                        failPhotoCapture(shot, "burst cancelled during torch warmup")
+                    }
+                    return@runMultiFrameTorchWarmupSequence
+                }
                 isContinuousBurstTorchActive = true
                 startBurstCapture(shot.photoCaptureOptions)
             }

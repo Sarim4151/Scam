@@ -4683,6 +4683,18 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
             GLES30.GL_TEXTURE_2D, focusPeakingTextureId, 0
         )
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(focusPeakingFboId), 0)
+            GLES30.glDeleteTextures(1, intArrayOf(focusPeakingTextureId), 0)
+            focusPeakingFboId = 0
+            focusPeakingTextureId = 0
+            focusPeakingFboWidth = 0
+            focusPeakingFboHeight = 0
+            return
+        }
 
         focusPeakingFboWidth = width
         focusPeakingFboHeight = height

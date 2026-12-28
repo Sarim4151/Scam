@@ -378,7 +378,7 @@ object DeviceCapabilityProfile {
             availBytes >= 1_200L * 1024L * 1024L -> minOf(ramCap, 7)
             else -> minOf(ramCap, 5)
         }
-        return scaledCap.coerceIn(3, MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT.coerceAtLeast(10))
+        return scaledCap.coerceIn(if (backoff <= 0.25f) 1 else 2, MultiFrameConfig.DEFAULT_HDR_PLUS_FRAME_COUNT.coerceAtLeast(10))
     }
 
     /** Returns fresh free system RAM in bytes straight from ActivityManager (never stale). */
