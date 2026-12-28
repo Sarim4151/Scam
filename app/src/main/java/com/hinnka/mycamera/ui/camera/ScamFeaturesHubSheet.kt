@@ -265,9 +265,10 @@ fun FeaturesHubAndProAssistLayer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Color(0xFFFFF8EE).copy(
-                            alpha = (macroState.fillLightBrightness * 0.50f).coerceIn(0.05f, 0.50f),
+                    .border(
+                        width = 28.dp,
+                        color = Color(0xFFFFF8EE).copy(
+                            alpha = (macroState.fillLightBrightness * 0.85f).coerceIn(0.15f, 0.85f),
                         ),
                     ),
             )
