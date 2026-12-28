@@ -333,6 +333,7 @@ fun FeaturesHubAndProAssistLayer(
         }
         if (videoTuningOpen) {
             VideoTuningSheet(
+                viewModel = viewModel,
                 accentColor = accentColor,
                 onDismiss = { com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false) },
             )

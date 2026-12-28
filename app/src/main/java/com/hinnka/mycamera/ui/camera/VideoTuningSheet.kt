@@ -37,17 +37,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.raw.RawRenderingEngine
+import com.hinnka.mycamera.video.VideoBitratePreset
+import com.hinnka.mycamera.video.VideoCodec
+import com.hinnka.mycamera.video.VideoLogLutMode
+import com.hinnka.mycamera.video.VideoLogProfile
+import com.hinnka.mycamera.video.VideoStabilizationMode
 import com.hinnka.mycamera.video.VideoTuningController
+import com.hinnka.mycamera.viewmodel.CameraViewModel
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
  * Lag-free opaque-dark Video Image Tuning sheet giving full control over
- * sharpening, luma/chroma noise reduction, contrast, saturation, highlights,
- * shadows, warmth/tint, and Camera2 hardware EDGE_MODE / NOISE_REDUCTION_MODE.
+ * bitrate, codec, resolution, FPS, stabilization, Log profile, rendering-engine
+ * color look, sharpening, luma/chroma noise reduction, contrast, saturation,
+ * highlights, shadows, warmth/tint, and Camera2 hardware EDGE_MODE / NR_MODE.
  */
 @Composable
 fun VideoTuningSheet(
+    viewModel: CameraViewModel,
     accentColor: Color,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -55,6 +64,9 @@ fun VideoTuningSheet(
     val context = LocalContext.current
     LaunchedEffect(Unit) { VideoTuningController.ensureLoaded(context) }
     val cfg by VideoTuningController.config.collectAsState()
+    val uiState by viewModel.state.collectAsState()
+    val vCfg = uiState.videoConfig
+    val vCaps = uiState.videoCapabilities
 
     Box(
         modifier = modifier
@@ -112,6 +124,106 @@ fun VideoTuningSheet(
                     )
                 }
             }
+
+            // Bitrate, Codec, Resolution, FPS, Stabilization & Log Profile
+            Text("Bitrate (${vCfg.bitrate.bitrateMbps} Mbps)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                VideoBitratePreset.entries.forEach { br ->
+                    FilterChip(
+                        selected = vCfg.bitrate == br,
+                        onClick = { viewModel.setVideoBitrate(br) },
+                        label = { Text("${br.bitrateMbps} Mbps", fontSize = 11.sp) },
+                    )
+                }
+            }
+
+            if (vCaps.availableResolutions.isNotEmpty()) {
+                Text("Resolution & FPS (${vCfg.resolution.displayName} · ${vCfg.fps.fps} fps)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    vCaps.availableResolutions.forEach { res ->
+                        FilterChip(
+                            selected = vCfg.resolution == res,
+                            onClick = { viewModel.setVideoResolution(res) },
+                            label = { Text(res.displayName, fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+            if (vCaps.availableFps.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    vCaps.availableFps.forEach { fps ->
+                        FilterChip(
+                            selected = vCfg.fps == fps,
+                            onClick = { viewModel.setVideoFps(fps) },
+                            label = { Text("${fps.fps} fps", fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+
+            if (vCaps.availableStabilizationModes.isNotEmpty()) {
+                Text("Stabilization & Log", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    vCaps.availableStabilizationModes.forEach { stab ->
+                        FilterChip(
+                            selected = vCfg.stabilizationMode == stab,
+                            onClick = { viewModel.setVideoStabilizationMode(stab) },
+                            label = { Text(stab.displayName, fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+            if (vCaps.availableLogProfiles.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    vCaps.availableLogProfiles.forEach { lp ->
+                        FilterChip(
+                            selected = vCfg.logProfile == lp,
+                            onClick = { viewModel.setVideoLogProfile(lp) },
+                            label = { Text(lp.displayName, fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+
+            // Rendering Engine Color Look in Video Mode
+            Text("Video Engine Color Look (33 Engines)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = cfg.selectedEngineLookName == null,
+                    onClick = { VideoTuningController.update(context) { it.copy(selectedEngineLookName = null) } },
+                    label = { Text("Default", fontSize = 11.sp) },
+                )
+                RawRenderingEngine.entries.forEach { engine ->
+                    FilterChip(
+                        selected = cfg.selectedEngineLookName == engine.name,
+                        onClick = {
+                            VideoTuningController.update(context) { it.copy(selectedEngineLookName = engine.name) }
+                            viewModel.setRawColorEngine(engine)
+                        },
+                        label = { Text(engine.name, fontSize = 11.sp) },
+                    )
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
             // Camera2 Hardware Edge & NR Modes
             Text("Hardware Sharpening (EDGE_MODE)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)

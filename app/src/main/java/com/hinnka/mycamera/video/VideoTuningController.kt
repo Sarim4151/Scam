@@ -44,6 +44,7 @@ object VideoTuningController {
         val tint: Float = 0f,                   // -50..50
         val edgeMode: HardwareMode = HardwareMode.FAST,
         val nrMode: HardwareMode = HardwareMode.FAST,
+        val selectedEngineLookName: String? = null,
     )
 
     private val _config = MutableStateFlow(VideoTuningConfig())
@@ -78,6 +79,7 @@ object VideoTuningController {
                 tint = p.getFloat("tint", 0f).coerceIn(-50f, 50f),
                 edgeMode = edge,
                 nrMode = nr,
+                selectedEngineLookName = p.getString("engine_look", null),
             )
             loaded = true
         }
@@ -124,6 +126,7 @@ object VideoTuningController {
                 .putFloat("tint", c.tint)
                 .putString("edge_mode", c.edgeMode.name)
                 .putString("nr_mode", c.nrMode.name)
+                .putString("engine_look", c.selectedEngineLookName)
                 .apply()
         }
     }

@@ -127,10 +127,24 @@ enum class SubjectMaskBackend(
         isBundled = false,
         catalogModelId = "mediapipe_hair_segmenter",
     ),
+    MAGIC_TOUCH(
+        label = "MagicTouch (Tap to Segment)",
+        description = "Interactive tap-to-mask — isolate the exact object you tap (photo & video)",
+        isBundled = false,
+        catalogModelId = "mediapipe_magic_touch",
+    ),
     ;
 
-    fun isReady(context: Context): Boolean =
-        isBundled || (catalogModelId != null && TfliteVisionModelRunner.isModelAvailable(context, catalogModelId))
+    fun isReady(context: Context): Boolean {
+        if (isBundled) return true
+        val id = catalogModelId ?: return false
+        if (TfliteVisionModelRunner.isModelAvailable(context, id)) return true
+        if (this == MAGIC_TOUCH) {
+            return java.io.File(context.filesDir, "ai_models/mediapipe_magic_touch.task").isFile ||
+                java.io.File(context.filesDir, "models/mediapipe_magic_touch.task").isFile
+        }
+        return false
+    }
 
     fun next(): SubjectMaskBackend {
         val all = entries
