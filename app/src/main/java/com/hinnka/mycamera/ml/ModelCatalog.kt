@@ -539,52 +539,82 @@ object ModelCatalog {
                 else -> File(dir, "${entry.id}.zip")
             }
             val partFile = File(dir, "${targetFile.name}.part")
-            val conn = (URL(entry.downloadUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-            }
-            try {
-                conn.connect()
-                if (conn.responseCode !in 200..299) {
-                    error("HTTP ${conn.responseCode} downloading ${entry.title}")
-                }
-                val contentType = conn.contentType.orEmpty().lowercase()
-                if (contentType.contains("text/html") && !isDirectTflite && !isDirectTask) {
-                    error("${entry.title} points to a repository page. Please download the model file manually and import it.")
-                }
-                val totalBytes = conn.contentLengthLong
-                conn.inputStream.use { input ->
-                    FileOutputStream(partFile).use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var downloaded = 0L
-                        while (true) {
-                            kotlinx.coroutines.currentCoroutineContext().let { ctx ->
-                                if (!ctx[kotlinx.coroutines.Job]?.isActive.let { it == null || it }) {
-                                    throw kotlinx.coroutines.CancellationException("Download cancelled")
+            var lastError: Throwable? = null
+            var downloadedOk = false
+            for (attempt in 1..2) {
+                var conn: HttpURLConnection? = null
+                try {
+                    var currentUrl = entry.downloadUrl
+                    var hops = 0
+                    while (true) {
+                        conn?.disconnect()
+                        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 25_000
+                            readTimeout = 60_000
+                            instanceFollowRedirects = false
+                            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) ScamCamera/1.0")
+                            setRequestProperty("Accept", "*/*")
+                        }
+                        conn.connect()
+                        val code = conn.responseCode
+                        if (code in listOf(301, 302, 303, 307, 308)) {
+                            val loc = conn.getHeaderField("Location")
+                                ?: error("HTTP $code redirect missing Location for ${entry.title}")
+                            if (++hops > 6) error("Too many redirects downloading ${entry.title}")
+                            currentUrl = URL(URL(currentUrl), loc).toString()
+                            continue
+                        }
+                        if (code !in 200..299) {
+                            error("HTTP $code downloading ${entry.title}")
+                        }
+                        break
+                    }
+                    val activeConn = conn!!
+                    val contentType = activeConn.contentType.orEmpty().lowercase()
+                    if (contentType.contains("text/html") && !isDirectTflite && !isDirectTask) {
+                        error("${entry.title} points to a repository page. Please download the model file manually and import it.")
+                    }
+                    val totalBytes = activeConn.contentLengthLong
+                    activeConn.inputStream.use { input ->
+                        FileOutputStream(partFile).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var downloaded = 0L
+                            while (true) {
+                                kotlinx.coroutines.currentCoroutineContext().let { ctx ->
+                                    if (!ctx[kotlinx.coroutines.Job]?.isActive.let { it == null || it }) {
+                                        throw kotlinx.coroutines.CancellationException("Download cancelled")
+                                    }
                                 }
-                            }
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            out.write(buf, 0, n)
-                            downloaded += n
-                            if (totalBytes > 0) {
-                                onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite || isDirectTask) 0.99f else 0.95f))
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                downloaded += n
+                                if (totalBytes > 0) {
+                                    onProgress((downloaded.toFloat() / totalBytes).coerceIn(0f, if (isDirectTflite || isDirectTask) 0.99f else 0.95f))
+                                }
                             }
                         }
                     }
-                }
-                if (targetFile.exists()) targetFile.delete()
-                if (!partFile.renameTo(targetFile)) {
-                    partFile.copyTo(targetFile, overwrite = true)
+                    if (!partFile.renameTo(targetFile)) {
+                        partFile.copyTo(targetFile, overwrite = true)
+                        partFile.delete()
+                    }
+                    downloadedOk = true
+                    break
+                } catch (e: kotlinx.coroutines.CancellationException) {
                     partFile.delete()
+                    throw e
+                } catch (e: Throwable) {
+                    lastError = e
+                    partFile.delete()
+                    if (attempt < 2) {
+                        kotlinx.coroutines.delay(800L)
+                    }
+                } finally {
+                    conn?.disconnect()
                 }
-            } catch (e: Throwable) {
-                partFile.delete()
-                throw e
-            } finally {
-                conn.disconnect()
             }
+            if (!downloadedOk) throw (lastError ?: IllegalStateException("Download failed for ${entry.title}"))
 
             if (isDirectTflite || isDirectTask) {
                 onProgress(1f)

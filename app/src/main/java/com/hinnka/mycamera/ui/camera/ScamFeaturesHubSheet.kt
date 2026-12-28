@@ -235,7 +235,7 @@ fun FeaturesHubAndProAssistLayer(
     val sheetOpen by ScamFeaturesHub.sheetOpen.collectAsState()
     val concertOpen by ConcertModeProfile.sheetOpen.collectAsState()
     val concertCfg by ConcertModeProfile.config.collectAsState()
-    var calibrateOpen by remember { mutableStateOf(false) }
+    val calibrateOpen by ScamFeaturesHub.calibrateOpen.collectAsState()
     val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
     val nightCfg by UniversalNightModePlanner.config.collectAsState()
     val macroOpen by com.hinnka.mycamera.camera.MacroModeController.sheetOpen.collectAsState()
@@ -248,7 +248,7 @@ fun FeaturesHubAndProAssistLayer(
             videoTuningOpen -> com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false)
             macroOpen -> com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false)
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
-            calibrateOpen -> calibrateOpen = false
+            calibrateOpen -> ScamFeaturesHub.setCalibrateOpen(false)
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
             else -> ScamFeaturesHub.setSheetOpen(false)
         }
@@ -328,22 +328,6 @@ fun FeaturesHubAndProAssistLayer(
                         )
                     }
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xAA121216))
-                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), CircleShape)
-                        .clickable { calibrateOpen = true },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Palette,
-                        contentDescription = "Custom Engine Studio",
-                        tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
                 if (isVideoMode) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -379,7 +363,7 @@ fun FeaturesHubAndProAssistLayer(
         if (calibrateOpen) {
             CustomEngineCalibrationSheet(
                 accentColor = accentColor,
-                onDismiss = { calibrateOpen = false },
+                onDismiss = { ScamFeaturesHub.setCalibrateOpen(false) },
             )
         }
         if (videoTuningOpen) {

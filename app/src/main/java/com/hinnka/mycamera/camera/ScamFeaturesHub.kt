@@ -173,6 +173,13 @@ object ScamFeaturesHub {
         _sheetOpen.value = open
     }
 
+    private val _calibrateOpen = MutableStateFlow(false)
+    val calibrateOpen: StateFlow<Boolean> = _calibrateOpen.asStateFlow()
+
+    fun setCalibrateOpen(open: Boolean) {
+        _calibrateOpen.value = open
+    }
+
     @Volatile
     private var loaded = false
 

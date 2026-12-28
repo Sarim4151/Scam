@@ -760,36 +760,72 @@ private fun M3QuickSettingsSheetContent(
 
             Spacer(Modifier.height(4.dp))
 
-            // All Features Hub button (moved from standalone viewfinder pill into Quick Settings)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.surfaceContainerHighest)
-                    .clickable(role = Role.Button) {
-                        actions.onDismiss()
-                        com.hinnka.mycamera.camera.ScamFeaturesHub.setSheetOpen(true)
-                    }
-                    .padding(horizontal = 20.dp)
+            // All Features Hub & Custom Engine Studio (moved from standalone viewfinder pills into Quick Settings)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button) {
+                            actions.onDismiss()
+                            com.hinnka.mycamera.camera.ScamFeaturesHub.setSheetOpen(true)
+                        }
+                        .padding(horizontal = 16.dp)
                 ) {
-                    Text(
-                        text = "All Features & Pro Toggles",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface
-                    )
-                    Icon(
-                        imageVector = AppIcons.Tune,
-                        contentDescription = null,
-                        tint = colorScheme.expressiveVividAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "All Features",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = AppIcons.Tune,
+                            contentDescription = null,
+                            tint = colorScheme.expressiveVividAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button) {
+                            actions.onDismiss()
+                            com.hinnka.mycamera.camera.ScamFeaturesHub.setCalibrateOpen(true)
+                        }
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Custom Engine",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = AppIcons.Palette,
+                            contentDescription = null,
+                            tint = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
