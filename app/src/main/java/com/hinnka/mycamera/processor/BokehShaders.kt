@@ -1547,10 +1547,19 @@ internal object BokehShaders {
         layout($format, binding = 0) writeonly uniform highp image2D uOutputImage;
 
         uniform sampler2D uOriginalTexture;
+        uniform sampler2D uCocTexture;
+        uniform int uHasCocTexture;
+        uniform float uRestoreGrainSigma;
         uniform int uLinearInput;
         uniform int uWidth;
         uniform int uStripRow;
         uniform int uRows;
+
+        float filmHash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+        }
 
         void main() {
             int x = int(gl_GlobalInvocationID.x);
@@ -1562,6 +1571,35 @@ internal object BokehShaders {
             vec3 encoded = uLinearInput != 0 ? linear
                 : pow(clamp(linear, 0.0, 1.0), vec3(1.0 / 2.2));
             ivec2 pixel = ivec2(x, uStripRow + row);
+            if (uRestoreGrainSigma > 0.0001) {
+                float sharp = uHasCocTexture != 0 ? clamp(texelFetch(uCocTexture, pixel, 0).g, 0.0, 1.0) : 1.0;
+                float blurMask = 1.0 - sharp;
+                if (blurMask > 0.01) {
+                    vec3 srgbEst = uLinearInput != 0
+                        ? pow(clamp(encoded, 0.0, 1.0), vec3(1.0 / 2.2))
+                        : clamp(encoded, 0.0, 1.0);
+                    float luma = dot(srgbEst, vec3(0.2126, 0.7152, 0.0722));
+                    // Silver-halide density envelope: strongest in midtones, gentle in blacks & highlights
+                    float env = smoothstep(0.0, 0.07, luma) * (1.0 - 0.50 * smoothstep(0.68, 1.0, luma));
+                    vec2 fp = vec2(float(pixel.x), float(pixel.y));
+                    float gFine = filmHash21(fp) - 0.5;
+                    float gClump = filmHash21(floor(fp * 0.5)) - 0.5;
+                    float mono = (gFine * 0.65 + gClump * 0.35) * 2.0;
+                    vec3 chroma = (vec3(
+                        filmHash21(fp + vec2(17.3, 9.2)),
+                        filmHash21(fp + vec2(43.7, 29.1)),
+                        filmHash21(fp + vec2(71.5, 53.8))
+                    ) - 0.5) * 2.0;
+                    vec3 grain = mix(vec3(mono), chroma, 0.14);
+                    float amp = uRestoreGrainSigma * blurMask * env;
+                    if (uLinearInput != 0) {
+                        float linAmp = amp * (0.04 + 2.1 * pow(max(luma, 0.0), 1.2));
+                        encoded = max(encoded + grain * linAmp, vec3(0.0));
+                    } else {
+                        encoded = clamp(encoded + grain * amp, 0.0, 1.0);
+                    }
+                }
+            }
             float alpha = texelFetch(uOriginalTexture, pixel, 0).a;
             imageStore(uOutputImage, pixel, vec4(encoded, alpha));
             scene[index] = vec4(0.0);

@@ -162,6 +162,7 @@ class OglBokehProcessor {
         bokehStyle: BokehStyle = BokehStyle.NATURAL,
         automaticSubject: DepthBokehSubject.Range? = null,
         portrait: PortraitBokehDepth.Result? = null,
+        restoreGrainSigma: Float = 0f,
     ): Bitmap? {
         val startedAtMs = SystemClock.elapsedRealtime()
         try {
@@ -307,6 +308,7 @@ class OglBokehProcessor {
                     targets, layout, params, nearBands, farBands, bandRows, inputTex, guideTex, highlightScale,
                     width, height, outputTex, outputFormat, linearInput, tangentialSwirl,
                     hasSharpLayer = portraitTexture != null || focalLayer != null,
+                    restoreGrainSigma = restoreGrainSigma,
                 )
                 val stripsSubmittedAtMs = SystemClock.elapsedRealtime()
                 release(guideTex)
@@ -785,6 +787,7 @@ class OglBokehProcessor {
         linearInput: Boolean,
         tangentialSwirl: Boolean,
         hasSharpLayer: Boolean,
+        restoreGrainSigma: Float = 0f,
     ) {
         val stripPixels = width.toLong() * STRIP_ROWS
         val deltaBuffers = targets.map { target ->
@@ -877,7 +880,10 @@ class OglBokehProcessor {
                 }
             }
             paced("lens blur store") {
-                store(sceneBuffer, outputTex, outputFormat, inputTex, linearInput, width, stripRow, stripRows)
+                store(
+                    sceneBuffer, outputTex, outputFormat, inputTex, fullCocTex,
+                    restoreGrainSigma, linearInput, width, stripRow, stripRows,
+                )
             }
             stripRow += stripRows
         }
@@ -1064,6 +1070,8 @@ class OglBokehProcessor {
         outputTex: Int,
         outputFormat: Int,
         inputTex: Int,
+        cocTex: Int,
+        restoreGrainSigma: Float,
         linearInput: Boolean,
         width: Int,
         stripRow: Int,
@@ -1073,6 +1081,11 @@ class OglBokehProcessor {
         GLES31.glBindBufferBase(GLES31.GL_SHADER_STORAGE_BUFFER, 0, sceneBuffer)
         GLES31.glBindImageTexture(0, outputTex, 0, false, 0, GLES31.GL_WRITE_ONLY, outputFormat)
         bindSampler(storeProgramId, "uOriginalTexture", 0, inputTex)
+        if (cocTex != 0) {
+            bindSampler(storeProgramId, "uCocTexture", 1, cocTex)
+        }
+        uniform1i(storeProgramId, "uHasCocTexture", if (cocTex != 0) 1 else 0)
+        uniform1f(storeProgramId, "uRestoreGrainSigma", restoreGrainSigma.coerceIn(0f, 0.08f))
         uniform1i(storeProgramId, "uLinearInput", if (linearInput) 1 else 0)
         uniform1i(storeProgramId, "uWidth", width)
         uniform1i(storeProgramId, "uStripRow", stripRow)

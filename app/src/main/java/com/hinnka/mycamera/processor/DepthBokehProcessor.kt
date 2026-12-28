@@ -97,6 +97,7 @@ class DepthBokehProcessor(context: Context) {
             PortraitBokehDepth.fromMatte(baseDepth, it, fallbackDisparity)
         }
         val renderStartedAt = SystemClock.elapsedRealtime()
+        val grainSigma = estimateFilmGrainSigma(guideImage)
         val result = processor.applyBokeh(
             originalImage,
             baseDepth,
@@ -106,6 +107,7 @@ class DepthBokehProcessor(context: Context) {
             bokehStyle,
             automaticSubject = detection.focusRange,
             portrait = portrait,
+            restoreGrainSigma = grainSigma,
         )
         val finishedAt = SystemClock.elapsedRealtime()
         PLog.d(TAG, "Lens blur pipeline: model=$depthModel depthCache=$depthFromCache " +
@@ -123,6 +125,7 @@ class DepthBokehProcessor(context: Context) {
         val startedAt = SystemClock.elapsedRealtime()
         val matte = SharedPortraitMatteEstimator.estimateMask(appContext, guideImage) ?: return originalImage
         val renderStartedAt = SystemClock.elapsedRealtime()
+        val grainSigma = estimateFilmGrainSigma(guideImage)
         val result = processor.applyBokeh(
             originalImage,
             lowResDepthMap = null,
@@ -131,10 +134,67 @@ class DepthBokehProcessor(context: Context) {
             aperture = aperture,
             bokehStyle = bokehStyle,
             portrait = PortraitBokehDepth.fromSegmentation(matte),
+            restoreGrainSigma = grainSigma,
         )
         PLog.d(TAG, "Lens blur pipeline: model=${DepthModel.PORTRAIT_MATTE} " +
             "portraitMatte=${renderStartedAt - startedAt}ms renderAndRelease=${SystemClock.elapsedRealtime() - renderStartedAt}ms")
         return result ?: originalImage
+    }
+
+    /**
+     * Estimates high-frequency organic film grain sigma directly from the input photo using
+     * Immerkaer's 4-neighbor Laplacian residual across 36 small flat midtone patches.
+     * Engine-agnostic: works identically for Fotufilm, Spektrafilm, and all other 31 engines,
+     * while returning 0f for clean non-grainy photos so smooth bokeh stays untouched.
+     */
+    private fun estimateFilmGrainSigma(bitmap: Bitmap): Float {
+        if (bitmap.isRecycled || bitmap.config == Bitmap.Config.HARDWARE ||
+            bitmap.width < 64 || bitmap.height < 64
+        ) return 0f
+        return runCatching {
+            val w = bitmap.width
+            val h = bitmap.height
+            val patchSize = 12
+            val grid = 6
+            val patch = IntArray(patchSize * patchSize)
+            val mads = ArrayList<Float>(grid * grid)
+            for (gy in 0 until grid) {
+                val py = ((gy + 0.5f) / grid * (h - patchSize)).toInt().coerceIn(0, h - patchSize)
+                for (gx in 0 until grid) {
+                    val px = ((gx + 0.5f) / grid * (w - patchSize)).toInt().coerceIn(0, w - patchSize)
+                    bitmap.getPixels(patch, 0, patchSize, px, py, patchSize, patchSize)
+                    var sumLap = 0f
+                    var valid = 0
+                    for (y in 1 until patchSize - 1) {
+                        val rowOff = y * patchSize
+                        for (x in 1 until patchSize - 1) {
+                            val idx = rowOff + x
+                            val c = patch[idx]
+                            val cy = (0.2126f * ((c shr 16) and 0xFF) + 0.7152f * ((c shr 8) and 0xFF) + 0.0722f * (c and 0xFF)) / 255f
+                            if (cy < 0.06f || cy > 0.94f) continue
+                            val l = patch[idx - 1]
+                            val r = patch[idx + 1]
+                            val u = patch[idx - patchSize]
+                            val d = patch[idx + patchSize]
+                            val ly = (0.2126f * ((l shr 16) and 0xFF) + 0.7152f * ((l shr 8) and 0xFF) + 0.0722f * (l and 0xFF)) / 255f
+                            val ry = (0.2126f * ((r shr 16) and 0xFF) + 0.7152f * ((r shr 8) and 0xFF) + 0.0722f * (r and 0xFF)) / 255f
+                            val uy = (0.2126f * ((u shr 16) and 0xFF) + 0.7152f * ((u shr 8) and 0xFF) + 0.0722f * (u and 0xFF)) / 255f
+                            val dy = (0.2126f * ((d shr 16) and 0xFF) + 0.7152f * ((d shr 8) and 0xFF) + 0.0722f * (d and 0xFF)) / 255f
+                            // Divide by sqrt(20) ≈ 4.472 for unit-variance Gaussian normalization
+                            sumLap += kotlin.math.abs(4f * cy - ly - ry - uy - dy) / 4.4721f
+                            valid++
+                        }
+                    }
+                    if (valid >= 32) mads.add(sumLap / valid)
+                }
+            }
+            if (mads.size < 4) return@runCatching 0f
+            mads.sort()
+            // 25th percentile isolates the flattest midtone areas so edges/hair never inflate the estimate
+            val q25 = mads[(mads.size / 4).coerceIn(0, mads.lastIndex)]
+            val sigma = q25 * 1.2533f
+            if (sigma < 0.0055f) 0f else sigma.coerceAtMost(0.06f)
+        }.getOrDefault(0f)
     }
 
     fun close() = Unit
