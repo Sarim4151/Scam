@@ -597,7 +597,6 @@ internal fun M3CameraLayout(
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
         val liveDepthBokehOn by viewModel.liveDepthBokehEnabled.collectAsState()
         val autoSceneOn by viewModel.autoSceneEnabled.collectAsState()
-        val autoSceneState by viewModel.autoSceneClassifier.state.collectAsState()
         val lensCorrCfg by viewModel.lensOpticalConfig.collectAsState()
         val astroStackMode by viewModel.astroStackMode.collectAsState()
         val macroHudState by viewModel.macroModeState.collectAsState()

@@ -430,23 +430,30 @@ fun BoxScope.ViewfinderQuickOverlays(
     val captureWideForMinimap = viewModel.zoomRatioByMain in 0.95f..1.85f
     val captureLiveForMinimap = viewModel.zoomRatioByMain >= 2.0f
     LaunchedEffect(captureWideForMinimap, captureLiveForMinimap) {
+        if (!captureWideForMinimap && !captureLiveForMinimap) return@LaunchedEffect
+        var wideCaptured = false
         while (true) {
             val view = viewModel.glSurfaceView
             if (view != null && !minimapDisposedRef.get()) {
                 if (captureWideForMinimap) {
-                    view.captureNextPreviewFrame(160) { bmp ->
-                        if (minimapDisposedRef.get()) {
-                            if (!bmp.isRecycled) bmp.recycle()
-                            return@captureNextPreviewFrame
-                        }
-                        val toRecycle = minimapWidePendingRecycle
-                        minimapWidePendingRecycle = minimapWideBitmap
-                        minimapWideBitmap = bmp
-                        if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
-                            toRecycle.recycle()
+                    if (!wideCaptured) {
+                        wideCaptured = true
+                        view.captureNextPreviewFrame(160) { bmp ->
+                            if (minimapDisposedRef.get()) {
+                                if (!bmp.isRecycled) bmp.recycle()
+                                return@captureNextPreviewFrame
+                            }
+                            val toRecycle = minimapWidePendingRecycle
+                            minimapWidePendingRecycle = minimapWideBitmap
+                            minimapWideBitmap = bmp
+                            if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
+                                toRecycle.recycle()
+                            }
                         }
                     }
-                    kotlinx.coroutines.delay(450L)
+                    // Wide reference only needs occasional refresh instead of constant 450ms GPU readbacks.
+                    kotlinx.coroutines.delay(2500L)
+                    wideCaptured = false
                 } else if (captureLiveForMinimap) {
                     view.captureNextPreviewFrame(160) { bmp ->
                         if (minimapDisposedRef.get()) {
@@ -460,9 +467,7 @@ fun BoxScope.ViewfinderQuickOverlays(
                             toRecycle.recycle()
                         }
                     }
-                    kotlinx.coroutines.delay(250L)
-                } else {
-                    kotlinx.coroutines.delay(500L)
+                    kotlinx.coroutines.delay(400L)
                 }
             } else {
                 kotlinx.coroutines.delay(500L)
