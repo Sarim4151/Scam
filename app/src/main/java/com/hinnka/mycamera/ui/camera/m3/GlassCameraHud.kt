@@ -798,130 +798,12 @@ internal fun GlassZoomCapsule(
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AnimatedVisibility(
-            visible = isScrubbing,
-            enter = fadeIn(tween(120)) + expandVertically(),
-            exit = fadeOut(tween(180)) + shrinkVertically(),
-        ) {
-            // Flagship round / curved radial arc zoom wheel dial
-            Box(
-                modifier = Modifier
-                    .padding(bottom = 4.dp)
-                    .width(268.dp)
-                    .height(104.dp)
-                    .clipToBounds(),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val wheelR = w * 0.72f
-                    val centerX = w / 2f
-                    val centerY = wheelR + h * 0.14f
-
-                    // Smoked obsidian curved arc shell
-                    drawCircle(
-                        color = Color(0xDB060609),
-                        radius = wheelR + 4.dp.toPx(),
-                        center = Offset(centerX, centerY),
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.14f),
-                        radius = wheelR + 4.dp.toPx(),
-                        center = Offset(centerX, centerY),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-
-                    val lo = kotlin.math.ln(minZoom.toDouble().coerceAtLeast(0.1))
-                    val hi = kotlin.math.ln(maxZoom.toDouble().coerceAtLeast(1.1))
-                    val cur = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
-                    val curNorm = ((cur - lo) / (hi - lo).coerceAtLeast(1e-4)).toFloat()
-
-                    val totalAngleSpanDeg = 120f
-                    val tickCount = 48
-                    val tickOuterR = wheelR - 3.dp.toPx()
-                    for (i in 0..tickCount) {
-                        val norm = i.toFloat() / tickCount
-                        val angleDeg = -90f + (norm - curNorm) * totalAngleSpanDeg
-                        if (angleDeg < -130f || angleDeg > -50f) continue
-                        val rad = Math.toRadians(angleDeg.toDouble())
-                        val isMajor = i % 6 == 0
-                        val tickLen = if (isMajor) 14.dp.toPx() else 7.dp.toPx()
-                        val alphaFade = (1f - (abs(angleDeg + 90f) / 42f)).coerceIn(0.12f, 1f)
-                        val x1 = centerX + (tickOuterR * kotlin.math.cos(rad)).toFloat()
-                        val y1 = centerY + (tickOuterR * kotlin.math.sin(rad)).toFloat()
-                        val x2 = centerX + ((tickOuterR - tickLen) * kotlin.math.cos(rad)).toFloat()
-                        val y2 = centerY + ((tickOuterR - tickLen) * kotlin.math.sin(rad)).toFloat()
-                        drawLine(
-                            color = Color.White.copy(alpha = (if (isMajor) 0.92f else 0.42f) * alphaFade),
-                            start = Offset(x1, y1),
-                            end = Offset(x2, y2),
-                            strokeWidth = (if (isMajor) 2.2.dp else 1.2.dp).toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                    }
-
-                    // Highlighted major focal detent dots along the arc
-                    listOf(0.5f, 1f, 2f, 3f, 5f, 10f).filter { it in minZoom..maxZoom }.forEach { stop ->
-                        val stopNorm = ((kotlin.math.ln(stop.toDouble()) - lo) / (hi - lo).coerceAtLeast(1e-4)).toFloat()
-                        val angleDeg = -90f + (stopNorm - curNorm) * totalAngleSpanDeg
-                        if (angleDeg in -126f..-54f) {
-                            val rad = Math.toRadians(angleDeg.toDouble())
-                            val dotR = tickOuterR - 19.dp.toPx()
-                            val dx = centerX + (dotR * kotlin.math.cos(rad)).toFloat()
-                            val dy = centerY + (dotR * kotlin.math.sin(rad)).toFloat()
-                            val active = abs(stop - scrubZoom) < 0.08f
-                            drawCircle(
-                                color = if (active) GlassAmber else Color.White.copy(alpha = 0.55f),
-                                radius = if (active) 3.5.dp.toPx() else 2.2.dp.toPx(),
-                                center = Offset(dx, dy),
-                            )
-                        }
-                    }
-
-                    // Glowing #FF6A1A top center index needle
-                    val needleTop = centerY - wheelR - 3.dp.toPx()
-                    drawLine(
-                        color = GlassAmber,
-                        start = Offset(centerX, needleTop),
-                        end = Offset(centerX, needleTop + 21.dp.toPx()),
-                        strokeWidth = 2.8.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                    drawCircle(
-                        color = GlassAmber,
-                        radius = 3.2.dp.toPx(),
-                        center = Offset(centerX, needleTop),
-                    )
-                }
-
-                // Crisp monospace focal readout nestled inside the round wheel
-                Column(
-                    modifier = Modifier.padding(bottom = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = String.format(Locale.US, "%.1f× · %dmm", scrubZoom, (scrubZoom * 24f).roundToInt()),
-                        color = GlassAmber,
-                        fontSize = 13.sp,
-                        fontFamily = XProMono,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = String.format(Locale.US, "MAX %.0f×", maxZoom),
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 8.5.sp,
-                        fontFamily = XProMono,
-                        letterSpacing = 1.2.sp,
-                    )
-                }
-            }
-        }
-
-        Row(
+        // Standalone flagship curved radial arc zoom wheel dial — drag directly to zoom in/out with haptics
+        Box(
             modifier = Modifier
-                .frostedGlassSurface(RoundedCornerShape(50))
+                .width(284.dp)
+                .height(86.dp)
+                .clip(RoundedCornerShape(topStart = 140.dp, topEnd = 140.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -947,7 +829,6 @@ internal fun GlassZoomCapsule(
                             val lo = kotlin.math.ln(currentMinRef.value.toDouble().coerceAtLeast(0.1))
                             val hi = kotlin.math.ln(currentMaxRef.value.toDouble().coerceAtLeast(1.1))
                             val curLog = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
-                            // Invert drag so pulling wheel left zooms IN, pulling right zooms OUT (like a real lens dial!)
                             val sensitivity = (hi - lo) / (260.0 * density)
                             val nextLog = (curLog - dragAmount * sensitivity).coerceIn(lo, hi)
                             val nextZoom = kotlin.math.exp(nextLog).toFloat()
@@ -961,58 +842,112 @@ internal fun GlassZoomCapsule(
                             }
                         },
                     )
-                }
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                },
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            items.forEach { item ->
-                val isSelected = abs(item.zoomRatio - zoomRatio) <= 0.04f
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) GlassAmber else Color(0xFFA1A1AA),
-                    animationSpec = tween(160),
-                    label = "glassZoomFg",
-                )
-                val rawLabel = formatZoomRatioLabel(item.zoomRatio)
-                val labelText = rawLabel.replace(".0x", "×").replace("x", "×")
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val wheelR = w * 0.68f
+                val centerX = w / 2f
+                val centerY = wheelR + h * 0.10f
 
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .then(
-                            if (isSelected) {
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(XProTitaniumBrush)
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
-                                    .padding(horizontal = 12.dp)
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .padding(horizontal = 9.dp)
-                            }
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            val targetCam = item.targetCameraId(currentCameraId)
-                            if (targetCam != null && targetCam != currentCameraId && isSelected && item.hasVariantBadge) {
-                                onLensSwitch(targetCam)
-                            } else {
-                                onZoomStopClick(item.zoomRatio)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (isSelected) "‹ $labelText · ${(item.zoomRatio * 24f).roundToInt()}mm ›" else labelText,
-                        color = textColor,
-                        fontSize = 11.sp,
-                        fontFamily = XProMono,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
+                // Smoked obsidian curved arc shell
+                drawCircle(
+                    color = Color(if (isDragging) 0xE6060609 else 0xC2060609),
+                    radius = wheelR + 4.dp.toPx(),
+                    center = Offset(centerX, centerY),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = if (isDragging) 0.24f else 0.14f),
+                    radius = wheelR + 4.dp.toPx(),
+                    center = Offset(centerX, centerY),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+
+                val lo = kotlin.math.ln(minZoom.toDouble().coerceAtLeast(0.1))
+                val hi = kotlin.math.ln(maxZoom.toDouble().coerceAtLeast(1.1))
+                val cur = kotlin.math.ln(scrubZoom.toDouble().coerceAtLeast(0.1))
+                val curNorm = ((cur - lo) / (hi - lo).coerceAtLeast(1e-4)).toFloat()
+
+                val totalAngleSpanDeg = 120f
+                val tickCount = 48
+                val tickOuterR = wheelR - 3.dp.toPx()
+                for (i in 0..tickCount) {
+                    val norm = i.toFloat() / tickCount
+                    val angleDeg = -90f + (norm - curNorm) * totalAngleSpanDeg
+                    if (angleDeg < -130f || angleDeg > -50f) continue
+                    val rad = Math.toRadians(angleDeg.toDouble())
+                    val isMajor = i % 6 == 0
+                    val tickLen = if (isMajor) 13.dp.toPx() else 6.5.dp.toPx()
+                    val alphaFade = (1f - (abs(angleDeg + 90f) / 42f)).coerceIn(0.12f, 1f)
+                    val x1 = centerX + (tickOuterR * kotlin.math.cos(rad)).toFloat()
+                    val y1 = centerY + (tickOuterR * kotlin.math.sin(rad)).toFloat()
+                    val x2 = centerX + ((tickOuterR - tickLen) * kotlin.math.cos(rad)).toFloat()
+                    val y2 = centerY + ((tickOuterR - tickLen) * kotlin.math.sin(rad)).toFloat()
+                    drawLine(
+                        color = Color.White.copy(alpha = (if (isMajor) 0.92f else 0.42f) * alphaFade),
+                        start = Offset(x1, y1),
+                        end = Offset(x2, y2),
+                        strokeWidth = (if (isMajor) 2.2.dp else 1.2.dp).toPx(),
+                        cap = StrokeCap.Round,
                     )
                 }
+
+                // Highlighted major focal detent dots along the arc
+                listOf(0.5f, 1f, 2f, 3f, 5f, 10f).filter { it in minZoom..maxZoom }.forEach { stop ->
+                    val stopNorm = ((kotlin.math.ln(stop.toDouble()) - lo) / (hi - lo).coerceAtLeast(1e-4)).toFloat()
+                    val angleDeg = -90f + (stopNorm - curNorm) * totalAngleSpanDeg
+                    if (angleDeg in -126f..-54f) {
+                        val rad = Math.toRadians(angleDeg.toDouble())
+                        val dotR = tickOuterR - 18.dp.toPx()
+                        val dx = centerX + (dotR * kotlin.math.cos(rad)).toFloat()
+                        val dy = centerY + (dotR * kotlin.math.sin(rad)).toFloat()
+                        val active = abs(stop - scrubZoom) < 0.08f
+                        drawCircle(
+                            color = if (active) GlassAmber else Color.White.copy(alpha = 0.55f),
+                            radius = if (active) 3.5.dp.toPx() else 2.2.dp.toPx(),
+                            center = Offset(dx, dy),
+                        )
+                    }
+                }
+
+                // Glowing #FF6A1A top center index needle
+                val needleTop = centerY - wheelR - 3.dp.toPx()
+                drawLine(
+                    color = GlassAmber,
+                    start = Offset(centerX, needleTop),
+                    end = Offset(centerX, needleTop + 20.dp.toPx()),
+                    strokeWidth = 2.8.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(
+                    color = GlassAmber,
+                    radius = 3.2.dp.toPx(),
+                    center = Offset(centerX, needleTop),
+                )
+            }
+
+            // Crisp monospace focal readout nestled inside the round wheel
+            Column(
+                modifier = Modifier.padding(bottom = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = String.format(Locale.US, "‹  %.1f× · %dmm  ›", scrubZoom, (scrubZoom * 24f).roundToInt()),
+                    color = GlassAmber,
+                    fontSize = 13.sp,
+                    fontFamily = XProMono,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                Text(
+                    text = String.format(Locale.US, "MAX %.0f×", maxZoom),
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 8.5.sp,
+                    fontFamily = XProMono,
+                    letterSpacing = 1.2.sp,
+                )
             }
         }
     }
