@@ -6642,6 +6642,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val macroCfg = _macroModeState.value
+        com.hinnka.mycamera.camera.ShutterHapticPack.ensureLoaded(getApplication())
+        com.hinnka.mycamera.camera.ShutterHapticPack.performShutterHaptic(getApplication())
         if (macroCfg.enabled && macroCfg.focusStackEnabled) {
             startFocusBracket(
                 near = 0.08f,

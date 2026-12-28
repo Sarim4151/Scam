@@ -323,7 +323,6 @@ class OglBokehProcessor {
                 val renderFinishedAtMs = SystemClock.elapsedRealtime()
 
                 val result = readback(originalImage, outputTex, halfFloatOutput) ?: return null
-                com.hinnka.mycamera.raw.GlProgramBinaryCache.invalidateColorAttachment()
                 val readbackFinishedAtMs = SystemClock.elapsedRealtime()
                 passTiming?.report()
                 PLog.d(
@@ -1684,6 +1683,9 @@ class OglBokehProcessor {
         buffers.clear()
 
         if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+            if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(eglContext.nativeHandle)
+            }
             EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             EGL14.eglDestroySurface(eglDisplay, eglSurface)
             EGL14.eglDestroyContext(eglDisplay, eglContext)

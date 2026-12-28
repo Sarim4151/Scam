@@ -387,6 +387,7 @@ fun SceneModesSheet(
                                             .background(Color(0xFF1F2937))
                                             .clickable {
                                                 val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                                CustomModesStore.ensureLoaded(context)
                                                 cm?.setPrimaryClip(android.content.ClipData.newPlainText("Scam Custom Modes", CustomModesStore.exportAllJson()))
                                                 android.widget.Toast.makeText(context, "Copied ${customModes.size} custom modes JSON", android.widget.Toast.LENGTH_SHORT).show()
                                             }
@@ -402,7 +403,10 @@ fun SceneModesSheet(
                                             .background(Color(0xFF1F2937))
                                             .clickable {
                                                 val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                                                val raw = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                                val clip = cm?.primaryClip
+                                                val raw = if (clip != null && clip.itemCount > 0) {
+                                                    clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+                                                } else ""
                                                 val n = CustomModesStore.importJson(context, raw)
                                                 android.widget.Toast.makeText(
                                                     context,

@@ -13,8 +13,6 @@ import com.hinnka.mycamera.data.UserPreferencesRepository
 import com.hinnka.mycamera.processor.PhotonSensorSizeGroup
 import com.hinnka.mycamera.utils.DeviceUtil
 import com.hinnka.mycamera.utils.PLog
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 
 /**
@@ -763,7 +761,7 @@ class CameraDiscovery(private val context: Context) {
 
     private fun loadCustomLensIds(): List<String> =
         try {
-            userPreferencesRepository.latest().customLensIds
+            userPreferencesRepository.current.customLensIds
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load custom lens IDs", e)
             emptyList()
@@ -771,7 +769,7 @@ class CameraDiscovery(private val context: Context) {
 
     private fun loadIszLensConfigs(): List<IszLensConfig> =
         try {
-            userPreferencesRepository.latest().iszLensConfigs
+            userPreferencesRepository.current.iszLensConfigs
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load ISZ lens configs", e)
             emptyList()
@@ -835,7 +833,7 @@ class CameraDiscovery(private val context: Context) {
      */
     private fun loadLensIdBlacklist(): List<String> =
         try {
-            userPreferencesRepository.latest().lensIdBlacklist
+            userPreferencesRepository.current.lensIdBlacklist
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load lens ID blacklist", e)
             emptyList()
@@ -843,7 +841,7 @@ class CameraDiscovery(private val context: Context) {
 
     private fun loadPreferredMainCameraId(): String? =
         try {
-            userPreferencesRepository.latest().preferredMainCameraId
+            userPreferencesRepository.current.preferredMainCameraId
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load preferred main camera ID", e)
             null
@@ -851,7 +849,7 @@ class CameraDiscovery(private val context: Context) {
 
     private fun loadPreferredMacroCameraId(): String? =
         try {
-            userPreferencesRepository.latest().preferredMacroCameraId
+            userPreferencesRepository.current.preferredMacroCameraId
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load preferred macro camera ID", e)
             null
@@ -859,7 +857,7 @@ class CameraDiscovery(private val context: Context) {
 
     private fun loadLogicalCameraDiscoveryConfig(): LogicalCameraDiscoveryConfig =
         try {
-            val preferences = userPreferencesRepository.latest()
+            val preferences = userPreferencesRepository.current
             LogicalCameraDiscoveryConfig(
                 autoDiscoveryEnabled = preferences.enableLogicalMultiCameraDiscovery,
                 forcedBindings = parseLogicalCameraBindingRequests(

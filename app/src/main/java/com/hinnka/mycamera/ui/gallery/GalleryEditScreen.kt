@@ -725,6 +725,7 @@ fun GalleryEditScreen(
     }
 
     // 底图常驻 GPU 纹理（仅在切图、RAW 刷新、虚化或降噪基底变更时重新上传一次）
+    val grainMatchKey by com.hinnka.mycamera.processor.DepthBokehProcessor.grainMatchScale.collectAsState()
     LaunchedEffect(
         editSourcePhoto?.id,
         refreshKey,
@@ -733,6 +734,7 @@ fun GalleryEditScreen(
         editDepthModel,
         editFocusX,
         editFocusY,
+        grainMatchKey,
         viewModel.hasAppliedAiDenoise(),
     ) {
         val photo = editSourcePhoto ?: return@LaunchedEffect

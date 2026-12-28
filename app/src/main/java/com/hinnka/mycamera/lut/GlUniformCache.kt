@@ -18,9 +18,9 @@ object GlUniformCache {
         if (program == 0) return -1
         val ctx = currentContextHandle()
         if (ctx == 0L) return GLES30.glGetUniformLocation(program, name)
-        val byProgram = cache.getOrPut(ctx) { ConcurrentHashMap() }
-        val table = byProgram.getOrPut(program) { ConcurrentHashMap() }
-        return table.getOrPut(name) { GLES30.glGetUniformLocation(program, name) }
+        val byProgram = cache.computeIfAbsent(ctx) { ConcurrentHashMap() }
+        val table = byProgram.computeIfAbsent(program) { ConcurrentHashMap() }
+        return table.computeIfAbsent(name) { GLES30.glGetUniformLocation(program, name) }
     }
 
     fun invalidate(program: Int) {

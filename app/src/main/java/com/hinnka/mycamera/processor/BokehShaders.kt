@@ -1569,14 +1569,14 @@ internal object BokehShaders {
             vec4 value = scene[index];
             vec3 linear = value.rgb / (value.a + 0.000001);
             vec3 encoded = uLinearInput != 0 ? linear
-                : pow(clamp(linear, 0.0, 1.0), vec3(1.0 / 2.2));
+                : pow(clamp(linear, 1e-6, 1.0), vec3(1.0 / 2.2));
             ivec2 pixel = ivec2(x, uStripRow + row);
             if (uRestoreGrainSigma > 0.0001) {
                 float sharp = uHasCocTexture != 0 ? clamp(texelFetch(uCocTexture, pixel, 0).g, 0.0, 1.0) : 1.0;
                 float blurMask = 1.0 - sharp;
                 if (blurMask > 0.01) {
                     vec3 srgbEst = uLinearInput != 0
-                        ? pow(clamp(encoded, 0.0, 1.0), vec3(1.0 / 2.2))
+                        ? pow(clamp(encoded, 1e-6, 1.0), vec3(1.0 / 2.2))
                         : clamp(encoded, 0.0, 1.0);
                     float luma = dot(srgbEst, vec3(0.2126, 0.7152, 0.0722));
                     // Silver-halide density envelope: strongest in midtones, gentle in blacks & highlights
@@ -1593,7 +1593,7 @@ internal object BokehShaders {
                     vec3 grain = mix(vec3(mono), chroma, 0.14);
                     float amp = uRestoreGrainSigma * blurMask * env;
                     if (uLinearInput != 0) {
-                        float linAmp = amp * (0.04 + 2.1 * pow(max(luma, 0.0), 1.2));
+                        float linAmp = amp * (0.04 + 2.1 * pow(max(luma, 1e-6), 1.2));
                         encoded = max(encoded + grain * linAmp, vec3(0.0));
                     } else {
                         encoded = clamp(encoded + grain * amp, 0.0, 1.0);

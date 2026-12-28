@@ -66,10 +66,12 @@ class HorizonLockStabilizer(context: Context) : SensorEventListener {
         val rawRoll = atan2(rotationMatrix[6], rotationMatrix[7])
         val delta = shortestAngleDelta(smoothedRoll, rawRoll)
         smoothedRoll += delta * 0.25f
+        val nextRoll = -smoothedRoll
+        if (kotlin.math.abs(nextRoll - _state.value.rollRadians) < 0.002f) return
         val scale = computeCropCompensationScale(aspectRatio, smoothedRoll)
         _state.value = HorizonState(
             enabled = true,
-            rollRadians = -smoothedRoll,
+            rollRadians = nextRoll,
             cropScale = scale,
         )
     }

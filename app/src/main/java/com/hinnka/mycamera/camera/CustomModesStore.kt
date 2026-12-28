@@ -96,20 +96,31 @@ object CustomModesStore {
         ensureLoaded(context)
         return runCatching {
             val arr = JSONArray(rawJson.trim())
-            var imported = 0
+            val parsed = ArrayList<CustomModeEntry>()
+            val seen = HashSet<String>()
             for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
+                val o = arr.optJSONObject(i) ?: continue
                 val name = o.optString("name", "").trim()
                 if (name.isEmpty()) continue
-                saveMode(
-                    context = context,
-                    name = name,
-                    engineName = o.optString("engineName", "Standard"),
-                    evBiasTenths = o.optInt("evBiasTenths", 0),
+                val key = name.lowercase()
+                if (!seen.add(key)) continue
+                parsed.add(
+                    CustomModeEntry(
+                        id = "custom_${java.util.UUID.randomUUID()}",
+                        name = name,
+                        engineName = o.optString("engineName", "Standard"),
+                        evBiasTenths = o.optInt("evBiasTenths", 0),
+                    ),
                 )
-                imported++
             }
-            imported
+            if (parsed.isEmpty()) return@runCatching 0
+            synchronized(this) {
+                val importedKeys = parsed.map { it.name.lowercase() }.toSet()
+                val updated = parsed + _modes.value.filterNot { it.name.lowercase() in importedKeys }
+                _modes.value = updated
+                persist(context, updated)
+            }
+            parsed.size
         }.getOrDefault(0)
     }
 

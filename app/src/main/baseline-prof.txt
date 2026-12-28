@@ -1,14 +1,13 @@
-# ART Baseline Profile for Scam Camera (cold launch -> viewfinder -> shutter -> modes -> bokeh)
+# ART Baseline Profile for Scam Camera (valid HRF syntax)
 HSPLcom/hinnka/mycamera/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/hinnka/mycamera/MyCameraApplication;->onCreate()V
 HSPLcom/hinnka/mycamera/viewmodel/CameraViewModel;-><init>(Landroid/app/Application;)V
 HSPLcom/hinnka/mycamera/camera/Camera2Controller;-><init>(Landroid/content/Context;)V
-HSPLcom/hinnka/mycamera/camera/DeviceCapabilityProfile;->current()Lcom/hinnka/mycamera/camera/DeviceCapabilityProfile$Snapshot;
 HSPLcom/hinnka/mycamera/lut/GlUniformCache;->loc(ILjava/lang/String;)I
 HSPLcom/hinnka/mycamera/raw/GlProgramBinaryCache;->tryLoadProgram(Ljava/lang/String;)I
 HSPLcom/hinnka/mycamera/lut/LutRenderer;->onDrawFrame(Ljavax/microedition/khronos/opengles/GL10;)V
-HSPLcom/hinnka/mycamera/lut/LutImageProcessor;->applyLutStack(**)Landroid/graphics/Bitmap;
-HSPLcom/hinnka/mycamera/processor/DepthBokehProcessor;->applyHighQualityBokeh(**)Landroid/graphics/Bitmap;
-HSPLcom/hinnka/mycamera/processor/OglBokehProcessor;->applyBokeh(**)Landroid/graphics/Bitmap;
-HSPLcom/hinnka/mycamera/ui/camera/SceneModesSheetKt;->SceneModesSheet(**)V
-HSPLcom/hinnka/mycamera/ui/camera/ScamFeaturesHubSheetKt;->FeaturesHubAndProAssistLayer(**)V
+PLcom/hinnka/mycamera/lut/LutImageProcessor;->**
+PLcom/hinnka/mycamera/processor/DepthBokehProcessor;->**
+PLcom/hinnka/mycamera/processor/OglBokehProcessor;->**
+PLcom/hinnka/mycamera/ui/camera/SceneModesSheetKt;->**
+PLcom/hinnka/mycamera/ui/camera/ScamFeaturesHubSheetKt;->**

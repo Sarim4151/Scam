@@ -307,7 +307,10 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         plan: UniversalNightModePlanner.NightModePlan,
         darkFrame: FloatArray? = null,
     ): FloatArray? {
-        if (frames.isEmpty() || width < 8 || height < 8) return null
+        val sizeLong = width.toLong() * height.toLong() * 3L
+        if (frames.isEmpty() || width < 8 || height < 8 || sizeLong !in 1L..Int.MAX_VALUE.toLong()) return null
+        val size = sizeLong.toInt()
+        if (frames.any { it.size < size }) return null
         val prepared = frames.map { frame ->
             if (config.darkShadingCorrection) {
                 DarkShadingCorrector.removeThermalBanding(frame, width, height)

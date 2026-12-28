@@ -27,12 +27,20 @@ class DepthBokehProcessor(context: Context) {
         private val _grainMatchScale = kotlinx.coroutines.flow.MutableStateFlow(1.0f)
         val grainMatchScale: kotlinx.coroutines.flow.StateFlow<Float> = _grainMatchScale
 
+        @Volatile
+        private var grainMatchLoaded = false
+
         fun ensureGrainMatchLoaded(context: Context) {
-            val saved = context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getFloat(KEY_GRAIN_MATCH, 1.0f)
-                .coerceIn(0f, 2.0f)
-            _grainMatchScale.value = saved
+            if (grainMatchLoaded) return
+            synchronized(this) {
+                if (grainMatchLoaded) return
+                val saved = context.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getFloat(KEY_GRAIN_MATCH, 1.0f)
+                    .coerceIn(0f, 2.0f)
+                _grainMatchScale.value = saved
+                grainMatchLoaded = true
+            }
         }
 
         fun setGrainMatchScale(context: Context, scale: Float) {

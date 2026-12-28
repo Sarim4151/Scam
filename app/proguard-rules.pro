@@ -45,6 +45,10 @@
 -dontwarn ai.onnxruntime.**
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.ai.edge.litert.**
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
+-keep class com.hinnka.mycamera.raw.SpectralFilmTuning { *; }
+-keep enum com.hinnka.mycamera.raw.SpectralDyeOrder { *; }
 
