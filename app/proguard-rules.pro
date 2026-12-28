@@ -33,3 +33,18 @@
     native <methods>;
 }
 
+# Suppress R8 warnings for compile-time-only annotation processor classes (AutoValue / JavaPoet)
+-dontwarn javax.lang.model.**
+-dontwarn com.google.auto.value.processor.**
+-dontwarn autovalue.shaded.**
+
+# Keep ML / native runtime libraries safe under R8 minification
+-keep class com.google.mediapipe.** { *; }
+-dontwarn com.google.mediapipe.**
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+
