@@ -32,6 +32,7 @@ class MyCameraApplication : Application() {
         StartupTrace.mark("Application.onCreate start")
         instance = this
         DeviceCapabilityProfile.probeAsync(this)
+        com.hinnka.mycamera.raw.GlProgramBinaryCache.init(this)
         StartupTrace.measure("BuglyHelper.init") {
             BuglyHelper.init(this)
         }

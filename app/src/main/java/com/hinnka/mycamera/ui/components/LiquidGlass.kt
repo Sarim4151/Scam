@@ -308,7 +308,7 @@ internal fun Modifier.liquidGlassBackground(
                 } else {
                     color = Color.White.copy(alpha = style.highlightAlpha * 0.3f)
                 }
-                val highlightBlur = style.highlightBlur.toPx()
+                val highlightBlur = if (style.highlightAlpha > 0f) style.highlightBlur.toPx() else 0f
                 if (highlightBlur > 0f) {
                     asFrameworkPaint().maskFilter = BlurMaskFilter(highlightBlur, BlurMaskFilter.Blur.NORMAL)
                 }

@@ -14,6 +14,10 @@ internal object RawGlesProgram {
         fragmentSource: String,
         name: String,
     ): Int {
+        val cacheKey = GlProgramBinaryCache.computeKey(name, vertexSource, fragmentSource)
+        val cachedProgram = GlProgramBinaryCache.tryLoadProgram(cacheKey)
+        if (cachedProgram != 0) return cachedProgram
+
         val vertexShader = compileShader(
             type = GLES30.GL_VERTEX_SHADER,
             source = vertexSource,
@@ -33,6 +37,7 @@ internal object RawGlesProgram {
         val program = GLES30.glCreateProgram()
         GLES30.glAttachShader(program, vertexShader)
         GLES30.glAttachShader(program, fragmentShader)
+        GLES30.glProgramParameteri(program, GLES30.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GLES30.GL_TRUE)
         val startedAt = System.currentTimeMillis()
         GLES30.glLinkProgram(program)
         GLES30.glDeleteShader(vertexShader)
@@ -49,6 +54,7 @@ internal object RawGlesProgram {
             GLES30.glDeleteProgram(program)
             return 0
         }
+        GlProgramBinaryCache.saveProgramBinary(program, cacheKey)
         val elapsedMs = System.currentTimeMillis() - startedAt
         if (elapsedMs > 100) {
             PLog.d(TAG, "Program $name linked: $program, took=${elapsedMs}ms")
@@ -58,11 +64,16 @@ internal object RawGlesProgram {
 
     fun compileCompute(source: String, name: String): Int {
         GlesComputeWorkGroup.requireBaselineCompatible(source, name)
+        val cacheKey = GlProgramBinaryCache.computeKey("${name}_cs", null, source)
+        val cachedProgram = GlProgramBinaryCache.tryLoadProgram(cacheKey)
+        if (cachedProgram != 0) return cachedProgram
+
         val shader = compileShader(GLES31.GL_COMPUTE_SHADER, source, name)
         if (shader == 0) return 0
 
         val program = GLES31.glCreateProgram()
         GLES31.glAttachShader(program, shader)
+        GLES30.glProgramParameteri(program, GLES30.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GLES30.GL_TRUE)
         val startedAt = System.currentTimeMillis()
         GLES31.glLinkProgram(program)
         GLES31.glDeleteShader(shader)
@@ -78,6 +89,7 @@ internal object RawGlesProgram {
             GLES31.glDeleteProgram(program)
             return 0
         }
+        GlProgramBinaryCache.saveProgramBinary(program, cacheKey)
         val elapsedMs = System.currentTimeMillis() - startedAt
         if (elapsedMs > 100) {
             PLog.d(TAG, "Compute program $name linked: $program, took=${elapsedMs}ms")
