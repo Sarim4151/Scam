@@ -81,6 +81,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -109,11 +110,17 @@ import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.roundToInt
 
-internal val GlassPillFill = Color(0x6E121212)
-internal val GlassDeepFill = Color(0xAD141414)
-internal val GlassHairline = Color.White.copy(alpha = 0.20f)
-internal val GlassAmber = Color(0xFFFF9F1C)
+internal val GlassPillFill = Color(0xA80A0A0D)
+internal val GlassDeepFill = Color(0xDB060609)
+internal val GlassHairline = Color.White.copy(alpha = 0.12f)
+internal val GlassAmber = Color(0xFFFF6A1A)
+internal val GlassAmberSoft = Color(0x29FF6A1A)
+internal val GlassAmberBorder = Color(0xC7FF6A1A)
 internal val GlassRecordRed = Color(0xFFEF3E36)
+internal val XProMono = FontFamily.Monospace
+internal val XProTitaniumBrush = Brush.verticalGradient(
+    colors = listOf(Color(0xE02C2C34), Color(0xF0121216))
+)
 
 internal enum class GlassCameraTab(val label: String) {
     NIGHT("Night"),
@@ -131,14 +138,14 @@ internal fun Modifier.frostedGlassSurface(
     .clip(shape)
     .background(
         when {
-            highlighted -> GlassAmber.copy(alpha = 0.22f)
+            highlighted -> GlassAmberSoft
             deep -> GlassDeepFill
             else -> GlassPillFill
         }
     )
     .border(
         width = 1.dp,
-        color = if (highlighted) GlassAmber.copy(alpha = 0.85f) else GlassHairline,
+        color = if (highlighted) GlassAmberBorder else GlassHairline,
         shape = shape,
     )
 
@@ -184,196 +191,246 @@ internal fun GlassTopToolbar(
     val isRecording = state.videoRecordingState.isRecording
     val flashActive = if (isVideo) state.videoConfig.torchEnabled else state.flashMode != 0
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        // Left cluster
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassCircleIconButton(
-                onClick = onFlashClick,
-                highlighted = flashActive,
-                modifier = Modifier.autoRotate(),
+            // Left cluster
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (flashActive) AppIcons.FlashOn else AppIcons.FlashOff,
-                    contentDescription = "Flash",
-                    tint = if (flashActive) GlassAmber else Color.White,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-
-            if (!isVideo) {
                 Box(
                     modifier = Modifier
-                        .height(36.dp)
-                        .frostedGlassSurface(RoundedCornerShape(50))
-                        .clickable(onClick = onAspectClick)
-                        .padding(horizontal = 10.dp),
+                        .size(34.dp)
+                        .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = flashActive)
+                        .clickable(onClick = onFlashClick)
+                        .autoRotate(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = state.aspectRatio.getDisplayName(),
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        style = RangefinderTypography.TabularTelemetry,
+                    Icon(
+                        imageVector = if (flashActive) AppIcons.FlashOn else AppIcons.FlashOff,
+                        contentDescription = "Flash",
+                        tint = if (flashActive) GlassAmber else Color.White,
+                        modifier = Modifier.size(17.dp),
                     )
                 }
-            }
-            if (activeTab != GlassCameraTab.PRO && !isVideo) {
-                Box(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = ultraHdrEnabled)
-                        .clickable(onClick = onHdrToggle)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "HDR",
-                        color = if (ultraHdrEnabled) GlassAmber else Color.White.copy(alpha = 0.88f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp,
-                    )
-                }
-            }
-        }
 
-        // Center pill: Recording Timer in Video mode, or Active Rendering Engine Pill in Pro mode only.
-        if (isVideo) {
-            if (isRecording) {
-                val totalSec = (state.videoRecordingState.elapsedMs / 1000L).coerceAtLeast(0L)
-                val mm = totalSec / 60L
-                val ss = totalSec % 60L
-                Row(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .frostedGlassSurface(RoundedCornerShape(50), deep = true)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                if (!isVideo) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(GlassRecordRed),
-                    )
-                    Text(
-                        text = String.format("%02d:%02d", mm, ss),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        style = RangefinderTypography.TabularTelemetry,
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .frostedGlassSurface(RoundedCornerShape(50))
-                        .clickable(onClick = onVideoResFpsClick)
-                        .padding(horizontal = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${state.videoConfig.resolution.displayName} • ${state.videoConfig.fps.fps}fps",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = RangefinderTypography.TabularTelemetry,
-                    )
-                }
-            }
-        } else if (state.isProfessionalMode) {
-            Row(
-                modifier = Modifier
-                    .height(36.dp)
-                    .frostedGlassSurface(RoundedCornerShape(50), highlighted = engineStripOpen)
-                    .clickable(onClick = onEnginePillClick)
-                    .padding(horizontal = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(GlassAmber),
-                )
-                Text(
-                    text = "${glassEngineShortName(activeEngine)} ▾",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.3.sp,
-                )
-            }
-        }
-
-        // Right cluster: Timer, More (•••), Settings (⚙)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!isRecording) {
-                GlassCircleIconButton(
-                    onClick = onTimerClick,
-                    highlighted = state.timerSeconds > 0,
-                    modifier = Modifier.autoRotate(),
-                ) {
-                    if (state.timerSeconds > 0) {
+                            .height(34.dp)
+                            .frostedGlassSurface(RoundedCornerShape(11.dp))
+                            .clickable(onClick = onAspectClick)
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
-                            text = "${state.timerSeconds}s",
-                            color = GlassAmber,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = RangefinderTypography.TabularTelemetry,
+                            text = state.aspectRatio.getDisplayName(),
+                            color = Color(0xFFE4E4E7),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = XProMono,
+                            letterSpacing = 0.8.sp,
                         )
-                    } else {
-                        Icon(
-                            imageVector = AppIcons.Timer,
-                            contentDescription = "Timer",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp),
+                    }
+                }
+                if (activeTab != GlassCameraTab.PRO && !isVideo) {
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = ultraHdrEnabled)
+                            .clickable(onClick = onHdrToggle)
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "HDR",
+                            color = if (ultraHdrEnabled) GlassAmber else Color(0xFFE4E4E7),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = XProMono,
+                            letterSpacing = 0.8.sp,
                         )
                     }
                 }
             }
 
-            GlassCircleIconButton(
-                onClick = onMoreClick,
-                highlighted = moreOpen,
-                modifier = Modifier.autoRotate(),
-            ) {
-                Icon(
-                    imageVector = AppIcons.MoreHoriz,
-                    contentDescription = "More tools",
-                    tint = if (moreOpen) GlassAmber else Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
+            // Center pill: Recording Timer in Video mode, or Active Rendering Engine Pill in Pro mode
+            if (isVideo) {
+                if (isRecording) {
+                    val totalSec = (state.videoRecordingState.elapsedMs / 1000L).coerceAtLeast(0L)
+                    val mm = totalSec / 60L
+                    val ss = totalSec % 60L
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .frostedGlassSurface(RoundedCornerShape(11.dp), deep = true)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(GlassRecordRed),
+                        )
+                        Text(
+                            text = String.format("%02d:%02d", mm, ss),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = XProMono,
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .frostedGlassSurface(RoundedCornerShape(11.dp))
+                            .clickable(onClick = onVideoResFpsClick)
+                            .padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${state.videoConfig.resolution.displayName} · ${state.videoConfig.fps.fps}FPS",
+                            color = Color(0xFFF4F4F5),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = XProMono,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+                }
+            } else if (state.isProfessionalMode) {
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = engineStripOpen)
+                        .clickable(onClick = onEnginePillClick)
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(GlassAmber),
+                    )
+                    Text(
+                        text = "${glassEngineShortName(activeEngine)} ▾",
+                        color = Color(0xFFF4F4F5),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = XProMono,
+                        letterSpacing = 0.8.sp,
+                    )
+                }
             }
 
-            GlassCircleIconButton(
-                onClick = onQuickSettingsClick,
-                highlighted = quickSettingsOpen,
-                modifier = Modifier.autoRotate(),
+            // Right cluster: Timer, More (•••), Settings (⚙)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
-                    tint = if (quickSettingsOpen) GlassAmber else Color.White,
-                    modifier = Modifier.size(19.dp),
-                )
+                if (!isRecording) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = state.timerSeconds > 0)
+                            .clickable(onClick = onTimerClick)
+                            .autoRotate(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (state.timerSeconds > 0) {
+                            Text(
+                                text = "${state.timerSeconds}s",
+                                color = GlassAmber,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = XProMono,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = AppIcons.Timer,
+                                contentDescription = "Timer",
+                                tint = Color(0xFFE4E4E7),
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = moreOpen)
+                        .clickable(onClick = onMoreClick)
+                        .autoRotate(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.MoreHoriz,
+                        contentDescription = "More tools",
+                        tint = if (moreOpen) GlassAmber else Color(0xFFE4E4E7),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .frostedGlassSurface(RoundedCornerShape(11.dp), highlighted = quickSettingsOpen)
+                        .clickable(onClick = onQuickSettingsClick)
+                        .autoRotate(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        tint = if (quickSettingsOpen) GlassAmber else Color(0xFFE4E4E7),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
+        }
+
+        // Subtle X-PRO II telemetry readout strip directly under the top bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 5.dp, start = 4.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = String.format(
+                    Locale.US,
+                    "X-PRO II · %.0fmm · %.1f×",
+                    (state.zoomRatio.coerceAtLeast(0.5f) * 24f),
+                    state.zoomRatio.coerceAtLeast(0.5f),
+                ),
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = 9.5.sp,
+                fontFamily = XProMono,
+                letterSpacing = 1.1.sp,
+            )
+            Text(
+                text = if (isVideo) "VIDEO · ${state.videoConfig.fps.fps}FPS" else glassEngineShortName(activeEngine),
+                color = if (state.isProfessionalMode || isVideo) GlassAmber.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.58f),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = XProMono,
+                letterSpacing = 1.1.sp,
+            )
         }
     }
 }
@@ -766,12 +823,12 @@ internal fun GlassZoomCapsule(
                             strokeWidth = if (isMajor) 2.2f else 1.2f,
                         )
                     }
-                    // Center glowing needle
+                    // Center glowing X-PRO II amber-orange needle
                     drawLine(
-                        color = Color(0xFFFFB703),
+                        color = GlassAmber,
                         start = Offset(cx, 0f),
                         end = Offset(cx, h),
-                        strokeWidth = 3f,
+                        strokeWidth = 3.5f,
                     )
                 }
             }
@@ -816,31 +873,36 @@ internal fun GlassZoomCapsule(
                         },
                     )
                 }
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { item ->
                 val isSelected = abs(item.zoomRatio - zoomRatio) <= 0.04f
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) Color.White else Color.Transparent,
-                    animationSpec = tween(160),
-                    label = "glassZoomBg",
-                )
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF111111) else Color.White.copy(alpha = 0.92f),
+                    targetValue = if (isSelected) GlassAmber else Color(0xFFA1A1AA),
                     animationSpec = tween(160),
                     label = "glassZoomFg",
                 )
                 val rawLabel = formatZoomRatioLabel(item.zoomRatio)
-                val labelText = rawLabel.replace(".0x", "x")
+                val labelText = rawLabel.replace(".0x", "×").replace("x", "×")
 
                 Box(
                     modifier = Modifier
-                        .height(32.dp)
-                        .width(if (isSelected) 42.dp else 38.dp)
-                        .clip(CircleShape)
-                        .background(bgColor)
+                        .height(30.dp)
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(XProTitaniumBrush)
+                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp)
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .padding(horizontal = 9.dp)
+                            }
+                        )
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -854,9 +916,10 @@ internal fun GlassZoomCapsule(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = labelText,
+                        text = if (isSelected) "‹ $labelText · ${(item.zoomRatio * 24f).roundToInt()}mm ›" else labelText,
                         color = textColor,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
+                        fontFamily = XProMono,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                     )
@@ -998,29 +1061,39 @@ private fun GlassProCell(
     Column(
         modifier = modifier
             .fillMaxHeight()
+            .padding(3.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) GlassAmberSoft else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = if (selected) GlassAmberBorder else Color.Transparent,
+                shape = RoundedCornerShape(12.dp),
+            )
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { currentOnClick.value() },
                     onLongPress = { currentOnLongClick.value?.invoke() },
                 )
             }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = label,
-            color = if (selected) GlassAmber else Color.White.copy(alpha = 0.70f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            color = if (selected) GlassAmber else Color(0xFF71717A),
+            fontSize = 9.sp,
+            fontFamily = XProMono,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.1.sp,
         )
         Text(
             text = value,
-            color = if (selected) GlassAmber else Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            color = if (selected) GlassAmber else Color(0xFFF4F4F5),
+            fontSize = 11.5.sp,
+            fontFamily = XProMono,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
-            style = RangefinderTypography.TabularTelemetry,
         )
         // Mini slider indicator track matching Screenshot 4
         Canvas(
@@ -1089,18 +1162,14 @@ internal fun GlassModeStrip(
         GlassCameraTab.entries.forEach { tab ->
             val selected = tab == activeTab
             val textColor by animateColorAsState(
-                targetValue = if (selected) GlassAmber else Color.White.copy(alpha = 0.80f),
+                targetValue = if (selected) GlassAmber else Color(0xFF71717A),
                 animationSpec = tween(160),
                 label = "glassModeText",
             )
-            val indicatorWidth by animateDpAsState(
-                targetValue = when {
-                    !selected -> 0.dp
-                    tab == GlassCameraTab.PHOTO -> 5.dp
-                    else -> 18.dp
-                },
+            val dotSize by animateDpAsState(
+                targetValue = if (selected) 4.dp else 0.dp,
                 animationSpec = tween(180),
-                label = "glassModeUnderline",
+                label = "glassModeDot",
             )
 
             Column(
@@ -1120,17 +1189,17 @@ internal fun GlassModeStrip(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = tab.label,
+                    text = tab.label.uppercase(Locale.US),
                     color = textColor,
-                    fontSize = 14.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    letterSpacing = 0.2.sp,
+                    fontSize = 11.sp,
+                    fontFamily = XProMono,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    letterSpacing = 1.6.sp,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
-                        .width(indicatorWidth)
-                        .height(3.dp)
+                        .size(dotSize)
                         .clip(CircleShape)
                         .background(if (selected) GlassAmber else Color.Transparent),
                 )
@@ -1243,9 +1312,12 @@ internal fun GlassShutterDock(
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(13.dp))
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(GlassDeepFill)
+                    .border(1.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                    .padding(2.dp)
+                    .clip(CircleShape)
                     .onGloballyPositioned { onGalleryThumbnailBoundsChanged(it.boundsInRoot()) }
                     .autoRotate(),
             ) {
@@ -1264,7 +1336,7 @@ internal fun GlassShutterDock(
                     },
                     onCapturedThumbnailLoaded = viewModel::acknowledgeCapturedThumbnail,
                     onClick = onGalleryClick,
-                    size = 52.dp,
+                    size = 50.dp,
                 )
             }
 
@@ -1397,7 +1469,7 @@ private fun GlassHollowRingShutter(
 
     Box(
         modifier = modifier
-            .size(76.dp)
+            .size(78.dp)
             .scale(pressScale)
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -1437,27 +1509,114 @@ private fun GlassHollowRingShutter(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = 4.5.dp.toPx()
-            val radius = (size.minDimension - strokePx) / 2f
+            val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
-            // Subtle smoked glass interior inside the hollow ring
+            // 1. Machined concentric brushed metallic outer ring (scam.html .shutter-outer)
             drawCircle(
-                color = Color.Black.copy(alpha = 0.24f),
-                radius = radius - strokePx * 0.5f,
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.30f),
+                        Color(0xFF787882).copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.38f),
+                        Color(0xFF5A5A64).copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.30f),
+                    ),
+                    center = center,
+                ),
+                radius = radius,
+                center = center,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.18f),
+                radius = radius - 0.5.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+
+            // 2. Dark recessed bezel spacer (.shutter-bezel)
+            val bezelRadius = radius - 4.dp.toPx()
+            drawCircle(
+                color = Color(0xFF08080A),
+                radius = bezelRadius,
                 center = center,
             )
 
-            // Crisp white outer ring
-            drawCircle(
-                color = Color.White,
-                radius = radius,
-                center = center,
-                style = Stroke(width = strokePx),
-            )
+            // 3. Machined radial-gradient inner cap (.shutter-inner)
+            val innerRadius = bezelRadius - 3.dp.toPx()
+            if (isVideo) {
+                drawCircle(
+                    color = GlassRecordRed.copy(alpha = 0.18f),
+                    radius = innerRadius,
+                    center = center,
+                )
+                if (isRecording) {
+                    val stopSize = 24.dp.toPx()
+                    drawRoundRect(
+                        color = GlassRecordRed,
+                        topLeft = Offset(center.x - stopSize / 2f, center.y - stopSize / 2f),
+                        size = Size(stopSize, stopSize),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    )
+                } else {
+                    drawCircle(
+                        color = GlassRecordRed,
+                        radius = 23.dp.toPx(),
+                        center = center,
+                    )
+                }
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, Color(0xFFE4E4E7), Color(0xFF9CA3AF)),
+                        center = Offset(center.x - innerRadius * 0.25f, center.y - innerRadius * 0.28f),
+                        radius = innerRadius * 1.45f,
+                    ),
+                    radius = innerRadius,
+                    center = center,
+                )
+                if (activeTab == GlassCameraTab.NIGHT) {
+                    val moonR = 10.dp.toPx()
+                    val moonPath = Path().apply {
+                        addOval(
+                            androidx.compose.ui.geometry.Rect(
+                                center.x - moonR,
+                                center.y - moonR,
+                                center.x + moonR,
+                                center.y + moonR,
+                            )
+                        )
+                    }
+                    val cutPath = Path().apply {
+                        addOval(
+                            androidx.compose.ui.geometry.Rect(
+                                center.x - moonR * 0.35f,
+                                center.y - moonR * 1.15f,
+                                center.x + moonR * 1.55f,
+                                center.y + moonR * 0.75f,
+                            )
+                        )
+                    }
+                    val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutPath)
+                    drawPath(path = crescent, color = GlassAmber)
+                } else {
+                    // 4. Signature glowing #FF6A1A X-PRO II center dot (.shutter-dot)
+                    drawCircle(
+                        color = GlassAmber.copy(alpha = 0.35f),
+                        radius = 9.dp.toPx(),
+                        center = center,
+                    )
+                    drawCircle(
+                        color = GlassAmber,
+                        radius = 5.5.dp.toPx(),
+                        center = center,
+                    )
+                }
+            }
 
             // Capture progress arc when Night / Multi-frame RAW is capturing
             if (isCapturing && !isVideo) {
+                val strokePx = 3.5.dp.toPx()
                 val frac = captureProgress.value
                 val hasDeterminate = photoCaptureProgress != null && frac > 0f
                 val startDeg = if (hasDeterminate) -90f else spinAngle
@@ -1471,49 +1630,6 @@ private fun GlassHollowRingShutter(
                     size = Size(size.width - strokePx, size.height - strokePx),
                     style = Stroke(width = strokePx, cap = StrokeCap.Round),
                 )
-            }
-
-            if (isVideo) {
-                if (isRecording) {
-                    val stopSize = 26.dp.toPx()
-                    drawRoundRect(
-                        color = GlassRecordRed,
-                        topLeft = Offset(center.x - stopSize / 2f, center.y - stopSize / 2f),
-                        size = Size(stopSize, stopSize),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                    )
-                } else {
-                    drawCircle(
-                        color = GlassRecordRed,
-                        radius = 25.dp.toPx(),
-                        center = center,
-                    )
-                }
-            } else if (activeTab == GlassCameraTab.NIGHT) {
-                // Crisp white crescent moon centered inside the Night shutter ring (Screenshot 5)
-                val moonR = 11.dp.toPx()
-                val moonPath = Path().apply {
-                    addOval(
-                        androidx.compose.ui.geometry.Rect(
-                            center.x - moonR,
-                            center.y - moonR,
-                            center.x + moonR,
-                            center.y + moonR,
-                        )
-                    )
-                }
-                val cutPath = Path().apply {
-                    addOval(
-                        androidx.compose.ui.geometry.Rect(
-                            center.x - moonR * 0.35f,
-                            center.y - moonR * 1.15f,
-                            center.x + moonR * 1.55f,
-                            center.y + moonR * 0.75f,
-                        )
-                    )
-                }
-                val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutPath)
-                drawPath(path = crescent, color = Color.White)
             }
         }
     }
