@@ -232,7 +232,7 @@ fun FeaturesHubAndProAssistLayer(
     showPill: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var sheetOpen by remember { mutableStateOf(false) }
+    val sheetOpen by ScamFeaturesHub.sheetOpen.collectAsState()
     val concertOpen by ConcertModeProfile.sheetOpen.collectAsState()
     val concertCfg by ConcertModeProfile.config.collectAsState()
     var calibrateOpen by remember { mutableStateOf(false) }
@@ -250,7 +250,7 @@ fun FeaturesHubAndProAssistLayer(
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             calibrateOpen -> calibrateOpen = false
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
-            else -> sheetOpen = false
+            else -> ScamFeaturesHub.setSheetOpen(false)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -310,22 +310,6 @@ fun FeaturesHubAndProAssistLayer(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xAA121216))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                        .clickable { sheetOpen = true },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Tune,
-                        contentDescription = "Features Hub",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
                 if (concertCfg.enabled) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -383,7 +367,7 @@ fun FeaturesHubAndProAssistLayer(
         if (sheetOpen) {
             ScamFeaturesHubSheet(
                 accentColor = accentColor,
-                onDismiss = { sheetOpen = false },
+                onDismiss = { ScamFeaturesHub.setSheetOpen(false) },
             )
         }
         if (concertOpen) {

@@ -760,6 +760,41 @@ private fun M3QuickSettingsSheetContent(
 
             Spacer(Modifier.height(4.dp))
 
+            // All Features Hub button (moved from standalone viewfinder pill into Quick Settings)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHighest)
+                    .clickable(role = Role.Button) {
+                        actions.onDismiss()
+                        com.hinnka.mycamera.camera.ScamFeaturesHub.setSheetOpen(true)
+                    }
+                    .padding(horizontal = 20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "All Features & Pro Toggles",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+                    Icon(
+                        imageVector = AppIcons.Tune,
+                        contentDescription = null,
+                        tint = colorScheme.expressiveVividAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // Balanced Full-Width Settings CTA Pill
             Box(
                 modifier = Modifier

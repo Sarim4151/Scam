@@ -166,6 +166,13 @@ object ScamFeaturesHub {
     private val _states = MutableStateFlow(ALL_FEATURES.associate { it.id to it.defaultEnabled })
     val states: StateFlow<Map<String, Boolean>> = _states.asStateFlow()
 
+    private val _sheetOpen = MutableStateFlow(false)
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
+
+    fun setSheetOpen(open: Boolean) {
+        _sheetOpen.value = open
+    }
+
     @Volatile
     private var loaded = false
 
