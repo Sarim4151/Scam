@@ -970,9 +970,9 @@ class Camera2Controller(private val context: Context) {
         val requested = frameCount - cachedFrames.size
         check(requested >= 0)
         var occupied = openImagesCount.get() + reservedImageCount()
-        while (occupied + requested > CAPTURE_READER_MAX_IMAGES) {
+        while (occupied + requested > imageReaderMaxImages) {
             if (!rawZslCache.evictOldest()) {
-                PLog.w(TAG, "Capture rejected: occupied=$occupied requested=$requested capacity=$CAPTURE_READER_MAX_IMAGES")
+                PLog.w(TAG, "Capture rejected: occupied=$occupied requested=$requested capacity=$imageReaderMaxImages")
                 return null
             }
             occupied = openImagesCount.get() + reservedImageCount()
@@ -1594,7 +1594,31 @@ class Camera2Controller(private val context: Context) {
         }
     }
 
-    private fun resolveImageReaderMaxImages(): Int = CAPTURE_READER_MAX_IMAGES
+    private fun resolveImageReaderMaxImages(captureSize: Size, captureFormat: Int): Int {
+        val isRaw = captureFormat == ImageFormat.RAW_SENSOR ||
+            captureFormat == ImageFormat.RAW10 ||
+            captureFormat == ImageFormat.RAW12 ||
+            captureFormat == ImageFormat.RAW_PRIVATE
+        if (!isRaw) {
+            return CAPTURE_READER_MAX_IMAGES.coerceAtMost(32)
+        }
+        val pixels = captureSize.width.toLong() * captureSize.height.toLong()
+        val bytesPerFrame = when (captureFormat) {
+            ImageFormat.RAW10 -> (pixels * 5L) / 4L
+            ImageFormat.RAW12 -> (pixels * 3L) / 2L
+            else -> pixels * 2L
+        }.coerceAtLeast(1L)
+        val resources = DeviceCapabilityProfile.current()?.resources
+        val budgetMb = when {
+            resources == null -> 320L
+            resources.isMemoryPressure -> 256L
+            resources.totalMemBytes in 1L until (6L * 1024L * 1024L * 1024L) -> 256L
+            else -> 384L
+        }
+        val budgetBytes = budgetMb * 1024L * 1024L
+        val maxByBudget = (budgetBytes / bytesPerFrame).toInt()
+        return maxByBudget.coerceIn(BURST_CAPTURE_BATCH_SIZE, 24)
+    }
 
     private fun captureImageRequestCount(state: CameraState, reader: ImageReader): Int = when {
         shouldUseJpgMaxHdrCapture(state, isRawCaptureReader(reader)) && !shouldUseMultiFrameTorch(state) ->
@@ -3533,7 +3557,7 @@ class Camera2Controller(private val context: Context) {
                     currentCaptureSize = captureSize
                 )
 
-                val readerMaxImages = resolveImageReaderMaxImages()
+                val readerMaxImages = resolveImageReaderMaxImages(captureSize, captureFormat)
                 imageReaderMaxImages = readerMaxImages
 
                 PLog.d(
@@ -11058,7 +11082,7 @@ class Camera2Controller(private val context: Context) {
 
     private fun checkBurstCaptureContinue(photoCaptureOptions: PhotoCaptureOptions) {
         if (!state.value.burstCapturing) return
-        if (CAPTURE_READER_MAX_IMAGES - openImagesCount.get() - reservedImageCount() < BURST_CAPTURE_BATCH_SIZE) {
+        if (imageReaderMaxImages - openImagesCount.get() - reservedImageCount() < BURST_CAPTURE_BATCH_SIZE) {
             burstCapturing = false
             _state.update { it.copy(burstCapturing = false, isCapturing = false) }
             resetPreviewAfterCapture()

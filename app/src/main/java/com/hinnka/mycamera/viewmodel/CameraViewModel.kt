@@ -6114,9 +6114,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         // The rendering engine is a Pro-mode feature; never let a late resolver result or
         // a stale state restore re-enable it in regular photo/video modes.
         val effectivePlan = plan?.takeIf { state.value.isProfessionalMode }
-        if (yuvEnginePreviewPlan === effectivePlan) return
+        val previousPlan = yuvEnginePreviewPlan
+        if (previousPlan === effectivePlan) return
         yuvEnginePreviewPlan = effectivePlan
-        PLog.d(TAG, "YUV engine preview active: engine=${effectivePlan?.engine} restoration=${effectivePlan?.restoration}")
+        if (previousPlan?.engine != effectivePlan?.engine || previousPlan?.restoration != effectivePlan?.restoration) {
+            PLog.d(TAG, "YUV engine preview active: engine=${effectivePlan?.engine} restoration=${effectivePlan?.restoration}")
+        }
         glSurfaceView?.setYuvEnginePreview(effectivePlan)
     }
 
@@ -8878,12 +8881,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private val cameraDiscovery by lazy { CameraDiscovery(getApplication()) }
+
     suspend fun discoverMainCameraIdOptions(): List<String> = withContext(Dispatchers.IO) {
-        CameraDiscovery(getApplication()).discoverMainCameraIdOptions()
+        cameraDiscovery.discoverMainCameraIdOptions()
     }
 
     suspend fun discoverMacroCameraIdOptions(): List<String> = withContext(Dispatchers.IO) {
-        CameraDiscovery(getApplication()).discoverMacroCameraIdOptions()
+        cameraDiscovery.discoverMacroCameraIdOptions()
     }
 
     fun setPreferredMainCameraId(cameraId: String?) {
