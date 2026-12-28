@@ -764,6 +764,10 @@ class VideoRecorder(
 
             val buffer = ByteArray(4096)
             var consecutiveReadErrors = 0
+            var hpPrevInL = 0f
+            var hpPrevOutL = 0f
+            var hpPrevInR = 0f
+            var hpPrevOutR = 0f
             recordingLoop@ while (isRecording && !stopRequested) {
                 val read = try {
                     recorder.read(buffer, 0, buffer.size)
@@ -813,16 +817,36 @@ class VideoRecorder(
                     bufferStartTimeUs = bufferStartTimeUs,
                     frameCount = frameCount,
                 )
-                // Apply live Audio Console / Concert Mode gain & soft safety limiter in-place on PCM16 samples
+                // Apply live Audio Console / Concert Mode gain, high-pass isolation & soft safety limiter in-place
                 val audioCfg = com.hinnka.mycamera.video.AudioConsoleController.liveGainSnapshot()
-                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled) {
+                val hpAlpha = when (audioCfg.isolationMode) {
+                    com.hinnka.mycamera.video.MicIsolationMode.LOW_CUT -> 0.9845f
+                    com.hinnka.mycamera.video.MicIsolationMode.VOICE_FOCUS -> 0.9740f
+                    com.hinnka.mycamera.video.MicIsolationMode.OFF -> 0f
+                }
+                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled || hpAlpha > 0f) {
                     val endByte = frameAlignedRead - 1
                     var idx = 0
+                    var ch = 0
                     while (idx < endByte) {
                         val lo = buffer[idx].toInt() and 0xFF
                         val hi = buffer[idx + 1].toInt()
-                        val raw = ((hi shl 8) or lo).toShort().toFloat() / 32768f
-                        var sample = raw * audioCfg.gainLinear
+                        var sample = ((hi shl 8) or lo).toShort().toFloat() / 32768f
+                        if (hpAlpha > 0f) {
+                            if (ch == 0) {
+                                val y = hpAlpha * (hpPrevOutL + sample - hpPrevInL)
+                                hpPrevInL = sample
+                                hpPrevOutL = y
+                                sample = y
+                            } else {
+                                val y = hpAlpha * (hpPrevOutR + sample - hpPrevInR)
+                                hpPrevInR = sample
+                                hpPrevOutR = y
+                                sample = y
+                            }
+                            ch = ch xor 1
+                        }
+                        sample *= audioCfg.gainLinear
                         if (audioCfg.limiterEnabled && kotlin.math.abs(sample) > 0.85f) {
                             sample = kotlin.math.tanh(sample.toDouble()).toFloat()
                         }

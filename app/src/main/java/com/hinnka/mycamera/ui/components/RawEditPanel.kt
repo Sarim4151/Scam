@@ -563,22 +563,7 @@ fun RawRenderingEngineSettingsPanel(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        if (rawRenderingEngine == RawRenderingEngine.OppoLumoHasselblad) {
-            RawSwitchSettingItem(
-                title = stringResource(R.string.settings_raw_oppo_lumo_xpan),
-                description = stringResource(R.string.settings_raw_oppo_lumo_xpan_description),
-                checked = rawToneMappingParameters.oppoLumoXpanCrop,
-                onCheckedChange = { enabled ->
-                    onAdjustmentStart()
-                    onRawToneMappingParametersChange(
-                        rawToneMappingParameters.copy(oppoLumoXpanCrop = enabled)
-                    )
-                    onAdjustmentEnd()
-                },
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
+        // oppoLumoXpanCrop toggle hidden until export crop pipeline is implemented
         if (rawRenderingEngine == RawRenderingEngine.GalaxyS26) {
             RawSwitchSettingItem(
                 title = stringResource(R.string.settings_raw_galaxy_s26_vivid),

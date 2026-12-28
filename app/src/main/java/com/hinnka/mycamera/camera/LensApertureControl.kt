@@ -104,8 +104,9 @@ internal class LensApertureControl private constructor(
                 ?.asIterable()
                 .validApertures()
 
-            if (Build.BRAND.equals("xiaomi", ignoreCase = true) ||
-                Build.MANUFACTURER.equals("xiaomi", ignoreCase = true)
+            if (SensorSpecificTuningState.enabled.value &&
+                (Build.BRAND.equals("xiaomi", ignoreCase = true) ||
+                    Build.MANUFACTURER.equals("xiaomi", ignoreCase = true))
             ) {
                 val vendorApertures = characteristics.readXiaomiApertures().ifEmpty {
                     // Some HALs expose the primary lens's vendor metadata only on the logical ID.

@@ -91,6 +91,7 @@ class AudioConsoleController(private val context: Context) {
 
     fun setIsolationMode(mode: MicIsolationMode) {
         _state.update { it.copy(isolationMode = mode) }
+        latestIsolationMode = mode
     }
 
     fun setHeadphoneMonitor(enabled: Boolean) {
@@ -212,18 +213,28 @@ class AudioConsoleController(private val context: Context) {
         scope.cancel()
     }
 
-    data class LiveGainSnapshot(val gainLinear: Float, val limiterEnabled: Boolean)
+    data class LiveGainSnapshot(
+        val gainLinear: Float,
+        val limiterEnabled: Boolean,
+        val isolationMode: MicIsolationMode = MicIsolationMode.OFF,
+    )
 
     companion object {
         @Volatile private var latestGainDb: Float = 0f
         @Volatile private var latestLimiterEnabled: Boolean = true
+        @Volatile private var latestIsolationMode: MicIsolationMode = MicIsolationMode.OFF
 
         fun liveGainSnapshot(): LiveGainSnapshot {
             val concert = com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()
-            val totalDb = latestGainDb + (concert?.audioPadDb?.toFloat() ?: 0f)
+            val totalDb = latestGainDb + (concert?.audioPadDb?.toFloat() ?: 0f) +
+                if (latestIsolationMode == MicIsolationMode.VOICE_FOCUS) 2.0f else 0f
             val gainLinear = 10.0.pow((totalDb / 20.0)).toFloat().coerceIn(0.05f, 8.0f)
             val limiter = latestLimiterEnabled || (concert?.audioLimiterEnabled == true)
-            return LiveGainSnapshot(gainLinear = gainLinear, limiterEnabled = limiter)
+            return LiveGainSnapshot(
+                gainLinear = gainLinear,
+                limiterEnabled = limiter,
+                isolationMode = latestIsolationMode,
+            )
         }
     }
 }

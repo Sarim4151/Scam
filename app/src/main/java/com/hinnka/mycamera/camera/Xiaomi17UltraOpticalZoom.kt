@@ -20,7 +20,8 @@ internal object Xiaomi17UltraOpticalZoom {
     private val requestCodeKey = CaptureRequest.Key(ZOOM_CODE_TAG, FloatArray::class.java)
     private val resultCodeKey = CaptureResult.Key(ZOOM_CODE_TAG, FloatArray::class.java)
 
-    fun isDevice(): Boolean = Build.MANUFACTURER?.trim().equals("Xiaomi", ignoreCase = true) &&
+    fun isDevice(): Boolean = SensorSpecificTuningState.enabled.value &&
+        Build.MANUFACTURER?.trim().equals("Xiaomi", ignoreCase = true) &&
         (Build.DEVICE?.startsWith("nezha", ignoreCase = true) == true ||
             models.any { it.equals(Build.MODEL?.trim(), ignoreCase = true) })
 

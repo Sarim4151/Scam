@@ -74,6 +74,7 @@ internal object UltraHighResolutionProfiles {
     private val xiaomiRemosaicKey = CaptureRequest.Key("xiaomi.remosaic.enabled", ByteArray::class.java)
 
     private fun isFindX9Ultra(): Boolean {
+        if (!SensorSpecificTuningState.enabled.value) return false
         if (!Build.MANUFACTURER?.trim().equals("OPPO", ignoreCase = true)) return false
         val model = Build.MODEL?.trim()
         return findX9UltraModels.any { it.equals(model, ignoreCase = true) }
