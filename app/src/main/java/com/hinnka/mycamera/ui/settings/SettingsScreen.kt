@@ -1506,7 +1506,10 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_logical_multi_camera_discovery),
                             description = stringResource(R.string.settings_logical_multi_camera_discovery_description),
                             checked = enableLogicalMultiCameraDiscovery,
-                            onCheckedChange = { enableLogicalMultiCameraDiscovery = it }
+                            onCheckedChange = {
+                                enableLogicalMultiCameraDiscovery = it
+                                cameraViewModel.refreshCameraDiscoveryCacheAndList()
+                            }
                         )
 
                         HorizontalDivider(

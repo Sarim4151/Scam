@@ -5407,16 +5407,25 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                     ?: photo.relatedPhoto?.metadata
                                     ?: photo.metadata
                                     ?: MediaMetadata()
-                                val exported = GalleryManager.exportPhoto(
-                                    context = context,
-                                    id = photoId,
-                                    photoProcessor = contentRepository.photoProcessor,
-                                    metadata = metadata,
-                                    sharpeningValue = null,
+                                val aiEditFile = com.hinnka.mycamera.gallery.GalleryAiEditStore.imageFile(context, photoId)
+                                    .takeIf { it.exists() && it.length() > 0L }
+                                val exported = if (aiEditFile != null) {
+                                    withContext(Dispatchers.IO) {
+                                        val fileName = "scam_ai_${System.currentTimeMillis()}.jpg"
+                                        com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, aiEditFile, fileName) != null
+                                    }
+                                } else {
+                                    GalleryManager.exportPhoto(
+                                        context = context,
+                                        id = photoId,
+                                        photoProcessor = contentRepository.photoProcessor,
+                                        metadata = metadata,
+                                        sharpeningValue = null,
                                     noiseReductionValue = 0f,
                                     chromaNoiseReductionValue = 0f,
-                                    photoQuality = quality,
-                                )
+                                        photoQuality = quality,
+                                    )
+                                }
                                 if (exported) {
                                     successCount += 1
                                 }

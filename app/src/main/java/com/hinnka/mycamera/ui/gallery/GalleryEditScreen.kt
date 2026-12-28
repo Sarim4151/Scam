@@ -1964,6 +1964,11 @@ fun GalleryEditScreen(
                                                 originalBeforeAiBitmap = null
                                                 pendingAiTag = null
                                                 showingBeforeAi = false
+                                                aiUndoStack.clear()
+                                                appliedAiSteps.clear()
+                                                aiRestoreScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentEditSourcePhoto.id)
+                                                }
                                                 Toast.makeText(context, "AI edit discarded", Toast.LENGTH_SHORT).show()
                                             },
                                             leadingIcon = { Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null) }

@@ -37,7 +37,7 @@ object OnnxModelDownloader {
             }
             val code = conn!!.responseCode
             check(code in 200..299) { "HTTP $code downloading $safeName" }
-            val total = conn!!.contentLengthLong.coerceAtLeast(1L)
+            val total = conn!!.contentLengthLong
             val digest = if (!expectedSha256.isNullOrBlank()) MessageDigest.getInstance("SHA-256") else null
 
             conn!!.inputStream.use { input ->
@@ -51,10 +51,12 @@ object OnnxModelDownloader {
                         out.write(buf, 0, n)
                         digest?.update(buf, 0, n)
                         readTotal += n
-                        val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
-                        if (pct != lastPct) {
-                            lastPct = pct
-                            onProgress(pct)
+                        if (total > 0L) {
+                            val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                onProgress(pct)
+                            }
                         }
                     }
                     out.flush()
@@ -66,13 +68,18 @@ object OnnxModelDownloader {
                     "SHA-256 mismatch for $safeName (expected $expectedSha256, got $actual)"
                 }
             }
-            if (dest.exists()) dest.delete()
-            check(tmp.renameTo(dest)) { "Failed to rename ${tmp.name} -> ${dest.name}" }
+            check(tmp.renameTo(dest) || run {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+                true
+            }) { "Failed to rename ${tmp.name} -> ${dest.name}" }
             PLog.i(TAG, "Downloaded ONNX model $safeName (${dest.length()} bytes)")
             dest
         }.onFailure {
             runCatching { tmp.delete() }
             PLog.e(TAG, "Failed downloading $safeName", it)
+        }.also {
+            conn?.disconnect()
         }
     }
 }

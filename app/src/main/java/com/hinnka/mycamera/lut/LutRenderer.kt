@@ -4318,6 +4318,22 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             GLES30.glDeleteTextures(1, intArrayOf(stackTextureId), 0)
             stackTextureId = 0
         }
+        if (focusPeakingFboId != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(focusPeakingFboId), 0)
+            focusPeakingFboId = 0
+            focusPeakingFboWidth = 0
+            focusPeakingFboHeight = 0
+        }
+        if (focusPeakingTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(focusPeakingTextureId), 0)
+            focusPeakingTextureId = 0
+        }
+        if (subjectMaskTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(subjectMaskTextureId), 0)
+            subjectMaskTextureId = 0
+        }
+        GlUtils.deleteProgram(focusPeakingProgramId)
+        focusPeakingProgramId = 0
         retireLivePhotoSlots(forceEnqueueAll = true)
         drainRetiredLivePhotoSlots(forceDeleteInUse = true)
         lastLivePhotoFrameTimestampNs = 0L
@@ -4613,7 +4629,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPeakInputTexLoc, 0)
 
         GLES30.glUniform2f(uPeakTexelSizeLoc, 1.0f / width, 1.0f / height)
-        GLES30.glUniform3f(uPeakColorLoc, 1.0f, 0.1f, 0.1f)
+        GLES30.glUniform3f(uPeakColorLoc, focusPeakingColor.red, focusPeakingColor.green, focusPeakingColor.blue)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vertexBufferId)
         GLES30.glEnableVertexAttribArray(aPeakPositionLoc)

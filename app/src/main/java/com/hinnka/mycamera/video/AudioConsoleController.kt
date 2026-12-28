@@ -334,8 +334,8 @@ fun AudioConsolePanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Headphone Monitor", color = Color.White, fontSize = 12.sp)
-            Switch(checked = state.headphoneMonitorEnabled, onCheckedChange = onHeadphoneMonitorChange)
+            Text("Headphone Monitor (Not Supported)", color = Color.White.copy(alpha = 0.45f), fontSize = 12.sp)
+            Switch(checked = false, onCheckedChange = {}, enabled = false)
         }
     }
 }

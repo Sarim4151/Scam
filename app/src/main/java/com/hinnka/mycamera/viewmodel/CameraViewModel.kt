@@ -8867,6 +8867,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 vendorCaptureSettingsByLens = vendorCaptureSettingsByLens.withSettings(assigned.virtualCameraId, settings)
                 putRawDngMetadataCorrections(assigned.virtualCameraId, rawDngMetadataCorrections)
             }
+            cameraDiscovery.clearCache()
             cameraController.refreshCameraList()
         }
     }
@@ -8878,6 +8879,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 vendorCaptureSettingsByLens = vendorCaptureSettingsByLens.withSettings(config.virtualCameraId, VendorCaptureSettings.Empty)
                 removeRawDngMetadataCorrections(config.virtualCameraId)
             }
+            cameraDiscovery.clearCache()
             cameraController.refreshCameraList()
         }
     }
@@ -8892,6 +8894,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraDiscovery.discoverMacroCameraIdOptions()
     }
 
+    fun refreshCameraDiscoveryCacheAndList() {
+        cameraDiscovery.clearCache()
+        cameraController.refreshCameraList()
+    }
+
     fun setPreferredMainCameraId(cameraId: String?) {
         viewModelScope.launch {
             userPreferencesRepository.update { preferredMainCameraId = cameraId }
@@ -8903,13 +8910,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun setPreferredMacroCameraId(cameraId: String?) {
         viewModelScope.launch {
             userPreferencesRepository.update { preferredMacroCameraId = cameraId }
+            cameraDiscovery.clearCache()
             cameraController.refreshCameraList()
         }
     }
 
     fun setLogicalCameraBindingWhitelist(value: String) {
         viewModelScope.launch {
-            userPreferencesRepository.update { logicalCameraBindingWhitelist = value.split(",") }
+            userPreferencesRepository.update {
+                logicalCameraBindingWhitelist = value.split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+            }
+            cameraDiscovery.clearCache()
             cameraController.refreshCameraList()
         }
     }
