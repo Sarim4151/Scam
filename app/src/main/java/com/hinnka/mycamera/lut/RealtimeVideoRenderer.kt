@@ -736,7 +736,10 @@ class RealtimeVideoRenderer(
         GLES30.glUniform1f(locations.uTintLocation, params.tint)
         GLES30.glUniform1f(locations.uFadeLocation, params.fade)
         GLES30.glUniform1f(locations.uVibranceLocation, params.color)
-        GLES30.glUniform1f(locations.uSharpeningLocation, params.sharpness.coerceIn(-1f, 1f))
+        GLES30.glUniform1f(
+            locations.uSharpeningLocation,
+            (params.sharpness + params.clarity * 0.45f).coerceIn(-1f, 1f),
+        )
         GLES30.glUniform1f(locations.uFilmGrainLocation, params.filmGrain)
         GLES30.glUniform1f(
             locations.uFilmGrainSeedLocation,

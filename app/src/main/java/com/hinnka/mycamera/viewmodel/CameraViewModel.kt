@@ -6627,7 +6627,36 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             cameraController.setLocation(null, null)
         }
 
-        val timerSeconds = state.value.timerSeconds
+        val nightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+        if (nightCfg.enabled) {
+            val plan = com.hinnka.mycamera.camera.UniversalNightModePlanner.computePlan(
+                config = nightCfg,
+                motion = nightSightPipeline.motionState.value,
+                autoIso = state.value.iso.takeIf { it > 0 } ?: 1600,
+            )
+            PLog.i(
+                TAG,
+                "UniversalNight plan: tier=${plan.tier} frames=${plan.frameCount} " +
+                    "shutterMs=${plan.shutterNs / 1_000_000} iso=${plan.iso} raw=${plan.usesRawPipeline}",
+            )
+        }
+
+        val macroCfg = _macroModeState.value
+        if (macroCfg.enabled && macroCfg.focusStackEnabled) {
+            startFocusBracket(
+                near = 0.08f,
+                far = 0.85f,
+                count = macroCfg.focusStackFrames.coerceIn(5, 9),
+                autoMerge = true,
+            )
+            return
+        }
+
+        val timerSeconds = if (macroCfg.enabled && macroCfg.timerSeconds > 0 && state.value.timerSeconds == 0) {
+            macroCfg.timerSeconds
+        } else {
+            state.value.timerSeconds
+        }
 
         // 检查 VIP 权限
         val currentLut = getLutInfo(currentLutLook.value.id)
