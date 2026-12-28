@@ -36,32 +36,33 @@ internal object GalaxyS26ToneShader {
                 vec3 rgb = max(uGalaxyS26DcpMatrix * linearSrgb, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 
-                // Clean balanced shadow recovery (trimmed from 0.14 so blacks stay accurate)
-                float lift = 1.0 + 0.07 * (1.0 - smoothstep(0.0, 0.22, clamp(y, 0.0, 1.0)));
-                rgb *= lift;
+                // True Samsung S-curve anchored at 0.18 (rich deep blacks, punchy crisp midtones)
+                if (y > 1e-5) {
+                    float shaped = 0.18 * pow(y / 0.18, 1.12);
+                    rgb *= shaped / y;
+                }
 
-                // Tame hyper-saturated foliage greens & protect skin tones
+                // Tame only hyper-saturated neon greens while protecting skin & keeping skies vibrant
                 float greenExcess = max(rgb.g - max(rgb.r, rgb.b), 0.0);
-                float greenMask = smoothstep(0.02, 0.20, greenExcess);
+                float greenMask = smoothstep(0.03, 0.24, greenExcess);
                 float skinMask = smoothstep(0.0, 0.08, rgb.r - rgb.b) *
                     (1.0 - smoothstep(0.08, 0.25, abs((rgb.r - rgb.g) - (rgb.g - rgb.b))));
 
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float satNatural = 0.96 - 0.10 * greenMask - 0.03 * skinMask;
-                float satVivid = 1.14 - 0.08 * greenMask - 0.08 * skinMask;
+                float satNatural = 1.06 - 0.06 * greenMask - 0.04 * skinMask;
+                float satVivid = 1.24 - 0.08 * greenMask - 0.10 * skinMask;
                 float sat = mix(satNatural, satVivid, clamp(uGalaxyS26Vivid, 0.0, 1.0));
                 rgb = max(mix(vec3(yPost), rgb, sat), vec3(0.0));
 
-                // Crisp Samsung highlight rolloff: preserves midtones up to 0.72 linear,
-                // then smoothly compresses whites/clouds/HDR.
+                // Luminous Samsung highlight rolloff: preserves midtones up to 0.78 linear
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                const float knee = 0.72;
+                const float knee = 0.78;
                 const float ceiling = 1.0;
                 if (luma > knee) {
                     float excess = luma - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.74, 0.96, rolled) * 0.26;
+                    float desat = smoothstep(0.80, 0.98, rolled) * 0.16;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }

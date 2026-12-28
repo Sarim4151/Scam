@@ -58,11 +58,13 @@ internal object OppoLumoToneShader {
                 vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
-                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.10 contrast around 0.18
+                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.11 contrast around 0.18
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 1.04) * (1.0 - 0.015 * exp(-y * 9.0));
+                    float shaped = 0.18 * pow(y / 0.18, 1.11) * (1.0 - 0.015 * exp(-y * 9.0));
                     rgb *= shaped / y;
                 }
+                float ySat = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
+                rgb = max(mix(vec3(ySat), rgb, 1.07), vec3(0.0));
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
                 float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));
@@ -72,13 +74,13 @@ internal object OppoLumoToneShader {
 
                 // Extended Hasselblad medium-format shoulder rolloff: preserves midtones up to 0.62 linear.
                 float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                const float knee = 0.62;
+                const float knee = 0.72;
                 const float ceiling = 1.0;
                 if (lumaPost > knee) {
                     float excess = lumaPost - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.65, 0.95, rolled) * 0.28;
+                    float desat = smoothstep(0.74, 0.97, rolled) * 0.18;
                     vec3 chromaDir = rgb / max(lumaPost, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }

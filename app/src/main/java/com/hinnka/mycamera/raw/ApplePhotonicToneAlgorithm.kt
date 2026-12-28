@@ -47,23 +47,22 @@ internal object ApplePhotonicToneShader {
             vec3 applyApplePhotonic(vec3 linearSrgb) {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
 
-                // Crisp Photonic Engine tone anchored at 0.18 (rich true blacks, subtle lift only in deep toe)
+                // True Apple Photonic Engine contrast anchored at 0.18 (rich deep blacks, zero milky lift)
                 float y0 = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
                 if (y0 > 1e-5) {
-                    float shaped = 0.18 * pow(y0 / 0.18, 1.03) * (1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.18, y0)));
+                    float shaped = 0.18 * pow(y0 / 0.18, 1.10);
                     rgb *= shaped / y0;
                 }
 
-                // Natural photographic highlight rolloff: preserves midtones/skin up to 0.65 linear,
-                // then smoothly rolls off whites/clouds/HDR so whites look natural instead of dimmed or glowing.
+                // Bright natural highlight rolloff: preserves midtones/skin up to 0.76 linear
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                const float knee = 0.65;
+                const float knee = 0.76;
                 const float ceiling = 1.0;
                 if (luma > knee) {
                     float excess = luma - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.68, 0.96, rolled) * 0.28;
+                    float desat = smoothstep(0.78, 0.98, rolled) * 0.16;
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
@@ -79,9 +78,10 @@ internal object ApplePhotonicToneShader {
                     smoothstep(0.005, 0.03, y);
                 float protect = 1.0 - 0.65 * skin;
 
-                // Conservative saturation with gentle skin warmth protection (multiplicative to avoid shadow color cast)
+                // Vibrant yet true-to-life Apple saturation with natural skin protection
                 float newLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                rgb = mix(vec3(newLuma), rgb, 0.96 + uApplePhotographicStyle.z * 0.35 * protect);
+                float baseSat = mix(1.08, 1.02, skin);
+                rgb = mix(vec3(newLuma), rgb, baseSat + uApplePhotographicStyle.z * 0.38 * protect);
                 float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
                 float w = uApplePhotographicStyle.y * protect * midGate;
                 rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.015, -0.10) * w), vec3(0.0));
