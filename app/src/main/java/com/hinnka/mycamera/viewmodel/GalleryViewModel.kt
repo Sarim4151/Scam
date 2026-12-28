@@ -4900,11 +4900,22 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val metadata = GalleryManager.loadMetadata(getApplication(), photoId) ?: photo.metadata
             ?: MediaMetadata()
             val context = getApplication<Application>()
-            val success = GalleryManager.exportPhoto(
-                context, photoId, bitmap, contentRepository.photoProcessor, metadata,
-                null, 0f, 0f, userPreferencesRepository.latest().photoQuality, suffix,
-                bitmapIsBurstFrame = bitmapIsBurstFrame,
-            )
+            val aiEditFile = if (bitmap == null) {
+                com.hinnka.mycamera.gallery.GalleryAiEditStore.imageFile(context, photoId)
+                    .takeIf { it.exists() && it.length() > 0L }
+            } else null
+            val success = if (aiEditFile != null) {
+                withContext(Dispatchers.IO) {
+                    val fileName = "scam_ai_${System.currentTimeMillis()}.jpg"
+                    com.hinnka.mycamera.utils.PublicExportHelper.saveJpegFileToGallery(context, aiEditFile, fileName) != null
+                }
+            } else {
+                GalleryManager.exportPhoto(
+                    context, photoId, bitmap, contentRepository.photoProcessor, metadata,
+                    null, 0f, 0f, userPreferencesRepository.latest().photoQuality, suffix,
+                    bitmapIsBurstFrame = bitmapIsBurstFrame,
+                )
+            }
             if (success) {
                 exitEditMode()
                 loadPhotos()

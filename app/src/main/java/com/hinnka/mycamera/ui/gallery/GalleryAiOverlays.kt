@@ -64,6 +64,7 @@ fun GalleryAiBeforeAfterSlider(
     onDiscard: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    appliedSteps: List<String> = emptyList(),
 ) {
     var split by remember { mutableFloatStateOf(0.5f) }
     var viewW by remember { mutableIntStateOf(1) }
@@ -168,6 +169,22 @@ fun GalleryAiBeforeAfterSlider(
                 .background(Color.Black.copy(alpha = 0.62f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
+
+        if (appliedSteps.isNotEmpty()) {
+            Text(
+                text = appliedSteps.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString("  •  "),
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 92.dp, start = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xD8141416))
+                    .border(1.dp, Color(0xFF4ADE80).copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
 
         // Bottom control bar
         Row(

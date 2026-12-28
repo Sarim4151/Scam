@@ -156,6 +156,7 @@ private const val EDIT_TAB_ADJUSTMENTS = 2
 private const val EDIT_TAB_DETAIL = 3
 private const val EDIT_TAB_RAW = 4
 private const val EDIT_TAB_CROP = 5
+private const val EDIT_TAB_AI = 6
 private const val DEFAULT_COMPUTATIONAL_APERTURE = 1.4f
 private const val EDIT_PREVIEW_MIN_ZOOM = 0.25f
 private const val EDIT_PREVIEW_DOUBLE_TAP_ZOOM = 3f
@@ -373,12 +374,32 @@ fun GalleryEditScreen(
     var showEditVersionsDialog by remember { mutableStateOf(false) }
     var showLocalMasksDialog by remember { mutableStateOf(false) }
     var isRunningAiRestore by remember { mutableStateOf(false) }
+    var runningAiLabel by remember { mutableStateOf<String?>(null) }
     var pendingAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var originalBeforeAiBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var showingBeforeAi by remember { mutableStateOf(false) }
     var pendingAiTag by remember { mutableStateOf<String?>(null) }
     var showAiSplitSlider by remember { mutableStateOf(false) }
     var showAiBrushEraser by remember { mutableStateOf(false) }
+    val appliedAiSteps = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<String>() }
+    val aiUndoStack = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<Pair<android.graphics.Bitmap, String>>() }
+
+    LaunchedEffect(editSourcePhoto?.id) {
+        val id = editSourcePhoto?.id ?: return@LaunchedEffect
+        val savedSteps = com.hinnka.mycamera.gallery.GalleryAiEditStore.loadAppliedSteps(context, id)
+        if (savedSteps.isNotEmpty() && appliedAiSteps.isEmpty()) {
+            appliedAiSteps.addAll(savedSteps)
+        }
+        val savedBmp = com.hinnka.mycamera.gallery.GalleryAiEditStore.loadEditedBitmap(context, id)
+        if (savedBmp != null && pendingAiBitmap == null) {
+            if (originalBeforeAiBitmap == null && previewBitmap != null) {
+                originalBeforeAiBitmap = previewBitmap
+            }
+            pendingAiBitmap = savedBmp
+            pendingAiTag = "ai_stack"
+            previewBitmap = savedBmp
+        }
+    }
 
     BackHandler {
         when {
@@ -1708,10 +1729,20 @@ fun GalleryEditScreen(
                                             return@FilledIconButton
                                         }
                                         isSaving = true
-                                        viewModel.saveEditMetadata(currentPhoto) { success ->
-                                            isSaving = false
-                                            if (success) {
-                                                onBack()
+                                        aiRestoreScope.launch {
+                                            val aiBmp = pendingAiBitmap
+                                            if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
+                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
+                                                    context, currentPhoto.id, aiBmp, appliedAiSteps.toList()
+                                                )
+                                            } else if (appliedAiSteps.isEmpty()) {
+                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                            }
+                                            viewModel.saveEditMetadata(currentPhoto) { success ->
+                                                isSaving = false
+                                                if (success) {
+                                                    onBack()
+                                                }
                                             }
                                         }
                                     },
@@ -1744,10 +1775,20 @@ fun GalleryEditScreen(
                                             return@IconButton
                                         }
                                         isSaving = true
-                                        viewModel.saveEditMetadata(currentPhoto) { success ->
-                                            isSaving = false
-                                            if (success) {
-                                                onBack()
+                                        aiRestoreScope.launch {
+                                            val aiBmp = pendingAiBitmap
+                                            if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
+                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
+                                                    context, currentPhoto.id, aiBmp, appliedAiSteps.toList()
+                                                )
+                                            } else if (appliedAiSteps.isEmpty()) {
+                                                com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                            }
+                                            viewModel.saveEditMetadata(currentPhoto) { success ->
+                                                isSaving = false
+                                                if (success) {
+                                                    onBack()
+                                                }
                                             }
                                         }
                                     },
@@ -2988,6 +3029,93 @@ fun GalleryEditScreen(
                                             )
                                         }
                                     }
+                                    EDIT_TAB_AI -> {
+                                        if (!currentPhoto.isVideo) {
+                                            GalleryAiEditPanel(
+                                                appliedSteps = appliedAiSteps,
+                                                isRunning = isRunningAiRestore,
+                                                runningLabel = runningAiLabel,
+                                                hasCompare = originalBeforeAiBitmap != null && pendingAiBitmap != null,
+                                                isComparing = showAiSplitSlider,
+                                                onToggleCompare = {
+                                                    if (originalBeforeAiBitmap != null && pendingAiBitmap != null) {
+                                                        showAiSplitSlider = !showAiSplitSlider
+                                                    }
+                                                },
+                                                onUndoLast = {
+                                                    if (aiUndoStack.isNotEmpty()) {
+                                                        val (prevBmp, prevLabel) = aiUndoStack.removeAt(aiUndoStack.lastIndex)
+                                                        if (appliedAiSteps.isNotEmpty()) appliedAiSteps.removeAt(appliedAiSteps.lastIndex)
+                                                        previewBitmap = prevBmp
+                                                        showingBeforeAi = false
+                                                        if (appliedAiSteps.isEmpty()) {
+                                                            pendingAiBitmap = null
+                                                            originalBeforeAiBitmap = null
+                                                            pendingAiTag = null
+                                                            showAiSplitSlider = false
+                                                        } else {
+                                                            pendingAiBitmap = prevBmp
+                                                        }
+                                                        Toast.makeText(context, "Undid $prevLabel", Toast.LENGTH_SHORT).show()
+                                                    } else if (originalBeforeAiBitmap != null) {
+                                                        previewBitmap = originalBeforeAiBitmap
+                                                        appliedAiSteps.clear()
+                                                        pendingAiBitmap = null
+                                                        originalBeforeAiBitmap = null
+                                                        pendingAiTag = null
+                                                        showAiSplitSlider = false
+                                                    }
+                                                },
+                                                onClearAll = {
+                                                    originalBeforeAiBitmap?.let { previewBitmap = it }
+                                                    aiUndoStack.clear()
+                                                    appliedAiSteps.clear()
+                                                    pendingAiBitmap = null
+                                                    originalBeforeAiBitmap = null
+                                                    pendingAiTag = null
+                                                    showingBeforeAi = false
+                                                    showAiSplitSlider = false
+                                                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
+                                                    Toast.makeText(context, "AI edits cleared", Toast.LENGTH_SHORT).show()
+                                                },
+                                                onOpenLocalMasks = { showLocalMasksDialog = true },
+                                                onOpenCatalog = { showAiRestoreCatalog = true },
+                                                onOpenBrushEraser = { showAiBrushEraser = true },
+                                                onRunTool = { toolId, label, block ->
+                                                    val srcBmp = pendingAiBitmap ?: previewBitmap ?: return@GalleryAiEditPanel
+                                                    isRunningAiRestore = true
+                                                    runningAiLabel = label
+                                                    aiRestoreScope.launch {
+                                                        try {
+                                                            val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                                                block(srcBmp)
+                                                            }
+                                                            if (outBmp != null) {
+                                                                if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                                aiUndoStack.add(srcBmp to label)
+                                                                if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                                                                appliedAiSteps.add(label)
+                                                                pendingAiBitmap = outBmp
+                                                                pendingAiTag = toolId
+                                                                showingBeforeAi = false
+                                                                previewBitmap = outBmp
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    "$label applied (${appliedAiSteps.size} stacked) — tap ✓ then Export in Gallery",
+                                                                    Toast.LENGTH_SHORT
+                                                                ).show()
+                                                            } else {
+                                                                Toast.makeText(context, "$label returned no output", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        } finally {
+                                                            isRunningAiRestore = false
+                                                            runningAiLabel = null
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -3220,6 +3348,7 @@ fun GalleryEditScreen(
             GalleryAiBeforeAfterSlider(
                 beforeBitmap = beforeBmp,
                 afterBitmap = afterBmp,
+                appliedSteps = appliedAiSteps,
                 onExport = {
                     val tag = pendingAiTag ?: "ai_edit"
                     showAiSplitSlider = false
@@ -3248,6 +3377,9 @@ fun GalleryEditScreen(
                     originalBeforeAiBitmap = null
                     pendingAiTag = null
                     showingBeforeAi = false
+                    aiUndoStack.clear()
+                    appliedAiSteps.clear()
+                    com.hinnka.mycamera.gallery.GalleryAiEditStore.clearEditedLayer(context, currentPhoto.id)
                     Toast.makeText(context, "AI edit discarded", Toast.LENGTH_SHORT).show()
                 },
                 onDone = { showAiSplitSlider = false },
@@ -3277,6 +3409,9 @@ fun GalleryEditScreen(
                             }
                             if (outBmp != null) {
                                 if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                aiUndoStack.add(srcBmp to "Object Eraser")
+                                if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                                appliedAiSteps.add("Object Eraser")
                                 pendingAiBitmap = outBmp
                                 pendingAiTag = "migan_erase"
                                 showingBeforeAi = false
@@ -3790,6 +3925,9 @@ private fun EditPanelHeader(
                 if (!isVideo) {
                     TabItem(stringResource(R.string.crop), selectedTab == EDIT_TAB_CROP) {
                         onTabSelected(EDIT_TAB_CROP)
+                    }
+                    TabItem("AI", selectedTab == EDIT_TAB_AI) {
+                        onTabSelected(EDIT_TAB_AI)
                     }
                 }
             }
