@@ -230,6 +230,17 @@ fun FeaturesHubAndProAssistLayer(
                     .background(Color(0x28FF1A1A)),
             )
         }
+        if (macroState.enabled && macroState.diffuseFillLight) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Color(0xFFFFF8EE).copy(
+                            alpha = (macroState.fillLightBrightness * 0.50f).coerceIn(0.05f, 0.50f),
+                        ),
+                    ),
+            )
+        }
         if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !macroOpen && !videoTuningOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)

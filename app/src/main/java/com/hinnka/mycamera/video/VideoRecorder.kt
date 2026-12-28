@@ -813,6 +813,25 @@ class VideoRecorder(
                     bufferStartTimeUs = bufferStartTimeUs,
                     frameCount = frameCount,
                 )
+                // Apply live Audio Console / Concert Mode gain & soft safety limiter in-place on PCM16 samples
+                val audioCfg = com.hinnka.mycamera.video.AudioConsoleController.liveGainSnapshot()
+                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled) {
+                    val endByte = frameAlignedRead - 1
+                    var idx = 0
+                    while (idx < endByte) {
+                        val lo = buffer[idx].toInt() and 0xFF
+                        val hi = buffer[idx + 1].toInt()
+                        val raw = ((hi shl 8) or lo).toShort().toFloat() / 32768f
+                        var sample = raw * audioCfg.gainLinear
+                        if (audioCfg.limiterEnabled && kotlin.math.abs(sample) > 0.85f) {
+                            sample = kotlin.math.tanh(sample.toDouble()).toFloat()
+                        }
+                        val out = (sample.coerceIn(-1f, 1f) * 32767f).toInt()
+                        buffer[idx] = (out and 0xFF).toByte()
+                        buffer[idx + 1] = ((out shr 8) and 0xFF).toByte()
+                        idx += 2
+                    }
+                }
                 for (range in activeRanges) {
                     val rangeFrameCount = range.endFrameExclusive - range.startFrame
                     val rangeStartTimeUs = bufferStartTimeUs +

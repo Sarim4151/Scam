@@ -79,11 +79,14 @@ class AudioConsoleController(private val context: Context) {
     private val meterLock = Any()
 
     fun setGainDb(gainDb: Float) {
-        _state.update { it.copy(gainDb = gainDb.coerceIn(-18f, 18f)) }
+        val clamped = gainDb.coerceIn(-18f, 18f)
+        _state.update { it.copy(gainDb = clamped) }
+        latestGainDb = clamped
     }
 
     fun setSafetyLimiter(enabled: Boolean) {
         _state.update { it.copy(safetyLimiterEnabled = enabled) }
+        latestLimiterEnabled = enabled
     }
 
     fun setIsolationMode(mode: MicIsolationMode) {
@@ -193,9 +196,35 @@ class AudioConsoleController(private val context: Context) {
         _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
     }
 
+    suspend fun stopMeteringAndAwait() {
+        val jobToJoin = synchronized(meterLock) {
+            meterJob.also {
+                it?.cancel()
+                meterJob = null
+            }
+        }
+        jobToJoin?.join()
+        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+    }
+
     fun release() {
         stopMetering()
         scope.cancel()
+    }
+
+    data class LiveGainSnapshot(val gainLinear: Float, val limiterEnabled: Boolean)
+
+    companion object {
+        @Volatile private var latestGainDb: Float = 0f
+        @Volatile private var latestLimiterEnabled: Boolean = true
+
+        fun liveGainSnapshot(): LiveGainSnapshot {
+            val concert = com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()
+            val totalDb = latestGainDb + (concert?.audioPadDb?.toFloat() ?: 0f)
+            val gainLinear = 10.0.pow((totalDb / 20.0)).toFloat().coerceIn(0.05f, 8.0f)
+            val limiter = latestLimiterEnabled || (concert?.audioLimiterEnabled == true)
+            return LiveGainSnapshot(gainLinear = gainLinear, limiterEnabled = limiter)
+        }
     }
 }
 

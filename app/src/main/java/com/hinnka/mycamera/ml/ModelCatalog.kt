@@ -549,6 +549,10 @@ object ModelCatalog {
                 if (conn.responseCode !in 200..299) {
                     error("HTTP ${conn.responseCode} downloading ${entry.title}")
                 }
+                val contentType = conn.contentType.orEmpty().lowercase()
+                if (contentType.contains("text/html") && !isDirectTflite && !isDirectTask) {
+                    error("${entry.title} points to a repository page. Please download the model file manually and import it.")
+                }
                 val totalBytes = conn.contentLengthLong
                 conn.inputStream.use { input ->
                     FileOutputStream(partFile).use { out ->

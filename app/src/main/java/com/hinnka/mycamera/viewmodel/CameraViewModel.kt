@@ -6603,12 +6603,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     currentState.currentCameraId
                 ] ?: 0
                 gyroflowLogger.startRecording(getApplication())
-                audioConsoleController.stopMetering()
-                cameraController.startVideoRecording(
-                    creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
-                    creativeRecipeParams = look.recipe,
-                    orientationOffsetDegrees = orientationOffset
-                )
+                viewModelScope.launch {
+                    audioConsoleController.stopMeteringAndAwait()
+                    cameraController.startVideoRecording(
+                        creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
+                        creativeRecipeParams = look.recipe,
+                        orientationOffsetDegrees = orientationOffset
+                    )
+                }
             }
             return
         }

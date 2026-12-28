@@ -6533,6 +6533,20 @@ class Camera2Controller(private val context: Context) {
             } else if (availableEdgeModes.contains(CaptureRequest.EDGE_MODE_FAST)) {
                 builder.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_FAST)
             }
+            if (currentState.captureMode == CaptureMode.VIDEO) {
+                val vTune = com.hinnka.mycamera.video.VideoTuningController.config.value
+                if (vTune.edgeMode != com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST) {
+                    com.hinnka.mycamera.video.VideoTuningController.applyToCaptureRequest(builder)
+                }
+                com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()?.let { concert ->
+                    val ab = when (concert.antiFlickerHz.toInt()) {
+                        50 -> CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_50HZ
+                        60 -> CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_60HZ
+                        else -> CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_AUTO
+                    }
+                    runCatching { builder.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, ab) }
+                }
+            }
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to apply edge settings", e)
         }
