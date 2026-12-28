@@ -38,8 +38,7 @@ object OpticalFilterShader {
                 float bY = dot(blurHighlightRgb, vec3(0.2126, 0.7152, 0.0722));
                 float bloom = smoothstep(0.45, 1.4, bY);
                 outRgb = mix(outRgb, outRgb + blurHighlightRgb * bloom * 0.55, uProMistAmount);
-                // Soften micro-black floor slightly like authentic Black Pro-Mist
-                outRgb += vec3(0.008 * uProMistAmount);
+                // Keep true blacks deep (no flat linear grey veil that washes out contrast)
             }
             if (uAnamorphicStreak > 0.001) {
                 float sY = dot(horizStreakRgb, vec3(0.2126, 0.7152, 0.0722));

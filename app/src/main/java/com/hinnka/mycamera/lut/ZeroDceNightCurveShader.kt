@@ -18,8 +18,11 @@ object ZeroDceNightCurveShader {
             if (uZeroDceEnabled < 0.5 || uZeroDceStrength <= 0.001) return linearRgb;
             vec3 x = clamp(linearRgb, 0.0, 1.0);
             float y = dot(x, vec3(0.2126, 0.7152, 0.0722));
-            // Adaptive curve parameter A: stronger lift in deep shadows, rolls off to 0 in highlights
-            float a = clamp(uZeroDceStrength, 0.0, 1.0) * (1.0 - smoothstep(0.15, 0.75, y)) * 0.42;
+            // Adaptive curve parameter A: anchor true blacks so shadows never turn milky grey,
+            // lift mid-shadows gently, and roll off smoothly to 0 in highlights.
+            float blackAnchor = smoothstep(0.008, 0.08, y);
+            float highlightGuard = 1.0 - smoothstep(0.15, 0.75, y);
+            float a = clamp(uZeroDceStrength, 0.0, 1.0) * blackAnchor * highlightGuard * 0.18;
             for (int i = 0; i < 8; i++) {
                 x = x + a * x * (vec3(1.0) - x);
             }
