@@ -1227,7 +1227,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.ORMBG,
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.MODNET,
                                         com.hinnka.mycamera.ml.SubjectMaskBackend.UNISAL_SALIENCY,
-                                        com.hinnka.mycamera.ml.SubjectMaskBackend.HAIR_SEGMENTER ->
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.HAIR_SEGMENTER,
+                                        com.hinnka.mycamera.ml.SubjectMaskBackend.MAGIC_TOUCH ->
                                             chosenMask.catalogModelId?.takeIf {
                                                 com.hinnka.mycamera.ml.TfliteVisionModelRunner.isModelAvailable(appCtx, it)
                                             }
