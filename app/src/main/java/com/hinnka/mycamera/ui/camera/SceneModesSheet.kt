@@ -62,6 +62,12 @@ fun SceneModesSheet(
     var selectedCategory by remember { mutableStateOf<SoulProfileCategory?>(null) }
     val concertCfg by ConcertModeProfile.config.collectAsState()
     val context = LocalContext.current
+    val favPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("scam_favorite_modes_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    var favoriteIds by remember(favPrefs) {
+        mutableStateOf(favPrefs.getStringSet("ids", emptySet())?.toSet().orEmpty())
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -162,9 +168,10 @@ fun SceneModesSheet(
                 }
             }
 
-            val items = remember(selectedCategory) {
-                if (selectedCategory == null) CameraSoulProfile.ALL
+            val items = remember(selectedCategory, favoriteIds) {
+                val base = if (selectedCategory == null) CameraSoulProfile.ALL
                 else CameraSoulProfile.ALL.filter { it.category == selectedCategory }
+                base.sortedByDescending { it.id in favoriteIds }
             }
 
             LazyColumn(
@@ -270,6 +277,7 @@ fun SceneModesSheet(
                 }
                 items(items, key = { it.id }, contentType = { "mode_row" }) { profile ->
                     val selected = profile.id == activeProfileId
+                    val isFav = profile.id in favoriteIds
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -285,6 +293,18 @@ fun SceneModesSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            text = if (isFav) "★" else "☆",
+                            color = if (isFav) Color(0xFFFACC15) else Color(0xFF6B7280),
+                            fontSize = 15.sp,
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .clickable {
+                                    val next = if (isFav) favoriteIds - profile.id else favoriteIds + profile.id
+                                    favoriteIds = next
+                                    favPrefs.edit().putStringSet("ids", next).apply()
+                                },
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = profile.name,
