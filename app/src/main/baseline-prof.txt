@@ -1,4 +1,4 @@
-# ART Baseline Profile for Scam Camera (valid HRF syntax)
+# ART Baseline Profile for Scam Camera (strict HRF syntax)
 HSPLcom/hinnka/mycamera/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/hinnka/mycamera/MyCameraApplication;->onCreate()V
 HSPLcom/hinnka/mycamera/viewmodel/CameraViewModel;-><init>(Landroid/app/Application;)V
@@ -6,8 +6,8 @@ HSPLcom/hinnka/mycamera/camera/Camera2Controller;-><init>(Landroid/content/Conte
 HSPLcom/hinnka/mycamera/lut/GlUniformCache;->loc(ILjava/lang/String;)I
 HSPLcom/hinnka/mycamera/raw/GlProgramBinaryCache;->tryLoadProgram(Ljava/lang/String;)I
 HSPLcom/hinnka/mycamera/lut/LutRenderer;->onDrawFrame(Ljavax/microedition/khronos/opengles/GL10;)V
-PLcom/hinnka/mycamera/lut/LutImageProcessor;->**
-PLcom/hinnka/mycamera/processor/DepthBokehProcessor;->**
-PLcom/hinnka/mycamera/processor/OglBokehProcessor;->**
-PLcom/hinnka/mycamera/ui/camera/SceneModesSheetKt;->**
-PLcom/hinnka/mycamera/ui/camera/ScamFeaturesHubSheetKt;->**
+Lcom/hinnka/mycamera/lut/LutImageProcessor;
+Lcom/hinnka/mycamera/processor/DepthBokehProcessor;
+Lcom/hinnka/mycamera/processor/OglBokehProcessor;
+Lcom/hinnka/mycamera/ui/camera/SceneModesSheetKt;
+Lcom/hinnka/mycamera/ui/camera/ScamFeaturesHubSheetKt;
