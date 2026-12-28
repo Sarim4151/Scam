@@ -827,6 +827,7 @@ object DeviceCapabilityProfile {
         )
         if (surface == EGL14.EGL_NO_SURFACE || !EGL14.eglMakeCurrent(display, surface, surface, ctx)) {
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+            com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(ctx.nativeHandle)
             EGL14.eglDestroyContext(display, ctx)
             EGL14.eglTerminate(display)
             return null
@@ -851,6 +852,7 @@ object DeviceCapabilityProfile {
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             EGL14.eglDestroySurface(display, surface)
+            com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(ctx.nativeHandle)
             EGL14.eglDestroyContext(display, ctx)
             EGL14.eglTerminate(display)
         }

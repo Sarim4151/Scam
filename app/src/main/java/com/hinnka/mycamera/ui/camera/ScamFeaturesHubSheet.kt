@@ -137,6 +137,37 @@ fun ScamFeaturesHubSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // Quick Pro Controls: Shutter Haptic Pack, Bright Framing & Histogram Mode
+            LaunchedEffect(context) { com.hinnka.mycamera.camera.ShutterHapticPack.ensureLoaded(context) }
+            val hapticProfile by com.hinnka.mycamera.camera.ShutterHapticPack.profile.collectAsState()
+            val brightFramingOn by com.hinnka.mycamera.camera.BrightFramingController.enabled.collectAsState()
+            val histMode by com.hinnka.mycamera.camera.LiveHistogramState.mode.collectAsState()
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = brightFramingOn,
+                    onClick = { com.hinnka.mycamera.camera.BrightFramingController.toggle() },
+                    label = { Text(if (brightFramingOn) "Bright Framing: ON" else "Bright Framing: OFF", fontSize = 11.sp) },
+                )
+                FilterChip(
+                    selected = histMode != com.hinnka.mycamera.camera.LiveHistogramMode.LUMA,
+                    onClick = { com.hinnka.mycamera.camera.LiveHistogramState.cycleMode() },
+                    label = { Text("Histogram: ${histMode.label}", fontSize = 11.sp) },
+                )
+                FilterChip(
+                    selected = hapticProfile != com.hinnka.mycamera.camera.ShutterHapticProfile.SILENT_STEALTH,
+                    onClick = {
+                        val all = com.hinnka.mycamera.camera.ShutterHapticProfile.entries
+                        val next = all[(hapticProfile.ordinal + 1) % all.size]
+                        com.hinnka.mycamera.camera.ShutterHapticPack.setProfile(context, next)
+                        com.hinnka.mycamera.camera.ShutterHapticPack.performShutterHaptic(context)
+                    },
+                    label = { Text("Haptic: ${hapticProfile.label}", fontSize = 11.sp) },
+                )
+            }
+
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

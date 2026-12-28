@@ -1148,6 +1148,7 @@ class RealtimeVideoRenderer(
                 EGL14.eglDestroySurface(eglDisplay, encoderEglSurface)
             }
             if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                GlUniformCache.invalidateContext(eglContext.nativeHandle)
                 EGL14.eglDestroyContext(eglDisplay, eglContext)
             }
         }

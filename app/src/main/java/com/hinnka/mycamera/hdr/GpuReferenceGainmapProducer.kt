@@ -54,6 +54,7 @@ class GpuReferenceGainmapProducer : GainmapProducer {
                                 eglSurface = EGL14.EGL_NO_SURFACE
                             }
                             if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                                com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(eglContext.nativeHandle)
                                 EGL14.eglDestroyContext(eglDisplay, eglContext)
                                 eglContext = EGL14.EGL_NO_CONTEXT
                             }

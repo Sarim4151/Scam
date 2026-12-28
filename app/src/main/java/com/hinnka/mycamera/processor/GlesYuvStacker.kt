@@ -2399,6 +2399,7 @@ class GlesYuvStacker(
                 EGL14.eglDestroySurface(eglDisplay, eglSurface)
             }
             if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(eglContext.nativeHandle)
                 EGL14.eglDestroyContext(eglDisplay, eglContext)
             }
             EGL14.eglTerminate(eglDisplay)

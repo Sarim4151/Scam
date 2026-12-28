@@ -190,6 +190,7 @@ internal class FrameGlassGpu(context: Context) : AutoCloseable {
                 }
             }
             if (eglDisplay != EGL14.EGL_NO_DISPLAY && eglContext != EGL14.EGL_NO_CONTEXT) {
+                com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(eglContext.nativeHandle)
                 if (!EGL14.eglDestroyContext(eglDisplay, eglContext)) {
                     throw eglFailure("eglDestroyContext")
                 }

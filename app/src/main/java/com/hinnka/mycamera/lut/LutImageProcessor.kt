@@ -3266,7 +3266,10 @@ void main() {
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
         EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
         if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
-        if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)
+        if (eglContext != EGL14.EGL_NO_CONTEXT) {
+            GlUniformCache.invalidateContext(eglContext.nativeHandle)
+            EGL14.eglDestroyContext(eglDisplay, eglContext)
+        }
         EGL14.eglTerminate(eglDisplay)
         eglSurface = EGL14.EGL_NO_SURFACE
         eglContext = EGL14.EGL_NO_CONTEXT

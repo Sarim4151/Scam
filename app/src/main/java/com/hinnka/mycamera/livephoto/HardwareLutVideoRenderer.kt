@@ -325,6 +325,9 @@ class HardwareLutVideoRenderer(
         if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
             EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             EGL14.eglDestroySurface(eglDisplay, eglSurface)
+            if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                com.hinnka.mycamera.lut.GlUniformCache.invalidateContext(eglContext.nativeHandle)
+            }
             EGL14.eglDestroyContext(eglDisplay, eglContext)
         }
         eglDisplay = EGL14.EGL_NO_DISPLAY
