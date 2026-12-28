@@ -114,6 +114,13 @@ object ConcertModeProfile {
     private val _config = MutableStateFlow(Config())
     val config: StateFlow<Config> = _config.asStateFlow()
 
+    private val _sheetOpen = MutableStateFlow(false)
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
+
+    fun setSheetOpen(open: Boolean) {
+        _sheetOpen.value = open
+    }
+
     private const val PREFS_NAME = "scam_concert_mode_prefs"
     @Volatile private var loaded = false
 

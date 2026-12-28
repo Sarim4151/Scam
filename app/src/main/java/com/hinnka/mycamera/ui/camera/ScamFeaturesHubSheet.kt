@@ -202,7 +202,8 @@ fun FeaturesHubAndProAssistLayer(
     modifier: Modifier = Modifier,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
-    var concertOpen by remember { mutableStateOf(false) }
+    val concertOpen by ConcertModeProfile.sheetOpen.collectAsState()
+    val concertCfg by ConcertModeProfile.config.collectAsState()
     var calibrateOpen by remember { mutableStateOf(false) }
     var proVideoHudOpen by remember { mutableStateOf(false) }
     val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
@@ -214,7 +215,7 @@ fun FeaturesHubAndProAssistLayer(
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             proVideoHudOpen -> proVideoHudOpen = false
             calibrateOpen -> calibrateOpen = false
-            concertOpen -> concertOpen = false
+            concertOpen -> ConcertModeProfile.setSheetOpen(false)
             else -> sheetOpen = false
         }
     }
@@ -258,21 +259,23 @@ fun FeaturesHubAndProAssistLayer(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xAA121216))
-                        .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
-                        .clickable { concertOpen = true },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.AutoAwesome,
-                        contentDescription = "Concert Mode",
-                        tint = accentColor,
-                        modifier = Modifier.size(18.dp),
-                    )
+                if (concertCfg.enabled) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC2A1719))
+                            .border(1.dp, accentColor, CircleShape)
+                            .clickable { ConcertModeProfile.setSheetOpen(true) },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.AutoAwesome,
+                            contentDescription = "Concert Mode Settings / Off",
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -319,7 +322,7 @@ fun FeaturesHubAndProAssistLayer(
         if (concertOpen) {
             ConcertModeSheet(
                 accentColor = accentColor,
-                onDismiss = { concertOpen = false },
+                onDismiss = { ConcertModeProfile.setSheetOpen(false) },
             )
         }
         if (calibrateOpen) {

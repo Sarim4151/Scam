@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.CameraSoulProfile
+import com.hinnka.mycamera.camera.ConcertModeProfile
+import com.hinnka.mycamera.camera.ScamFeaturesHub
 import com.hinnka.mycamera.camera.SoulProfileCategory
 import com.hinnka.mycamera.camera.UniversalNightModePlanner
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Opaque dark modal picker exposing all 31 calibrated pro photography scene modes.
@@ -56,6 +60,8 @@ fun SceneModesSheet(
     modifier: Modifier = Modifier,
 ) {
     var selectedCategory by remember { mutableStateOf<SoulProfileCategory?>(null) }
+    val concertCfg by ConcertModeProfile.config.collectAsState()
+    val context = LocalContext.current
 
     AnimatedVisibility(
         visible = visible,
@@ -167,6 +173,63 @@ fun SceneModesSheet(
                     .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (selectedCategory == null || selectedCategory == SoulProfileCategory.NIGHT || selectedCategory == SoulProfileCategory.CINEMA) {
+                    item(key = "concert_mode_entry", contentType = "concert_shortcut") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (concertCfg.enabled) Color(0xFF28191B) else Color(0xFF1A1A1F))
+                                .border(
+                                    1.dp,
+                                    if (concertCfg.enabled) accentColor else Color(0xFF2E2E36),
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable {
+                                    if (!concertCfg.enabled) {
+                                        ConcertModeProfile.setEnabled(true)
+                                        ConcertModeProfile.persist(context)
+                                        ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_CONCERT_MODE, true)
+                                    }
+                                    onClose()
+                                    ConcertModeProfile.setSheetOpen(true)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "Concert Mode",
+                                    color = if (concertCfg.enabled) accentColor else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (concertCfg.enabled) {
+                                        "ON (${concertCfg.preset.label}) · Tap for settings"
+                                    } else {
+                                        "Tap to turn ON & open spotlight, anti-flicker & audio settings"
+                                    },
+                                    color = Color(0xFFB4B4BC),
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Switch(
+                                checked = concertCfg.enabled,
+                                onCheckedChange = { on ->
+                                    ConcertModeProfile.setEnabled(on)
+                                    ConcertModeProfile.persist(context)
+                                    ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_CONCERT_MODE, on)
+                                    if (on) {
+                                        onClose()
+                                        ConcertModeProfile.setSheetOpen(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
                 if (selectedCategory == SoulProfileCategory.NIGHT) {
                     item(key = "night_mode_settings_shortcut", contentType = "night_shortcut") {
                         Row(
