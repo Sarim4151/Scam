@@ -429,13 +429,37 @@ fun BoxScope.ViewfinderQuickOverlays(
     }
     val captureWideForMinimap = viewModel.zoomRatioByMain in 0.95f..1.85f
     val captureLiveForMinimap = viewModel.zoomRatioByMain >= 2.0f
-    LaunchedEffect(captureWideForMinimap, captureLiveForMinimap) {
+    val minimapCameraId = viewModel.state.collectAsState().value.currentCameraId
+    LaunchedEffect(minimapCameraId, captureLiveForMinimap) {
+        if (!captureLiveForMinimap) {
+            minimapLiveBitmap?.takeIf { !it.isRecycled }?.recycle()
+            minimapLiveBitmap = null
+        }
+        // Always discard stale wide reference when camera/lens changes or while zoomed in so live view never freezes.
+        minimapWideBitmap?.takeIf { !it.isRecycled }?.recycle()
+        minimapWideBitmap = null
+    }
+    LaunchedEffect(captureWideForMinimap, captureLiveForMinimap, minimapCameraId) {
         if (!captureWideForMinimap && !captureLiveForMinimap) return@LaunchedEffect
         var wideCaptured = false
         while (true) {
             val view = viewModel.glSurfaceView
             if (view != null && !minimapDisposedRef.get()) {
-                if (captureWideForMinimap) {
+                if (captureLiveForMinimap) {
+                    view.captureNextPreviewFrame(160) { bmp ->
+                        if (minimapDisposedRef.get()) {
+                            if (!bmp.isRecycled) bmp.recycle()
+                            return@captureNextPreviewFrame
+                        }
+                        val toRecycle = minimapLivePendingRecycle
+                        minimapLivePendingRecycle = minimapLiveBitmap
+                        minimapLiveBitmap = bmp
+                        if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
+                            toRecycle.recycle()
+                        }
+                    }
+                    kotlinx.coroutines.delay(250L)
+                } else if (captureWideForMinimap) {
                     if (!wideCaptured) {
                         wideCaptured = true
                         view.captureNextPreviewFrame(160) { bmp ->
@@ -451,39 +475,27 @@ fun BoxScope.ViewfinderQuickOverlays(
                             }
                         }
                     }
-                    // Wide reference only needs occasional refresh instead of constant 450ms GPU readbacks.
-                    kotlinx.coroutines.delay(2500L)
+                    kotlinx.coroutines.delay(1500L)
                     wideCaptured = false
-                } else if (captureLiveForMinimap) {
-                    view.captureNextPreviewFrame(160) { bmp ->
-                        if (minimapDisposedRef.get()) {
-                            if (!bmp.isRecycled) bmp.recycle()
-                            return@captureNextPreviewFrame
-                        }
-                        val toRecycle = minimapLivePendingRecycle
-                        minimapLivePendingRecycle = minimapLiveBitmap
-                        minimapLiveBitmap = bmp
-                        if (toRecycle != null && toRecycle !== bmp && !toRecycle.isRecycled) {
-                            toRecycle.recycle()
-                        }
-                    }
-                    kotlinx.coroutines.delay(750L)
                 }
             } else {
-                kotlinx.coroutines.delay(500L)
+                kotlinx.coroutines.delay(300L)
             }
         }
     }
-    val activeMinimapBitmap = minimapWideBitmap?.takeIf { !it.isRecycled }
-        ?: minimapLiveBitmap?.takeIf { !it.isRecycled }
-    val minimapIsLiveFallback = minimapWideBitmap?.let { it.isRecycled } ?: true
+    val activeMinimapBitmap = if (captureLiveForMinimap) {
+        minimapLiveBitmap?.takeIf { !it.isRecycled }
+    } else {
+        minimapWideBitmap?.takeIf { !it.isRecycled }
+    }
+    val minimapIsLiveFallback = captureLiveForMinimap
     ZoomMinimapOverlay(
         zoomRatio = viewModel.zoomRatioByMain,
         previewBitmap = activeMinimapBitmap,
         isLiveCroppedFallback = minimapIsLiveFallback,
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 88.dp, end = 14.dp)
+            .padding(top = 104.dp, end = 14.dp)
             .zIndex(11f),
     )
     val cinemaProActive by com.hinnka.mycamera.video.CinemaProKit.state.collectAsState()
