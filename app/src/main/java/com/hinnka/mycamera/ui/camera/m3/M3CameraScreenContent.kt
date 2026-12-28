@@ -591,7 +591,6 @@ internal fun M3CameraLayout(
 
         val proScopeMode by viewModel.proScopeMode.collectAsState()
         val hdrDualState by viewModel.hdrDualExposureController.state.collectAsState()
-        val liveHistBins by viewModel.liveHistogramBins.collectAsState()
         val micSummary by viewModel.externalMicSummary.collectAsState()
         val zeroDceOn by viewModel.zeroDceNightEnabled.collectAsState()
         val neuralWbOn by viewModel.neuralWbEnabled.collectAsState()
@@ -737,10 +736,11 @@ internal fun M3CameraLayout(
                 },
             )
             val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
+            val histSnapshot = viewModel.liveHistogramBins.value
             val coachHint = com.hinnka.mycamera.camera.BestShotBurstPicker.framingHint(
                 rollDegrees = Math.toDegrees(horizonLockHudState.rollRadians.toDouble()).toFloat(),
-                highlightClip = (liveHistBins?.lastOrNull() ?: 0f) > 0.15f,
-                shadowClip = (liveHistBins?.firstOrNull() ?: 0f) > 0.15f,
+                highlightClip = (histSnapshot?.lastOrNull() ?: 0f) > 0.15f,
+                shadowClip = (histSnapshot?.firstOrNull() ?: 0f) > 0.15f,
                 hasFace = coachSubjectState.hasSubject,
             )
             if (coachHint != null) {
@@ -1007,8 +1007,9 @@ internal fun M3CameraLayout(
                     )
                 }
                 if (prefsSnapshot.clippingBlinkiesEnabled) {
-                    val hiClip = (liveHistBins?.lastOrNull() ?: 0f) > 0.12f
-                    val loClip = (liveHistBins?.firstOrNull() ?: 0f) > 0.12f
+                    val histSnapshot = viewModel.liveHistogramBins.value
+                    val hiClip = (histSnapshot?.lastOrNull() ?: 0f) > 0.12f
+                    val loClip = (histSnapshot?.firstOrNull() ?: 0f) > 0.12f
                     add(
                         com.hinnka.mycamera.ui.camera.PinnedToolPill(
                             id = "blinkies",
@@ -1117,11 +1118,11 @@ internal fun M3CameraLayout(
             )
         }
         if ((isProTabActive || isVideoMode || isHistogramActive) && !stealthPureGlass) {
-            GlassProSideRailAndScopes(
+            IsolatedProSideRailHost(
+                viewModel = viewModel,
                 focusPeakingActive = focusPeakingOn,
                 lightingActive = vLightConfig.enabled,
                 histogramActive = isHistogramActive,
-                lumaBins = liveHistBins,
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
                 onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, GlassAmber) },
                 onHistogramClick = { toggleHistogram(!isHistogramActive) },
@@ -3146,4 +3147,28 @@ internal fun M3MultipleExposureOverlay(
             }
         }
     }
+}
+
+@Composable
+private fun IsolatedProSideRailHost(
+    viewModel: CameraViewModel,
+    focusPeakingActive: Boolean,
+    lightingActive: Boolean,
+    histogramActive: Boolean,
+    onLightingClick: () -> Unit,
+    onFocusPeakingClick: () -> Unit,
+    onHistogramClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val liveHistBins by viewModel.liveHistogramBins.collectAsState()
+    GlassProSideRailAndScopes(
+        focusPeakingActive = focusPeakingActive,
+        lightingActive = lightingActive,
+        histogramActive = histogramActive,
+        lumaBins = liveHistBins,
+        onLightingClick = onLightingClick,
+        onFocusPeakingClick = onFocusPeakingClick,
+        onHistogramClick = onHistogramClick,
+        modifier = modifier,
+    )
 }

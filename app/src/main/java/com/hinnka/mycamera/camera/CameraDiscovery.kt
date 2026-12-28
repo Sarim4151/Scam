@@ -761,33 +761,25 @@ class CameraDiscovery(private val context: Context) {
         }
     }
 
-    private fun loadCustomLensIds(): List<String> {
-        return try {
-            runBlocking {
-                userPreferencesRepository.userPreferences.firstOrNull()?.customLensIds ?: emptyList()
-            }
+    private fun loadCustomLensIds(): List<String> =
+        try {
+            userPreferencesRepository.latest().customLensIds
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load custom lens IDs", e)
             emptyList()
         }
-    }
 
-    private fun loadIszLensConfigs(): List<IszLensConfig> {
-        return try {
-            runBlocking {
-                userPreferencesRepository.userPreferences.firstOrNull()?.iszLensConfigs ?: emptyList()
-            }
+    private fun loadIszLensConfigs(): List<IszLensConfig> =
+        try {
+            userPreferencesRepository.latest().iszLensConfigs
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load ISZ lens configs", e)
             emptyList()
         }
-    }
 
     private fun saveIszLensConfigs(configs: List<IszLensConfig>) {
         try {
-            runBlocking {
-                userPreferencesRepository.update { iszLensConfigs = configs }
-            }
+            userPreferencesRepository.updateAsync { iszLensConfigs = configs }
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to persist migrated ISZ lens crop coordinates", e)
         }
@@ -841,55 +833,43 @@ class CameraDiscovery(private val context: Context) {
      * 暴力探测摄像头 ID 0-5
      * 某些设备的广角/长焦摄像头不会出现在系统 API 返回的列表中
      */
-    private fun loadLensIdBlacklist(): List<String> {
-        return try {
-            runBlocking {
-                userPreferencesRepository.userPreferences.firstOrNull()?.lensIdBlacklist ?: emptyList()
-            }
+    private fun loadLensIdBlacklist(): List<String> =
+        try {
+            userPreferencesRepository.latest().lensIdBlacklist
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load lens ID blacklist", e)
             emptyList()
         }
-    }
 
-    private fun loadPreferredMainCameraId(): String? {
-        return try {
-            runBlocking {
-                userPreferencesRepository.userPreferences.firstOrNull()?.preferredMainCameraId
-            }
+    private fun loadPreferredMainCameraId(): String? =
+        try {
+            userPreferencesRepository.latest().preferredMainCameraId
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load preferred main camera ID", e)
             null
         }
-    }
 
-    private fun loadPreferredMacroCameraId(): String? {
-        return try {
-            runBlocking {
-                userPreferencesRepository.userPreferences.firstOrNull()?.preferredMacroCameraId
-            }
+    private fun loadPreferredMacroCameraId(): String? =
+        try {
+            userPreferencesRepository.latest().preferredMacroCameraId
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load preferred macro camera ID", e)
             null
         }
-    }
 
-    private fun loadLogicalCameraDiscoveryConfig(): LogicalCameraDiscoveryConfig {
-        return try {
-            runBlocking {
-                val preferences = userPreferencesRepository.userPreferences.firstOrNull()
-                LogicalCameraDiscoveryConfig(
-                    autoDiscoveryEnabled = userPreferencesRepository.latest().enableLogicalMultiCameraDiscovery,
-                    forcedBindings = parseLogicalCameraBindingRequests(
-                        preferences?.logicalCameraBindingWhitelist ?: emptyList()
-                    )
+    private fun loadLogicalCameraDiscoveryConfig(): LogicalCameraDiscoveryConfig =
+        try {
+            val preferences = userPreferencesRepository.latest()
+            LogicalCameraDiscoveryConfig(
+                autoDiscoveryEnabled = preferences.enableLogicalMultiCameraDiscovery,
+                forcedBindings = parseLogicalCameraBindingRequests(
+                    preferences.logicalCameraBindingWhitelist
                 )
-            }
+            )
         } catch (e: Exception) {
             PLog.w(TAG, "Failed to load logical multi-camera discovery config", e)
             LogicalCameraDiscoveryConfig()
         }
-    }
 
     private fun parseLogicalCameraBindingRequests(
         values: List<String>
