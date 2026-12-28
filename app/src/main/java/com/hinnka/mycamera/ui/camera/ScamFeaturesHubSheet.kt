@@ -207,8 +207,12 @@ fun FeaturesHubAndProAssistLayer(
     var calibrateOpen by remember { mutableStateOf(false) }
     val nightOpen by UniversalNightModePlanner.sheetOpen.collectAsState()
     val nightCfg by UniversalNightModePlanner.config.collectAsState()
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen) {
+    val videoTuningOpen by com.hinnka.mycamera.video.VideoTuningController.sheetOpen.collectAsState()
+    val camUiState by viewModel.state.collectAsState()
+    val isVideoMode = camUiState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen || videoTuningOpen) {
         when {
+            videoTuningOpen -> com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false)
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             calibrateOpen -> calibrateOpen = false
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
@@ -223,7 +227,7 @@ fun FeaturesHubAndProAssistLayer(
                     .background(Color(0x28FF1A1A)),
             )
         }
-        if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen) {
+        if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !videoTuningOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
         }
@@ -231,7 +235,7 @@ fun FeaturesHubAndProAssistLayer(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
         )
-        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !nightOpen) {
+        if (showPill && !sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !videoTuningOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -289,6 +293,24 @@ fun FeaturesHubAndProAssistLayer(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                if (isVideoMode) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC121216))
+                            .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.7f), CircleShape)
+                            .clickable { com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(true) },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Videocam,
+                            contentDescription = "Video Image Tuning",
+                            tint = Color(0xFFFACC15),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         }
         if (sheetOpen) {
@@ -307,6 +329,12 @@ fun FeaturesHubAndProAssistLayer(
             CustomEngineCalibrationSheet(
                 accentColor = accentColor,
                 onDismiss = { calibrateOpen = false },
+            )
+        }
+        if (videoTuningOpen) {
+            VideoTuningSheet(
+                accentColor = accentColor,
+                onDismiss = { com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false) },
             )
         }
         if (nightOpen) {

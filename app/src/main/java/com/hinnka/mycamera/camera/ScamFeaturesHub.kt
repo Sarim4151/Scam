@@ -91,6 +91,7 @@ object ScamFeaturesHub {
     const val ID_PRO_VIDEO_LOG_HUD = "pro_video_log_hud"
     const val ID_STEREO_AUDIO_HUD = "stereo_audio_meter_hud"
     const val ID_VIDEO_REMAINING_TIME = "video_remaining_time_hud"
+    const val ID_VIDEO_TUNING = "video_image_tuning"
 
     // Universal Night Mode
     const val ID_NIGHT_MODE = "universal_night_mode"
@@ -157,6 +158,7 @@ object ScamFeaturesHub {
         FeatureToggleSpec(ID_PRO_VIDEO_LOG_HUD, "Video Edge HUD (L/R Meter & Time)", "Native L/R stereo meter & remaining recording time in Video mode (Log LUTs live in LUTs -> Log, 48/100 fps in Video FPS)", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_STEREO_AUDIO_HUD, "Live Stereo Audio Meter (L/R)", "Compact left-edge L/R dBFS bars during video capture", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_VIDEO_REMAINING_TIME, "Live Recording Time Remaining", "Storage-aware minutes/hours left badge in video mode", FeatureCategory.MONITORS, defaultEnabled = true),
+        FeatureToggleSpec(ID_VIDEO_TUNING, "Video Image Tuning (Sharpen / Noise / Tone)", "Full control over video sharpening, luma/chroma NR, contrast, saturation & ISP modes", FeatureCategory.MONITORS, defaultEnabled = true),
         FeatureToggleSpec(ID_NIGHT_MODE, "Universal Night Mode (Night Sight)", "Gyro-adaptive burst, ISO splitting, highlight guard & Astro mode for every phone", FeatureCategory.CAPTURE, defaultEnabled = false),
         FeatureToggleSpec(ID_NIGHT_ADVANCED_STACK, "Night Mode Pro Stack (PMN/HDR+/Astro)", "Dark-shading fix, pyramid anti-ghost align, star drift tracking & bilateral tone lift", FeatureCategory.CAPTURE, defaultEnabled = true),
     )
