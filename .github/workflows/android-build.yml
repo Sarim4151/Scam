@@ -15,19 +15,15 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.channel }} release
+    name: Build universal release APK
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 1
       matrix:
         include:
           - channel: default
             variant: Default
-          - channel: samsung
-            variant: Samsung
-          - channel: meitu
-            variant: Meitu
     steps:
       - uses: actions/checkout@v4
 
@@ -111,7 +107,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-apks/app-default-release.apk
-            release-apks/app-samsung-release.apk
-            release-apks/app-meitu-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
