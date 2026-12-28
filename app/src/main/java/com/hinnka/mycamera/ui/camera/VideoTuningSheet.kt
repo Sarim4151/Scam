@@ -20,8 +20,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.hinnka.mycamera.video.MicIsolationMode
+import com.hinnka.mycamera.video.VideoEngineLookMapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,9 +67,15 @@ fun VideoTuningSheet(
     val context = LocalContext.current
     LaunchedEffect(Unit) { VideoTuningController.ensureLoaded(context) }
     val cfg by VideoTuningController.config.collectAsState()
+    val audioState by viewModel.audioConsoleController.state.collectAsState()
     val uiState by viewModel.state.collectAsState()
     val vCfg = uiState.videoConfig
     val vCaps = uiState.videoCapabilities
+
+    // Push live Video Tuning sliders & selected 33-engine look straight into the Video GL shader.
+    LaunchedEffect(cfg) {
+        viewModel.applyLiveVideoTuningRecipe(VideoEngineLookMapper.toLiveColorRecipe(cfg))
+    }
 
     Box(
         modifier = modifier
@@ -285,6 +294,41 @@ fun VideoTuningSheet(
             }
             TuningSlider("Tint (G / M)", cfg.tint, -50f..50f, String.format(Locale.US, "%+.0f", cfg.tint), accentColor) { v ->
                 VideoTuningController.update(context) { it.copy(tint = v) }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // Audio Gain / Safety Limiter / Wind-Cut Quick Strip
+            Text("Audio Quick Strip", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            TuningSlider(
+                "Mic Gain",
+                audioState.gainDb,
+                -18f..18f,
+                String.format(Locale.US, "%+.1f dB", audioState.gainDb),
+                accentColor,
+            ) { v -> viewModel.audioConsoleController.setGainDb(v) }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MicIsolationMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = audioState.isolationMode == mode,
+                        onClick = { viewModel.audioConsoleController.setIsolationMode(mode) },
+                        label = { Text(mode.label, fontSize = 11.sp) },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Safety Limiter (Anti-Clip)", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = audioState.safetyLimiterEnabled,
+                    onCheckedChange = { viewModel.audioConsoleController.setSafetyLimiter(it) },
+                )
             }
         }
     }

@@ -7613,6 +7613,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Applies a Video Tuning / Engine Look [ColorRecipeParams] directly to the live Video look. */
+    fun applyLiveVideoTuningRecipe(recipe: ColorRecipeParams) {
+        val current = _currentLutLook.value
+        publishLutLook(current.copy(recipe = recipe))
+    }
+
     fun setSeparateVideoLutEnabled(enabled: Boolean) {
         viewModelScope.launch {
             cameraLookMutex.withLock {
