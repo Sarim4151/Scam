@@ -972,7 +972,9 @@ class Camera2Controller(private val context: Context) {
         var occupied = openImagesCount.get() + reservedImageCount()
         while (occupied + requested > imageReaderMaxImages) {
             if (!rawZslCache.evictOldest()) {
-                PLog.w(TAG, "Capture rejected: occupied=$occupied requested=$requested capacity=$imageReaderMaxImages")
+                val msg = "Capture blocked: buffers full ($occupied+$requested/$imageReaderMaxImages)"
+                PLog.w(TAG, msg)
+                showCaptureDebugToast(msg)
                 return null
             }
             occupied = openImagesCount.get() + reservedImageCount()
@@ -1594,13 +1596,21 @@ class Camera2Controller(private val context: Context) {
         }
     }
 
+    private fun showCaptureDebugToast(message: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                android.widget.Toast.makeText(context.applicationContext, message, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun resolveImageReaderMaxImages(captureSize: Size, captureFormat: Int): Int {
         val isRaw = captureFormat == ImageFormat.RAW_SENSOR ||
             captureFormat == ImageFormat.RAW10 ||
             captureFormat == ImageFormat.RAW12 ||
             captureFormat == ImageFormat.RAW_PRIVATE
         if (!isRaw) {
-            return CAPTURE_READER_MAX_IMAGES.coerceAtMost(32)
+            return CAPTURE_READER_MAX_IMAGES.coerceAtMost(36)
         }
         val pixels = captureSize.width.toLong() * captureSize.height.toLong()
         val bytesPerFrame = when (captureFormat) {
@@ -1608,6 +1618,10 @@ class Camera2Controller(private val context: Context) {
             ImageFormat.RAW12 -> (pixels * 3L) / 2L
             else -> pixels * 2L
         }.coerceAtLeast(1L)
+        // Only apply a tight cap on huge >48 MB/frame RAW sensors; keep standard 12 MP RAW generous.
+        if (bytesPerFrame <= 32L * 1024L * 1024L) {
+            return 32
+        }
         val resources = DeviceCapabilityProfile.current()?.resources
         val budgetMb = when {
             resources == null -> 512L
@@ -9326,11 +9340,26 @@ class Camera2Controller(private val context: Context) {
         onAccepted: ((Long) -> Unit)?,
     ) {
         val currentState = _state.value
-        if (currentState.currentCameraId != cameraId) return
-        if (isAutoPreviewStarting()) return
+        if (currentState.currentCameraId != cameraId) {
+            val msg = "Capture skipped: camera switching (${currentState.currentCameraId} != $cameraId)"
+            PLog.w(TAG, msg)
+            showCaptureDebugToast(msg)
+            return
+        }
+        if (isAutoPreviewStarting()) {
+            PLog.w(TAG, "Capture skipped: auto preview starting")
+            return
+        }
         val state = currentState.withRawTuningFrameCounts(rawTuningConfiguration)
-        if (!state.captureMode.isPhoto) return
-        if (state.ultraHighResolutionEnabled != (ultraHighResolutionAttempt != null)) return
+        if (!state.captureMode.isPhoto) {
+            PLog.w(TAG, "Capture skipped: mode is ${state.captureMode}")
+            return
+        }
+        if (state.ultraHighResolutionEnabled != (ultraHighResolutionAttempt != null)) {
+            PLog.w(TAG, "Capture skipped: ultraHighResolution state mismatch")
+            showCaptureDebugToast("Capture skipped: Ultra HD resetting")
+            return
+        }
         ultraHighResolutionAttempt?.let { attempt ->
             if (state.currentCameraId != attempt.cameraId) return
             if (!state.ultraHighResolutionEnabled || !state.isPreviewActive || photoCaptures.isNotEmpty()) return
@@ -9339,12 +9368,25 @@ class Camera2Controller(private val context: Context) {
             ) return
         }
         if (state.isCapturing) {
-            PLog.d(TAG, "Ignoring capture request while a capture is already active")
+            PLog.w(TAG, "Ignoring capture request while a capture is already active (photoCaptures=${photoCaptures.size})")
+            showCaptureDebugToast("Still processing previous shot…")
             return
         }
-        val device = cameraDevice ?: return
-        val reader = imageReader ?: return
-        if (captureSession == null) return
+        val device = cameraDevice ?: run {
+            PLog.w(TAG, "Capture skipped: cameraDevice is null")
+            showCaptureDebugToast("Camera not ready yet")
+            return
+        }
+        val reader = imageReader ?: run {
+            PLog.w(TAG, "Capture skipped: imageReader is null")
+            showCaptureDebugToast("Camera reader not ready")
+            return
+        }
+        if (captureSession == null) {
+            PLog.w(TAG, "Capture skipped: captureSession is null")
+            showCaptureDebugToast("Camera session not ready")
+            return
+        }
         val cachedFrames = ArrayDeque(takeRawZslFrames(state, reader, shutterElapsedNs))
         val cachedLivePhotoCapture = if (state.isLivePhotoEnabled) {
             cachedFrames.peekLast()?.let { livePhotoRecorder.snapshotAt(it.timestampNs / 1_000L) }
