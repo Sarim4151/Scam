@@ -485,6 +485,26 @@ class VideoRecorder(
 
         videoEncoder = MediaCodec.createEncoderByType(requestedCodecMime).apply {
             val capabilities = codecInfo.getCapabilitiesForType(requestedCodecMime)
+            val videoCaps = capabilities.videoCapabilities
+            var encW = width
+            var encH = height
+            if (videoCaps != null && !videoCaps.isSizeSupported(encW, encH)) {
+                val maxW = videoCaps.supportedWidths.upper.coerceAtLeast(16)
+                val maxH = videoCaps.supportedHeights.upper.coerceAtLeast(16)
+                val wAlign = videoCaps.widthAlignment.coerceAtLeast(2)
+                val hAlign = videoCaps.heightAlignment.coerceAtLeast(2)
+                val scale = minOf(1.0, maxW.toDouble() / encW.toDouble(), maxH.toDouble() / encH.toDouble())
+                encW = (((encW * scale).toInt() / wAlign) * wAlign).coerceAtLeast(wAlign)
+                encH = (((encH * scale).toInt() / hAlign) * hAlign).coerceAtLeast(hAlign)
+                if (!videoCaps.isSizeSupported(encW, encH)) {
+                    // Fallback cap to 4K pixel budget preserving exact aspect ratio (e.g. 2880x2160 for 4:3 Open Gate).
+                    val pixelCap = 3840.0 * 2160.0
+                    val pxScale = kotlin.math.sqrt(pixelCap / (width.toDouble() * height.toDouble())).coerceAtMost(1.0)
+                    encW = (((width * pxScale).toInt() / 16) * 16).coerceAtLeast(16)
+                    encH = (((height * pxScale).toInt() / 16) * 16).coerceAtLeast(16)
+                }
+                PLog.w(TAG, "Adjusted unsupported encoder size ${width}x$height -> ${encW}x$encH for $requestedCodecMime")
+            }
             val isCbrSupported = capabilities.encoderCapabilities?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true
             val bitrateMode = if (isCbrSupported) {
                 MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
@@ -500,10 +520,12 @@ class VideoRecorder(
                     videoBitrate.coerceIn(range.lower, range.upper)
                 }.getOrDefault(videoBitrate)
             } ?: videoBitrate
-            val format = MediaFormat.createVideoFormat(requestedCodecMime, width, height).apply {
+            val format = MediaFormat.createVideoFormat(requestedCodecMime, encW, encH).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, resolvedBitrate)
                 setInteger(MediaFormat.KEY_FRAME_RATE, requestedFps)
+                setInteger(MediaFormat.KEY_CAPTURE_RATE, requestedFps)
+                setInteger(MediaFormat.KEY_OPERATING_RATE, requestedFps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL)
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
                 setInteger(MediaFormat.KEY_BITRATE_MODE, bitrateMode)
@@ -516,17 +538,23 @@ class VideoRecorder(
                 start()
             } catch (e: Exception) {
                 PLog.e(TAG, "Failed to start video encoder with primary config: ${e.message}")
-                if (isCbrSupported) {
-                    PLog.i(TAG, "Retrying with VBR as fallback...")
+                inputSurface?.release()
+                inputSurface = null
+                format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+                reset()
+                try {
+                    configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    inputSurface = createInputSurface()
+                    start()
+                } catch (e2: Exception) {
+                    PLog.w(TAG, "Retrying encoder without KEY_OPERATING_RATE/CAPTURE_RATE: ${e2.message}")
                     inputSurface?.release()
                     inputSurface = null
-                    format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+                    runCatching { format.setInteger(MediaFormat.KEY_OPERATING_RATE, 0) }
                     reset()
                     configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                     inputSurface = createInputSurface()
                     start()
-                } else {
-                    throw e
                 }
             }
             PLog.i(

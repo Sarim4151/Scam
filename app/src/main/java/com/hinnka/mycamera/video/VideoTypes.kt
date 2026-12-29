@@ -169,16 +169,24 @@ data class VideoConfig(
 
     fun resolveOutputSize(openGatePortraitAspectRatio: Float, cameraInputSize: Size): Size {
         if (aspectRatio == VideoAspectRatio.OPEN_GATE) {
-            // Keep the full-sensor input aspect, scaled down to the selected preset.
-            val inputShort = minOf(cameraInputSize.width, cameraInputSize.height)
+            // Keep the full-sensor input aspect, scaled down to fit hardware encoder limits (e.g. 2880x2160 for 4:3).
+            val inputShort = minOf(cameraInputSize.width, cameraInputSize.height).coerceAtLeast(1)
             val inputLong = maxOf(cameraInputSize.width, cameraInputSize.height).coerceAtLeast(1)
-            val long = if (resolution == VideoResolutionPreset.MAX) {
-                inputLong
+            val encCap = com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder
+            val maxEncLong = (encCap?.let { maxOf(it.maxHevcWidth, it.maxHevcHeight) } ?: 3840).coerceAtLeast(1920)
+            val maxEncShort = (encCap?.let { minOf(it.maxHevcWidth, it.maxHevcHeight) } ?: 2160).coerceAtLeast(1080)
+            val targetLong = if (resolution == VideoResolutionPreset.MAX) {
+                minOf(inputLong, maxEncLong)
             } else {
-                minOf(inputLong, resolution.longEdge)
+                minOf(inputLong, resolution.longEdge, maxEncLong)
             }
-            val short = (long.toLong() * inputShort / inputLong).toInt()
-            return Size(short.align16(), long.align16())
+            var long = targetLong
+            var short = ((long.toLong() * inputShort) / inputLong).toInt()
+            if (short > maxEncShort) {
+                short = maxEncShort
+                long = ((short.toLong() * inputLong) / inputShort).toInt()
+            }
+            return Size(short.align16().coerceAtLeast(16), long.align16().coerceAtLeast(16))
         }
         return resolution.resolveOutputSize(
             aspectRatio.getPortraitAspectRatio(openGatePortraitAspectRatio)
