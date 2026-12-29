@@ -92,7 +92,10 @@ fun MacroModeSheet(
                     Text(state.lensPreference.label, color = accentColor, fontSize = 11.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = state.enabled, onCheckedChange = { onUpdate(state.copy(enabled = it)) })
+                    TextButton(onClick = {
+                        onUpdate(state.copy(enabled = false))
+                        onDismiss()
+                    }) { Text("Exit Macro", color = Color(0xFFEF4444), fontSize = 12.sp) }
                     TextButton(onClick = onDismiss) { Text("Close", color = Color.White, fontSize = 13.sp) }
                 }
             }

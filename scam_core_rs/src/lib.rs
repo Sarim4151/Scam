@@ -1147,3 +1147,63 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+
+/// Parallel Rust (`rayon`) Night Sight LUT tone-lift + dark reddish-brown noise-floor neutralization.
+/// Eliminates Kotlin GC churn on 12 MP dark frames by running the 256-entry LUT across all CPU cores.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeNightToneLift(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    lut_arr: JIntArray,
+) -> jint {
+    if width < 2 || height < 2 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let lut_len = env.get_array_length(&lut_arr).unwrap_or(0) as usize;
+    if lut_len < 256 {
+        return 0;
+    }
+    let mut lut = [0i32; 256];
+    if env.get_int_array_region(&lut_arr, 0, &mut lut).is_err() {
+        return 0;
+    }
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+
+    px.par_chunks_mut(w).for_each(|row| {
+        for p in row.iter_mut() {
+            let c = *p;
+            let orig_r = (c >> 16) & 0xFF;
+            let orig_g = (c >> 8) & 0xFF;
+            let orig_b = c & 0xFF;
+            let mut r = lut[orig_r as usize].clamp(0, 255);
+            let mut g = lut[orig_g as usize].clamp(0, 255);
+            let mut b = lut[orig_b as usize].clamp(0, 255);
+            let orig_max = orig_r.max(orig_g).max(orig_b);
+            if orig_max < 18 {
+                let y = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as i32;
+                r = (r * 45 + y * 55) / 100;
+                g = (g * 45 + y * 55) / 100;
+                b = (b * 45 + y * 55) / 100;
+            }
+            *p = (0xFF << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &px).is_ok() {
+        1
+    } else {
+        0
+    }
+}

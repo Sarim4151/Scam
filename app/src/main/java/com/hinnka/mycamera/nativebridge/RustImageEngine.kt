@@ -368,4 +368,27 @@ object RustImageEngine {
             if (nativeExposureFusionHdr(flat, fc, width, height, out) == 1) out else null
         }.getOrNull()
     }
+
+    @JvmStatic
+    private external fun nativeNightToneLift(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+    ): Int
+
+    /**
+     * Parallel Rust (`rayon`) Night Sight LUT tone-lift + dark reddish-brown noise floor cleanup.
+     */
+    fun nightToneLiftInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 2 || height < 2 || lut.size < 256) return false
+        return runCatching {
+            nativeNightToneLift(pixels, width, height, lut) == 1
+        }.getOrDefault(false)
+    }
 }

@@ -93,9 +93,11 @@ object GcamNightSightEnhancer {
                 meanLuma < 0.06f
             if (!shouldLift) return false
 
+            val profile = NightDeviceProfileRegistry.resolveProfile(SensorSpecificTuningState.enabled.value)
+            val effectiveShadowLift = minOf(shadowsLift.coerceIn(0f, 1f), profile.maxShadowLift)
             // Adaptive gamma + gain: lifts pitch-dark 0.01-0.08 frames dramatically while keeping blacks grounded
             val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
-            val liftScale = (0.55f + 0.90f * shadowsLift.coerceIn(0f, 1f))
+            val liftScale = (0.55f + 0.90f * effectiveShadowLift)
             val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.18f, 0.44f)
             val gamma = (ln(targetMid.toDouble()) / ln(safeMean.toDouble()))
                 .toFloat()
@@ -126,25 +128,28 @@ object GcamNightSightEnhancer {
             src.getPixels(px, 0, w, 0, 0, w, h)
 
             // 1. Apply Night Sight adaptive tone lift + subtle red/brown shadow-tint neutralization
-            for (i in 0 until n) {
-                val c = px[i]
-                var r = lut[(c shr 16) and 0xFF]
-                var g = lut[(c shr 8) and 0xFF]
-                var b = lut[c and 0xFF]
-                // Suppress faint dark reddish-brown sensor noise floor in near-black pixels
-                val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
-                if (origMax < 18) {
-                    val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
-                    r = (r * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                    g = (g * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                    b = (b * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+            //    Uses parallel Rust `rayon` kernel when available, with pure-Kotlin fallback.
+            if (!RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
+                for (i in 0 until n) {
+                    val c = px[i]
+                    var r = lut[(c shr 16) and 0xFF]
+                    var g = lut[(c shr 8) and 0xFF]
+                    var b = lut[c and 0xFF]
+                    // Suppress faint dark reddish-brown sensor noise floor in near-black pixels
+                    val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
+                    if (origMax < 18) {
+                        val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
+                        r = (r * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        g = (g * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        b = (b * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                    }
+                    px[i] = Color.argb(255, r, g, b)
                 }
-                px[i] = Color.argb(255, r, g, b)
             }
 
             // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup
             if (n.toLong() <= 12_000_000L) {
-                RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = 34f)
+                RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
                 // 2b. Optional skin-safe gentle highlight/chroma balance for night portraits
                 if (skinSafeFaceRestore) {
                     applySkinSafeNightRestore(px, w, h)

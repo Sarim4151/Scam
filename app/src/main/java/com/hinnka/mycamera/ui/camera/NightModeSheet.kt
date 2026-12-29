@@ -130,15 +130,14 @@ fun NightModeSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Switch(
-                        checked = cfg.enabled,
-                        onCheckedChange = { on ->
-                            UniversalNightModePlanner.update(context) { it.copy(enabled = on) }
-                            ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, on)
-                            if (on) viewModel.nightSightPipeline.startGyroMonitoring()
-                            else viewModel.nightSightPipeline.stopGyroMonitoring()
-                        },
-                    )
+                    TextButton(onClick = {
+                        UniversalNightModePlanner.update(context) { it.copy(enabled = false) }
+                        ScamFeaturesHub.setEnabled(context, ScamFeaturesHub.ID_NIGHT_MODE, false)
+                        viewModel.nightSightPipeline.stopGyroMonitoring()
+                        onDismiss()
+                    }) {
+                        Text("Exit Night", color = Color(0xFFEF4444), fontSize = 12.sp)
+                    }
                     TextButton(onClick = onDismiss) {
                         Text("Close", color = Color.White, fontSize = 13.sp)
                     }
