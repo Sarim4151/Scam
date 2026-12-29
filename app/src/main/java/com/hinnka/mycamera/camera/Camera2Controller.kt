@@ -6367,9 +6367,10 @@ class Camera2Controller(private val context: Context) {
         characteristics: CameraCharacteristics,
         zoomRatioRange: Range<Float>?,
     ): Float {
-        val maxDigitalZoom = zoomRatioRange?.upper
-            ?: characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
-            ?: 1f
+        val maxDigitalZoom = com.hinnka.mycamera.raw.ZoomSuperResShader.resolveUniversalMaxZoom(
+            zoomRangeUpper = zoomRatioRange?.upper,
+            maxDigitalZoom = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM),
+        )
         val maxZoom = if (hasActiveXiaomiOpticalZoom(camera)) {
             maxOf(maxDigitalZoom, Xiaomi17UltraOpticalZoom.MAX_ZOOM_RATIO)
         } else maxDigitalZoom
@@ -6395,7 +6396,8 @@ class Camera2Controller(private val context: Context) {
             }
         }
 
-        if (shouldUseControlZoomRatio(zoomRatioRange)) {
+        val withinRatioRange = zoomRatioRange == null || zoomRatio <= zoomRatioRange.upper
+        if (shouldUseControlZoomRatio(zoomRatioRange) && withinRatioRange) {
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio)
             builder.set(CaptureRequest.SCALER_CROP_REGION, null)
             return
@@ -6574,7 +6576,15 @@ class Camera2Controller(private val context: Context) {
             }
             val useFastMultiFrameEdge = currentState.captureMode == CaptureMode.PHOTO &&
                 currentState.requiresMultiFrameCaptureSequence
-            val effectiveEdgeLevel = if (useFastMultiFrameEdge && selectedEdgeLevel == 2) 1 else selectedEdgeLevel
+            val boostTextZoomEdge = currentState.captureMode == CaptureMode.PHOTO &&
+                currentState.zoomRatio >= com.hinnka.mycamera.raw.ZoomSuperResShader.TEXT_SHARP_ZOOM_THRESHOLD &&
+                selectedEdgeLevel != 0 &&
+                !useFastMultiFrameEdge
+            val effectiveEdgeLevel = when {
+                useFastMultiFrameEdge && selectedEdgeLevel == 2 -> 1
+                boostTextZoomEdge -> 2
+                else -> selectedEdgeLevel
+            }
             val edgeMode = when (effectiveEdgeLevel) {
                 0 -> CaptureRequest.EDGE_MODE_OFF
                 1 -> CaptureRequest.EDGE_MODE_FAST
@@ -6629,12 +6639,16 @@ class Camera2Controller(private val context: Context) {
             } else currentState.photoNoiseReductionLevel
             val useFastMultiFrameNr = currentState.captureMode == CaptureMode.PHOTO &&
                 currentState.requiresMultiFrameCaptureSequence
-            val effectiveNrLevel = if (selectedNrLevel == NoiseReductionLevel.HIGH_QUALITY &&
-                (!isCapture || useFastMultiFrameNr)
-            ) {
-                NoiseReductionLevel.FAST
-            } else {
-                selectedNrLevel
+            val lightZoomTextNr = isCapture &&
+                currentState.captureMode == CaptureMode.PHOTO &&
+                currentState.zoomRatio >= com.hinnka.mycamera.raw.ZoomSuperResShader.TEXT_SHARP_ZOOM_THRESHOLD &&
+                !useFastMultiFrameNr &&
+                selectedNrLevel == NoiseReductionLevel.HIGH_QUALITY
+            val effectiveNrLevel = when {
+                lightZoomTextNr -> NoiseReductionLevel.MINIMAL
+                selectedNrLevel == NoiseReductionLevel.HIGH_QUALITY &&
+                    (!isCapture || useFastMultiFrameNr) -> NoiseReductionLevel.FAST
+                else -> selectedNrLevel
             }
             val videoNrOverride = if (isVideo) {
                 when (com.hinnka.mycamera.video.VideoTuningController.config.value.nrMode) {

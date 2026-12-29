@@ -452,6 +452,28 @@ class TiledRestorationModelRunner(private val context: Context) {
                     }
                 }
                 .firstOrNull()
+                ?: ensureBundledRealEsrganStaged(context)
+        }
+
+        private const val BUNDLED_SR_ASSET = "real_esrgan_general_x4v3.tflite"
+
+        private fun ensureBundledRealEsrganStaged(context: Context): File? {
+            return runCatching {
+                val modelDir = File(context.filesDir, "ml_restoration_models").apply { mkdirs() }
+                val dest = File(modelDir, BUNDLED_SR_ASSET)
+                if (dest.isFile && dest.length() > 1024L) return@runCatching dest
+                val tmp = File(modelDir, "$BUNDLED_SR_ASSET.tmp")
+                context.assets.open(BUNDLED_SR_ASSET).use { input ->
+                    FileOutputStream(tmp).use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
+                }
+                if (tmp.length() > 1024L && (tmp.renameTo(dest) || run { tmp.copyTo(dest, overwrite = true); tmp.delete(); true })) {
+                    PLog.i(TAG, "Staged bundled $BUNDLED_SR_ASSET (${dest.length() / 1024} KB) for offline Super-Res")
+                    dest
+                } else {
+                    tmp.delete()
+                    null
+                }
+            }.getOrNull()
         }
     }
 }

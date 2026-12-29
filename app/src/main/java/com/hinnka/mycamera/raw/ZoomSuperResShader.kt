@@ -8,8 +8,20 @@ package com.hinnka.mycamera.raw
  *    deconvolution and deeper multi-frame burst capture only on zoomed shots.
  */
 object ZoomSuperResShader {
-    const val AUTO_SUPER_RES_ZOOM_THRESHOLD = 2.5f
-    const val AUTO_AI_UPSCALE_ZOOM_THRESHOLD = 3.0f
+    const val AUTO_SUPER_RES_ZOOM_THRESHOLD = 2.0f
+    const val AUTO_AI_UPSCALE_ZOOM_THRESHOLD = 2.0f
+    const val TEXT_SHARP_ZOOM_THRESHOLD = 2.0f
+
+    /**
+     * Universal native max-zoom resolver: returns the highest zoom ratio exposed by
+     * either `CONTROL_ZOOM_RATIO_RANGE.upper` or `SCALER_AVAILABLE_MAX_DIGITAL_ZOOM`
+     * so devices that report higher zoom on either key unlock their full range.
+     */
+    fun resolveUniversalMaxZoom(zoomRangeUpper: Float?, maxDigitalZoom: Float?): Float {
+        val a = zoomRangeUpper?.takeIf { it.isFinite() && it >= 1f } ?: 1f
+        val b = maxDigitalZoom?.takeIf { it.isFinite() && it >= 1f } ?: 1f
+        return maxOf(a, b)
+    }
 
     data class ZoomPolicy(
         val shouldBoostBurstFrames: Boolean,

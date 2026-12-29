@@ -1518,9 +1518,10 @@ class CameraDiscovery(private val context: Context) {
 
         // Camera2 zoom ratio range 可以表达逻辑多摄的 <1x 超广角范围
         val zoomRatioRange = characteristics.readMetadataOrNull(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
-        val maxDigitalZoom = zoomRatioRange?.upper
-            ?: characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
-            ?: 1f
+        val maxDigitalZoom = com.hinnka.mycamera.raw.ZoomSuperResShader.resolveUniversalMaxZoom(
+            zoomRangeUpper = zoomRatioRange?.upper,
+            maxDigitalZoom = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM),
+        )
         val maxZoom = if (logicalBinding == null && Xiaomi17UltraOpticalZoom.matches(cameraId)) {
             maxOf(maxDigitalZoom, Xiaomi17UltraOpticalZoom.MAX_ZOOM_RATIO)
         } else maxDigitalZoom

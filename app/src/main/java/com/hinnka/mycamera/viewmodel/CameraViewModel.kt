@@ -10216,9 +10216,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
-            val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
-                (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f) ||
-                (macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DETAIL_SR")
+            val resProfile = com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.resources
+            val srMemoryOk = resProfile == null || (!resProfile.lowMemory && resProfile.backoffScale > 0.25f)
+            val isHighZoomCapture = settings.state.zoomRatio >= com.hinnka.mycamera.raw.ZoomSuperResShader.AUTO_AI_UPSCALE_ZOOM_THRESHOLD
+            val shouldRunAutoSr = srMemoryOk && (
+                (settings.preferences.autoSuperResCaptureEnabled && isHighZoomCapture) ||
+                    (settings.preferences.autoAiZoomUpscaleEnabled && isHighZoomCapture) ||
+                    (macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DETAIL_SR")
+                )
             var srEnhanced = false
             if (shouldRunAutoSr) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
