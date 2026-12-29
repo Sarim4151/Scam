@@ -202,7 +202,7 @@ fun VideoTuningSheet(
                 FilterChip(
                     selected = vCfg.codec == VideoCodec.APV,
                     enabled = apvSupported,
-                    onClick = { if (apvSupported) viewModel.setVideoCodec(VideoCodec.APV) },
+                    onClick = { if (apvSupported) viewModel.userPreferencesRepository.updateAsync { videoCodec = VideoCodec.APV } },
                     label = { Text(if (apvSupported) "APV 4:2:2" else "APV (No HW)", fontSize = 11.sp) },
                 )
             }
