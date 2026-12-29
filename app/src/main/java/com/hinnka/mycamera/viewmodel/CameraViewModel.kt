@@ -6072,6 +6072,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun setRawColorEngine(engine: RawRenderingEngine) {
         viewModelScope.launch {
+            com.hinnka.mycamera.camera.EngineSignatureStore.ensureLoaded(getApplication())
             val prefs = userPreferencesRepository.userPreferences.first()
             applyCameraFeatureUpdate(
                 CameraFeatureUpdate(
@@ -9922,15 +9923,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             var modified = false
                             try {
                                 if (shouldRunHighIsoDenoise) {
-                                    val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
-                                    val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
-                                        context = context,
-                                        modelName = "ffdnet_color.onnx",
-                                        source = bmp,
-                                        tileSize = 256,
-                                        scale = 1,
-                                        sigma = isoSigma,
-                                    )
+                                    val denoised = if (settings.state.isRawCaptureEnabled || macroAiCfg.enabled) {
+                                        com.hinnka.mycamera.camera.BayerRawDenoiser.denoiseIfAvailable(
+                                            context = context,
+                                            source = bmp,
+                                            iso = settings.state.iso,
+                                        )
+                                    } else {
+                                        val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
+                                        com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
+                                            context = context,
+                                            modelName = "ffdnet_color.onnx",
+                                            source = bmp,
+                                            tileSize = 256,
+                                            scale = 1,
+                                            sigma = isoSigma,
+                                        )
+                                    }
                                     if (denoised != null && denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = denoised

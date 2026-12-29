@@ -206,6 +206,46 @@ fun ProPhotoControlsSheet(
                 lensTuning = next
                 PerLensTuningStore.save(context, selectedLens, next)
             }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        com.hinnka.mycamera.camera.EngineSignatureStore.save(
+                            context,
+                            activeEngine,
+                            com.hinnka.mycamera.camera.EngineSignatureLook(
+                                contrast = 1.0f,
+                                warmth = lensTuning.warmth,
+                                grain = 0.0f,
+                                sharpness = lensTuning.sharpening,
+                            ),
+                        )
+                        Toast.makeText(context, "Saved Signature Look for ${activeEngine.name}", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = accentColor),
+                ) {
+                    Text("Save Engine Look", fontSize = 11.sp)
+                }
+                TextButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val preset = com.hinnka.mycamera.camera.ScamLookPreset(
+                            name = "MSS2_${activeEngine.name}",
+                            engine = activeEngine,
+                            wbKelvin = camState.actualAwbTemperature ?: camState.awbTemperature,
+                            exposureEv = camState.exposureCompensation / 3f,
+                            warmth = lensTuning.warmth,
+                            sharpness = lensTuning.sharpening,
+                        )
+                        com.hinnka.mycamera.camera.ScamPresetShareHelper.exportPresetFile(context, preset)
+                        com.hinnka.mycamera.camera.ScamPresetShareHelper.sharePresetText(context, preset)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                ) {
+                    Text("Share .scam", fontSize = 11.sp)
+                }
+            }
             Spacer(modifier = Modifier.height(6.dp))
         }
     }
