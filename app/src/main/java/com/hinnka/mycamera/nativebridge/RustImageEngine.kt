@@ -334,4 +334,38 @@ object RustImageEngine {
             nativeMotionDeblur(pixels, width, height, strength) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeExposureFusionHdr(
+        framesFlat: IntArray,
+        frameCount: Int,
+        width: Int,
+        height: Int,
+        outPixels: IntArray,
+    ): Int
+
+    /**
+     * Snap Camera HDR-inspired Mertens exposure fusion across 2–5 bracketed ARGB frames (`rayon`).
+     * Works on any Android device without RAW support.
+     */
+    fun exposureFusionHdr(
+        frames: List<IntArray>,
+        width: Int,
+        height: Int,
+    ): IntArray? {
+        if (!isAvailable || frames.size < 2 || width < 3 || height < 3) return null
+        val fc = frames.size.coerceAtMost(5)
+        val nLong = width.toLong() * height.toLong()
+        if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
+        val n = nLong.toInt()
+        if (frames.take(fc).any { it.size < n }) return null
+        val flat = IntArray(n * fc)
+        for (i in 0 until fc) {
+            System.arraycopy(frames[i], 0, flat, i * n, n)
+        }
+        val out = IntArray(n)
+        return runCatching {
+            if (nativeExposureFusionHdr(flat, fc, width, height, out) == 1) out else null
+        }.getOrNull()
+    }
 }

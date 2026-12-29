@@ -1055,3 +1055,95 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+
+/// Snap Camera HDR `nativeProcessHdr`-inspired Mertens exposure fusion (`rayon`).
+/// Fuses `frame_count` (2..5) bracketed ARGB frames using per-pixel well-exposedness,
+/// local contrast, and saturation weights — zero RAW required.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeExposureFusionHdr(
+    mut env: JNIEnv,
+    _class: JClass,
+    frames_flat: JIntArray,
+    frame_count: jint,
+    width: jint,
+    height: jint,
+    out_pixels: JIntArray,
+) -> jint {
+    if width < 3 || height < 3 || frame_count < 2 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let fc = frame_count.clamp(2, 5) as usize;
+    let Some(frame_len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let Some(total_len) = frame_len.checked_mul(fc) else {
+        return 0;
+    };
+    let flat_len = env.get_array_length(&frames_flat).unwrap_or(0) as usize;
+    let out_len = env.get_array_length(&out_pixels).unwrap_or(0) as usize;
+    if flat_len < total_len || out_len < frame_len {
+        return 0;
+    }
+    let mut flat = vec![0i32; total_len];
+    if env.get_int_array_region(&frames_flat, 0, &mut flat).is_err() {
+        return 0;
+    }
+    let mut out = vec![0i32; frame_len];
+    const INV_2_SIGMA2: f32 = 1.0 / (2.0 * 0.2 * 0.2);
+
+    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let base = y * w;
+        for x in 0..w {
+            let idx = base + x;
+            let mut sum_r = 0.0f32;
+            let mut sum_g = 0.0f32;
+            let mut sum_b = 0.0f32;
+            let mut sum_w = 0.0f32;
+            for f in 0..fc {
+                let off = f * frame_len + idx;
+                let c = flat[off];
+                let r = ((c >> 16) & 0xFF) as f32 / 255.0;
+                let g = ((c >> 8) & 0xFF) as f32 / 255.0;
+                let b = (c & 0xFF) as f32 / 255.0;
+                let er = (-(r - 0.5) * (r - 0.5) * INV_2_SIGMA2).exp();
+                let eg = (-(g - 0.5) * (g - 0.5) * INV_2_SIGMA2).exp();
+                let eb = (-(b - 0.5) * (b - 0.5) * INV_2_SIGMA2).exp();
+                let exposed = er * eg * eb;
+                let mu = (r + g + b) / 3.0;
+                let sat = (((r - mu) * (r - mu) + (g - mu) * (g - mu) + (b - mu) * (b - mu)) / 3.0).sqrt();
+                let contrast = if y > 0 && y + 1 < h && x > 0 && x + 1 < w {
+                    let fbase = f * frame_len;
+                    let c_l = argb_luma(c) / 255.0;
+                    let avg = 0.25 * (
+                        argb_luma(flat[fbase + idx - w]) +
+                        argb_luma(flat[fbase + idx + w]) +
+                        argb_luma(flat[fbase + idx - 1]) +
+                        argb_luma(flat[fbase + idx + 1])
+                    ) / 255.0;
+                    (c_l - avg).abs()
+                } else {
+                    0.05
+                };
+                let wt = (exposed * (0.2 + sat) * (0.1 + contrast)).max(1e-4);
+                sum_r += r * wt;
+                sum_g += g * wt;
+                sum_b += b * wt;
+                sum_w += wt;
+            }
+            let inv = 1.0 / sum_w.max(1e-5);
+            let rr = (sum_r * inv * 255.0).round().clamp(0.0, 255.0) as i32;
+            let gg = (sum_g * inv * 255.0).round().clamp(0.0, 255.0) as i32;
+            let bb = (sum_b * inv * 255.0).round().clamp(0.0, 255.0) as i32;
+            row[x] = (0xFF << 24) | (rr << 16) | (gg << 8) | bb;
+        }
+    });
+
+    if env.set_int_array_region(&out_pixels, 0, &out).is_ok() {
+        1
+    } else {
+        0
+    }
+}

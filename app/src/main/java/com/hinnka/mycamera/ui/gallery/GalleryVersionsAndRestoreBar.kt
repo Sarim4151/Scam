@@ -50,20 +50,45 @@ fun GalleryVersionsAndRestoreBar(
     val scope = rememberCoroutineScope()
     var versionTick by remember(photoId) { mutableIntStateOf(0) }
     var busyLabel by remember(photoId) { mutableStateOf<String?>(null) }
+    var showHdrEditor by remember(photoId) { mutableStateOf(false) }
 
     val versions = remember(photoId, versionTick, showVersions) {
         if (showVersions) NamedEditVersionStore.list(context, photoId) else emptyList()
     }
     if (versions.isEmpty() && !showOneTapRestore) return
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showHdrEditor) {
+            GallerySnapHdrEditorSheet(
+                photoId = photoId,
+                accentColor = accentColor,
+                onPhotoUpdated = {
+                    versionTick++
+                    onPhotoUpdated()
+                },
+                onDismiss = { showHdrEditor = false },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (showHdrEditor) "HDR Editor ▾" else "✦ HDR Edit",
+                color = if (showHdrEditor) Color(0xFF10141A) else Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (showHdrEditor) accentColor else Color(0xB810141A))
+                    .border(1.dp, accentColor.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+                    .clickable(enabled = busyLabel == null) { showHdrEditor = !showHdrEditor }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
         versions.forEach { v ->
             val canRestore = NamedEditVersionStore.hasBackup(context, photoId, v.id)
             Text(
@@ -243,5 +268,6 @@ fun GalleryVersionsAndRestoreBar(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
+    }
     }
 }
