@@ -79,4 +79,71 @@ object RustImageEngine {
             nativeFocusFusionAccumulate(pixels, width, height, shiftX, shiftY, accR, accG, accB, accW) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeAlignTranslationSad(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        maxShift: Int,
+    ): Long
+
+    @JvmStatic
+    private external fun nativeRobustBurstMerge(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        shiftX: Int,
+        shiftY: Int,
+        huberDelta: Float,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Int
+
+    /**
+     * Step 3a: Parallel coarse-to-fine SAD translation aligner (`rayon`).
+     * Returns `Pair(shiftX, shiftY)` or `null` if native Rust core is unavailable.
+     */
+    fun alignTranslationSad(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        maxShift: Int = 32,
+    ): Pair<Int, Int>? {
+        if (!isAvailable || refPixels.isEmpty() || candPixels.isEmpty() || width < 16 || height < 16) return null
+        return runCatching {
+            val packed = nativeAlignTranslationSad(refPixels, candPixels, width, height, maxShift)
+            val dx = (packed shr 32).toInt()
+            val dy = packed.toInt()
+            dx to dy
+        }.getOrNull()
+    }
+
+    /**
+     * Step 3b: Parallel Huber / ghost-rejecting frame accumulator (`rayon`).
+     * Returns true when Rust completed the merge, false to trigger Kotlin fallback.
+     */
+    fun robustBurstMerge(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        shiftX: Int,
+        shiftY: Int,
+        huberDelta: Float = 18f,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Boolean {
+        if (!isAvailable || refPixels.isEmpty() || candPixels.isEmpty() || width < 2 || height < 2) return false
+        return runCatching {
+            nativeRobustBurstMerge(refPixels, candPixels, width, height, shiftX, shiftY, huberDelta, accR, accG, accB, accW) == 1
+        }.getOrDefault(false)
+    }
 }

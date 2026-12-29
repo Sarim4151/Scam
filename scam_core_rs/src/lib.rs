@@ -1,5 +1,5 @@
 use jni::objects::{JClass, JFloatArray, JIntArray};
-use jni::sys::{jfloat, jint};
+use jni::sys::{jfloat, jint, jlong};
 use jni::JNIEnv;
 use rayon::prelude::*;
 
@@ -233,6 +233,204 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
                 r_row[x] += (((c >> 16) & 0xFF) as f32) * wt;
                 g_row[x] += (((c >> 8) & 0xFF) as f32) * wt;
                 b_row[x] += ((c & 0xFF) as f32) * wt;
+                w_row[x] += wt;
+            }
+        });
+
+    if env.set_float_array_region(&acc_r, 0, &ar).is_ok()
+        && env.set_float_array_region(&acc_g, 0, &ag).is_ok()
+        && env.set_float_array_region(&acc_b, 0, &ab).is_ok()
+        && env.set_float_array_region(&acc_w, 0, &aw).is_ok()
+    {
+        1
+    } else {
+        0
+    }
+}
+
+/// Step 3a: Parallel coarse-to-fine SAD translation aligner (`rayon`).
+/// Returns `(shiftX as i32) << 32 | (shiftY as u32)` as `jlong`.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeAlignTranslationSad(
+    env: JNIEnv,
+    _class: JClass,
+    ref_pixels: JIntArray,
+    cand_pixels: JIntArray,
+    width: jint,
+    height: jint,
+    max_shift: jint,
+) -> jlong {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 16 || h < 16 || max_shift <= 0 {
+        return 0;
+    }
+    let len = w.saturating_mul(h);
+    let mut rpx = vec![0i32; len];
+    let mut cpx = vec![0i32; len];
+    if env.get_int_array_region(&ref_pixels, 0, &mut rpx).is_err()
+        || env.get_int_array_region(&cand_pixels, 0, &mut cpx).is_err()
+    {
+        return 0;
+    }
+
+    let rlum: Vec<f32> = rpx.par_iter().map(|&c| argb_luma(c)).collect();
+    let clum: Vec<f32> = cpx.par_iter().map(|&c| argb_luma(c)).collect();
+
+    let ms = max_shift.clamp(1, 96) as isize;
+    let coarse_step = 4usize;
+
+    // Coarse search (step 4)
+    let mut coarse_candidates = Vec::new();
+    let mut cy = -ms;
+    while cy <= ms {
+        let mut cx = -ms;
+        while cx <= ms {
+            coarse_candidates.push((cx, cy));
+            cx += coarse_step as isize;
+        }
+        cy += coarse_step as isize;
+    }
+
+    let margin = ms as usize + 4;
+    if w <= margin * 2 + 4 || h <= margin * 2 + 4 {
+        return 0;
+    }
+
+    let (best_cx, best_cy) = coarse_candidates
+        .par_iter()
+        .map(|&(dx, dy)| {
+            let mut sad = 0.0f64;
+            let mut cnt = 0u64;
+            let mut y = margin;
+            while y < h - margin {
+                let ry = y * w;
+                let cy_i = (y as isize + dy) as usize * w;
+                let mut x = margin;
+                while x < w - margin {
+                    let cx_i = (x as isize + dx) as usize;
+                    sad += (rlum[ry + x] - clum[cy_i + cx_i]).abs() as f64;
+                    cnt += 1;
+                    x += coarse_step;
+                }
+                y += coarse_step;
+            }
+            let score = if cnt > 0 { sad / (cnt as f64) } else { f64::MAX };
+            ((dx, dy), score)
+        })
+        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|v| v.0)
+        .unwrap_or((0, 0));
+
+    // Fine search (+/- 3px around coarse winner, step 2 for speed)
+    let mut fine_candidates = Vec::new();
+    for dy in (best_cy - 3)..=(best_cy + 3) {
+        for dx in (best_cx - 3)..=(best_cx + 3) {
+            if dx.abs() <= ms && dy.abs() <= ms {
+                fine_candidates.push((dx, dy));
+            }
+        }
+    }
+
+    let (best_dx, best_dy) = fine_candidates
+        .par_iter()
+        .map(|&(dx, dy)| {
+            let mut sad = 0.0f64;
+            let mut cnt = 0u64;
+            let mut y = margin;
+            while y < h - margin {
+                let ry = y * w;
+                let cy_i = (y as isize + dy) as usize * w;
+                let mut x = margin;
+                while x < w - margin {
+                    let cx_i = (x as isize + dx) as usize;
+                    sad += (rlum[ry + x] - clum[cy_i + cx_i]).abs() as f64;
+                    cnt += 1;
+                    x += 2;
+                }
+                y += 2;
+            }
+            let score = if cnt > 0 { sad / (cnt as f64) } else { f64::MAX };
+            ((dx, dy), score)
+        })
+        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|v| v.0)
+        .unwrap_or((best_cx, best_cy));
+
+    (((best_dx as i32) as i64) << 32) | (((best_dy as i32) as u32) as i64)
+}
+
+/// Step 3b: Parallel Huber / ghost-rejecting frame accumulator (`rayon`).
+/// Averages static detail cleanly while suppressing moving objects and residual handshake ghosts.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeRobustBurstMerge(
+    mut env: JNIEnv,
+    _class: JClass,
+    ref_pixels: JIntArray,
+    cand_pixels: JIntArray,
+    width: jint,
+    height: jint,
+    shift_x: jint,
+    shift_y: jint,
+    huber_delta: jfloat,
+    acc_r: JFloatArray,
+    acc_g: JFloatArray,
+    acc_b: JFloatArray,
+    acc_w: JFloatArray,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 2 || h < 2 {
+        return 0;
+    }
+    let len = w.saturating_mul(h);
+    let mut rpx = vec![0i32; len];
+    let mut cpx = vec![0i32; len];
+    let mut ar = vec![0f32; len];
+    let mut ag = vec![0f32; len];
+    let mut ab = vec![0f32; len];
+    let mut aw = vec![0f32; len];
+    if env.get_int_array_region(&ref_pixels, 0, &mut rpx).is_err()
+        || env.get_int_array_region(&cand_pixels, 0, &mut cpx).is_err()
+        || env.get_float_array_region(&acc_r, 0, &mut ar).is_err()
+        || env.get_float_array_region(&acc_g, 0, &mut ag).is_err()
+        || env.get_float_array_region(&acc_b, 0, &mut ab).is_err()
+        || env.get_float_array_region(&acc_w, 0, &mut aw).is_err()
+    {
+        return 0;
+    }
+
+    let delta = huber_delta.max(4.0);
+    let inv_delta = 1.0 / delta;
+    let sx_off = shift_x as isize;
+    let sy_off = shift_y as isize;
+    let max_x = (w - 1) as isize;
+    let max_y = (h - 1) as isize;
+
+    ar.par_chunks_mut(w)
+        .zip(ag.par_chunks_mut(w))
+        .zip(ab.par_chunks_mut(w))
+        .zip(aw.par_chunks_mut(w))
+        .enumerate()
+        .for_each(|(y, (((r_row, g_row), b_row), w_row))| {
+            let dst_row = y * w;
+            let sy = (y as isize + sy_off).clamp(0, max_y) as usize;
+            let src_row = sy * w;
+            for x in 0..w {
+                let sx = (x as isize + sx_off).clamp(0, max_x) as usize;
+                let rc = rpx[dst_row + x];
+                let cc = cpx[src_row + sx];
+                let dy_lum = (argb_luma(rc) - argb_luma(cc)).abs();
+                let wt = if dy_lum <= delta {
+                    1.0
+                } else {
+                    // Robust Huber-style decay rejects ghosting cleanly
+                    let ratio = (dy_lum * inv_delta).min(6.0);
+                    (1.0 / (ratio * ratio)).max(0.02)
+                };
+                r_row[x] += (((cc >> 16) & 0xFF) as f32) * wt;
+                g_row[x] += (((cc >> 8) & 0xFF) as f32) * wt;
+                b_row[x] += ((cc & 0xFF) as f32) * wt;
                 w_row[x] += wt;
             }
         });
