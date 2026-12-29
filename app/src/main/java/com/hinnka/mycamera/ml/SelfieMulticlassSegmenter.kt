@@ -65,12 +65,14 @@ object SelfieMulticlassSegmenter {
     fun segment(context: Context, source: Bitmap): Masks? {
         if (source.isRecycled) return null
         val interp = ensureInterpreter(context) ?: return null
-        val safeSrc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
-            source.copy(Bitmap.Config.ARGB_8888, false) ?: return null
-        } else null
-        val base = safeSrc ?: source
-        val scaled = if (base.width == SIZE && base.height == SIZE) base else Bitmap.createScaledBitmap(base, SIZE, SIZE, true)
+        var safeSrc: Bitmap? = null
+        var scaled: Bitmap? = null
         return try {
+            safeSrc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
+                source.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+            } else null
+            val base = safeSrc ?: source
+            scaled = if (base.width == SIZE && base.height == SIZE) base else Bitmap.createScaledBitmap(base, SIZE, SIZE, true)
             val px = IntArray(SIZE * SIZE)
             scaled.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
             val input = ByteBuffer.allocateDirect(SIZE * SIZE * 3 * 4).order(ByteOrder.nativeOrder())
@@ -81,7 +83,10 @@ object SelfieMulticlassSegmenter {
             }
             input.rewind()
             val output = Array(1) { Array(SIZE) { Array(SIZE) { FloatArray(NUM_CLASSES) } } }
-            synchronized(lock) { interp.run(input, output) }
+            synchronized(lock) {
+                if (interpreter !== interp) return null
+                interp.run(input, output)
+            }
             val total = SIZE * SIZE
             val bg = FloatArray(total)
             val hair = FloatArray(total)

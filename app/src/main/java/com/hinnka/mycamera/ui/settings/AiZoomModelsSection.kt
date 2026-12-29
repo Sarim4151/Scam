@@ -242,6 +242,7 @@ fun AiZoomModelsSection(
                         } else {
                             FilledTonalButton(
                                 onClick = {
+                                    if (installingIds.containsKey(entry.id)) return@FilledTonalButton
                                     installingIds[entry.id] = 0f
                                     statusMessage = "Downloading ${entry.title}…"
                                     scope.launch {

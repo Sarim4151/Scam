@@ -50,15 +50,28 @@ class HardwareBufferBurstStaging(
             return false
         }
         val hb = runCatching { image.hardwareBuffer }.getOrNull() ?: return false
+        val ts: Long
+        val w: Int
+        val h: Int
+        try {
+            ts = image.timestamp
+            w = image.width
+            h = image.height
+        } catch (t: Throwable) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hb.isClosed) {
+                runCatching { hb.close() }
+            }
+            return false
+        }
         synchronized(lock) {
             while (ring.size >= maxFrames.coerceIn(2, 12)) {
                 ring.removeFirst().close()
             }
             ring.addLast(
                 StagedFrame(
-                    timestampNs = image.timestamp,
-                    width = image.width,
-                    height = image.height,
+                    timestampNs = ts,
+                    width = w,
+                    height = h,
                     buffer = hb,
                 )
             )

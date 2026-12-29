@@ -9,14 +9,15 @@ import com.hinnka.mycamera.utils.PLog
  * directly on GPU (Mali-G615, Adreno) via `glDispatchCompute` with `GL_SHADER_IMAGE_ACCESS_BARRIER_BIT`.
  * Must be called on a thread with an active EGL/GLES 3.1 context.
  */
-class GpuComputeDenoiseRunner(private val context: Context) {
+class GpuComputeDenoiseRunner(context: Context) {
+    private val appContext: Context = context.applicationContext
     private var programId: Int = 0
     private var initFailed: Boolean = false
 
     fun ensureCompiled(): Boolean {
         if (programId != 0) return true
         if (initFailed) return false
-        val src = GpuComputeDenoiseShader.loadSource(context) ?: run {
+        val src = GpuComputeDenoiseShader.loadSource(appContext) ?: run {
             initFailed = true
             return false
         }
@@ -73,7 +74,7 @@ class GpuComputeDenoiseRunner(private val context: Context) {
         sigmaSpatial: Float = 1.6f,
         sigmaRange: Float = 0.08f,
     ): Boolean {
-        if (width <= 0 || height <= 0 || inputTexId == 0 || outputTexId == 0) return false
+        if (width <= 0 || height <= 0 || inputTexId == 0 || outputTexId == 0 || inputTexId == outputTexId) return false
         if (!ensureCompiled()) return false
         return try {
             GLES31.glUseProgram(programId)
@@ -81,11 +82,13 @@ class GpuComputeDenoiseRunner(private val context: Context) {
             GLES31.glUniform1f(1, sigmaRange.coerceIn(0.01f, 0.35f))
             GLES31.glBindImageTexture(0, inputTexId, 0, false, 0, GLES31.GL_READ_ONLY, GLES31.GL_RGBA8)
             GLES31.glBindImageTexture(1, outputTexId, 0, false, 0, GLES31.GL_WRITE_ONLY, GLES31.GL_RGBA8)
-            val gx = (width + 15) / 16
-            val gy = (height + 15) / 16
+            val gx = (width + 7) / 8
+            val gy = (height + 7) / 8
             GLES31.glDispatchCompute(gx, gy, 1)
-            GLES31.glMemoryBarrier(GLES31.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT)
-            true
+            GLES31.glMemoryBarrier(
+                GLES31.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT or GLES31.GL_TEXTURE_FETCH_BARRIER_BIT
+            )
+            GLES31.glGetError() == GLES31.GL_NO_ERROR
         } catch (t: Throwable) {
             PLog.w(TAG, "Compute dispatch skipped: ${t.message}")
             false

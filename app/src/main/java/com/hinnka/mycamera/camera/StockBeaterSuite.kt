@@ -59,9 +59,10 @@ object StockBeaterSuite {
     /** #7 Scales requested burst frame count gracefully when thermally warm or on low battery. */
     fun adaptiveBurstBudget(context: Context, requestedFrames: Int): Int {
         val base = requestedFrames.coerceAtLeast(1)
+        if (base == 1) return 1
         return when {
-            ThermalPostProcessGuard.update(context) -> (base / 2).coerceAtLeast(2)
-            readBatteryPercent(context) < LOW_BATTERY_THRESHOLD_PERCENT -> (base * 2 / 3).coerceAtLeast(2)
+            ThermalPostProcessGuard.update(context) -> (base / 2).coerceIn(1, base)
+            readBatteryPercent(context) < LOW_BATTERY_THRESHOLD_PERCENT -> (base * 2 / 3).coerceIn(1, base)
             else -> base
         }
     }
@@ -73,21 +74,21 @@ object StockBeaterSuite {
         val savedAtMs: Long,
     )
 
-    @Volatile
-    private var lastLensSnapshot: LensContinuitySnapshot? = null
+    private val lastLensSnapshot = java.util.concurrent.atomic.AtomicReference<LensContinuitySnapshot?>(null)
 
     fun recordBeforeLensSwitch(exposureCompensation: Int, awbLocked: Boolean) {
-        lastLensSnapshot = LensContinuitySnapshot(
-            exposureCompensation = exposureCompensation,
-            awbLocked = awbLocked,
-            savedAtMs = SystemClock.elapsedRealtime(),
+        lastLensSnapshot.set(
+            LensContinuitySnapshot(
+                exposureCompensation = exposureCompensation,
+                awbLocked = awbLocked,
+                savedAtMs = SystemClock.elapsedRealtime(),
+            )
         )
     }
 
     fun consumeLensSnapshotIfFresh(maxAgeMs: Long = 4_000L): LensContinuitySnapshot? {
-        val snap = lastLensSnapshot ?: return null
+        val snap = lastLensSnapshot.getAndSet(null) ?: return null
         val age = SystemClock.elapsedRealtime() - snap.savedAtMs
-        lastLensSnapshot = null
         return if (age in 0L..maxAgeMs) snap else null
     }
 }

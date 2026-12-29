@@ -43,6 +43,12 @@ object TiledTfliteImageRunner {
 
             val inType = inTensor.dataType()
             val outType = outTensor.dataType()
+            if (inType != DataType.FLOAT32 && inType != DataType.UINT8 && inType != DataType.INT8) return source
+            if (outType != DataType.FLOAT32 && outType != DataType.UINT8 && outType != DataType.INT8) return source
+            val outC = if (nchw) outShape[1] else outShape[3]
+            val outH = if (nchw) outShape[2] else outShape[1]
+            val outW = if (nchw) outShape[3] else outShape[2]
+            if (outC != 3 || outH != tileH || outW != tileW) return source
             val isFloatIn = inType == DataType.FLOAT32
             val isFloatOut = outType == DataType.FLOAT32
             val inQuant = inTensor.quantizationParams()
@@ -179,9 +185,9 @@ object TiledTfliteImageRunner {
             val outPx = IntArray(n)
             for (i in 0 until n) {
                 val denom = accW[i].takeIf { it > 1e-5f } ?: 1f
-                val nr = (accR[i] / denom).coerceIn(0f, 1f) * 255f
-                val ng = (accG[i] / denom).coerceIn(0f, 1f) * 255f
-                val nb = (accB[i] / denom).coerceIn(0f, 1f) * 255f
+                val nr = (accR[i] / denom).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * 255f
+                val ng = (accG[i] / denom).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * 255f
+                val nb = (accB[i] / denom).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * 255f
                 val orig = srcPx[i]
                 val r = (nr * alpha + ((orig shr 16) and 0xFF) * inv).toInt().coerceIn(0, 255)
                 val g = (ng * alpha + ((orig shr 8) and 0xFF) * inv).toInt().coerceIn(0, 255)
@@ -224,11 +230,11 @@ object TiledTfliteImageRunner {
         when (type) {
             DataType.FLOAT32 -> buf.putFloat(v01)
             DataType.UINT8 -> {
-                val q = if (scale > 0f) (v01 / scale + zeroPoint).toInt() else (v01 * 255f).toInt()
+                val q = if (scale > 0f) kotlin.math.round(v01 / scale + zeroPoint).toInt() else kotlin.math.round(v01 * 255f).toInt()
                 buf.put(q.coerceIn(0, 255).toByte())
             }
             DataType.INT8 -> {
-                val q = if (scale > 0f) (v01 / scale + zeroPoint).toInt() else (v01 * 255f - 128f).toInt()
+                val q = if (scale > 0f) kotlin.math.round(v01 / scale + zeroPoint).toInt() else kotlin.math.round(v01 * 255f - 128f).toInt()
                 buf.put(q.coerceIn(-128, 127).toByte())
             }
             else -> buf.putFloat(v01)

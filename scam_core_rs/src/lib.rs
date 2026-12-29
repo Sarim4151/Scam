@@ -13,7 +13,6 @@ fn argb_luma(c: i32) -> f32 {
 
 /// ARM64 NEON SIMD 4-pixel-at-a-time BT.601 luminance extraction.
 /// Falls back cleanly to parallel scalar math on non-aarch64 targets.
-#[allow(dead_code)]
 fn extract_luma_fast(px: &[i32]) -> Vec<f32> {
     #[cfg(target_arch = "aarch64")]
     {
@@ -122,7 +121,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 ) -> jint {
     let w = width as usize;
     let h = height as usize;
-    if w < 5 || h < 5 || strength <= 0.01 {
+    if width < 5 || height < 5 || !(strength > 0.01 && strength.is_finite()) {
         return 0;
     }
     let len = w.saturating_mul(h);
@@ -512,7 +511,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 ) -> jint {
     let w = width as usize;
     let h = height as usize;
-    if w < 16 || h < 16 || blend_strength <= 0.01 {
+    if width < 16 || height < 16 || !(blend_strength > 0.01 && blend_strength.is_finite()) {
         return 0;
     }
     let len = w.saturating_mul(h);
@@ -640,7 +639,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let mut prev_x = f32::from_bits(prev_x_bits as u32);
     let mut prev_y = f32::from_bits(prev_y_bits as u32);
     let len = env.get_array_length(&samples).unwrap_or(0) as usize;
-    if len == 0 || sample_rate <= 0 || cutoff_hz <= 1.0 {
+    if len == 0 || sample_rate <= 0 || !(cutoff_hz > 1.0 && cutoff_hz.is_finite()) {
         return ((prev_x.to_bits() as u64 as i64) << 32) | (prev_y.to_bits() as u64 as i64);
     }
     let mut buf = vec![0i16; len];
@@ -759,12 +758,18 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     acc_b: JFloatArray,
     acc_w: JFloatArray,
 ) -> jint {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 16 || h < 16 {
+    if width < 16 || height < 16 {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let ts = tile_size.clamp(16, 64) as usize;
+    if w < ts || h < ts {
+        return 0;
+    }
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut rpx = vec![0i32; len];
     let mut cpx = vec![0i32; len];
     let mut ar = vec![0f32; len];
@@ -784,7 +789,6 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let rlum = extract_luma_fast(&rpx);
     let clum = extract_luma_fast(&cpx);
 
-    let ts = tile_size.clamp(16, 64) as usize;
     let stride = (ts / 2).max(8);
     let sr = search_radius.clamp(2, 16) as isize;
     let sigma = noise_sigma.max(4.0);
@@ -851,7 +855,6 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
                 let (dx, dy) = tile_shifts[ty * cols + tx];
                 let sx = (x as isize + dx).clamp(0, max_x) as usize;
                 let sy = (y as isize + dy).clamp(0, max_y) as usize;
-                let rc = rpx[dst_row + x];
                 let cc = cpx[sy * w + sx];
                 let diff = rlum[dst_row + x] - clum[sy * w + sx];
                 // Wiener-style confidence: static noise merges at ~1.0, moving ghost drops to ~0
@@ -861,7 +864,6 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
                 g_row[x] += (((cc >> 8) & 0xFF) as f32) * wt;
                 b_row[x] += ((cc & 0xFF) as f32) * wt;
                 w_row[x] += wt;
-                let _ = rc;
             }
         });
 

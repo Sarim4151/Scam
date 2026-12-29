@@ -230,7 +230,11 @@ object OnnxEnhancementRunner {
                                 val outPlane = outTile * outTile
                                 val outData = FloatArray(fb.remaining())
                                 fb.get(outData)
-                                if (outData.size >= 3 * outPlane) {
+                                if (outData.size < 3 * outPlane) {
+                                    PLog.w(TAG, "Unexpected ONNX output size ${outData.size} < ${3 * outPlane} for $modelName")
+                                    return null
+                                }
+                                if (true) {
                                     val fade = (overlap * scale).coerceAtLeast(1)
                                     for (oy in 0 until outTile) {
                                         val gy = ty * scale + oy
@@ -249,9 +253,9 @@ object OnnxEnhancementRunner {
                                             val wgt = wx * wy
                                             val oIdx = oy * outTile + ox
                                             val gIdx = gy * outW + gx
-                                            accR[gIdx] += outData[oIdx].coerceIn(0f, 1f) * wgt
-                                            accG[gIdx] += outData[outPlane + oIdx].coerceIn(0f, 1f) * wgt
-                                            accB[gIdx] += outData[2 * outPlane + oIdx].coerceIn(0f, 1f) * wgt
+                                            accR[gIdx] += outData[oIdx].let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * wgt
+                                            accG[gIdx] += outData[outPlane + oIdx].let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * wgt
+                                            accB[gIdx] += outData[2 * outPlane + oIdx].let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } * wgt
                                             accW[gIdx] += wgt
                                         }
                                     }

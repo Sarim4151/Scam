@@ -1525,7 +1525,8 @@ class CameraDiscovery(private val context: Context) {
         val maxZoom = if (logicalBinding == null && Xiaomi17UltraOpticalZoom.matches(cameraId)) {
             maxOf(maxDigitalZoom, Xiaomi17UltraOpticalZoom.MAX_ZOOM_RATIO)
         } else maxDigitalZoom
-        val minZoom = zoomRatioRange?.lower ?: 1f
+        val minZoom = zoomRatioRange?.lower?.takeIf { it.isFinite() && it > 0f } ?: 1f
+        val safeMaxZoom = maxOf(maxZoom, minZoom)
 
         // 传感器方向
         val sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
@@ -1552,7 +1553,7 @@ class CameraDiscovery(private val context: Context) {
             exposureTimeRange = exposureRanges.shutter,
             exposureCompensationRange = exposureCompensationRange,
             exposureCompensationStep = exposureCompensationStep,
-            maxZoom = maxZoom,
+            maxZoom = safeMaxZoom,
             minZoom = minZoom,
             sensorOrientation = sensorOrientation,
             activeArraySize = activeArraySize,

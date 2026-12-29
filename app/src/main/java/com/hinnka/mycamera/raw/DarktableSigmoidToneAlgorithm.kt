@@ -14,8 +14,8 @@ internal object DarktableSigmoidToneShader {
             float pixelAverage = max((color.r + color.g + color.b) / 3.0, 0.0);
             float minValue = min(color.r, min(color.g, color.b));
             float saturationFactor =
-                minValue < 0.0 ? -pixelAverage / (minValue - pixelAverage) : 1.0;
-            return vec3(pixelAverage) + saturationFactor * (color - vec3(pixelAverage));
+                minValue < 0.0 ? -pixelAverage / min(minValue - pixelAverage, -1e-6) : 1.0;
+            return max(vec3(pixelAverage) + saturationFactor * (color - vec3(pixelAverage)), vec3(0.0));
         }
 
         float darktableSigmoidScalar(float value) {

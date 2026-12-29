@@ -72,8 +72,12 @@ data class AudioConsoleState(
  */
 class AudioConsoleController(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _state = MutableStateFlow(AudioConsoleState())
+    private val _state = MutableStateFlow(AudioConsoleState(isolationMode = latestIsolationMode))
     val state: StateFlow<AudioConsoleState> = _state.asStateFlow()
+
+    init {
+        activeInstance = java.lang.ref.WeakReference(this)
+    }
 
     @Volatile
     private var meterJob: Job? = null
@@ -224,9 +228,13 @@ class AudioConsoleController(private val context: Context) {
         @Volatile private var latestGainDb: Float = 0f
         @Volatile private var latestLimiterEnabled: Boolean = true
         @Volatile private var latestIsolationMode: MicIsolationMode = MicIsolationMode.OFF
+        @Volatile private var activeInstance: java.lang.ref.WeakReference<AudioConsoleController>? = null
 
         fun applyIsolationMode(mode: MicIsolationMode) {
             latestIsolationMode = mode
+            activeInstance?.get()?.let { inst ->
+                inst._state.update { it.copy(isolationMode = mode) }
+            }
         }
 
         fun liveGainSnapshot(): LiveGainSnapshot {

@@ -529,7 +529,7 @@ internal object VivoX500ProMaxToneShader {
                 float redLead = smoothstep(0.18, 0.55, rgb.r - max(rgb.g, rgb.b));
                 rgb.g = mix(rgb.g, rgb.g * 0.96, redLead * 0.5);
                 // Smooth TrueDynamic / T* filmic highlight shoulder starting at 0.72
-                rgb = cmShoulder(rgb, 0.72, 1.0, 0.16, vec3(1.006, 1.000, 0.990));
+                rgb = cmShoulder(rgb, 0.72, 1.0, 0.16, vec3(1.000, 0.994, 0.984));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500ProMax(color); }
@@ -566,7 +566,7 @@ internal object VivoX500NaturalToneShader {
                 rgb = cmSplitTone(rgb, vec3(-0.002, 0.001, 0.003) * (1.0 - 0.7 * skin), vec3(0.003, 0.001, -0.002), 0.12, 0.78);
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.01, 1.00, skin)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.78, 1.0, 0.18, vec3(1.002, 1.000, 0.996));
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.18, vec3(1.000, 0.998, 0.994));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500Natural(color); }

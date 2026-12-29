@@ -51,16 +51,18 @@ internal object SamsungIvoryToneShader {
                 rgb += vec3(0.005, 0.002, -0.0025) * (skinMask * (1.0 - hiMask * 0.5) * smoothstep(0.0, 0.03, yPost));
                 rgb = max(rgb, vec3(0.0));
 
-                // 4. Clean photographic highlight shoulder (bright crisp whites)
+                // 4. Clean photographic highlight shoulder driven by peak channel (prevents saturated clipping)
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+                float peak = max(rgb.r, max(rgb.g, rgb.b));
+                float driver = max(luma, peak);
                 const float knee = 0.74;
                 const float ceiling = 1.0;
-                if (luma > knee) {
-                    float excess = luma - knee;
+                if (driver > knee) {
+                    float excess = driver - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
                     float desat = smoothstep(0.76, 0.98, rolled) * 0.16;
-                    vec3 chromaDir = rgb / max(luma, 1e-5);
+                    vec3 chromaDir = rgb / max(driver, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0, 0.99, 0.97), desat) * rolled;
                 }
                 return clamp(rgb, vec3(0.0), vec3(1.0));

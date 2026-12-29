@@ -27,9 +27,9 @@ object ModeUpgradesSuite {
     /** Macro: gentle negative EV step (~-0.7 EV) to prevent close-up flash blowout. */
     fun macroFlashDiffuserBiasEv(enabled: Boolean): Int = if (enabled) -2 else 0
 
-    /** Macro: returns true when gyro angular velocity is calm enough for razor-sharp close-up stacking. */
+    /** Macro: returns true when gyro angular velocity magnitude is calm enough for razor-sharp close-up stacking. */
     fun isGyroStill(gyroRadPerSec: Float, threshold: Float = 0.08f): Boolean =
-        gyroRadPerSec.isFinite() && gyroRadPerSec <= threshold
+        gyroRadPerSec.isFinite() && kotlin.math.abs(gyroRadPerSec) <= threshold
 
     /** Night: maps user toggle ("V2" / "V3") to bundled offline asset path. */
     fun resolveNightBundledAsset(choice: String): String =
@@ -42,8 +42,9 @@ object ModeUpgradesSuite {
 
     /** Portrait: luminance-edge guided mask feathering to reduce hair/glasses halos. */
     fun edgeRefinedAlpha(origMask: Float, lumaGrad: Float): Float {
+        if (!origMask.isFinite()) return 0f
         val m = origMask.coerceIn(0f, 1f)
-        val g = lumaGrad.coerceIn(0f, 1f)
+        val g = if (lumaGrad.isFinite()) lumaGrad.coerceIn(0f, 1f) else 0f
         val contrast = 1f + g * 1.4f
         return (((m - 0.5f) * contrast) + 0.5f).coerceIn(0f, 1f)
     }
@@ -52,37 +53,42 @@ object ModeUpgradesSuite {
      * Video: stateful 1st-order high-pass audio filter for outdoor vlogs.
      * Modes: `"OFF"`, `"WIND_CUT"` (120 Hz), `"VOICE_FOCUS"` (220 Hz).
      */
-    @Volatile private var hpfPrevX: Float = 0f
-    @Volatile private var hpfPrevY: Float = 0f
-    @Volatile private var hpfLastMode: String = "OFF"
+    private val hpfLock = Any()
+    private var hpfPrevX: Float = 0f
+    private var hpfPrevY: Float = 0f
+    private var hpfLastMode: String = "OFF"
+    private var hpfLastRate: Int = 0
 
-    fun resetAudioFilter() {
+    fun resetAudioFilter() = synchronized(hpfLock) {
         hpfPrevX = 0f
         hpfPrevY = 0f
         hpfLastMode = "OFF"
+        hpfLastRate = 0
     }
 
     fun applyHighPassAudioFilter(
         samples: ShortArray,
         sampleRate: Int,
         mode: String,
-    ) {
+    ) = synchronized(hpfLock) {
         val normMode = mode.uppercase()
         val cutoffHz = when (normMode) {
             "WIND_CUT" -> 120.0
             "VOICE_FOCUS" -> 220.0
             else -> {
-                hpfLastMode = "OFF"
                 hpfPrevX = 0f
                 hpfPrevY = 0f
+                hpfLastMode = "OFF"
+                hpfLastRate = 0
                 return
             }
         }
         if (samples.isEmpty() || sampleRate <= 0) return
-        if (hpfLastMode != normMode) {
+        if (hpfLastMode != normMode || hpfLastRate != sampleRate) {
             hpfPrevX = 0f
             hpfPrevY = 0f
             hpfLastMode = normMode
+            hpfLastRate = sampleRate
         }
         // Step 5: native Rust stateful high-pass filter with soft tanh limiter
         com.hinnka.mycamera.nativebridge.RustImageEngine.highPassFilterI16InPlace(
@@ -92,8 +98,13 @@ object ModeUpgradesSuite {
             prevX = hpfPrevX,
             prevY = hpfPrevY,
         )?.let { (nextX, nextY) ->
-            hpfPrevX = nextX
-            hpfPrevY = nextY
+            if (nextX.isFinite() && nextY.isFinite()) {
+                hpfPrevX = nextX
+                hpfPrevY = nextY
+            } else {
+                hpfPrevX = 0f
+                hpfPrevY = 0f
+            }
             return
         }
         val rc = 1.0 / (2.0 * PI * cutoffHz)

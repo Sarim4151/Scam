@@ -1,7 +1,7 @@
 #version 310 es
 // Edge-preserving 5x5 bilateral shadow denoise compute shader (GLES 3.1 / Vulkan-class GPUs).
 // Smooths high-ISO chroma & luma noise in flat regions while protecting sharp text and edges.
-layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(rgba8, binding = 0) readonly uniform highp image2D uInput;
 layout(rgba8, binding = 1) writeonly uniform highp image2D uOutput;

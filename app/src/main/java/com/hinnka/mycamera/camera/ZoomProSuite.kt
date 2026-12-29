@@ -114,7 +114,7 @@ object ZoomProSuite {
      * thin text strokes and signs pop crisply while flat regions (sky/skin) stay clean.
      */
     fun applyAdaptiveTextContrastRescue(source: Bitmap, strength: Float = 0.35f): Bitmap {
-        if (source.isRecycled || source.width < 8 || source.height < 8 || strength <= 0.01f) return source
+        if (source.isRecycled || source.width < 8 || source.height < 8 || !strength.isFinite() || strength <= 0.01f) return source
         val res = DeviceCapabilityProfile.current()?.resources
         if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) return source
 
@@ -186,7 +186,7 @@ object ZoomProSuite {
 
     /** Applies [applyAdaptiveTextContrastRescue] atomically to a saved zoomed JPEG, keeping EXIF. */
     fun enhanceFileTextContrast(photoFile: File, zoomRatio: Float, jpegQuality: Int = 95): Boolean {
-        if (zoomRatio < TEXT_RESCUE_ZOOM_THRESHOLD || !photoFile.exists() || photoFile.length() <= 0L) return false
+        if (!zoomRatio.isFinite() || zoomRatio < TEXT_RESCUE_ZOOM_THRESHOLD || !photoFile.exists() || photoFile.length() <= 0L) return false
         val strength = ((zoomRatio - 1.5f) * 0.14f).coerceIn(0.22f, 0.52f)
         val srcExif = runCatching { ExifInterface(photoFile.absolutePath) }.getOrNull()
         val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
@@ -258,7 +258,7 @@ object ZoomProSuite {
 
     /** Computes centered crop rectangle for hybrid digital-extension zoom beyond hardware cap. */
     fun computeHybridCropRect(width: Int, height: Int, extraZoom: Float): Rect {
-        val z = extraZoom.coerceAtLeast(1f)
+        val z = if (extraZoom.isFinite()) extraZoom.coerceAtLeast(1f) else 1f
         val cw = (width / z).roundToInt().coerceIn(1, width)
         val ch = (height / z).roundToInt().coerceIn(1, height)
         val left = (width - cw) / 2

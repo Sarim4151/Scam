@@ -6015,7 +6015,9 @@ class Camera2Controller(private val context: Context) {
                 state.focusDistance > 4f &&
                 ModeUpgradeRuntimeState.macroFlashDiffuserEnabled
             ) ModeUpgradesSuite.macroFlashDiffuserBiasEv(true) else 0
-            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, state.exposureCompensation + macroFlashBias)
+            val evRange = state.getExposureCompensationRange()
+            val targetEv = (state.exposureCompensation + macroFlashBias).coerceIn(evRange.lower, evRange.upper)
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, targetEv)
             if (isCapture && state.captureMode.isPhoto &&
                 ModeUpgradeRuntimeState.smartActionFreezeEnabled &&
                 state.zoomRatio >= ZoomProSuite.SHUTTER_FLOOR_ZOOM_THRESHOLD
@@ -6395,8 +6397,9 @@ class Camera2Controller(private val context: Context) {
             maxOf(maxDigitalZoom, Xiaomi17UltraOpticalZoom.MAX_ZOOM_RATIO)
         } else maxDigitalZoom
         val lower = zoomRatioRange?.lower?.takeIf { it.isFinite() && it > 0f } ?: 1f
+        val safeMax = maxOf(maxZoom, lower)
         val safeRatio = if (ratio.isFinite()) ratio else lower
-        return safeRatio.coerceIn(lower, maxZoom)
+        return safeRatio.coerceIn(lower, safeMax)
     }
 
     private fun applyZoomRequestSettings(
@@ -6440,7 +6443,7 @@ class Camera2Controller(private val context: Context) {
     }
 
     private fun buildCenteredCropRegion(activeRect: Rect, zoomRatio: Float): Rect {
-        val safeZoomRatio = zoomRatio.coerceAtLeast(1f)
+        val safeZoomRatio = if (zoomRatio.isFinite()) zoomRatio.coerceAtLeast(1f) else 1f
         if (safeZoomRatio == 1f) return Rect(activeRect)
 
         val cropWidth = (activeRect.width() / safeZoomRatio).roundToInt().coerceAtLeast(1)

@@ -187,9 +187,13 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         searchRadius: Int = 8,
         noiseSigma: Float = 16f,
     ): IntArray {
-        if (frames.isEmpty()) return IntArray(0)
-        val n = width * height
-        if (frames.size == 1 || frames[0].size < n || width < 16 || height < 16) return frames[0]
+        if (frames.isEmpty() || width < 16 || height < 16) return frames.firstOrNull() ?: IntArray(0)
+        val nLong = width.toLong() * height.toLong()
+        if (nLong <= 0L || nLong > 12_000_000L) return frames[0]
+        val res = DeviceCapabilityProfile.current()?.resources
+        if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) return frames[0]
+        val n = nLong.toInt()
+        if (frames.size == 1 || frames[0].size < n) return frames[0]
         val ref = frames[0]
         val accR = FloatArray(n) { ((ref[it] shr 16) and 0xFF).toFloat() }
         val accG = FloatArray(n) { ((ref[it] shr 8) and 0xFF).toFloat() }

@@ -78,8 +78,9 @@ fun ModeUpgradesSettingsSection(
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 12.sp,
         )
+        val nativeEngineStatus = remember { com.hinnka.mycamera.nativebridge.RustImageEngine.engineInfoSummary() }
         Text(
-            text = "⚡ ${com.hinnka.mycamera.nativebridge.RustImageEngine.engineInfoSummary()}",
+            text = "⚡ $nativeEngineStatus",
             color = accentColor.copy(alpha = 0.9f),
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,

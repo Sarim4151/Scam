@@ -36,7 +36,7 @@ class ZslRingBuffer<T>(
         }
         val frameBytes = estimatedFrameBytes().coerceAtLeast(1L)
         val budgetBytes = (res.availMemBytes * 15L) / 100L
-        val rawCap = (budgetBytes / frameBytes).toInt()
+        val rawCap = (budgetBytes / frameBytes).coerceAtMost(12L).toInt()
         val cap = when {
             res.backoffScale <= 0.25f -> 0
             res.backoffScale < 1.0f -> minOf(rawCap, 4)
