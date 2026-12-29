@@ -88,13 +88,11 @@ fun FocusFusionReviewDialog(
     LaunchedEffect(activeFrame?.file?.absolutePath) {
         val file = activeFrame?.file ?: return@LaunchedEffect
         val loaded = withContext(Dispatchers.IO) { decodeThumb(file, 1080) }
-        val prev = previewBmp
         previewBmp = loaded
-        if (prev != null && prev !== loaded && !prev.isRecycled) prev.recycle()
     }
     DisposableEffect(Unit) {
         onDispose {
-            previewBmp?.let { if (!it.isRecycled) it.recycle() }
+            previewBmp = null
         }
     }
 
@@ -291,12 +289,10 @@ private fun FusionFrameThumbnail(
     var thumb by remember(frame.file.absolutePath) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(frame.file.absolutePath) {
         val loaded = withContext(Dispatchers.IO) { decodeThumb(frame.file, 160) }
-        val prev = thumb
         thumb = loaded
-        if (prev != null && prev !== loaded && !prev.isRecycled) prev.recycle()
     }
     DisposableEffect(Unit) {
-        onDispose { thumb?.let { if (!it.isRecycled) it.recycle() } }
+        onDispose { thumb = null }
     }
 
     val borderColor = when {
@@ -363,5 +359,20 @@ private fun decodeThumb(file: File, maxEdge: Int): Bitmap? = runCatching {
         inSampleSize = sample
         inPreferredConfig = Bitmap.Config.RGB_565
     }
-    BitmapFactory.decodeFile(file.absolutePath, opts)
+    val raw = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return@runCatching null
+    val orientation = runCatching {
+        androidx.exifinterface.media.ExifInterface(file.absolutePath).getAttributeInt(
+            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL,
+        )
+    }.getOrDefault(androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL)
+    val matrix = android.graphics.Matrix().apply {
+        when (orientation) {
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
+            else -> return@runCatching raw
+        }
+    }
+    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
 }.getOrNull()

@@ -148,6 +148,8 @@ object FocusFusionEngine {
             accG.fill(0f)
             accB.fill(0f)
             accW.fill(0f)
+            energyBuf.fill(0f)
+            smoothBuf.fill(0f)
         }
     }
 
@@ -157,11 +159,20 @@ object FocusFusionEngine {
     @Synchronized
     private fun acquireScratch(n: Int): ScratchBuffers {
         val cur = cachedScratch
+        // Exclusive checkout prevents concurrent calls from corrupting each other's arrays.
         return if (cur != null && cur.n == n) {
+            cachedScratch = null
             cur.clearAccumulators()
             cur
         } else {
-            ScratchBuffers(n).also { cachedScratch = it }
+            ScratchBuffers(n)
+        }
+    }
+
+    @Synchronized
+    private fun releaseScratch(buf: ScratchBuffers) {
+        if (cachedScratch == null && buf.n <= 8_000_000) {
+            cachedScratch = buf
         }
     }
 
@@ -187,7 +198,8 @@ object FocusFusionEngine {
         val limit = minFocusDiopter.takeIf { it.isFinite() && it > 0.1f } ?: 10f
         val spanDiopters = ((nearFraction - farFraction).coerceIn(0.05f, 1f)) * limit
         // Typical mobile sensor (~1/1.95"–1/1.5", CoC ≈ 0.005mm, f≈5mm) gives ~0.65–1.3D DoF per step
-        val stepDoF = (0.75f * (apertureFStop / 1.8f)).coerceIn(0.55f, 1.8f)
+        val safeAperture = apertureFStop.takeIf { it.isFinite() && it > 0f } ?: 1.8f
+        val stepDoF = (0.75f * (safeAperture / 1.8f)).coerceIn(0.55f, 1.8f)
         val raw = (spanDiopters / stepDoF).roundToInt() + 1
         return raw.coerceIn(5, 15)
     }
@@ -760,7 +772,7 @@ object FocusFusionEngine {
         jpegQuality: Int,
         prefix: String = "SCAM_FUSION",
     ): Uri? {
-        val tmpFile = File(context.cacheDir, "focus_fusion_out_${System.currentTimeMillis()}.jpg")
+        val tmpFile = File.createTempFile("focus_fusion_out_", ".jpg", context.cacheDir)
         try {
             FileOutputStream(tmpFile).use { out ->
                 if (!bmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(85, 100), out)) {

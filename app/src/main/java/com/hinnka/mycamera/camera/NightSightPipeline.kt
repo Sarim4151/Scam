@@ -350,7 +350,21 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                         val (dx, dy) = if (config.starFieldAlign && refStars.size >= 3) {
                             val candStars = StarFieldDriftAligner.detectStars(candLuma, width, height)
                             val drift = StarFieldDriftAligner.estimateDrift(refStars, candStars)
-                            kotlin.math.round(drift.dx).toInt() to kotlin.math.round(drift.dy).toInt()
+                            if (drift.matchedStars >= 3) {
+                                kotlin.math.round(drift.dx).toInt() to kotlin.math.round(drift.dy).toInt()
+                            } else if (config.motionRejectAlign) {
+                                val tile = PyramidMotionAligner.alignTile(
+                                    refLuma = refLuma,
+                                    candLuma = candLuma,
+                                    width = width,
+                                    height = height,
+                                    tileX = (width / 2 - 8).coerceAtLeast(0),
+                                    tileY = (height / 2 - 8).coerceAtLeast(0),
+                                )
+                                if (tile.confidence >= 0.25f) tile.dx to tile.dy else 0 to 0
+                            } else {
+                                0 to 0
+                            }
                         } else if (config.motionRejectAlign) {
                             val tile = PyramidMotionAligner.alignTile(
                                 refLuma = refLuma,

@@ -181,7 +181,7 @@ class AudioConsoleController(private val context: Context) {
                 synchronized(meterLock) {
                     if (meterJob === launched) {
                         meterJob = null
-                        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+                        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f, clippingDetected = false) }
                     }
                 }
             }

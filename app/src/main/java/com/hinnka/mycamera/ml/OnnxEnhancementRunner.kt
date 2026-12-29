@@ -151,7 +151,6 @@ object OnnxEnhancementRunner {
         val inputName = inputNames.firstOrNull { !it.equals("sigma", ignoreCase = true) }
             ?: inputNames.firstOrNull() ?: return null
         val sigmaInputName = inputNames.firstOrNull { it.equals("sigma", ignoreCase = true) }
-            ?: inputNames.getOrNull(1)?.takeIf { it != inputName }
 
         var swSrc: Bitmap? = null
         return runCatching {
@@ -210,6 +209,7 @@ object OnnxEnhancementRunner {
                     val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(inData), shape)
                     val sigmaTensor = sigmaInputName?.let { sName ->
                         val sInfo = session.inputInfo[sName]?.info as? ai.onnxruntime.TensorInfo
+                        if (sInfo != null && sInfo.type != ai.onnxruntime.OnnxJavaType.FLOAT) return@let null
                         val sShape = sInfo?.shape?.map { if (it > 0L) it else 1L }?.toLongArray()
                             ?: longArrayOf(1L, 1L, 1L, 1L)
                         val sCount = sShape.fold(1L) { acc, d -> acc * d }.toInt().coerceAtLeast(1)

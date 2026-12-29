@@ -1706,6 +1706,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         focusFusionJob?.cancel()
         val app = getApplication<Application>()
         val minFocus = state.value.minimumFocusDistance.takeIf { it.isFinite() && it > 0.1f } ?: 10f
+        val wasAutoFocus = state.value.isAutoFocus
         val steps = com.hinnka.mycamera.camera.FocusFusionEngine.buildFocusSteps(minFocus, config)
         focusFusionJob = viewModelScope.launch {
             val captured = mutableListOf<com.hinnka.mycamera.camera.FocusFusionFrame>()
@@ -1793,7 +1794,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     config = config,
                 )
             } finally {
-                setAutoFocus(true)
+                setAutoFocus(wasAutoFocus)
             }
         }
     }
@@ -1834,7 +1835,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (cur.phase == com.hinnka.mycamera.camera.FocusFusionPhase.MERGING) return
         val app = getApplication<Application>()
         _focusFusionState.value = cur.copy(phase = com.hinnka.mycamera.camera.FocusFusionPhase.MERGING)
-        viewModelScope.launch {
+        focusFusionJob = viewModelScope.launch {
             val result = com.hinnka.mycamera.camera.FocusFusionEngine.blendAndSave(
                 context = app,
                 frames = cur.frames,
@@ -7340,7 +7341,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     savedDeferred.await()
                 } finally {
                     withContext(kotlinx.coroutines.NonCancellable) {
-                        if (!abortedByUser && state.value.captureMode != CaptureMode.VIDEO) {
+                        if (!abortedByUser &&
+                            state.value.captureMode != CaptureMode.VIDEO &&
+                            state.value.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_TORCH
+                        ) {
                             cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE)
                         }
                         flashHoldActive.set(false)
@@ -8633,15 +8637,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 down[i] = sum / (end - start).coerceAtLeast(1)
             }
             _liveHistogramBins.value = down
-            // #2 Keep Video IRE Waveform updated in real time from live histogram bins
-            if (_cinemaMonitoringState.value.waveformEnabled && state.value.captureMode == CaptureMode.VIDEO) {
-                val maxV = down.maxOrNull()?.takeIf { it > 0f } ?: 1f
-                val cols = List(24) { col ->
-                    val idx = (col * down.size / 24).coerceIn(0, down.lastIndex)
-                    (down[idx] / maxV).coerceIn(0f, 1f)
-                }
-                com.hinnka.mycamera.video.VideoRecorder.updateWaveformColumns(cols)
-            }
         }
     }
 

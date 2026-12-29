@@ -2074,7 +2074,7 @@ class VideoRecorder(
                     val copied = copyEncodedSample(buffer = buffer, info = info)
                     val targetRing = if (isVideo) preRecordVideoBuffer else preRecordAudioBuffer
                     targetRing.addLast(copied)
-                    preRecordBufferedBytes += copied.data.size.toLong()
+                    preRecordBufferedBytes += copied.info.size.toLong()
                     prunePreRecordBufferLocked(preSec * MICROS_PER_SECOND)
                 } else {
                     val pending = if (isVideo) pendingVideoSamples else pendingAudioSamples
@@ -2201,7 +2201,7 @@ class VideoRecorder(
             (preRecordVideoBuffer.first().info.presentationTimeUs < cutoffUs || preRecordBufferedBytes > PRE_RECORD_MAX_BYTES)
         ) {
             val removed = preRecordVideoBuffer.removeFirst()
-            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.info.size.toLong()).coerceAtLeast(0L)
             recycleSampleBuffer(removed.data)
         }
         // Keep ring aligned on a keyframe boundary for clean MP4 playback.
@@ -2209,13 +2209,13 @@ class VideoRecorder(
             preRecordVideoBuffer.first().info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME == 0
         ) {
             val removed = preRecordVideoBuffer.removeFirst()
-            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.info.size.toLong()).coerceAtLeast(0L)
             recycleSampleBuffer(removed.data)
         }
         val firstVideoUs = preRecordVideoBuffer.firstOrNull()?.info?.presentationTimeUs ?: return
         while (preRecordAudioBuffer.isNotEmpty() && preRecordAudioBuffer.first().info.presentationTimeUs < firstVideoUs) {
             val removed = preRecordAudioBuffer.removeFirst()
-            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.info.size.toLong()).coerceAtLeast(0L)
             recycleSampleBuffer(removed.data)
         }
     }

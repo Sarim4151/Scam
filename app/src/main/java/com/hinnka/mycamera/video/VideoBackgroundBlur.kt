@@ -218,6 +218,7 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
         } else {
             GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, mask.width, mask.height, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf)
         }
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
         lastDepthVersion = mask.version
     }
 

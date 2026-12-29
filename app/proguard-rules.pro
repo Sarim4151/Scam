@@ -52,3 +52,12 @@
 -keep class com.hinnka.mycamera.raw.SpectralFilmTuning { *; }
 -keep enum com.hinnka.mycamera.raw.SpectralDyeOrder { *; }
 
+# Keep Gson generic signatures, annotations, and @SerializedName fields safe under R8
+-keepattributes Signature
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-keep class com.tencent.bugly.** { *; }
+-dontwarn com.tencent.bugly.**
+

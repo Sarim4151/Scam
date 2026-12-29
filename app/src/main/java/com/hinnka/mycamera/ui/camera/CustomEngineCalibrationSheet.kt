@@ -35,7 +35,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -222,27 +226,36 @@ fun CustomEngineCalibrationSheet(
             }
 
             // Export / Copy / Reset actions
+            val calibScope = rememberCoroutineScope()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     modifier = Modifier.weight(1.1f),
                     onClick = {
-                        val safeName = active.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
-                        val cube = active.buildCubeLutString(17)
-                        val tmp = java.io.File(context.cacheDir, "${safeName}_apply.cube")
-                        runCatching { tmp.writeText(cube) }
-                        val importedId = runCatching {
-                            com.hinnka.mycamera.data.CustomImportManager(context).importLut(
-                                uri = android.net.Uri.fromFile(tmp),
-                                displayName = active.name.ifBlank { "Custom Engine" },
-                                category = "Custom",
-                            )
-                        }.getOrNull()
-                        runCatching { if (tmp.exists()) tmp.delete() }
-                        Toast.makeText(
-                            context,
-                            if (importedId != null) "Imported '${active.name}' into LUT library!" else "Could not apply LUT",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        val snapshot = active
+                        calibScope.launch {
+                            val importedId = withContext(Dispatchers.IO) {
+                                val safeName = snapshot.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
+                                val cube = snapshot.buildCubeLutString(17)
+                                val tmp = java.io.File(context.cacheDir, "${safeName}_apply.cube")
+                                runCatching { tmp.writeText(cube) }
+                                try {
+                                    runCatching {
+                                        com.hinnka.mycamera.data.CustomImportManager(context).importLut(
+                                            uri = android.net.Uri.fromFile(tmp),
+                                            displayName = snapshot.name.ifBlank { "Custom Engine" },
+                                            category = "Custom",
+                                        )
+                                    }.getOrNull()
+                                } finally {
+                                    runCatching { if (tmp.exists()) tmp.delete() }
+                                }
+                            }
+                            Toast.makeText(
+                                context,
+                                if (importedId != null) "Imported '${snapshot.name}' into LUT library!" else "Could not apply LUT",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     },
                 ) {
                     Text("Apply LUT", fontSize = 11.sp)
@@ -250,16 +263,21 @@ fun CustomEngineCalibrationSheet(
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        val safeName = active.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
-                        val cube = active.buildCubeLutString(17)
-                        val saved = PublicExportHelper.saveTextToDownloads(
-                            context = context,
-                            subDir = "Scam_LUTs",
-                            fileName = "${safeName}_${System.currentTimeMillis()}.cube",
-                            content = cube,
-                            mimeType = "text/plain",
-                        )
-                        Toast.makeText(context, "Exported .cube: ${saved ?: "Downloads/Scam_LUTs"}", Toast.LENGTH_SHORT).show()
+                        val snapshot = active
+                        calibScope.launch {
+                            val saved = withContext(Dispatchers.IO) {
+                                val safeName = snapshot.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
+                                val cube = snapshot.buildCubeLutString(17)
+                                PublicExportHelper.saveTextToDownloads(
+                                    context = context,
+                                    subDir = "Scam_LUTs",
+                                    fileName = "${safeName}_${System.currentTimeMillis()}.cube",
+                                    content = cube,
+                                    mimeType = "text/plain",
+                                )
+                            }
+                            Toast.makeText(context, "Exported .cube: ${saved ?: "Downloads/Scam_LUTs"}", Toast.LENGTH_SHORT).show()
+                        }
                     },
                 ) {
                     Text("Export", fontSize = 11.sp)

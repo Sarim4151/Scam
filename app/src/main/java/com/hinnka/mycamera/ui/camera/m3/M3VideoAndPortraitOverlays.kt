@@ -698,8 +698,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         }
     }
 
-    if (creativeModesState.activeMode != null && !creativeModesState.directorRunning) {
-        val activeCreative = creativeModesState.activeMode!!
+    val activeCreative = creativeModesState.activeMode
+    if (activeCreative != null && !creativeModesState.directorRunning) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -708,7 +708,15 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(14.dp))
                 .border(1.dp, adaptiveAccent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .clickable {
-                    com.hinnka.mycamera.camera.CreativeModesStore.update { it.copy(activeMode = null) }
+                    com.hinnka.mycamera.camera.CreativeModesStore.update {
+                        it.copy(
+                            activeMode = null,
+                            smartFraming = com.hinnka.mycamera.camera.SmartFramingGuide.OFF,
+                            documentEnhanceActive = false,
+                            hyperlapseMultiplier = 1,
+                        )
+                    }
+                    com.hinnka.mycamera.video.VideoRecorder.timelapseMultiplier = 1
                     viewModel.setAutoFocus(true)
                 }
                 .padding(horizontal = 9.dp, vertical = 4.dp),

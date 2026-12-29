@@ -320,6 +320,7 @@ fun NightModeSheet(
                 onCheckedChange = { v ->
                     UniversalNightModePlanner.update(context) { it.copy(infinityFocusLock = v) }
                     if (v) {
+                        viewModel.setAutoFocus(false)
                         viewModel.setFocusDistance(0f)
                     } else {
                         viewModel.setAutoFocus(true)

@@ -2301,7 +2301,8 @@ class Camera2Controller(private val context: Context) {
         val awbState = result.get(CaptureResult.CONTROL_AWB_STATE)
         val awbReady = result.get(CaptureResult.CONTROL_AWB_MODE) == CaptureResult.CONTROL_AWB_MODE_OFF ||
             awbState == null ||
-            awbState == CaptureResult.CONTROL_AWB_STATE_CONVERGED
+            awbState == CaptureResult.CONTROL_AWB_STATE_CONVERGED ||
+            awbState == CaptureResult.CONTROL_AWB_STATE_LOCKED
         return aeReady && awbReady && isTorchWarmupAfReady(result)
     }
 
@@ -2587,11 +2588,15 @@ class Camera2Controller(private val context: Context) {
     private fun stopBackgroundThread() {
         cameraThread?.quitSafely()
         try {
-            cameraThread?.join()
+            if (Thread.currentThread() !== cameraThread) {
+                cameraThread?.join()
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            PLog.e(TAG, "Error stopping background thread", e)
+        } finally {
             cameraThread = null
             cameraHandler = null
-        } catch (e: InterruptedException) {
-            PLog.e(TAG, "Error stopping background thread", e)
         }
     }
 

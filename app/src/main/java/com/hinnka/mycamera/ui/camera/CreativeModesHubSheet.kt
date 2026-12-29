@@ -256,6 +256,7 @@ fun CreativeModesHubSheet(
                                             lightTrailComposite = true,
                                         )
                                     }
+                                    viewModel.setAutoFocus(false)
                                     viewModel.setFocusDistance(0f)
                                     Toast.makeText(context, "Night Sky Pro armed (∞ Lock · Anti-Orange · Trails)", Toast.LENGTH_SHORT).show()
                                     onDismiss()
