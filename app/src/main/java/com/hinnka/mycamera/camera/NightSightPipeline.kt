@@ -175,6 +175,55 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         return out
     }
 
+    /**
+     * Sabre-inspired overlapping-tile L1 burst align & Wiener confidence merge powered by
+     * parallel ARM64 NEON Rust (`scam_core_rs`). Falls back safely to returning `frames[0]`.
+     */
+    fun mergeAlignedArgbBurstRust(
+        frames: List<IntArray>,
+        width: Int,
+        height: Int,
+        tileSize: Int = 32,
+        searchRadius: Int = 8,
+        noiseSigma: Float = 16f,
+    ): IntArray {
+        if (frames.isEmpty()) return IntArray(0)
+        val n = width * height
+        if (frames.size == 1 || frames[0].size < n || width < 16 || height < 16) return frames[0]
+        val ref = frames[0]
+        val accR = FloatArray(n) { ((ref[it] shr 16) and 0xFF).toFloat() }
+        val accG = FloatArray(n) { ((ref[it] shr 8) and 0xFF).toFloat() }
+        val accB = FloatArray(n) { (ref[it] and 0xFF).toFloat() }
+        val accW = FloatArray(n) { 1f }
+        var mergedAny = false
+        for (i in 1 until frames.size) {
+            val cand = frames[i]
+            if (cand.size < n) continue
+            val ok = com.hinnka.mycamera.nativebridge.RustImageEngine.tiledL1AlignMerge(
+                refPixels = ref,
+                candPixels = cand,
+                width = width,
+                height = height,
+                tileSize = tileSize,
+                searchRadius = searchRadius,
+                noiseSigma = noiseSigma,
+                accR = accR,
+                accG = accG,
+                accB = accB,
+                accW = accW,
+            )
+            if (ok) mergedAny = true
+        }
+        if (!mergedAny) return ref
+        return IntArray(n) { idx ->
+            val inv = 1f / accW[idx].coerceAtLeast(1e-4f)
+            val r = (accR[idx] * inv).toInt().coerceIn(0, 255)
+            val g = (accG[idx] * inv).toInt().coerceIn(0, 255)
+            val b = (accB[idx] * inv).toInt().coerceIn(0, 255)
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
+
     /** Clamps extreme orange/green AWB tint swings in very low light while keeping natural mood. */
     fun clampNightAwbGains(rGain: Float, gGain: Float, bGain: Float): FloatArray {
         val g = max(gGain, 1e-4f)
