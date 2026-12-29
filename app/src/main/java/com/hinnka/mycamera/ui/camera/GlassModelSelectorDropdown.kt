@@ -204,9 +204,9 @@ fun GlassModelSelectorDropdown(
             }
 
             GlassModelRow(
-                title = "Depth in All Modes & Video",
+                title = "Depth Model (Current Mode)",
                 value = if (universalDepthEnabled) "ON" else "OFF",
-                description = "Runs the active depth model across Normal, Pro, Modes & Video.",
+                description = "Toggles the active depth model only for the current mode.",
                 accentColor = accentColor,
                 onClick = onToggleUniversalDepth,
             )

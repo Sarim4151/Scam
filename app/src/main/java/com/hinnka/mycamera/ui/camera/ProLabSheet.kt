@@ -663,8 +663,8 @@ fun ProLabSheet(
                     }
                     if (showAll || tabIndex == 9) {
                         LabToggleRow(
-                            "Universal Depth Model (All Modes & Video)",
-                            if (lab.universalDepthEnabled) "ON • $activeLiveDepthLabel running on Photo, Pro, Night, Portrait & Video" else "OFF • Tap to run depth model everywhere",
+                            "Depth Model (Current Mode Only)",
+                            if (lab.depthEnabledModes.isNotEmpty()) "Active in: ${lab.depthEnabledModes.joinToString(", ")} • $activeLiveDepthLabel" else "OFF in all modes • Toggle per mode",
                             lab.universalDepthEnabled,
                             accentColor,
                             onToggleUniversalDepth,

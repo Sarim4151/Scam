@@ -783,15 +783,6 @@ internal fun M3CameraLayout(
             val pinnedTools = buildList {
                 add(
                     com.hinnka.mycamera.ui.camera.PinnedToolPill(
-                        id = "models",
-                        label = "Models",
-                        valueText = "▾",
-                        onCycle = { showQuickModelMenu = !showQuickModelMenu },
-                        onDismiss = { showQuickModelMenu = false },
-                    )
-                )
-                add(
-                    com.hinnka.mycamera.ui.camera.PinnedToolPill(
                         id = "subject_boost",
                         label = "Subject+",
                         valueText = if (ufxPillState.subjectDetailBoost) "ON" else "OFF",
@@ -2967,6 +2958,12 @@ internal fun M3CameraLayout(
             },
             onCinemaFocusPeakingToggle = { enabled ->
                 viewModel.setFocusPeakingEnabled(enabled, Color(0xFFFF4D36))
+            },
+            onOpenModelSelector = {
+                showQuickModelMenu = true
+            },
+            onToggleModeDepth = {
+                viewModel.toggleDepthForMode()
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }

@@ -429,6 +429,19 @@ fun VideoTuningSheet(
                     },
                 )
             }
+            val proLabDepth by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+            val videoDepthOn = "VIDEO" in proLabDepth.depthEnabledModes
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Depth Model (VIDEO mode only)", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = videoDepthOn,
+                    onCheckedChange = { viewModel.toggleDepthForMode("VIDEO") },
+                )
+            }
         }
     }
 }

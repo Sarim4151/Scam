@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -216,6 +217,8 @@ internal class M3QuickSettingsActions(
     var onCinemaVectorscopeToggle: (Boolean) -> Unit = {},
     var onCinemaWaveformToggle: (Boolean) -> Unit = {},
     var onCinemaFocusPeakingToggle: (Boolean) -> Unit = {},
+    var onOpenModelSelector: () -> Unit = {},
+    var onToggleModeDepth: () -> Unit = {},
     var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
     var onCinemaAnamorphicCycle: () -> Unit = {},
     var onAudioConsoleToggle: (Boolean) -> Unit = {},
@@ -811,6 +814,86 @@ private fun M3QuickSettingsSheetContent(
             }
 
             Spacer(Modifier.height(4.dp))
+
+            // Model Selector & Dedicated Per-Mode Depth Model Toggle (every mode has its own ON/OFF)
+            val proLabDepthState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+            val modeDepthKey = when {
+                !isPhoto -> "VIDEO"
+                uiState.macroModeEnabled -> "MACRO"
+                else -> "PHOTO"
+            }
+            val modeDepthOn = modeDepthKey in proLabDepthState.depthEnabledModes
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button) {
+                            actions.onDismiss()
+                            actions.onOpenModelSelector()
+                        }
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Models",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                        )
+                        Icon(
+                            imageVector = AppIcons.AutoAwesome,
+                            contentDescription = null,
+                            tint = androidx.compose.ui.graphics.Color(0xFFFFB703),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (modeDepthOn) colorScheme.expressiveVividAccent.copy(alpha = 0.22f)
+                            else colorScheme.surfaceContainerHighest
+                        )
+                        .clickable(role = Role.Button) {
+                            actions.onToggleModeDepth()
+                        }
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Depth ($modeDepthKey): ${if (modeDepthOn) "ON" else "OFF"}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (modeDepthOn) colorScheme.expressiveVividAccent else colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             // All Features Hub & Custom Engine Studio (moved from standalone viewfinder pills into Quick Settings)
             Row(

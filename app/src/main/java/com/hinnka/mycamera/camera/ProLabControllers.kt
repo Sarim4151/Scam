@@ -121,6 +121,7 @@ data class ProLabState(
     val sharpnessHeatmap: SharpnessHeatmapState = SharpnessHeatmapState(), // #18
     val volumeKeyAction: VolumeKeyAction = VolumeKeyAction.SHUTTER, // #20
     val universalDepthEnabled: Boolean = false,
+    val depthEnabledModes: Set<String> = emptySet(),
 )
 
 /**
