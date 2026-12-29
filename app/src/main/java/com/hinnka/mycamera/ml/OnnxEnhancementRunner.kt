@@ -34,6 +34,8 @@ object OnnxEnhancementRunner {
     private val BUNDLED_ASSETS = mapOf(
         "pmrid_bayer.onnx" to "denoise/pmrid_bayer.onnx",
         "ffdnet_color.onnx" to "denoise/ffdnet_color.onnx",
+        "night_v2.onnx" to "night_models/night_v2.onnx",
+        "night_v3.onnx" to "night_models/night_v3.onnx",
     )
 
     private val CATALOG_ALIASES = mapOf(

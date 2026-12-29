@@ -383,30 +383,30 @@ object ModelCatalog {
         ),
         CatalogModelEntry(
             id = "pmrid_bayer_onnx",
-            title = "PMRID Bayer RAW Denoise (ONNX, ~4 MB)",
-            subtitle = "4-channel Bayer RAW denoiser — manual ONNX import from MegEngine/PMRID",
+            title = "PMRID Bayer RAW Denoise (ONNX, Bundled)",
+            subtitle = "4-channel Bayer RAW denoiser — pre-bundled offline, ready to use",
             category = CatalogModelCategory.RESTORATION,
             downloadUrl = "",
             repoUrl = "https://github.com/MegEngine/PMRID",
-            badge = "MANUAL ONNX",
+            badge = "BUNDLED",
         ),
         CatalogModelEntry(
             id = "night_to_day_v3_onnx",
-            title = "Night-to-Day Enhancement v3 (ONNX, ~7 MB)",
-            subtitle = "256×256 tiled neural low-light enhancement — manual ONNX import from HuggingFace",
+            title = "Night-to-Day Enhancement v3 (ONNX, Bundled)",
+            subtitle = "256×256 tiled neural low-light enhancement — pre-bundled offline, ready to use",
             category = CatalogModelCategory.RESTORATION,
             downloadUrl = "",
             repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v3",
-            badge = "MANUAL ONNX",
+            badge = "BUNDLED",
         ),
         CatalogModelEntry(
             id = "night_to_day_v2_onnx",
-            title = "Night-to-Day Enhancement v2 (ONNX, ~7 MB)",
-            subtitle = "256×256 tiled low-light neural brightening — manual ONNX import from HuggingFace",
+            title = "Night-to-Day Enhancement v2 (ONNX, Bundled)",
+            subtitle = "256×256 tiled low-light neural brightening — pre-bundled offline, ready to use",
             category = CatalogModelCategory.RESTORATION,
             downloadUrl = "",
             repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v2",
-            badge = "MANUAL ONNX",
+            badge = "BUNDLED",
         ),
         CatalogModelEntry(
             id = "rrdbnet_lowlight_4x_sr_onnx",
@@ -416,33 +416,6 @@ object ModelCatalog {
             downloadUrl = "",
             repoUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
             badge = "MANUAL ONNX",
-        ),
-        CatalogModelEntry(
-            id = "unreflect_anything_cvpr2026",
-            title = "UnReflectAnything (CVPR 2026)",
-            subtitle = "RGB-only glass reflection removal — repo reference (weights not hosted directly)",
-            category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "",
-            repoUrl = "https://github.com/alberto-rota/UnReflectAnything",
-            badge = "REPO ONLY",
-        ),
-        CatalogModelEntry(
-            id = "unicac_aberration_cvpr2026",
-            title = "UniCAC Aberration Correction (CVPR 2026)",
-            subtitle = "Corner softness & chromatic aberration — repo reference (weights not hosted directly)",
-            category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "",
-            repoUrl = "https://github.com/XiaolongQian/UniCAC",
-            badge = "REPO ONLY",
-        ),
-        CatalogModelEntry(
-            id = "mobile_spectral_cc_cvpr2026",
-            title = "Mobile Spectral Color Correction (CVPR 2026)",
-            subtitle = "Mixed-lighting color correction — repo reference (weights not hosted directly)",
-            category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "",
-            repoUrl = "https://github.com/LucaCogo/Mobile-Spectral-CC",
-            badge = "REPO ONLY",
         ),
     )
 
@@ -473,6 +446,12 @@ object ModelCatalog {
             return true
         }
         if (entry.id == "pmrid_bayer_onnx" && OnnxEnhancementRunner.isModelAvailable(context, "pmrid_bayer.onnx")) {
+            return true
+        }
+        if (entry.id == "night_to_day_v3_onnx" && OnnxEnhancementRunner.isModelAvailable(context, "night_v3.onnx")) {
+            return true
+        }
+        if (entry.id == "night_to_day_v2_onnx" && OnnxEnhancementRunner.isModelAvailable(context, "night_v2.onnx")) {
             return true
         }
         return modelFile(context, entry).let { it.exists() && it.length() > 1024L }
