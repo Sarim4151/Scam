@@ -571,61 +571,58 @@ private fun M3QuickSettingsSheetContent(
                         modifier = Modifier.weight(1f)
                     )
                 }
-
-                if (uiState.captureMode == CaptureMode.VIDEO) {
-                    M3QuickTileRow {
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_cinema_false_color),
-                            checked = uiState.cinemaState.falseColorEnabled,
-                            onCheckedChange = actions.onCinemaFalseColorToggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_cinema_zebras),
-                            checked = uiState.cinemaState.zebrasEnabled,
-                            onCheckedChange = actions.onCinemaZebrasToggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    M3QuickTileRow {
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_cinema_vectorscope),
-                            checked = uiState.cinemaState.vectorscopeEnabled,
-                            onCheckedChange = actions.onCinemaVectorscopeToggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_cinema_shutter_180),
-                            checked = uiState.cinemaState.shutter180Lock,
-                            onCheckedChange = actions.onCinemaShutter180Toggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    M3QuickTileRow {
-                        M3ExpressiveToggleCard(
-                            title = "${stringResource(R.string.settings_cinema_anamorphic)}: ${uiState.cinemaState.anamorphic.label}",
-                            checked = uiState.cinemaState.anamorphic != com.hinnka.mycamera.video.AnamorphicFactor.OFF,
-                            onCheckedChange = { actions.onCinemaAnamorphicCycle() },
-                            modifier = Modifier.weight(1f)
-                        )
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_audio_console),
-                            checked = uiState.audioConsoleOpen,
-                            onCheckedChange = actions.onAudioConsoleToggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    M3QuickTileRow {
-                        M3ExpressiveToggleCard(
-                            title = stringResource(R.string.settings_teleprompter),
-                            checked = uiState.teleprompterVisible,
-                            onCheckedChange = actions.onTeleprompterToggle,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
             } else {
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_cinema_false_color),
+                        checked = uiState.cinemaState.falseColorEnabled,
+                        onCheckedChange = actions.onCinemaFalseColorToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_cinema_zebras),
+                        checked = uiState.cinemaState.zebrasEnabled,
+                        onCheckedChange = actions.onCinemaZebrasToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_cinema_vectorscope),
+                        checked = uiState.cinemaState.vectorscopeEnabled,
+                        onCheckedChange = actions.onCinemaVectorscopeToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_cinema_shutter_180),
+                        checked = uiState.cinemaState.shutter180Lock,
+                        onCheckedChange = actions.onCinemaShutter180Toggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = "${stringResource(R.string.settings_cinema_anamorphic)}: ${uiState.cinemaState.anamorphic.label}",
+                        checked = uiState.cinemaState.anamorphic != com.hinnka.mycamera.video.AnamorphicFactor.OFF,
+                        onCheckedChange = { actions.onCinemaAnamorphicCycle() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_audio_console),
+                        checked = uiState.audioConsoleOpen,
+                        onCheckedChange = actions.onAudioConsoleToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = stringResource(R.string.settings_teleprompter),
+                        checked = uiState.teleprompterVisible,
+                        onCheckedChange = actions.onTeleprompterToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(
                         id = M3QuickDropdownId.LOG_PROFILE,

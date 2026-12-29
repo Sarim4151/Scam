@@ -1290,7 +1290,7 @@ class VideoRecorder(
                     return
                 }
                 pendingRealtimeFrameCount -= 1
-                if (requestedInputMode == VideoInputMode.OES || requestedEnhancedStabilization) null else pendingYuvFrames.removeFirst()
+                if (requestedInputMode == VideoInputMode.OES || requestedEnhancedStabilization) null else pendingYuvFrames.pollFirst()
             }
 
             // Ordinary FIFO leases were captured before stop and must be drained. EIS

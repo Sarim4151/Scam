@@ -293,7 +293,7 @@ fun AudioConsolePanel(
         DbfsMeterBar("R", state.rightDbfs)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Digital Gain: ${String.format("%+.1f", state.gainDb)} dB",
+            text = "Digital Gain: ${String.format(java.util.Locale.US, "%+.1f", state.gainDb)} dB",
             color = Color.White.copy(alpha = 0.8f),
             fontSize = 12.sp,
         )
