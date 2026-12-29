@@ -527,7 +527,7 @@ internal fun GlassTopToolbar(
             }
         }
 
-        // Subtle X-PRO II telemetry readout strip directly under the top bar
+        // Subtle MSS 2 telemetry readout strip directly under the top bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -538,7 +538,7 @@ internal fun GlassTopToolbar(
             Text(
                 text = String.format(
                     Locale.US,
-                    "X-PRO II · %.0fmm · %.1f×",
+                    "MSS 2 · %.0fmm · %.1f×",
                     (state.zoomRatio.coerceAtLeast(0.5f) * 24f),
                     state.zoomRatio.coerceAtLeast(0.5f),
                 ),
@@ -1857,7 +1857,7 @@ private fun GlassHollowRingShutter(
                     val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutPath)
                     drawPath(path = crescent, color = shutterAccent)
                 } else {
-                    // 4. Signature glowing dynamic-accent X-PRO II center dot (.shutter-dot)
+                    // 4. Signature glowing dynamic-accent MSS 2 center dot (.shutter-dot)
                     drawCircle(
                         color = shutterAccent.copy(alpha = 0.35f),
                         radius = 9.dp.toPx(),

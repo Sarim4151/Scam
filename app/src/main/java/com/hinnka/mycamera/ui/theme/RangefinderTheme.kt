@@ -37,7 +37,7 @@ object RangefinderColors {
     val LevelSnapGreen = Color(0xFF4CD964)
 
     fun accentForEngine(engine: RawRenderingEngine): Color = when (engine) {
-        RawRenderingEngine.Standard -> Color(0xFFFF6A1A)            // X-PRO II Signature Amber
+        RawRenderingEngine.Standard -> Color(0xFFFF6A1A)            // MSS 2 Signature Amber
         RawRenderingEngine.Hncs -> Color(0xFFFF9F1C)                // Hasselblad Warm Amber
         RawRenderingEngine.Leica -> Color(0xFFE30613)               // Leica Classic Red
         RawRenderingEngine.XiaomiLeicaAuth -> Color(0xFFDC2626)     // Xiaomi Leica Crimson
