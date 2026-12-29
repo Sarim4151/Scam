@@ -512,7 +512,7 @@ internal fun M3CameraLayout(
             isProfessionalMode = state.isProfessionalMode,
             activeTabName = activeGlassTab.name,
             isConcert = activeConcertOn,
-            isMacro = activeMacroOn,
+            isMacro = activeMacroOn || activeGlassTab == GlassCameraTab.MACRO,
             sceneCategory = activeSceneCategory,
         )
         LaunchedEffect(state.isProfessionalMode) {
@@ -750,6 +750,9 @@ internal fun M3CameraLayout(
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
                 onNightSightToggle = {
                     com.hinnka.mycamera.camera.UniversalNightModePlanner.setSheetOpen(true)
+                },
+                onMacroToolsClick = {
+                    viewModel.focusFusionSheetOpen.value = true
                 },
             )
             val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
@@ -1495,7 +1498,17 @@ internal fun M3CameraLayout(
                     onCloseParameterRuler()
                     activeGlassTab = nextTab
                     viewModel.applyModeAutoPreset(nextTab.name)
+                    // Cleanly disable macro mode & restore previous lens when switching off MACRO tab
+                    if (nextTab != GlassCameraTab.MACRO && viewModel.macroModeState.value.enabled) {
+                        viewModel.updateMacroModeState(viewModel.macroModeState.value.copy(enabled = false))
+                    }
                     when (nextTab) {
+                        GlassCameraTab.MACRO -> {
+                            onCaptureModeSelected(CameraShootingMode.PHOTO)
+                            viewModel.updateMacroModeState(
+                                viewModel.macroModeState.value.copy(enabled = true)
+                            )
+                        }
                         GlassCameraTab.NIGHT -> {
                             onCaptureModeSelected(CameraShootingMode.PHOTO)
                             onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = true))

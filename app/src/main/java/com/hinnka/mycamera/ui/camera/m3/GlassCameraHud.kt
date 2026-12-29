@@ -134,6 +134,7 @@ internal val XProTitaniumBrush = Brush.verticalGradient(
 )
 
 internal enum class GlassCameraTab(val label: String) {
+    MACRO("Macro"),
     NIGHT("Night"),
     VIDEO("Video"),
     PHOTO("Photo"),
@@ -568,6 +569,7 @@ internal fun GlassContextualSubPills(
     onApertureChange: (Float) -> Unit,
     onLightingClick: () -> Unit,
     onNightSightToggle: () -> Unit,
+    onMacroToolsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var apertureSliderExpanded by remember(activeTab) { mutableStateOf(false) }
@@ -642,6 +644,26 @@ internal fun GlassContextualSubPills(
                         )
                         Text("f/16", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                     }
+                }
+            }
+
+            GlassCameraTab.MACRO -> {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .height(36.dp)
+                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = true)
+                        .clickable(onClick = onMacroToolsClick)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "✿ Macro · Focus Fusion",
+                        color = Color(0xFF34D399),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
 
