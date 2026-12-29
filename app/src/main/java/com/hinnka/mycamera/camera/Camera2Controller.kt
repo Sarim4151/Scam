@@ -6010,8 +6010,14 @@ class Camera2Controller(private val context: Context) {
         builder.set(CaptureRequest.CONTROL_AE_MODE, aeMode)
 
         if (useCameraAe) {
-            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, state.exposureCompensation)
+            val macroFlashBias = if (isCapture && state.captureMode.isPhoto &&
+                state.flashMode == CameraMetadata.FLASH_MODE_SINGLE &&
+                state.focusDistance > 4f &&
+                ModeUpgradeRuntimeState.macroFlashDiffuserEnabled
+            ) ModeUpgradesSuite.macroFlashDiffuserBiasEv(true) else 0
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, state.exposureCompensation + macroFlashBias)
             if (isCapture && state.captureMode.isPhoto &&
+                ModeUpgradeRuntimeState.smartActionFreezeEnabled &&
                 state.zoomRatio >= ZoomProSuite.SHUTTER_FLOOR_ZOOM_THRESHOLD
             ) {
                 // Gently prefer a faster AE FPS floor at >= 3x zoom so handheld shots freeze letter edges

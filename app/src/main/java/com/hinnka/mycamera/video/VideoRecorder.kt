@@ -1797,7 +1797,9 @@ class VideoRecorder(
                 val headroom = runCatching { powerManager?.getThermalHeadroom(10) ?: 0f }.getOrDefault(0f)
                 validHeadroom = if (headroom.isNaN() || headroom.isInfinite()) 0f else headroom.coerceAtLeast(0f)
                 warn = validHeadroom >= THERMAL_STEPDOWN_THRESHOLD
-                ThermalPostProcessGuard.update(context)
+                if (com.hinnka.mycamera.camera.ModeUpgradeRuntimeState.videoThermalAutoStepDownEnabled) {
+                    ThermalPostProcessGuard.update(context)
+                }
                 if (warn && !thermalBitrateSteppedDown && currentEncoderBitrateBps > 8_000_000) {
                     thermalBitrateSteppedDown = true
                     val steppedBps = (currentEncoderBitrateBps * 3 / 4).coerceAtLeast(8_000_000)

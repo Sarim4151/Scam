@@ -19,8 +19,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hinnka.mycamera.camera.ModeUpgradeRuntimeState
 import com.hinnka.mycamera.data.UserPreferences
 import com.hinnka.mycamera.ui.prefs.rememberPreference
+import com.hinnka.mycamera.video.AudioConsoleController
+import com.hinnka.mycamera.video.MicIsolationMode
 
 /**
  * Unified toggle hub for every per-mode upgrade (Photo, Pro, Macro, Night,
@@ -77,53 +80,96 @@ fun ModeUpgradesSettingsSection(
         )
 
         ModeGroupCard("PHOTO MODE") {
-            UpgradeToggleRow("ETTR Highlight Protection", "Pull exposure slightly on bright skies to prevent clipping", hdrHighlightProtect) { hdrHighlightProtect = it }
-            UpgradeToggleRow("Smart Action / Pet Freeze", "Bias shutter faster when motion is detected", smartActionFreeze) { smartActionFreeze = it }
-            UpgradeToggleRow("Auto 50 MP In-Sensor Crop", "Use full-res stream on 2×–3× daylight crops when supported", autoInSensor50Mp) { autoInSensor50Mp = it }
+            UpgradeToggleRow("ETTR Highlight Protection", "Pull exposure slightly on bright skies to prevent clipping", hdrHighlightProtect) {
+                hdrHighlightProtect = it; ModeUpgradeRuntimeState.hdrHighlightProtectEnabled = it
+            }
+            UpgradeToggleRow("Smart Action / Pet Freeze", "Bias shutter faster when motion is detected", smartActionFreeze) {
+                smartActionFreeze = it; ModeUpgradeRuntimeState.smartActionFreezeEnabled = it
+            }
+            UpgradeToggleRow("Auto 50 MP In-Sensor Crop", "Use full-res stream on 2×–3× daylight crops when supported", autoInSensor50Mp) {
+                autoInSensor50Mp = it; ModeUpgradeRuntimeState.autoInSensorCrop50MpEnabled = it
+            }
         }
 
         ModeGroupCard("PRO / MANUAL MODE") {
             UpgradeChipRow("Zebra Threshold", listOf("95%", "98%", "100%"), "${zebraThreshold}%", accentColor) {
-                zebraThreshold = it.removeSuffix("%").toIntOrNull() ?: 98
+                val v = it.removeSuffix("%").toIntOrNull() ?: 98
+                zebraThreshold = v; ModeUpgradeRuntimeState.zebraThresholdPercent = v
             }
             UpgradeChipRow("Focus Peaking Color", listOf("AMBER", "RED", "GREEN", "CYAN"), peakingColor, accentColor) {
-                peakingColor = it
+                peakingColor = it; ModeUpgradeRuntimeState.focusPeakingColorName = it
             }
-            UpgradeToggleRow("Split Shadow / Highlight Blinkies", "Separate blue shadow crush from red highlight clip", splitBlinkies) { splitBlinkies = it }
+            UpgradeToggleRow("Split Shadow / Highlight Blinkies", "Separate blue shadow crush from red highlight clip", splitBlinkies) {
+                splitBlinkies = it; ModeUpgradeRuntimeState.splitClippingBlinkiesEnabled = it
+            }
         }
 
         ModeGroupCard("MACRO MODE") {
-            UpgradeToggleRow("Auto Focus Peaking Boost", "Brighten peaking sensitivity at close macro focus", macroPeakingBoost) { macroPeakingBoost = it }
-            UpgradeToggleRow("Macro Flash Diffuser Bias", "Soften flash by -0.7 EV so shiny close-ups never clip", macroFlashDiffuser) { macroFlashDiffuser = it }
-            UpgradeToggleRow("Micro-Shake Stillness Trigger", "Wait for calm gyro before firing close-up stacks", macroGyroStill) { macroGyroStill = it }
+            UpgradeToggleRow("Auto Focus Peaking Boost", "Brighten peaking sensitivity at close macro focus", macroPeakingBoost) {
+                macroPeakingBoost = it; ModeUpgradeRuntimeState.macroAutoPeakingBoostEnabled = it
+            }
+            UpgradeToggleRow("Macro Flash Diffuser Bias", "Soften flash by -0.7 EV so shiny close-ups never clip", macroFlashDiffuser) {
+                macroFlashDiffuser = it; ModeUpgradeRuntimeState.macroFlashDiffuserEnabled = it
+            }
+            UpgradeToggleRow("Micro-Shake Stillness Trigger", "Wait for calm gyro before firing close-up stacks", macroGyroStill) {
+                macroGyroStill = it; ModeUpgradeRuntimeState.macroGyroStillShutterEnabled = it
+            }
         }
 
         ModeGroupCard("NIGHT MODE") {
             UpgradeChipRow("Bundled Night AI Model", listOf("V2", "V3"), nightModelChoice, accentColor) {
-                nightModelChoice = it
+                nightModelChoice = it; ModeUpgradeRuntimeState.nightBundledModelChoice = it
             }
-            UpgradeToggleRow("Sky vs. Foreground Split Denoise", "Protect stars in sky while keeping buildings crisp", nightSkySplit) { nightSkySplit = it }
-            UpgradeToggleRow("Tripod Auto Long Exposure", "Allow longer stacks when gyro variance is zero", nightTripodLong) { nightTripodLong = it }
+            UpgradeToggleRow("Sky vs. Foreground Split Denoise", "Protect stars in sky while keeping buildings crisp", nightSkySplit) {
+                nightSkySplit = it; ModeUpgradeRuntimeState.nightSkyForegroundSplitEnabled = it
+            }
+            UpgradeToggleRow("Tripod Auto Long Exposure", "Allow longer stacks when gyro variance is zero", nightTripodLong) {
+                nightTripodLong = it; ModeUpgradeRuntimeState.nightTripodAutoLongEnabled = it
+            }
         }
 
         ModeGroupCard("PORTRAIT MODE") {
-            UpgradeToggleRow("Face-Priority AE / Skin-Tone Lock", "Keep backlit portrait faces naturally exposed", portraitFaceAe) { portraitFaceAe = it }
-            UpgradeToggleRow("Hair & Glasses Edge Refinement", "Luminance-edge feathering to remove bokeh halos", portraitEdgeRefine) { portraitEdgeRefine = it }
-            UpgradeToggleRow("Aperture Ramp Preview", "Smooth live depth-of-field falloff preview", portraitApertureRamp) { portraitApertureRamp = it }
+            UpgradeToggleRow("Face-Priority AE / Skin-Tone Lock", "Keep backlit portrait faces naturally exposed", portraitFaceAe) {
+                portraitFaceAe = it; ModeUpgradeRuntimeState.portraitFacePriorityAeEnabled = it
+            }
+            UpgradeToggleRow("Hair & Glasses Edge Refinement", "Luminance-edge feathering to remove bokeh halos", portraitEdgeRefine) {
+                portraitEdgeRefine = it; ModeUpgradeRuntimeState.portraitEdgeRefineEnabled = it
+            }
+            UpgradeToggleRow("Aperture Ramp Preview", "Smooth live depth-of-field falloff preview", portraitApertureRamp) {
+                portraitApertureRamp = it; ModeUpgradeRuntimeState.portraitApertureRampEnabled = it
+            }
         }
 
         ModeGroupCard("VIDEO MODE") {
-            UpgradeToggleRow("Background Video Recording", "Keep recording alive during brief app switch / screen off", videoBgRec) { videoBgRec = it }
+            UpgradeToggleRow("Background Video Recording", "Keep recording alive during brief app switch / screen off", videoBgRec) {
+                videoBgRec = it; ModeUpgradeRuntimeState.videoBackgroundRecordingEnabled = it
+            }
             UpgradeChipRow("Audio Wind / Voice Filter", listOf("OFF", "WIND_CUT", "VOICE_FOCUS"), videoAudioFilter, accentColor) {
                 videoAudioFilter = it
+                ModeUpgradeRuntimeState.videoAudioFilterMode = it
+                AudioConsoleController.setIsolationMode(
+                    when (it) {
+                        "WIND_CUT" -> MicIsolationMode.WIND_CUT
+                        "VOICE_FOCUS" -> MicIsolationMode.VOICE_FOCUS
+                        else -> MicIsolationMode.OFF
+                    }
+                )
             }
-            UpgradeToggleRow("Thermal Auto Step-Down", "Ease heavy GL blur/NR when hot to keep FPS locked", videoThermalStep) { videoThermalStep = it }
+            UpgradeToggleRow("Thermal Auto Step-Down", "Ease heavy GL blur/NR when hot to keep FPS locked", videoThermalStep) {
+                videoThermalStep = it; ModeUpgradeRuntimeState.videoThermalAutoStepDownEnabled = it
+            }
         }
 
         ModeGroupCard("GALLERY & EDITOR") {
-            UpgradeToggleRow("Named Edit Versions Bar", "Compare Original vs. AI Enhanced non-destructively", galleryVersionsUi) { galleryVersionsUi = it }
-            UpgradeToggleRow("Batch Export with Engine", "Multi-select photos and export with one look", galleryBatchExport) { galleryBatchExport = it }
-            UpgradeToggleRow("One-Tap AI Restore", "Run DnCNN denoise or Real-ESRGAN on any older photo", galleryAiRestore) { galleryAiRestore = it }
+            UpgradeToggleRow("Named Edit Versions Bar", "Compare Original vs. AI Enhanced non-destructively", galleryVersionsUi) {
+                galleryVersionsUi = it; ModeUpgradeRuntimeState.galleryNamedVersionsUiEnabled = it
+            }
+            UpgradeToggleRow("Batch Export with Engine", "Multi-select photos and export with one look", galleryBatchExport) {
+                galleryBatchExport = it; ModeUpgradeRuntimeState.galleryBatchExportEnabled = it
+            }
+            UpgradeToggleRow("One-Tap AI Restore", "Run DnCNN denoise or Real-ESRGAN on any older photo", galleryAiRestore) {
+                galleryAiRestore = it; ModeUpgradeRuntimeState.galleryOneTapAiRestoreEnabled = it
+            }
         }
     }
 }
