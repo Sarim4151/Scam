@@ -1101,7 +1101,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _focusFusionState = MutableStateFlow(com.hinnka.mycamera.camera.FocusFusionState())
     val focusFusionState = _focusFusionState.asStateFlow()
     val focusFusionSheetOpen = MutableStateFlow(false)
+    val focusFusionArmed = MutableStateFlow(false)
     private var focusFusionJob: kotlinx.coroutines.Job? = null
+
+    fun armFocusFusion(config: com.hinnka.mycamera.camera.FocusFusionConfig) {
+        _focusFusionState.value = _focusFusionState.value.copy(config = config)
+        focusFusionArmed.value = true
+        focusFusionSheetOpen.value = false
+        val app = getApplication<Application>()
+        android.widget.Toast.makeText(
+            app,
+            "Focus Fusion ready (${config.frameCount}f) — frame shot & tap Shutter",
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    fun disarmFocusFusion() {
+        focusFusionArmed.value = false
+    }
+
+    private fun focusFusionTempDir(app: Application): java.io.File =
+        java.io.File(app.cacheDir, "focus_fusion_session").apply { mkdirs() }
+
+    private fun clearFocusFusionTempDir(app: Application) {
+        runCatching { java.io.File(app.cacheDir, "focus_fusion_session").deleteRecursively() }
+    }
 
     private val _intervalCaptureState = MutableStateFlow(com.hinnka.mycamera.camera.IntervalCaptureState())
     val intervalCaptureState = _intervalCaptureState.asStateFlow()
@@ -1715,6 +1739,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val wasAutoFocus = state.value.isAutoFocus
         val steps = com.hinnka.mycamera.camera.FocusFusionEngine.buildFocusSteps(minFocus, config)
         focusFusionJob = viewModelScope.launch {
+            val sessionDir = focusFusionTempDir(app)
+            runCatching { sessionDir.listFiles()?.forEach { it.delete() } }
             val captured = mutableListOf<com.hinnka.mycamera.camera.FocusFusionFrame>()
             _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
                 phase = com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING,
@@ -1737,18 +1763,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     submitPhotoCapture()
                     val savedId = savedIdDeferred.await()
                     if (!savedId.isNullOrBlank()) {
-                        val f = GalleryManager.getPhotoFile(app, savedId)
-                        if (f.isFile && f.length() > 0L) {
-                            captured.add(
-                                com.hinnka.mycamera.camera.FocusFusionFrame(
-                                    index = i,
-                                    focusDiopter = diopter,
-                                    distanceLabel = com.hinnka.mycamera.camera.FocusFusionEngine.formatDiopterDistance(diopter),
-                                    file = f,
-                                    included = true,
-                                    isAnchor = false,
+                        val src = GalleryManager.getPhotoFile(app, savedId)
+                        if (src.isFile && src.length() > 0L) {
+                            // Copy to temp session cache & remove intermediate pic from Gallery
+                            val tempFile = java.io.File(sessionDir, "ff_${i}_${System.currentTimeMillis()}.jpg")
+                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    src.copyTo(tempFile, overwrite = true)
+                                    tempFile.isFile && tempFile.length() > 0L
+                                }.getOrDefault(false)
+                            }
+                            if (copied) {
+                                captured.add(
+                                    com.hinnka.mycamera.camera.FocusFusionFrame(
+                                        index = i,
+                                        focusDiopter = diopter,
+                                        distanceLabel = com.hinnka.mycamera.camera.FocusFusionEngine.formatDiopterDistance(diopter),
+                                        file = tempFile,
+                                        included = true,
+                                        isAnchor = false,
+                                    )
                                 )
-                            )
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { GalleryManager.deletePhoto(app, savedId) }
+                                }
+                            }
                         }
                     }
                     _focusFusionState.value = _focusFusionState.value.copy(
@@ -1861,6 +1900,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     lastSavedUri = result.uri,
                     lastElapsedMs = result.elapsedMs,
                 )
+                clearFocusFusionTempDir(app)
             } else {
                 android.widget.Toast.makeText(
                     app,
@@ -1877,6 +1917,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun discardFocusFusion() {
         focusFusionJob?.cancel()
+        focusFusionArmed.value = false
+        clearFocusFusionTempDir(getApplication())
         _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
             phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
             config = _focusFusionState.value.config,
@@ -1989,69 +2031,131 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         return target
     }
 
-    /** #3 Long-Exposure Silk Water (6-frame aligned handheld ND average stack). */
+    /** #3 Long-Exposure Silk Water (6-frame aligned handheld ND average stack; temp-cached, clean Gallery). */
     fun runSilkWaterNdStack() {
         val app = getApplication<Application>()
-        viewModelScope.launch {
-            val files = mutableListOf<java.io.File>()
-            android.widget.Toast.makeText(app, "Silk Water ND: hold steady (6 frames)…", android.widget.Toast.LENGTH_SHORT).show()
-            for (i in 0 until 6) {
-                val d = async {
-                    kotlinx.coroutines.withTimeoutOrNull(4_500L) {
-                        imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+        if (_focusFusionState.value.isBusy) return
+        focusFusionJob = viewModelScope.launch {
+            val sessionDir = focusFusionTempDir(app)
+            runCatching { sessionDir.listFiles()?.forEach { it.delete() } }
+            val frames = mutableListOf<com.hinnka.mycamera.camera.FocusFusionFrame>()
+            _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                phase = com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING,
+                config = _focusFusionState.value.config,
+                capturedCount = 0,
+                totalCount = 6,
+                frames = emptyList(),
+            )
+            try {
+                for (i in 0 until 6) {
+                    val d = async {
+                        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        }
                     }
+                    kotlinx.coroutines.delay(40L)
+                    submitPhotoCapture()
+                    val id = d.await()
+                    if (!id.isNullOrBlank()) {
+                        val src = GalleryManager.getPhotoFile(app, id)
+                        if (src.isFile && src.length() > 0L) {
+                            val tmp = java.io.File(sessionDir, "sw_${i}_${System.currentTimeMillis()}.jpg")
+                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { src.copyTo(tmp, overwrite = true); tmp.isFile && tmp.length() > 0L }.getOrDefault(false)
+                            }
+                            if (copied) {
+                                frames.add(
+                                    com.hinnka.mycamera.camera.FocusFusionFrame(
+                                        index = i, focusDiopter = 0f, distanceLabel = "ND ${i + 1}/6", file = tmp,
+                                    )
+                                )
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { GalleryManager.deletePhoto(app, id) }
+                                }
+                            }
+                        }
+                    }
+                    _focusFusionState.value = _focusFusionState.value.copy(capturedCount = i + 1, frames = frames.toList())
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) { state.firstOrNull { !it.isCapturing } }
                 }
-                kotlinx.coroutines.delay(40L)
-                submitPhotoCapture()
-                val id = d.await()
-                if (!id.isNullOrBlank()) {
-                    val f = GalleryManager.getPhotoFile(app, id)
-                    if (f.isFile) files.add(f)
-                }
-                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
-                    state.firstOrNull { !it.isCapturing }
-                }
+                val uri = com.hinnka.mycamera.camera.FocusFusionEngine.averageStackAndSave(app, frames.map { it.file })
+                android.widget.Toast.makeText(
+                    app,
+                    if (uri != null) "Silk Water ND saved (${frames.size} frames) → DCIM/Scam_FocusFusion"
+                    else "Silk Water ND needs at least 2 frames",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                clearFocusFusionTempDir(app)
+                _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                    phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+                    config = _focusFusionState.value.config,
+                )
             }
-            val uri = com.hinnka.mycamera.camera.FocusFusionEngine.averageStackAndSave(app, files)
-            android.widget.Toast.makeText(
-                app,
-                if (uri != null) "Silk Water ND saved (${files.size} frames) → DCIM/Scam_FocusFusion"
-                else "Silk Water ND needs at least 2 frames",
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
         }
     }
 
-    /** #4 Reflect-Cut Window / Aquarium (3-frame micro-shift glare suppression stack). */
+    /** #4 Reflect-Cut Window / Aquarium (3-frame micro-shift glare suppression stack; temp-cached, clean Gallery). */
     fun runReflectCutGlassStack() {
         val app = getApplication<Application>()
-        viewModelScope.launch {
-            val files = mutableListOf<java.io.File>()
-            android.widget.Toast.makeText(app, "Reflect-Cut: shift slightly (3 frames)…", android.widget.Toast.LENGTH_SHORT).show()
-            for (i in 0 until 3) {
-                val d = async {
-                    kotlinx.coroutines.withTimeoutOrNull(4_500L) {
-                        imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+        if (_focusFusionState.value.isBusy) return
+        focusFusionJob = viewModelScope.launch {
+            val sessionDir = focusFusionTempDir(app)
+            runCatching { sessionDir.listFiles()?.forEach { it.delete() } }
+            val frames = mutableListOf<com.hinnka.mycamera.camera.FocusFusionFrame>()
+            _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                phase = com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING,
+                config = _focusFusionState.value.config,
+                capturedCount = 0,
+                totalCount = 3,
+                frames = emptyList(),
+            )
+            try {
+                for (i in 0 until 3) {
+                    val d = async {
+                        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        }
                     }
+                    kotlinx.coroutines.delay(40L)
+                    submitPhotoCapture()
+                    val id = d.await()
+                    if (!id.isNullOrBlank()) {
+                        val src = GalleryManager.getPhotoFile(app, id)
+                        if (src.isFile && src.length() > 0L) {
+                            val tmp = java.io.File(sessionDir, "rc_${i}_${System.currentTimeMillis()}.jpg")
+                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { src.copyTo(tmp, overwrite = true); tmp.isFile && tmp.length() > 0L }.getOrDefault(false)
+                            }
+                            if (copied) {
+                                frames.add(
+                                    com.hinnka.mycamera.camera.FocusFusionFrame(
+                                        index = i, focusDiopter = 0f, distanceLabel = "CPL ${i + 1}/3", file = tmp,
+                                    )
+                                )
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { GalleryManager.deletePhoto(app, id) }
+                                }
+                            }
+                        }
+                    }
+                    _focusFusionState.value = _focusFusionState.value.copy(capturedCount = i + 1, frames = frames.toList())
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) { state.firstOrNull { !it.isCapturing } }
                 }
-                kotlinx.coroutines.delay(40L)
-                submitPhotoCapture()
-                val id = d.await()
-                if (!id.isNullOrBlank()) {
-                    val f = GalleryManager.getPhotoFile(app, id)
-                    if (f.isFile) files.add(f)
-                }
-                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
-                    state.firstOrNull { !it.isCapturing }
-                }
+                val uri = com.hinnka.mycamera.camera.FocusFusionEngine.glareSuppressStackAndSave(app, frames.map { it.file })
+                android.widget.Toast.makeText(
+                    app,
+                    if (uri != null) "Reflect-Cut saved (${frames.size} frames) → DCIM/Scam_FocusFusion"
+                    else "Reflect-Cut needs at least 2 frames",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                clearFocusFusionTempDir(app)
+                _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                    phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+                    config = _focusFusionState.value.config,
+                )
             }
-            val uri = com.hinnka.mycamera.camera.FocusFusionEngine.glareSuppressStackAndSave(app, files)
-            android.widget.Toast.makeText(
-                app,
-                if (uri != null) "Reflect-Cut saved (${files.size} frames) → DCIM/Scam_FocusFusion"
-                else "Reflect-Cut needs at least 2 frames",
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
         }
     }
 
@@ -7136,6 +7240,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun capture() {
+        if (focusFusionArmed.value && state.value.captureMode != CaptureMode.VIDEO) {
+            focusFusionArmed.value = false
+            startFocusFusion(_focusFusionState.value.config)
+            return
+        }
         val armedProLabMode = com.hinnka.mycamera.camera.ActiveProLabModeStore.active.value
         if (armedProLabMode != null && state.value.captureMode != CaptureMode.VIDEO) {
             val app = getApplication<android.app.Application>()

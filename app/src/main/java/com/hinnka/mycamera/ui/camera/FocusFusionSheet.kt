@@ -315,7 +315,7 @@ fun FocusFusionSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.Black),
                     modifier = Modifier.weight(1.4f),
                 ) {
-                    Text("Start Fusion (${cfg.frameCount})", fontWeight = FontWeight.Bold)
+                    Text("Arm Shutter (${cfg.frameCount}f)", fontWeight = FontWeight.Bold)
                 }
             }
         }

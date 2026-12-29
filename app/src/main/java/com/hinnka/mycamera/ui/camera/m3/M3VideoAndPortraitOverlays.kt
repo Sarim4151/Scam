@@ -580,6 +580,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
 
     val focusFusionState by viewModel.focusFusionState.collectAsState()
     val focusFusionSheetOpen by viewModel.focusFusionSheetOpen.collectAsState()
+    val focusFusionArmed by viewModel.focusFusionArmed.collectAsState()
     if (focusFusionSheetOpen) {
         androidx.activity.compose.BackHandler { viewModel.focusFusionSheetOpen.value = false }
         Box(
@@ -597,39 +598,44 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                     canStart = state.isPreviewActive && !focusFusionState.isBusy,
                     accentColor = adaptiveAccent,
                     onConfigChange = viewModel::updateFocusFusionConfig,
-                    onStart = viewModel::startFocusFusion,
+                    onStart = viewModel::armFocusFusion,
                     onDismiss = { viewModel.focusFusionSheetOpen.value = false },
                 )
             }
         }
     }
 
-    if (focusFusionState.phase == com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING) {
+    if (focusFusionArmed && !focusFusionState.isBusy && state.captureMode != CaptureMode.VIDEO) {
         Row(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(14f)
-                .padding(top = 148.dp)
-                .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
-                .border(1.dp, adaptiveAccent.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .align(Alignment.BottomCenter)
+                .zIndex(20f)
+                .padding(bottom = 196.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xE6101218))
+                .border(1.dp, adaptiveAccent.copy(alpha = 0.85f), RoundedCornerShape(50))
+                .clickable { viewModel.disarmFocusFusion() }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Focus Fusion ${focusFusionState.capturedCount}/${focusFusionState.totalCount}",
-                color = Color.White,
-                fontSize = 12.sp,
+                text = "● FUSION ARMED · ${focusFusionState.config.frameCount}f · Tap Shutter",
+                color = adaptiveAccent,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = "Stop",
-                color = Color(0xFFEF4444),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { viewModel.stopFocusFusion() },
-            )
+            Text("×", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
+    }
+
+    if (focusFusionState.phase == com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING) {
+        com.hinnka.mycamera.ui.camera.FocusFusionLiveCaptureWindow(
+            state = focusFusionState,
+            accentColor = adaptiveAccent,
+            onCancel = viewModel::stopFocusFusion,
+            modifier = Modifier.zIndex(44f),
+        )
     }
 
     if (focusFusionState.phase == com.hinnka.mycamera.camera.FocusFusionPhase.REVIEW ||

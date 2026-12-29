@@ -378,3 +378,150 @@ private fun decodeThumb(file: File, maxEdge: Int): Bitmap? = runCatching {
     if (rotated !== raw && !raw.isRecycled) raw.recycle()
     rotated
 }.getOrNull()
+
+/**
+ * Aesthetic dark frosted-glass live capture preview window shown during Focus Fusion sweeps.
+ * Displays the latest real-photo frame (no harsh heatmap), live progress bar, distance tag,
+ * compact captured thumbnail filmstrip, and a clean Cancel button.
+ */
+@Composable
+fun FocusFusionLiveCaptureWindow(
+    state: FocusFusionState,
+    accentColor: Color,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val latest = state.frames.lastOrNull()
+    val progress = if (state.totalCount > 0) {
+        (state.capturedCount.toFloat() / state.totalCount.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    var previewBmp by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(latest?.file?.absolutePath) {
+        val file = latest?.file ?: return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) { decodeThumb(file, 720) }
+        previewBmp = loaded
+    }
+    DisposableEffect(Unit) {
+        onDispose { previewBmp = null }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xD907080C))
+            .padding(horizontal = 20.dp, vertical = 32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Color(0xF012141C))
+                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        "Focus Fusion",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Hold steady • Capturing ${state.capturedCount} of ${state.totalCount}",
+                        color = Color(0xFFA1A1AA),
+                        fontSize = 11.sp,
+                    )
+                }
+                Text(
+                    latest?.distanceLabel ?: "Starting…",
+                    color = Color.Black,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+
+            // Aesthetic real-photo preview card (no purple heatmap)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF0A0B0F))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = previewBmp
+                if (bmp != null && !bmp.isRecycled) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Latest captured focus frame",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = accentColor, strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Capturing first plane…", color = Color(0xFFA1A1AA), fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Smooth progress bar
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress },
+                color = accentColor,
+                trackColor = Color.White.copy(alpha = 0.12f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50)),
+            )
+
+            // Captured thumbnail filmstrip
+            if (state.frames.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.frames.forEachIndexed { idx, frame ->
+                        FusionFrameThumbnail(
+                            frame = frame,
+                            isActive = idx == state.frames.lastIndex,
+                            accentColor = accentColor,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Temp cache only — Gallery stays clean",
+                    color = Color(0xFF71717A),
+                    fontSize = 10.sp,
+                )
+                TextButton(onClick = onCancel) {
+                    Text("Cancel", color = Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}

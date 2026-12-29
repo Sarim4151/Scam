@@ -273,27 +273,6 @@ fun FeaturesHubAndProAssistLayer(
                     ),
             )
         }
-        if (macroState.enabled && macroState.loupeZoomFactor > 1) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(if (macroState.loupeZoomFactor >= 8) 92.dp else if (macroState.loupeZoomFactor >= 4) 112.dp else 136.dp)
-                    .border(1.5.dp, Color(0xFF34D399).copy(alpha = 0.85f), CircleShape),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Text(
-                    text = "MACRO ${macroState.loupeZoomFactor}× LOUPE",
-                    color = Color(0xFF34D399),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xAA0A0A0D))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-        }
         if (!sheetOpen && !concertOpen && !calibrateOpen && !nightOpen && !macroOpen && !videoTuningOpen) {
             LiveBridgeOverlayBadges(accentColor = accentColor)
             ProVideoLiveEdgeBadges(viewModel = viewModel, accentColor = accentColor)
