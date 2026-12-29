@@ -10117,6 +10117,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         isNightMode = nightCfg.enabled,
                         exifIso = effectiveIso,
                         jpegQuality = photoQualityValue.coerceAtLeast(95),
+                        toneMapStrength = nightCfg.toneMapStrength,
+                        shadowsLift = nightCfg.shadowsLift,
+                        highlightGuardStrength = nightCfg.highlightGuardStrength,
+                        gyroMotionRadPerSec = nightSightPipeline.motionState.value.smoothedRadPerSec,
+                        skinSafeFaceRestore = nightCfg.saliencyFaceAeEnabled,
                     )
                 }
             }

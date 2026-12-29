@@ -79,6 +79,9 @@ fun NightModeSheet(
     }
 
     var localStrength by remember(cfg.shadowCleanStrength) { mutableFloatStateOf(cfg.shadowCleanStrength) }
+    var localToneMap by remember(cfg.toneMapStrength) { mutableFloatStateOf(cfg.toneMapStrength) }
+    var localShadows by remember(cfg.shadowsLift) { mutableFloatStateOf(cfg.shadowsLift) }
+    var localHlGuard by remember(cfg.highlightGuardStrength) { mutableFloatStateOf(cfg.highlightGuardStrength) }
 
     val nightAccent = Color(0xFFA78BFA)
 
@@ -216,6 +219,42 @@ fun NightModeSheet(
                     },
                     valueRange = 0f..1f,
                 )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Tone Map Strength", color = Color.White, fontSize = 13.sp)
+                    Text("${(localToneMap * 100).toInt()}%", color = nightAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Slider(
+                    value = localToneMap,
+                    onValueChange = { localToneMap = it },
+                    onValueChangeFinished = {
+                        UniversalNightModePlanner.update(context) { it.copy(toneMapStrength = localToneMap) }
+                    },
+                    valueRange = 0f..1f,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Shadows Lift", color = Color.White, fontSize = 13.sp)
+                    Text("${(localShadows * 100).toInt()}%", color = nightAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Slider(
+                    value = localShadows,
+                    onValueChange = { localShadows = it },
+                    onValueChangeFinished = {
+                        UniversalNightModePlanner.update(context) { it.copy(shadowsLift = localShadows) }
+                    },
+                    valueRange = 0f..1f,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Highlight Guard Strength", color = Color.White, fontSize = 13.sp)
+                    Text("${(localHlGuard * 100).toInt()}%", color = nightAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Slider(
+                    value = localHlGuard,
+                    onValueChange = { localHlGuard = it },
+                    onValueChangeFinished = {
+                        UniversalNightModePlanner.update(context) { it.copy(highlightGuardStrength = localHlGuard) }
+                    },
+                    valueRange = 0f..1f,
+                )
             }
 
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
@@ -325,6 +364,12 @@ fun NightModeSheet(
                 subtitle = "Neutralizes harsh yellow/orange streetlight casts",
                 checked = cfg.antiOrangeWb,
                 onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(antiOrangeWb = v) } },
+            )
+            NightToggleRow(
+                title = "Saliency / Face-Safe Night AE",
+                subtitle = "Protects faces & skin tones from blown-out background lamps",
+                checked = cfg.saliencyFaceAeEnabled,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(saliencyFaceAeEnabled = v) } },
             )
             NightToggleRow(
                 title = "Auto AI Night Boost (night_v3.onnx)",

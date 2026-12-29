@@ -423,6 +423,20 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                     .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             )
+            if (nightStack.active) {
+                Text(
+                    text = "■ STOP & MERGE",
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(Color(0xFFFACC15), RoundedCornerShape(8.dp))
+                        .clickable {
+                            com.hinnka.mycamera.camera.UniversalNightModePlanner.requestCancelStack()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
             Text(
                 text = if (loupePrevZoom != null) "★ 4×" else "★",
                 color = if (loupePrevZoom != null) Color.Black else Color(0xFFA78BFA),

@@ -74,6 +74,10 @@ object UniversalNightModePlanner {
         val moonModeEnabled: Boolean = false,
         val antiOrangeWb: Boolean = false,
         val autoAiNightV3: Boolean = true,
+        val toneMapStrength: Float = 0.28f,
+        val shadowsLift: Float = 0.65f,
+        val highlightGuardStrength: Float = 0.70f,
+        val saliencyFaceAeEnabled: Boolean = true,
     )
 
     data class NightModePlan(
@@ -108,7 +112,21 @@ object UniversalNightModePlanner {
     private val _stackProgress = MutableStateFlow(NightStackProgress())
     val stackProgress: StateFlow<NightStackProgress> = _stackProgress.asStateFlow()
 
+    @Volatile
+    private var _cancelStackRequested: Boolean = false
+
+    fun requestCancelStack() {
+        _cancelStackRequested = true
+    }
+
+    fun clearCancelStack() {
+        _cancelStackRequested = false
+    }
+
+    fun isCancelStackRequested(): Boolean = _cancelStackRequested
+
     fun updateStackProgress(active: Boolean, current: Int, total: Int) {
+        if (!active) _cancelStackRequested = false
         _stackProgress.value = NightStackProgress(active, current, total)
     }
 
@@ -146,6 +164,10 @@ object UniversalNightModePlanner {
                 moonModeEnabled = prefs.getBoolean("moon_mode", false),
                 antiOrangeWb = prefs.getBoolean("anti_orange_wb", false),
                 autoAiNightV3 = prefs.getBoolean("auto_ai_night_v3", true),
+                toneMapStrength = prefs.getFloat("tone_map_strength", 0.28f).coerceIn(0f, 1f),
+                shadowsLift = prefs.getFloat("shadows_lift", 0.65f).coerceIn(0f, 1f),
+                highlightGuardStrength = prefs.getFloat("highlight_guard_strength", 0.70f).coerceIn(0f, 1f),
+                saliencyFaceAeEnabled = prefs.getBoolean("saliency_face_ae", true),
             )
             loaded = true
         }
@@ -154,7 +176,12 @@ object UniversalNightModePlanner {
     fun update(context: Context, transform: (NightModeConfig) -> NightModeConfig) {
         ensureLoaded(context)
         val next = transform(_config.value).let {
-            it.copy(shadowCleanStrength = it.shadowCleanStrength.coerceIn(0f, 1f))
+            it.copy(
+                shadowCleanStrength = it.shadowCleanStrength.coerceIn(0f, 1f),
+                toneMapStrength = it.toneMapStrength.coerceIn(0f, 1f),
+                shadowsLift = it.shadowsLift.coerceIn(0f, 1f),
+                highlightGuardStrength = it.highlightGuardStrength.coerceIn(0f, 1f),
+            )
         }
         _config.value = next
         runCatching {
@@ -177,6 +204,10 @@ object UniversalNightModePlanner {
                 .putBoolean("moon_mode", next.moonModeEnabled)
                 .putBoolean("anti_orange_wb", next.antiOrangeWb)
                 .putBoolean("auto_ai_night_v3", next.autoAiNightV3)
+                .putFloat("tone_map_strength", next.toneMapStrength)
+                .putFloat("shadows_lift", next.shadowsLift)
+                .putFloat("highlight_guard_strength", next.highlightGuardStrength)
+                .putBoolean("saliency_face_ae", next.saliencyFaceAeEnabled)
                 .apply()
         }
     }

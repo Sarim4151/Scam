@@ -274,4 +274,64 @@ object RustImageEngine {
             nativeTiledL1AlignMerge(refPixels, candPixels, width, height, tileSize, searchRadius, noiseSigma, accR, accG, accB, accW) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeTemporalMedianMerge(
+        framesFlat: IntArray,
+        frameCount: Int,
+        width: Int,
+        height: Int,
+        ghostThreshold: Float,
+        outPixels: IntArray,
+    ): Int
+
+    @JvmStatic
+    private external fun nativeMotionDeblur(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strength: Float,
+    ): Int
+
+    /**
+     * Snap Camera HDR-inspired parallel temporal median merge with per-pixel ghost rejection.
+     * Eliminates hot pixels, chroma blotches, and passing objects across aligned ARGB frames.
+     */
+    fun temporalMedianMerge(
+        frames: List<IntArray>,
+        width: Int,
+        height: Int,
+        ghostThreshold: Float = 36f,
+    ): IntArray? {
+        if (!isAvailable || frames.size < 2 || width < 2 || height < 2) return null
+        val fc = frames.size.coerceAtMost(16)
+        val nLong = width.toLong() * height.toLong()
+        if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
+        val n = nLong.toInt()
+        if (frames.take(fc).any { it.size < n }) return null
+        val flat = IntArray(n * fc)
+        for (i in 0 until fc) {
+            System.arraycopy(frames[i], 0, flat, i * n, n)
+        }
+        val out = IntArray(n)
+        return runCatching {
+            if (nativeTemporalMedianMerge(flat, fc, width, height, ghostThreshold, out) == 1) out else null
+        }.getOrNull()
+    }
+
+    /**
+     * GCam-inspired lightweight edge-gated luminance motion deblur (`rayon`).
+     * Mutates [pixels] in-place while protecting deep shadows and clamping bright lamp halos.
+     */
+    fun motionDeblurInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strength: Float = 0.45f,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3 || strength <= 0.01f) return false
+        return runCatching {
+            nativeMotionDeblur(pixels, width, height, strength) == 1
+        }.getOrDefault(false)
+    }
 }

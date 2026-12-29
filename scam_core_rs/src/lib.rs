@@ -893,3 +893,165 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+
+/// Snap Camera HDR `nativeProcessLowlightmedian`-inspired parallel temporal median merge (`rayon`).
+/// Accepts a flat packed buffer of `frame_count` ARGB frames (`frame_count * w * h` ints),
+/// rejects ghost outliers beyond `ghost_threshold` from frame 0, and writes the clean merged
+/// pixels back into `out_pixels` (`w * h` ints).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeTemporalMedianMerge(
+    mut env: JNIEnv,
+    _class: JClass,
+    frames_flat: JIntArray,
+    frame_count: jint,
+    width: jint,
+    height: jint,
+    ghost_threshold: jfloat,
+    out_pixels: JIntArray,
+) -> jint {
+    if width < 2 || height < 2 || frame_count < 2 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let fc = frame_count.clamp(2, 16) as usize;
+    let Some(frame_len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let Some(total_len) = frame_len.checked_mul(fc) else {
+        return 0;
+    };
+    let flat_len = env.get_array_length(&frames_flat).unwrap_or(0) as usize;
+    let out_len = env.get_array_length(&out_pixels).unwrap_or(0) as usize;
+    if flat_len < total_len || out_len < frame_len {
+        return 0;
+    }
+    let mut flat = vec![0i32; total_len];
+    if env.get_int_array_region(&frames_flat, 0, &mut flat).is_err() {
+        return 0;
+    }
+    let g_thresh = if ghost_threshold.is_finite() {
+        ghost_threshold.clamp(8.0, 200.0)
+    } else {
+        36.0
+    };
+    let mut out = vec![0i32; frame_len];
+
+    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let base = y * w;
+        let mut rs = [0u8; 16];
+        let mut gs = [0u8; 16];
+        let mut bs = [0u8; 16];
+        for x in 0..w {
+            let idx = base + x;
+            let ref_c = flat[idx];
+            let ref_l = argb_luma(ref_c);
+            let mut k = 0usize;
+            rs[k] = ((ref_c >> 16) & 0xFF) as u8;
+            gs[k] = ((ref_c >> 8) & 0xFF) as u8;
+            bs[k] = (ref_c & 0xFF) as u8;
+            k += 1;
+            for f in 1..fc {
+                let c = flat[f * frame_len + idx];
+                if (argb_luma(c) - ref_l).abs() <= g_thresh {
+                    rs[k] = ((c >> 16) & 0xFF) as u8;
+                    gs[k] = ((c >> 8) & 0xFF) as u8;
+                    bs[k] = (c & 0xFF) as u8;
+                    k += 1;
+                }
+            }
+            rs[..k].sort_unstable();
+            gs[..k].sort_unstable();
+            bs[..k].sort_unstable();
+            let mid = k / 2;
+            let r = if k % 2 == 0 {
+                (rs[mid - 1] as i32 + rs[mid] as i32) / 2
+            } else {
+                rs[mid] as i32
+            };
+            let g = if k % 2 == 0 {
+                (gs[mid - 1] as i32 + gs[mid] as i32) / 2
+            } else {
+                gs[mid] as i32
+            };
+            let b = if k % 2 == 0 {
+                (bs[mid - 1] as i32 + bs[mid] as i32) / 2
+            } else {
+                bs[mid] as i32
+            };
+            let a = (ref_c >> 24) & 0xFF;
+            row[x] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&out_pixels, 0, &out).is_ok() {
+        1
+    } else {
+        0
+    }
+}
+
+/// GCam `deblur`-inspired lightweight edge-gated, halo-clamped luminance deconvolution (`rayon`).
+/// Tightens mild handheld micro-shake in Night shots without inflating shadow noise or ringing lamps.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeMotionDeblur(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    strength: jfloat,
+) -> jint {
+    if width < 3 || height < 3 || !strength.is_finite() || strength <= 0.01 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+    let lum = extract_luma_fast(&px);
+    let amt = strength.clamp(0.0, 1.0) * 0.85;
+    let mut out = px.clone();
+
+    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        if y == 0 || y >= h - 1 {
+            return;
+        }
+        let yw = y * w;
+        for x in 1..(w - 1) {
+            let i = yw + x;
+            let c_l = lum[i];
+            // Suppress amplification inside ultra-dark noisy flat regions
+            if c_l < 14.0 {
+                continue;
+            }
+            let avg_n = 0.25 * (lum[i - w] + lum[i + w] + lum[i - 1] + lum[i + 1]);
+            let hp = c_l - avg_n;
+            // Noise gate + soft halo clamp
+            if hp.abs() < 3.0 {
+                continue;
+            }
+            let boost = (hp * amt).clamp(-18.0, 18.0);
+            let new_l = (c_l + boost).clamp(0.0, 255.0);
+            let scale = if c_l > 1.0 { (new_l / c_l).clamp(0.65, 1.5) } else { 1.0 };
+            let c = px[i];
+            let a = (c >> 24) & 0xFF;
+            let r = (((c >> 16) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            let g = (((c >> 8) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            let b = ((c & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            row[x] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &out).is_ok() {
+        1
+    } else {
+        0
+    }
+}

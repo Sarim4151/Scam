@@ -58,6 +58,11 @@ object GcamNightSightEnhancer {
         isNightMode: Boolean,
         exifIso: Int,
         jpegQuality: Int = 95,
+        toneMapStrength: Float = 0.28f,
+        shadowsLift: Float = 0.65f,
+        highlightGuardStrength: Float = 0.70f,
+        gyroMotionRadPerSec: Float = 0f,
+        skinSafeFaceRestore: Boolean = true,
     ): Boolean {
         if (!photoFile.exists() || photoFile.length() <= 1024L) return false
         val res = DeviceCapabilityProfile.current()?.resources
@@ -90,23 +95,27 @@ object GcamNightSightEnhancer {
 
             // Adaptive gamma + gain: lifts pitch-dark 0.01-0.08 frames dramatically while keeping blacks grounded
             val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
-            val gamma = (ln(TARGET_NIGHT_MID_LUMA.toDouble()) / ln(safeMean.toDouble()))
+            val liftScale = (0.55f + 0.90f * shadowsLift.coerceIn(0f, 1f))
+            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.18f, 0.44f)
+            val gamma = (ln(targetMid.toDouble()) / ln(safeMean.toDouble()))
                 .toFloat()
-                .coerceIn(0.36f, 0.88f)
-            val linearGain = when {
+                .coerceIn(0.36f, 0.90f)
+            val linearGain = (when {
                 meanLuma < 0.03f -> 2.4f
                 meanLuma < 0.08f -> 1.75f
                 meanLuma < 0.14f -> 1.35f
                 else -> 1.12f
-            }
+            }) * (0.80f + 0.40f * shadowsLift.coerceIn(0f, 1f))
 
-            // Precompute 256-entry soft Night Sight tone LUT with smooth highlight shoulder
+            // Shadow-safe tone LUT with sky/black-floor anchor + streetlight highlight roll-off
+            val hlRoll = 0.08f + 0.42f * highlightGuardStrength.coerceIn(0f, 1f)
             val lut = IntArray(256) { i ->
                 val x = i / 255f
-                val lifted = (x * linearGain).coerceAtMost(1.4f).pow(gamma)
-                // Gentle black-floor anchor so lifted shadows don't turn milky grey
-                val anchored = if (lifted < 0.05f) lifted * 0.85f else lifted
-                val shoulder = anchored / (1f + 0.18f * (anchored - 0.72f).coerceAtLeast(0f))
+                val lifted = (x * linearGain).coerceAtMost(1.45f).pow(gamma)
+                // Smooth black-floor anchor so deep night skies remain rich black instead of milky grey
+                val skyWeight = ((lifted - 0.02f) / 0.07f).coerceIn(0f, 1f)
+                val anchored = lifted * (0.68f + 0.32f * skyWeight)
+                val shoulder = anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f))
                 (shoulder * 255f).roundToInt().coerceIn(0, 255)
             }
 
@@ -136,15 +145,27 @@ object GcamNightSightEnhancer {
             // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup
             if (n.toLong() <= 12_000_000L) {
                 RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = 34f)
-                // 3. Parallel Rust 8x8 tiled CLAHE for crisp Night Sight micro-contrast
-                RustImageEngine.claheLuminanceInPlace(
-                    pixels = px,
-                    width = w,
-                    height = h,
-                    gridSize = 8,
-                    clipLimit = 2.0f,
-                    blendStrength = 0.28f,
-                )
+                // 2b. Optional skin-safe gentle highlight/chroma balance for night portraits
+                if (skinSafeFaceRestore) {
+                    applySkinSafeNightRestore(px, w, h)
+                }
+                // 3. Lightweight gyro-guided motion deblur when mild handheld shake occurred
+                if (gyroMotionRadPerSec in 0.025f..0.35f) {
+                    val deblurStrength = ((gyroMotionRadPerSec - 0.02f) / 0.25f).coerceIn(0.20f, 0.65f)
+                    RustImageEngine.motionDeblurInPlace(px, w, h, strength = deblurStrength)
+                }
+                // 4. Parallel Rust 8x8 tiled CLAHE driven by Snap-style Tone Map Strength slider
+                val claheBlend = toneMapStrength.coerceIn(0f, 0.85f)
+                if (claheBlend > 0.02f) {
+                    RustImageEngine.claheLuminanceInPlace(
+                        pixels = px,
+                        width = w,
+                        height = h,
+                        gridSize = 8,
+                        clipLimit = 1.6f + 1.4f * claheBlend,
+                        blendStrength = claheBlend,
+                    )
+                }
             }
 
             val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
@@ -198,6 +219,28 @@ object GcamNightSightEnhancer {
             if (tmp.exists()) tmp.delete()
             out?.let { if (it !== src && !it.isRecycled) it.recycle() }
             if (!src.isRecycled) src.recycle()
+        }
+    }
+
+    private fun applySkinSafeNightRestore(px: IntArray, width: Int, height: Int) {
+        if (width < 4 || height < 4) return
+        // Mildly tame overly orange/magenta shadow skin casts without flattening texture
+        for (i in px.indices) {
+            val c = px[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            // Simple YCbCr skin-tone envelope
+            val y = 0.299f * r + 0.587f * g + 0.114f * b
+            if (y < 28f || y > 235f) continue
+            val cb = 128f - 0.168736f * r - 0.331264f * g + 0.5f * b
+            val cr = 128f + 0.5f * r - 0.418688f * g - 0.081312f * b
+            if (cb in 77f..127f && cr in 133f..173f) {
+                val nr = (r * 0.94f + y * 0.06f).roundToInt().coerceIn(0, 255)
+                val ng = (g * 0.96f + y * 0.04f).roundToInt().coerceIn(0, 255)
+                val nb = (b * 0.94f + y * 0.06f).roundToInt().coerceIn(0, 255)
+                px[i] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
+            }
         }
     }
 }

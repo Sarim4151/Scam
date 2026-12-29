@@ -228,6 +228,26 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         }
     }
 
+    /**
+     * Snap Camera HDR `nativeProcessLowlightmedian`-inspired temporal median burst merge in Rust.
+     * Drops hot pixels, chroma blotches, and passing objects across aligned ARGB frames.
+     */
+    fun mergeTemporalMedianArgbBurstRust(
+        frames: List<IntArray>,
+        width: Int,
+        height: Int,
+        ghostThreshold: Float = 36f,
+    ): IntArray {
+        if (frames.isEmpty() || width < 2 || height < 2) return frames.firstOrNull() ?: IntArray(0)
+        if (frames.size == 1) return frames[0]
+        return com.hinnka.mycamera.nativebridge.RustImageEngine.temporalMedianMerge(
+            frames = frames,
+            width = width,
+            height = height,
+            ghostThreshold = ghostThreshold,
+        ) ?: mergeAlignedArgbBurstRust(frames, width, height)
+    }
+
     /** Clamps extreme orange/green AWB tint swings in very low light while keeping natural mood. */
     fun clampNightAwbGains(rGain: Float, gGain: Float, bGain: Float): FloatArray {
         val g = max(gGain, 1e-4f)
@@ -373,14 +393,23 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         }
 
         val total = usableFrames.size
+        UniversalNightModePlanner.clearCancelStack()
         UniversalNightModePlanner.updateStackProgress(active = true, current = 0, total = total)
         try {
-            val prepared = usableFrames.mapIndexed { idx, frame ->
+            val collected = ArrayList<FloatArray>(usableFrames.size)
+            for ((idx, frame) in usableFrames.withIndex()) {
+                if (idx >= 2 && UniversalNightModePlanner.isCancelStackRequested()) {
+                    // User tapped Stop & Merge during long Astro/Night stack — finish early cleanly.
+                    break
+                }
                 UniversalNightModePlanner.updateStackProgress(active = true, current = idx + 1, total = total)
-                if (config.darkShadingCorrection) {
-                    DarkShadingCorrector.removeThermalBanding(frame, width, height)
-                } else frame
+                collected.add(
+                    if (config.darkShadingCorrection) {
+                        DarkShadingCorrector.removeThermalBanding(frame, width, height)
+                    } else frame,
+                )
             }
+            val prepared = collected
 
             // #3 Wire PyramidMotionAligner & StarFieldDriftAligner when enabled
             val aligned = if (prepared.size >= 2 && (config.starFieldAlign || config.motionRejectAlign)) {
