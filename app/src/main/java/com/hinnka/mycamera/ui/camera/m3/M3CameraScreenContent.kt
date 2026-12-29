@@ -470,8 +470,11 @@ internal fun M3CameraLayout(
         )
         val ndAccumState by viewModel.virtualNdState.collectAsState()
         val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
+        val activeMacroOn = viewModel.macroModeState.collectAsState().value.enabled
+        val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
+        val allowEngineSelector = state.isProfessionalMode || isMacroEngineActive
         var engineFilmStripOpen by remember { mutableStateOf(false) }
-        val showEngineFilmStrip = state.isProfessionalMode && engineFilmStripOpen
+        val showEngineFilmStrip = allowEngineSelector && engineFilmStripOpen
         var moreBentoOpen by remember { mutableStateOf(false) }
         var virtualNdPanelOpen by remember { mutableStateOf(false) }
         var splitCompareVisible by remember { mutableStateOf(false) }
@@ -501,22 +504,21 @@ internal fun M3CameraLayout(
             }
         }
         val activeConcertOn = com.hinnka.mycamera.camera.ConcertModeProfile.config.collectAsState().value.enabled
-        val activeMacroOn = viewModel.macroModeState.collectAsState().value.enabled
         val activeSceneProfileId by viewModel.activeSoulProfileId.collectAsState()
         val activeSceneCategory = remember(activeSceneProfileId) {
             com.hinnka.mycamera.camera.CameraSoulProfile.ALL
                 .firstOrNull { it.id == activeSceneProfileId }?.category?.name
         }
         val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(
-            engine = if (state.isProfessionalMode) rawRenderingEngine else RawRenderingEngine.Standard,
+            engine = if (allowEngineSelector) rawRenderingEngine else RawRenderingEngine.Standard,
             isProfessionalMode = state.isProfessionalMode,
             activeTabName = activeGlassTab.name,
             isConcert = activeConcertOn,
-            isMacro = activeMacroOn || activeGlassTab == GlassCameraTab.MACRO,
+            isMacro = isMacroEngineActive,
             sceneCategory = activeSceneCategory,
         )
-        LaunchedEffect(state.isProfessionalMode) {
-            if (!state.isProfessionalMode) engineFilmStripOpen = false
+        LaunchedEffect(allowEngineSelector) {
+            if (!allowEngineSelector) engineFilmStripOpen = false
         }
         val isProTabActive = activeGlassTab == GlassCameraTab.PRO || isProShootingMode
 
@@ -704,7 +706,7 @@ internal fun M3CameraLayout(
                     onAspectRatioChange(ratios[nextIdx])
                 },
                 onEnginePillClick = {
-                    if (!state.isProfessionalMode) {
+                    if (!allowEngineSelector) {
                         engineFilmStripOpen = false
                     } else {
                         if (!engineFilmStripOpen) {
@@ -1669,14 +1671,21 @@ internal fun M3CameraLayout(
                     autoUprightEnabled = autoUprightOn,
                     accentColor = adaptiveAccent,
                     onMacroClick = {
-                        val next = !macroHudState.enabled
-                        viewModel.setMacroModeEnabled(next)
-                        if (next) moreBentoOpen = false
+                        // Open Macro mode directly (not a toggle); use the viewfinder settings icon to configure/exit.
+                        activeGlassTab = GlassCameraTab.MACRO
+                        onCaptureModeSelected(CameraShootingMode.PHOTO)
+                        viewModel.setMacroModeEnabled(true)
+                        moreBentoOpen = false
                     },
                     onNightClick = {
-                        onRawToneMappingParametersChange(
-                            rawToneMappingParameters.copy(usePhotonHdr = !rawToneMappingParameters.usePhotonHdr)
-                        )
+                        // Open Night mode directly (not a toggle); use the viewfinder settings icon to configure/exit.
+                        activeGlassTab = GlassCameraTab.NIGHT
+                        onCaptureModeSelected(CameraShootingMode.PHOTO)
+                        onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = true))
+                        com.hinnka.mycamera.camera.UniversalNightModePlanner.update(contextForToast) {
+                            it.copy(enabled = true)
+                        }
+                        moreBentoOpen = false
                     },
                     onVirtualNdClick = {
                         moreBentoOpen = false

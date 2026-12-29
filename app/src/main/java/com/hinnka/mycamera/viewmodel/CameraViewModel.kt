@@ -4369,6 +4369,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             setExposureCompensation(0)
         }
+        updateYuvEnginePreviewPlan(lastResolvedYuvEnginePlan)
     }
 
     fun setMacroPreset(preset: com.hinnka.mycamera.camera.MacroPreset) {
@@ -4404,6 +4405,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 cameraController.switchToCameraId(restoreId)
             }
             setExposureCompensation(0)
+        }
+        if (next.enabled != prev.enabled) {
+            updateYuvEnginePreviewPlan(lastResolvedYuvEnginePlan)
         }
         if (next.enabled && !prev.enabled && macroPreviousFocusPeaking == null) {
             macroPreviousFocusPeaking = _focusPeakingEnabled.value
@@ -6753,10 +6757,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraController.setExposureCompensation(0)
     }
 
+    private var lastResolvedYuvEnginePlan: RawEnginePreviewPlan? = null
+
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
-        // Normal Photo, Macro, and Night always use the Standard rendering engine.
-        // Custom rendering engines are selectable only in Pro and Video modes.
-        val allowCustomEngine = state.value.captureMode == CaptureMode.VIDEO || state.value.isProfessionalMode
+        lastResolvedYuvEnginePlan = plan
+        // Normal Photo and Night always use the Standard rendering engine.
+        // Custom rendering engines are selectable in Pro, Video, and Macro modes.
+        val allowCustomEngine = state.value.captureMode == CaptureMode.VIDEO ||
+            state.value.isProfessionalMode ||
+            _macroModeState.value.enabled
         val effectivePlan = if (allowCustomEngine) plan else null
         val previousPlan = yuvEnginePreviewPlan
         if (previousPlan === effectivePlan) return
@@ -7525,9 +7534,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     withContext(kotlinx.coroutines.NonCancellable) {
                         if (!abortedByUser &&
                             state.value.captureMode != CaptureMode.VIDEO &&
-                            state.value.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_TORCH
+                            state.value.flashMode != android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF
                         ) {
-                            cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE)
+                            // Always turn flash OFF after capture completes so the LED/icon never stay stuck on
+                            // and MediaTek Dimensity preview returns cleanly to normal AE.
+                            cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF)
                         }
                         flashHoldActive.set(false)
                     }
@@ -9981,9 +9992,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
-            // Non-RAW JPEG saves apply custom RawRenderingEngine only in Pro & Video modes;
-            // Normal Photo, Macro, and Night always use the Standard rendering engine.
-            val allowCustomSaveEngine = settings.state.captureMode == CaptureMode.VIDEO || settings.state.isProfessionalMode
+            // Non-RAW JPEG saves apply custom RawRenderingEngine in Pro, Video & Macro modes;
+            // Normal Photo and Night always use the Standard rendering engine.
+            val allowCustomSaveEngine = settings.state.captureMode == CaptureMode.VIDEO ||
+                settings.state.isProfessionalMode ||
+                _macroModeState.value.enabled
             val applyPreviewEngine = allowCustomSaveEngine && !isRawCapture && !settings.preferences.phantomMode
             val activeEnginePlan = if (applyPreviewEngine) {
                 yuvEnginePreviewPlan ?: currentEnginePreviewSettings.value?.let { previewSettings ->

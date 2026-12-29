@@ -434,7 +434,7 @@ internal fun GlassTopToolbar(
                         )
                     }
                 }
-            } else if (state.isProfessionalMode) {
+            } else if (state.isProfessionalMode || activeTab == GlassCameraTab.MACRO) {
                 Row(
                     modifier = Modifier
                         .height(34.dp)

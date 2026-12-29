@@ -300,6 +300,42 @@ fun FeaturesHubAndProAssistLayer(
                         )
                     }
                 }
+                if (macroState.enabled) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC12211C))
+                            .border(1.dp, Color(0xFF34D399), CircleShape)
+                            .clickable { com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(true) },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Tune,
+                            contentDescription = "Macro Mode Settings",
+                            tint = Color(0xFF34D399),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                if (nightCfg.enabled) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC1A1526))
+                            .border(1.dp, Color(0xFFA78BFA), CircleShape)
+                            .clickable { UniversalNightModePlanner.setSheetOpen(true) },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Tune,
+                            contentDescription = "Night Mode Settings",
+                            tint = Color(0xFFA78BFA),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 if (isVideoMode) {
                     Box(
                         contentAlignment = Alignment.Center,

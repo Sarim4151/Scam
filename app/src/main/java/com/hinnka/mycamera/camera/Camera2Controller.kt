@@ -7407,6 +7407,10 @@ class Camera2Controller(private val context: Context) {
             // 预览不发送预闪触发器；支持 ON_ALWAYS_FLASH 时由 AE 模式保留闪光会话配置，
             // 实际闪光仍只由静态拍摄/预闪序列触发。
             applyBaseCameraSettings(this, isCapture = false)
+            if (_state.value.flashMode == CameraMetadata.FLASH_MODE_OFF) {
+                set(CaptureRequest.CONTROL_AE_LOCK, false)
+                set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
+            }
             setAePrecaptureTriggerIfSupported(
                 this,
                 CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE,
