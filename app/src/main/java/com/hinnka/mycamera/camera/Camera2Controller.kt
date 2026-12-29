@@ -221,6 +221,7 @@ class Camera2Controller(private val context: Context) {
         var lastResult: TotalCaptureResult? = null,
         var aeReady: Boolean = false,
         var afReady: Boolean = false,
+        var sawPrecapture: Boolean = false,
     )
 
     private data class MultiFrameTorchWarmupRequestTag(
@@ -1986,12 +1987,23 @@ class Camera2Controller(private val context: Context) {
                 }
             }
             StillFlashPhase.WAITING_AE_AF -> {
-                // The trigger result is eligible. Like MGC's per-key listeners, retain each
-                // completed condition while waiting for the other; AWB is not a prerequisite.
-                // Some (e.g. LEGACY) devices never report AE state; treat null as ready like the
-                // Android screen-flash guideline instead of waiting for the full timeout.
+                // Track whether the HAL actually entered PRECAPTURE/SEARCHING (pre-flash) before
+                // accepting CONVERGED / FLASH_REQUIRED; otherwise MediaTek/Snapdragon HALs report
+                // the previous frame's CONVERGED/FLASH_REQUIRED state on frame 0 and fire the still
+                // capture BEFORE the flash turns on.
+                val flashState = result.get(CaptureResult.FLASH_STATE)
+                val framesInPhase = result.frameNumber - (pending.firstResultFrameNumber ?: result.frameNumber)
+                if (aeState == CaptureResult.CONTROL_AE_STATE_PRECAPTURE ||
+                    aeState == CaptureResult.CONTROL_AE_STATE_SEARCHING
+                ) {
+                    pending.sawPrecapture = true
+                }
+                val flashNotCharging = flashState != CaptureResult.FLASH_STATE_CHARGING
+                val precaptureObservedOrSettled = pending.sawPrecapture || framesInPhase >= 4L
                 pending.aeReady = pending.aeReady ||
-                    ((aeMode == null || aeMode == request.get(CaptureRequest.CONTROL_AE_MODE)) &&
+                    (flashNotCharging &&
+                        precaptureObservedOrSettled &&
+                        (aeMode == null || aeMode == request.get(CaptureRequest.CONTROL_AE_MODE)) &&
                         (aeState == null ||
                             aeState == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
                             aeState == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED))
@@ -2122,7 +2134,7 @@ class Camera2Controller(private val context: Context) {
             return
         }
         when (pending.phase) {
-            StillFlashPhase.APPLYING_SESSION -> abortStillFlashPrecapture("flash session did not apply")
+            StillFlashPhase.APPLYING_SESSION -> completePrecapture(pending.lastResult, "flash session timeout fallback")
             StillFlashPhase.WAITING_AF_CONVERGENCE -> submitStillFlashPhase(pending, StillFlashPhase.WAITING_AE_AF)
             StillFlashPhase.WAITING_AE_AF -> completePrecapture(pending.lastResult, reason)
         }
