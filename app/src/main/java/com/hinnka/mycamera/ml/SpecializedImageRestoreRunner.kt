@@ -198,7 +198,8 @@ object SpecializedImageRestoreRunner {
                 resized
             }
         } finally {
-            if (workBmp !== source && !workBmp.isRecycled) workBmp.recycle()
+            if (workBmp !== safeSource && workBmp !== source && !workBmp.isRecycled) workBmp.recycle()
+            if (safeSource !== source && !safeSource.isRecycled) safeSource.recycle()
         }
     }
 
@@ -234,12 +235,16 @@ object SpecializedImageRestoreRunner {
         nchw: Boolean,
         outNchw: Boolean,
     ): Bitmap {
-        val scaled = Bitmap.createScaledBitmap(source, inW, inH, true)
+        val safeSource = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: return source
+        } else source
+        val scaled = Bitmap.createScaledBitmap(safeSource, inW, inH, true)
         val px = IntArray(inW * inH)
         try {
             scaled.getPixels(px, 0, inW, 0, 0, inW, inH)
         } finally {
-            if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+            if (scaled !== safeSource && scaled !== source && !scaled.isRecycled) scaled.recycle()
+            if (safeSource !== source && !safeSource.isRecycled) safeSource.recycle()
         }
         val isFloat = inTensor.dataType() == DataType.FLOAT32
         val qIn = inTensor.quantizationParams()
@@ -498,12 +503,7 @@ object SpecializedImageRestoreRunner {
                 if (patch !== rawOut && !rawOut.isRecycled) rawOut.recycle()
 
                 // Paste ONLY the masked pixels back into the untouched full-res source photo!
-                val safeSrc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
-                    source.copy(Bitmap.Config.ARGB_8888, false)
-                } else {
-                    source
-                } ?: return@runCatching null
-                val result = safeSrc.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching null
+                val result = workSrc.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching null
                 try {
                     val basePx = IntArray(cw * ch)
                     val patchPx = IntArray(cw * ch)

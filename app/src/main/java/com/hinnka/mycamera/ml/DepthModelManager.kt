@@ -358,9 +358,12 @@ object DepthModelManager {
                 appContext.noBackupFilesDir,
                 when (model) {
                     DepthModel.APPLE_DEPTH_PRO_2 -> "depth_pro_2_fp32_delegate_cache"
-                    DepthModel.DEPTH_ANYTHING_V3 -> "depth_estimator_delegate_cache"
+                    DepthModel.DEPTH_ANYTHING_V3 -> "depth_fp16_delegate_cache"
                 },
             )
+            val legacyCacheDir = if (model == DepthModel.DEPTH_ANYTHING_V3) {
+                File(appContext.noBackupFilesDir, "depth_estimator_delegate_cache")
+            } else null
             SharedDepthEstimator.uninstall(model) {
                 val installation = installationFor(model)
                 synchronized(installation.lock) {
@@ -369,6 +372,7 @@ object DepthModelManager {
                     synchronized(installation.verificationLock) {
                         if (directory.exists()) directory.deleteRecursively()
                         if (cacheDir.exists()) cacheDir.deleteRecursively()
+                        if (legacyCacheDir?.exists() == true) legacyCacheDir.deleteRecursively()
                         installation.verifiedStamp = null
                         installation.revision++
                         installation.initialized = true

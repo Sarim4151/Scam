@@ -881,8 +881,10 @@ private fun M3QuickSettingsSheetContent(
 
             // Model Selector & Dedicated Per-Mode Depth Model Toggle (every mode has its own ON/OFF)
             val proLabDepthState by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+            val nightDepthCfg by com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState()
             val modeDepthKey = when {
                 !isPhoto -> "VIDEO"
+                nightDepthCfg.enabled -> "NIGHT"
                 uiState.macroModeEnabled -> "MACRO"
                 uiState.isProfessionalMode -> "PRO"
                 else -> "PHOTO"

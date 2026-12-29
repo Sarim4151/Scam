@@ -44,6 +44,7 @@ object VideoFrameGrabber {
                 put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/Scam_FrameGrabs")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
             }
             val resolver = context.contentResolver
@@ -58,6 +59,10 @@ object VideoFrameGrabber {
             if (!ok) {
                 runCatching { resolver.delete(outUri, null, null) }
                 return@withContext null
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val doneValues = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                runCatching { resolver.update(outUri, doneValues, null, null) }
             }
             PLog.i(TAG, "Saved video frame grab: $fileName (${frame.width}x${frame.height})")
             outUri

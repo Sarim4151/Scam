@@ -1970,7 +1970,7 @@ internal fun M3CameraLayout(
                     visible = true,
                     activeProfileId = activeSoulProfileId,
                     keepSelectedEngine = keepManualEngineOnModeSwitch,
-                    accentColor = Color(0xFFFF4D36),
+                    accentColor = adaptiveAccent,
                     onKeepSelectedEngineChange = { viewModel.setKeepManualEngineOnModeSwitch(it) },
                     onSelectProfile = { profile ->
                         if (profile.id == activeSoulProfileId) {

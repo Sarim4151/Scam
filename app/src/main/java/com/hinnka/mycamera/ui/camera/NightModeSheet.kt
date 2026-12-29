@@ -319,7 +319,11 @@ fun NightModeSheet(
                 checked = cfg.infinityFocusLock,
                 onCheckedChange = { v ->
                     UniversalNightModePlanner.update(context) { it.copy(infinityFocusLock = v) }
-                    if (v) viewModel.setFocusDistance(0f)
+                    if (v) {
+                        viewModel.setFocusDistance(0f)
+                    } else {
+                        viewModel.setAutoFocus(true)
+                    }
                 },
             )
             NightToggleRow(

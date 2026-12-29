@@ -86,6 +86,7 @@ data class LiveVideoTelemetry(
     val markerCount: Int = 0,
     val audioLeftDbfs: Float = -60f,
     val audioRightDbfs: Float = -60f,
+    val audioClipping: Boolean = false,
     val waveformColumns: List<Float> = emptyList(),
 )
 
@@ -232,8 +233,10 @@ class VideoRecorder(
             _liveTelemetry.update { it.copy(waveformColumns = columns) }
         }
 
-        fun updateLiveAudioLevels(leftDbfs: Float, rightDbfs: Float) {
-            _liveTelemetry.update { it.copy(audioLeftDbfs = leftDbfs, audioRightDbfs = rightDbfs) }
+        fun updateLiveAudioLevels(leftDbfs: Float, rightDbfs: Float, clipping: Boolean = false) {
+            _liveTelemetry.update {
+                it.copy(audioLeftDbfs = leftDbfs, audioRightDbfs = rightDbfs, audioClipping = clipping)
+            }
         }
 
         private fun acquireSampleBuffer(minSize: Int): ByteArray {
@@ -572,7 +575,17 @@ class VideoRecorder(
                 if (audioDrainJob != null) {
                     queueAudioEndOfStream()
                 }
-                videoDrainJob?.join()
+                videoDrainJob?.let { drainJob ->
+                    val drained = withTimeoutOrNull(3_000L) {
+                        drainJob.join()
+                        true
+                    } ?: false
+                    if (!drained) {
+                        asyncVideoEosSeen = true
+                        drainJob.cancel()
+                        PLog.w(TAG, "Timed out waiting for video encoder drain during stop")
+                    }
+                }
                 audioDrainJob?.let { drainJob ->
                     val drained = withTimeoutOrNull(AUDIO_DRAIN_JOIN_TIMEOUT_MS) {
                         drainJob.join()
@@ -730,6 +743,7 @@ class VideoRecorder(
                     encH = (((height * pxScale).toInt() / 16) * 16).coerceAtLeast(16)
                 }
                 PLog.w(TAG, "Adjusted unsupported encoder size ${width}x$height -> ${encW}x$encH for $requestedCodecMime")
+                requestedSize = Size(encW, encH)
             }
             val isCbrSupported = capabilities.encoderCapabilities?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true
             val bitrateMode = if (isCbrSupported) {
@@ -1170,7 +1184,8 @@ class VideoRecorder(
                     com.hinnka.mycamera.video.MicIsolationMode.VOICE_FOCUS -> 0.9740f
                     com.hinnka.mycamera.video.MicIsolationMode.OFF -> 0f
                 }
-                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled || hpAlpha > 0f || audioSafetyPadEnabled) {
+                val needsDsp = audioCfg.gainLinear != 1f || audioCfg.limiterEnabled || hpAlpha > 0f || audioSafetyPadEnabled
+                run {
                     val endByte = frameAlignedRead - 1
                     var idx = 0
                     var ch = 0
@@ -1178,52 +1193,60 @@ class VideoRecorder(
                     var sumSqR = 0.0
                     var countL = 0
                     var countR = 0
+                    var peakClipped = false
                     while (idx < endByte) {
                         val lo = buffer[idx].toInt() and 0xFF
                         val hi = buffer[idx + 1].toInt()
                         var sample = ((hi shl 8) or lo).toShort().toFloat() / 32768f
-                        if (hpAlpha > 0f) {
-                            if (ch == 0) {
-                                var y = hpAlpha * (hpPrevOutL + sample - hpPrevInL)
-                                hpPrevInL = sample
-                                hpPrevOutL = y
-                                if (isWindCut) {
-                                    // Cascaded 2nd-order HPF (12 dB/oct rumble cut) + gust transient ducking
-                                    val y2 = hpAlpha * (hpStage2OutL + y - hpStage2InL)
-                                    hpStage2InL = y
-                                    hpStage2OutL = y2
-                                    y = y2
+                        if (needsDsp) {
+                            if (hpAlpha > 0f) {
+                                if (ch == 0) {
+                                    var y = hpAlpha * (hpPrevOutL + sample - hpPrevInL)
+                                    hpPrevInL = sample
+                                    hpPrevOutL = y
+                                    if (isWindCut) {
+                                        // Cascaded 2nd-order HPF (12 dB/oct rumble cut) + gust transient ducking
+                                        val y2 = hpAlpha * (hpStage2OutL + y - hpStage2InL)
+                                        hpStage2InL = y
+                                        hpStage2OutL = y2
+                                        y = y2
+                                    }
+                                    sample = y
+                                } else {
+                                    var y = hpAlpha * (hpPrevOutR + sample - hpPrevInR)
+                                    hpPrevInR = sample
+                                    hpPrevOutR = y
+                                    if (isWindCut) {
+                                        val y2 = hpAlpha * (hpStage2OutR + y - hpStage2InR)
+                                        hpStage2InR = y
+                                        hpStage2OutR = y2
+                                        y = y2
+                                    }
+                                    sample = y
                                 }
-                                sample = y
-                            } else {
-                                var y = hpAlpha * (hpPrevOutR + sample - hpPrevInR)
-                                hpPrevInR = sample
-                                hpPrevOutR = y
                                 if (isWindCut) {
-                                    val y2 = hpAlpha * (hpStage2OutR + y - hpStage2InR)
-                                    hpStage2InR = y
-                                    hpStage2OutR = y2
-                                    y = y2
+                                    val peak = kotlin.math.abs(sample)
+                                    val targetDuck = if (peak > 0.72f) (0.72f / peak).coerceAtLeast(0.45f) else 1f
+                                    val coeff = if (targetDuck < windDuckGain) 0.12f else 0.002f
+                                    windDuckGain += (targetDuck - windDuckGain) * coeff
+                                    sample *= windDuckGain
                                 }
-                                sample = y
                             }
-                            if (isWindCut) {
-                                val peak = kotlin.math.abs(sample)
-                                val targetDuck = if (peak > 0.72f) (0.72f / peak).coerceAtLeast(0.45f) else 1f
-                                val coeff = if (targetDuck < windDuckGain) 0.12f else 0.002f
-                                windDuckGain += (targetDuck - windDuckGain) * coeff
-                                sample *= windDuckGain
+                            sample *= audioCfg.gainLinear
+                            if (audioSafetyPadEnabled && activeAudioConfig.channelCount > 1 && ch == 1) {
+                                // Right channel records at -12 dB safety pad so loud peaks never ruin the take
+                                sample *= SAFETY_PAD_GAIN
                             }
+                            if (audioCfg.limiterEnabled) {
+                                sample = kotlin.math.tanh(sample.toDouble()).toFloat()
+                            }
+                            val out = (sample.coerceIn(-1f, 1f) * 32767f).toInt()
+                            buffer[idx] = (out and 0xFF).toByte()
+                            buffer[idx + 1] = ((out shr 8) and 0xFF).toByte()
                         }
-                        sample *= audioCfg.gainLinear
-                        if (audioSafetyPadEnabled && activeAudioConfig.channelCount > 1 && ch == 1) {
-                            // Right channel records at -12 dB safety pad so loud peaks never ruin the take
-                            sample *= SAFETY_PAD_GAIN
+                        if (kotlin.math.abs(sample) >= 0.985f) {
+                            peakClipped = true
                         }
-                        if (audioCfg.limiterEnabled) {
-                            sample = kotlin.math.tanh(sample.toDouble()).toFloat()
-                        }
-                        val out = (sample.coerceIn(-1f, 1f) * 32767f).toInt()
                         if (ch == 0 || activeAudioConfig.channelCount == 1) {
                             sumSqL += (sample * sample).toDouble()
                             countL += 1
@@ -1231,8 +1254,6 @@ class VideoRecorder(
                             sumSqR += (sample * sample).toDouble()
                             countR += 1
                         }
-                        buffer[idx] = (out and 0xFF).toByte()
-                        buffer[idx + 1] = ((out shr 8) and 0xFF).toByte()
                         if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         idx += 2
                     }
@@ -1243,7 +1264,7 @@ class VideoRecorder(
                             val rmsR = kotlin.math.sqrt(sumSqR / countR).coerceAtLeast(1e-4)
                             (20.0 * kotlin.math.log10(rmsR)).toFloat().coerceIn(-60f, 0f)
                         } else dbL
-                        updateLiveAudioLevels(dbL, dbR)
+                        updateLiveAudioLevels(dbL, dbR, peakClipped)
                     }
                 }
                 for (range in activeRanges) {
@@ -1693,7 +1714,12 @@ class VideoRecorder(
                 if (tlMult > 1) {
                     val idx = timelapseFrameCounter++
                     if (idx % tlMult != 0) {
-                        yuvFrame?.close()
+                        if (yuvFrame != null) {
+                            yuvFrame.close()
+                        } else {
+                            videoRenderer.consumeSkippedOesFrame()
+                        }
+                        statsIncomingFrames = (statsIncomingFrames - 1).coerceAtLeast(0)
                         continue
                     }
                 }
@@ -2022,6 +2048,7 @@ class VideoRecorder(
             try {
                 videoEncoder?.signalEndOfInputStream()
             } catch (e: IllegalStateException) {
+                asyncVideoEosSeen = true
                 PLog.w(TAG, "Video encoder EOS signal skipped during codec state change: ${e.message}")
             }
         }
@@ -2175,6 +2202,7 @@ class VideoRecorder(
         ) {
             val removed = preRecordVideoBuffer.removeFirst()
             preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            recycleSampleBuffer(removed.data)
         }
         // Keep ring aligned on a keyframe boundary for clean MP4 playback.
         while (preRecordVideoBuffer.size > 1 &&
@@ -2182,11 +2210,13 @@ class VideoRecorder(
         ) {
             val removed = preRecordVideoBuffer.removeFirst()
             preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            recycleSampleBuffer(removed.data)
         }
         val firstVideoUs = preRecordVideoBuffer.firstOrNull()?.info?.presentationTimeUs ?: return
         while (preRecordAudioBuffer.isNotEmpty() && preRecordAudioBuffer.first().info.presentationTimeUs < firstVideoUs) {
             val removed = preRecordAudioBuffer.removeFirst()
             preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+            recycleSampleBuffer(removed.data)
         }
     }
 

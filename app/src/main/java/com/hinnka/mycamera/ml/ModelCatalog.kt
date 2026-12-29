@@ -442,6 +442,9 @@ object ModelCatalog {
         entry.builtInDepthModel?.let { builtIn ->
             return DepthModelManager.isInstalled(context, builtIn)
         }
+        if (entry.id == MediaPipeFaceMeshEngine.MODEL_ID && MediaPipeFaceMeshEngine.isModelAvailable(context)) {
+            return true
+        }
         if (entry.id == "selfie_multiclass_256" && SelfieMulticlassSegmenter.isAvailable(context)) {
             return true
         }
@@ -664,10 +667,15 @@ object ModelCatalog {
         return runCatching {
             when (entry.category) {
                 CatalogModelCategory.DEPTH -> {
+                    val outType = if (entry.id.contains("metric3d", ignoreCase = true)) {
+                        DepthOutputType.DEPTH
+                    } else {
+                        DepthOutputType.INVERSE_DEPTH
+                    }
                     val imported = DepthModelManager.importModel(
                         context = context,
                         uri = Uri.fromFile(tfliteFile),
-                        outputType = DepthOutputType.INVERSE_DEPTH,
+                        outputType = outType,
                     )
                     imported.displayName
                 }

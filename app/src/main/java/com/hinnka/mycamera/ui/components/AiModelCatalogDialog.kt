@@ -264,19 +264,28 @@ private fun CatalogModelItem(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            TextButton(enabled = !anyDownloading, onClick = onDownload) {
+            val isBundledOrManual = entry.downloadUrl.isBlank()
+            if (!isBundledOrManual || isBuiltInDepth) {
+                TextButton(enabled = !anyDownloading, onClick = onDownload) {
+                    Text(
+                        when {
+                            isDownloading -> "Downloading ${(progress * 100).toInt()}%"
+                            isInstalled && isBuiltInDepth -> "Installed"
+                            isInstalled -> "Re-download"
+                            else -> "Download & Install"
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            } else {
                 Text(
-                    when {
-                        isDownloading -> "Downloading ${(progress * 100).toInt()}%"
-                        isInstalled && isBuiltInDepth -> "Installed"
-                        isInstalled -> "Re-download"
-                        else -> "Download & Install"
-                    },
-                    maxLines = 1,
-                    softWrap = false,
+                    if (isInstalled) "Bundled Offline ✓" else "Manual Import",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (isInstalled && !isDownloading) {
+            if (isInstalled && !isDownloading && !isBundledOrManual) {
                 TextButton(enabled = !anyDownloading, onClick = onDelete) {
                     Text(
                         "Delete",

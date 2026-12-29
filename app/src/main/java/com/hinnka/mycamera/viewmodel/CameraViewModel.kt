@@ -891,6 +891,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun runAebBurst() {
+        if (aebCaptureController.state.value.inProgress) return
         val mode = aebCaptureController.state.value.mode
         if (mode == com.hinnka.mycamera.camera.AebMode.OFF) {
             capture()
@@ -913,9 +914,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 steps.forEachIndexed { idx, evIdx ->
                     setExposureCompensation(evIdx)
                     kotlinx.coroutines.delay(140L)
-                    capture()
+                    submitPhotoCapture()
                     aebCaptureController.markShot(idx + 1)
-                    kotlinx.coroutines.delay(450L)
+                    // Wait for current shot to finish (up to 3.5s) instead of fixed 450ms delay
+                    kotlinx.coroutines.withTimeoutOrNull(3_500L) {
+                        kotlinx.coroutines.delay(120L)
+                        state.firstOrNull { !it.isCapturing }
+                    }
+                    kotlinx.coroutines.delay(120L)
                 }
             } finally {
                 setExposureCompensation(baseEv)
@@ -1166,6 +1172,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val st = state.value
         return when {
             st.captureMode == CaptureMode.VIDEO -> "VIDEO"
+            st.captureMode == CaptureMode.PORTRAIT -> "PORTRAIT"
             com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled -> "NIGHT"
             _macroModeState.value.enabled -> "MACRO"
             st.isProfessionalMode -> "PRO"
@@ -6604,7 +6611,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val ok = cameraController.captureVideoFrame { snapshot ->
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    val bmp = snapshot.bitmap
+                    val rawBmp = snapshot.bitmap
+                    val matrix = android.graphics.Matrix().apply {
+                        // glReadPixels is bottom-to-top; flip Y and apply mirror + orientation hint
+                        postScale(if (snapshot.isMirrored) -1f else 1f, -1f)
+                        if (snapshot.orientationDegrees != 0) {
+                            postRotate(snapshot.orientationDegrees.toFloat())
+                        }
+                    }
+                    val upright = android.graphics.Bitmap.createBitmap(
+                        rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true
+                    )
+                    if (upright !== rawBmp && !rawBmp.isRecycled) rawBmp.recycle()
                     val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
                     val name = "SCAM_SNAP_${stamp}.jpg"
                     val values = android.content.ContentValues().apply {
@@ -6613,16 +6631,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         put(android.provider.MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                             put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_DCIM}/Scam_LiveSnaps")
+                            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
                         }
                     }
                     val resolver = app.contentResolver
                     val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                     if (uri != null) {
                         resolver.openOutputStream(uri)?.use { out ->
-                            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+                            upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            val done = android.content.ContentValues().apply {
+                                put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                            }
+                            runCatching { resolver.update(uri, done, null, null) }
                         }
                     }
-                    if (!bmp.isRecycled) bmp.recycle()
+                    if (!upright.isRecycled) upright.recycle()
                     launch(Dispatchers.Main) {
                         android.widget.Toast.makeText(
                             app,
@@ -6762,8 +6787,22 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val orientationOffset = userPreferences.value.cameraOrientationOffsets[
                     currentState.currentCameraId
                 ] ?: 0
-                gyroflowLogger.startRecording(getApplication())
+                val delaySec = videoCountdownSeconds.value
                 viewModelScope.launch {
+                    if (delaySec > 0) {
+                        val app = getApplication<android.app.Application>()
+                        for (rem in delaySec downTo 1) {
+                            if (state.value.captureMode != CaptureMode.VIDEO || state.value.videoRecordingState.isRecording) {
+                                return@launch
+                            }
+                            android.widget.Toast.makeText(app, "Recording in ${rem}s…", android.widget.Toast.LENGTH_SHORT).show()
+                            delay(1_000L)
+                        }
+                        if (state.value.captureMode != CaptureMode.VIDEO || state.value.videoRecordingState.isRecording) {
+                            return@launch
+                        }
+                    }
+                    gyroflowLogger.startRecording(getApplication())
                     audioConsoleController.stopMeteringAndAwait()
                     cameraController.startVideoRecording(
                         creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
@@ -6772,6 +6811,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }
+            return
+        }
+        if (aebCaptureController.state.value.mode != com.hinnka.mycamera.camera.AebMode.OFF &&
+            !aebCaptureController.state.value.inProgress
+        ) {
+            runAebBurst()
             return
         }
 
@@ -6887,11 +6932,22 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         ) {
             if (!flashHoldActive.compareAndSet(false, true)) return
             viewModelScope.launch {
+                var abortedByUser = false
                 try {
                     // Hold real torch LED ON for ~2.8s so AE/AWB/AF settle under real light,
                     // avoiding MediaTek Dimensity single-pulse sync black photos.
                     cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_TORCH)
-                    delay(2800L)
+                    val waitSlices = 14 // 14 * 200ms = 2800ms
+                    for (i in 0 until waitSlices) {
+                        delay(200L)
+                        val st = state.value
+                        if (st.captureMode == CaptureMode.VIDEO ||
+                            st.flashMode == android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF
+                        ) {
+                            abortedByUser = true
+                            return@launch
+                        }
+                    }
                     val savedDeferred = async {
                         withTimeoutOrNull(4_500L) {
                             imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
@@ -6902,7 +6958,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     savedDeferred.await()
                 } finally {
                     withContext(kotlinx.coroutines.NonCancellable) {
-                        cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE)
+                        if (!abortedByUser && state.value.captureMode != CaptureMode.VIDEO) {
+                            cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_SINGLE)
+                        }
                         flashHoldActive.set(false)
                     }
                 }
@@ -9462,23 +9520,30 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 if (photoFile.exists() && photoFile.length() > 0L) {
                     withContext(Dispatchers.IO) {
                         runCatching {
+                            val srcExif = runCatching {
+                                androidx.exifinterface.media.ExifInterface(photoFile.absolutePath)
+                            }.getOrNull()
                             val opts = android.graphics.BitmapFactory.Options().apply {
                                 inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
                             }
                             var bmp = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
                                 ?: return@runCatching
+                            var modified = false
                             try {
                                 if (shouldRunHighIsoDenoise) {
+                                    val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
                                     val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
                                         context = context,
                                         modelName = "ffdnet_color.onnx",
                                         source = bmp,
                                         tileSize = 256,
                                         scale = 1,
+                                        sigma = isoSigma,
                                     )
                                     if (denoised != null && denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = denoised
+                                        modified = true
                                     }
                                 }
                                 if (shouldRunNightAi) {
@@ -9489,10 +9554,44 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     if (boosted !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = boosted
+                                        modified = true
                                     }
                                 }
-                                photoFile.outputStream().use { out ->
-                                    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, out)
+                                if (modified) {
+                                    val tmpFile = java.io.File(photoFile.parentFile, "${photoFile.name}.ai_tmp")
+                                    tmpFile.outputStream().use { out ->
+                                        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, out)
+                                        out.flush()
+                                    }
+                                    if (srcExif != null) {
+                                        runCatching {
+                                            val dstExif = androidx.exifinterface.media.ExifInterface(tmpFile.absolutePath)
+                                            val tags = listOf(
+                                                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                                androidx.exifinterface.media.ExifInterface.TAG_MAKE,
+                                                androidx.exifinterface.media.ExifInterface.TAG_MODEL,
+                                                androidx.exifinterface.media.ExifInterface.TAG_DATETIME,
+                                                androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,
+                                                androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME,
+                                                androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER,
+                                                androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+                                                androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH,
+                                                androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+                                                androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE,
+                                                androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF,
+                                                androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE,
+                                                androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE_REF,
+                                            )
+                                            tags.forEach { tag ->
+                                                srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) }
+                                            }
+                                            dstExif.saveAttributes()
+                                        }
+                                    }
+                                    if (!tmpFile.renameTo(photoFile)) {
+                                        tmpFile.copyTo(photoFile, overwrite = true)
+                                        tmpFile.delete()
+                                    }
                                 }
                             } finally {
                                 if (!bmp.isRecycled) bmp.recycle()

@@ -101,6 +101,13 @@ fun ProPhotoControlsSheet(
                                     RawRenderingEngine.entries.firstOrNull { it.name == data.engineName }?.let {
                                         viewModel.setRawColorEngine(it)
                                     }
+                                    if (data.iso > 0) viewModel.setIso(data.iso)
+                                    if (data.shutterNs > 0L) viewModel.setShutterSpeed(data.shutterNs)
+                                    if (data.wbKelvin in 2000..10000) viewModel.setAwbTemperature(data.wbKelvin)
+                                    if (data.depthOn != viewModel.isDepthEnabledForCurrentMode()) {
+                                        viewModel.toggleDepthForMode()
+                                    }
+                                    ProPhotoControlsStore.update(context) { it.copy(activeSlot = slot) }
                                     Toast.makeText(context, "Recalled $slot (${data.engineName.ifBlank { "Current" }})", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "Tap Save below to store $slot", Toast.LENGTH_SHORT).show()

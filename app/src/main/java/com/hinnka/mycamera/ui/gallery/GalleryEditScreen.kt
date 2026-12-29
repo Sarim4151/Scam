@@ -1740,9 +1740,10 @@ fun GalleryEditScreen(
                                         aiRestoreScope.launch {
                                             val aiBmp = pendingAiBitmap
                                             val targetId = currentEditSourcePhoto.id
-                                            if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
+                                            if (aiBmp != null) {
+                                                val stepsToSave = appliedAiSteps.toList().ifEmpty { listOf("AI Edit") }
                                                 val ok = com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
-                                                    context, targetId, aiBmp, appliedAiSteps.toList()
+                                                    context, targetId, aiBmp, stepsToSave
                                                 )
                                                 if (!ok) {
                                                     isSaving = false
@@ -1794,9 +1795,10 @@ fun GalleryEditScreen(
                                         aiRestoreScope.launch {
                                             val aiBmp = pendingAiBitmap
                                             val targetId = currentEditSourcePhoto.id
-                                            if (aiBmp != null && appliedAiSteps.isNotEmpty()) {
+                                            if (aiBmp != null) {
+                                                val stepsToSave = appliedAiSteps.toList().ifEmpty { listOf("AI Edit") }
                                                 val ok = com.hinnka.mycamera.gallery.GalleryAiEditStore.saveEditedLayer(
-                                                    context, targetId, aiBmp, appliedAiSteps.toList()
+                                                    context, targetId, aiBmp, stepsToSave
                                                 )
                                                 if (!ok) {
                                                     isSaving = false

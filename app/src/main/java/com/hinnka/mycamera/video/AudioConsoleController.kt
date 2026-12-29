@@ -195,7 +195,7 @@ class AudioConsoleController(private val context: Context) {
             meterJob?.cancel()
             meterJob = null
         }
-        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f, clippingDetected = false) }
     }
 
     suspend fun stopMeteringAndAwait() {
@@ -206,7 +206,7 @@ class AudioConsoleController(private val context: Context) {
             }
         }
         jobToJoin?.join()
-        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f) }
+        _state.update { it.copy(isMonitoring = false, leftDbfs = -60f, rightDbfs = -60f, clippingDetected = false) }
     }
 
     fun release() {

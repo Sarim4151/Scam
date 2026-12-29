@@ -243,6 +243,14 @@ class RealtimeVideoRenderer(
      *
      * @return 写入编码器的帧时间戳（纳秒）；没有有效帧时返回 null。
      */
+    fun consumeSkippedOesFrame() {
+        if (!initialized || inputMode != VideoInputMode.OES) return
+        if (!makeCurrent()) return
+        if (cameraFramePending.getAndSet(false)) {
+            runCatching { cameraSurfaceTexture?.updateTexImage() }
+        }
+    }
+
     fun renderLatestFrame(
         mapPresentationTimeNs: (cameraTimestampNs: Long) -> Long,
         yuvImage: Image? = null,
@@ -319,6 +327,14 @@ class RealtimeVideoRenderer(
         timing.gpu("color.draw") {
             val firstLayer = layers.first()
             val postProcess = postProcessEnabled
+            if (postProcess && intermediateFboId == 0) {
+                initializeIntermediateFramebuffer()
+            }
+            if (postProcess && layers.size > 1 && finalColorFboId == 0) {
+                val finalTarget = createColorFramebuffer("final color")
+                finalColorTextureId = finalTarget.first
+                finalColorFboId = finalTarget.second
+            }
             val firstTargetFbo = if (layers.size > 1 || postProcess) intermediateFboId else 0
             drawLayer(
                 layer = firstLayer,

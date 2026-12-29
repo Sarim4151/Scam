@@ -3251,11 +3251,15 @@ void main() {
             lutLuminanceGainProgram = 0
         }
         // 释放 HDF 资源
-        if (hdfExtractBlurHProgram != 0) { GlUniformCache.invalidate(hdfExtractBlurHProgram); GLES30.glDeleteProgram(hdfExtractBlurHProgram) }
-        if (hdfBlurVProgram != 0) { GlUniformCache.invalidate(hdfBlurVProgram); GLES30.glDeleteProgram(hdfBlurVProgram) }
-        if (softLightBlurHProgram != 0) { GlUniformCache.invalidate(softLightBlurHProgram); GLES30.glDeleteProgram(softLightBlurHProgram) }
-        if (clarityDownsampleProgram != 0) { GlUniformCache.invalidate(clarityDownsampleProgram); GLES30.glDeleteProgram(clarityDownsampleProgram) }
-        if (clarityCompositeProgram != 0) { GlUniformCache.invalidate(clarityCompositeProgram); GLES30.glDeleteProgram(clarityCompositeProgram) }
+        if (curveTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(curveTextureId), 0)
+            curveTextureId = 0
+        }
+        if (hdfExtractBlurHProgram != 0) { GlUniformCache.invalidate(hdfExtractBlurHProgram); GLES30.glDeleteProgram(hdfExtractBlurHProgram); hdfExtractBlurHProgram = 0 }
+        if (hdfBlurVProgram != 0) { GlUniformCache.invalidate(hdfBlurVProgram); GLES30.glDeleteProgram(hdfBlurVProgram); hdfBlurVProgram = 0 }
+        if (softLightBlurHProgram != 0) { GlUniformCache.invalidate(softLightBlurHProgram); GLES30.glDeleteProgram(softLightBlurHProgram); softLightBlurHProgram = 0 }
+        if (clarityDownsampleProgram != 0) { GlUniformCache.invalidate(clarityDownsampleProgram); GLES30.glDeleteProgram(clarityDownsampleProgram); clarityDownsampleProgram = 0 }
+        if (clarityCompositeProgram != 0) { GlUniformCache.invalidate(clarityCompositeProgram); GLES30.glDeleteProgram(clarityCompositeProgram); clarityCompositeProgram = 0 }
 
         releaseEgl()
         isInitialized = false

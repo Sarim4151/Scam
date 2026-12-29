@@ -67,8 +67,13 @@ fun resolveVideoEncoderColorConfig(
         colorStandard = colorStandard,
         // Android/ISO container metadata没有 Apple Log / V-Log / LogC4 等传递函数枚举。
         // 为了让播放器不对 Log 视频进行 HDR 色调映射而丢失灰片效果，
-        // 必须将其显式标记为 SDR 传递函数（避免 10-bit 编码时被默认当成 HLG/PQ）
-        colorTransfer = MediaFormat.COLOR_TRANSFER_SDR_VIDEO,
+        // HLG BT.2020 must carry COLOR_TRANSFER_HLG so HDR players activate HLG tone mapping;
+        // other custom Log profiles use SDR transfer to preserve flat log gamut.
+        colorTransfer = if (request.logProfile == VideoLogProfile.HLG_BT2020) {
+            MediaFormat.COLOR_TRANSFER_HLG
+        } else {
+            MediaFormat.COLOR_TRANSFER_SDR_VIDEO
+        },
         colorRange = MediaFormat.COLOR_RANGE_LIMITED,
         codecProfile = codecProfile,
         prefer10BitInputSurface = codecProfile != null,

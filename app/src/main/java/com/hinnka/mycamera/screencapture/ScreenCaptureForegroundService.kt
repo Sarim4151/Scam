@@ -88,7 +88,7 @@ class ScreenCaptureForegroundService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, ScreenCaptureForegroundService::class.java)
-            context.startService(intent)
+            androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {

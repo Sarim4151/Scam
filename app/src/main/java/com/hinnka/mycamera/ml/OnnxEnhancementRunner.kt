@@ -45,16 +45,26 @@ object OnnxEnhancementRunner {
         "rrdbnet_lowlight_4x_sr_onnx.onnx" to "rrdb_sr.onnx",
     )
 
+    private val stagingLock = Any()
+
     fun modelFile(context: Context, modelName: String): File {
         val dir = modelsDir(context)
         val canonical = CATALOG_ALIASES[modelName] ?: modelName
         val primary = File(dir, canonical)
         if (primary.isFile && primary.length() > 1024L) return primary
-        // Auto-stage bundled offline denoisers from assets/denoise/ if present.
+        // Auto-stage bundled offline denoisers/night models atomically via .tmp rename.
         BUNDLED_ASSETS[canonical]?.let { assetPath ->
-            runCatching {
-                context.assets.open(assetPath).use { inp ->
-                    primary.outputStream().use { out -> inp.copyTo(out) }
+            synchronized(stagingLock) {
+                if (primary.isFile && primary.length() > 1024L) return primary
+                runCatching {
+                    val tmp = File(dir, "$canonical.tmp")
+                    context.assets.open(assetPath).use { inp ->
+                        tmp.outputStream().use { out -> inp.copyTo(out) }
+                    }
+                    if (!tmp.renameTo(primary)) {
+                        tmp.copyTo(primary, overwrite = true)
+                        tmp.delete()
+                    }
                 }
             }
             if (primary.isFile && primary.length() > 1024L) return primary
@@ -131,12 +141,17 @@ object OnnxEnhancementRunner {
         tileSize: Int = 256,
         overlap: Int = 24,
         scale: Int = 1,
+        sigma: Float = 0.08f,
     ): Bitmap? {
         val file = modelFile(context, modelName)
         if (!file.isFile) return null
         val session = getSession(file) ?: return null
         val ortEnv = env ?: return null
-        val inputName = session.inputNames.firstOrNull() ?: return null
+        val inputNames = session.inputNames.toList()
+        val inputName = inputNames.firstOrNull { !it.equals("sigma", ignoreCase = true) }
+            ?: inputNames.firstOrNull() ?: return null
+        val sigmaInputName = inputNames.firstOrNull { it.equals("sigma", ignoreCase = true) }
+            ?: inputNames.getOrNull(1)?.takeIf { it != inputName }
 
         var swSrc: Bitmap? = null
         return runCatching {
@@ -193,41 +208,59 @@ object OnnxEnhancementRunner {
 
                     val shape = longArrayOf(1L, 3L, tileSize.toLong(), tileSize.toLong())
                     val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(inData), shape)
-                    tensor.use { t ->
-                        session.run(mapOf(inputName to t)).use { result ->
-                            val outTensor = result[0] as? OnnxTensor ?: return@use
-                            val fb = outTensor.floatBuffer
-                            val outTile = tileSize * scale
-                            val outPlane = outTile * outTile
-                            val outData = FloatArray(fb.remaining())
-                            fb.get(outData)
-                            if (outData.size >= 3 * outPlane) {
-                                val fade = (overlap * scale).coerceAtLeast(1)
-                                for (oy in 0 until outTile) {
-                                    val gy = ty * scale + oy
-                                    if (gy >= outH) continue
-                                    val wy = minOf(
-                                        1f,
-                                        minOf(oy + 1, outTile - oy).toFloat() / fade,
-                                    ).coerceAtLeast(0.05f)
-                                    for (ox in 0 until outTile) {
-                                        val gx = tx * scale + ox
-                                        if (gx >= outW) continue
-                                        val wx = minOf(
+                    val sigmaTensor = sigmaInputName?.let { sName ->
+                        val sInfo = session.inputInfo[sName]?.info as? ai.onnxruntime.TensorInfo
+                        val sShape = sInfo?.shape?.map { if (it > 0L) it else 1L }?.toLongArray()
+                            ?: longArrayOf(1L, 1L, 1L, 1L)
+                        val sCount = sShape.fold(1L) { acc, d -> acc * d }.toInt().coerceAtLeast(1)
+                        val sBuf = FloatArray(sCount) { sigma.coerceIn(0.01f, 0.35f) }
+                        OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(sBuf), sShape)
+                    }
+                    try {
+                        val inputs = if (sigmaInputName != null && sigmaTensor != null) {
+                            mapOf(inputName to tensor, sigmaInputName to sigmaTensor)
+                        } else {
+                            mapOf(inputName to tensor)
+                        }
+                        synchronized(this) {
+                            session.run(inputs).use { result ->
+                                val outTensor = result[0] as? OnnxTensor ?: return@use
+                                val fb = outTensor.floatBuffer
+                                val outTile = tileSize * scale
+                                val outPlane = outTile * outTile
+                                val outData = FloatArray(fb.remaining())
+                                fb.get(outData)
+                                if (outData.size >= 3 * outPlane) {
+                                    val fade = (overlap * scale).coerceAtLeast(1)
+                                    for (oy in 0 until outTile) {
+                                        val gy = ty * scale + oy
+                                        if (gy >= outH) continue
+                                        val wy = minOf(
                                             1f,
-                                            minOf(ox + 1, outTile - ox).toFloat() / fade,
+                                            minOf(oy + 1, outTile - oy).toFloat() / fade,
                                         ).coerceAtLeast(0.05f)
-                                        val wgt = wx * wy
-                                        val oIdx = oy * outTile + ox
-                                        val gIdx = gy * outW + gx
-                                        accR[gIdx] += outData[oIdx].coerceIn(0f, 1f) * wgt
-                                        accG[gIdx] += outData[outPlane + oIdx].coerceIn(0f, 1f) * wgt
-                                        accB[gIdx] += outData[2 * outPlane + oIdx].coerceIn(0f, 1f) * wgt
-                                        accW[gIdx] += wgt
+                                        for (ox in 0 until outTile) {
+                                            val gx = tx * scale + ox
+                                            if (gx >= outW) continue
+                                            val wx = minOf(
+                                                1f,
+                                                minOf(ox + 1, outTile - ox).toFloat() / fade,
+                                            ).coerceAtLeast(0.05f)
+                                            val wgt = wx * wy
+                                            val oIdx = oy * outTile + ox
+                                            val gIdx = gy * outW + gx
+                                            accR[gIdx] += outData[oIdx].coerceIn(0f, 1f) * wgt
+                                            accG[gIdx] += outData[outPlane + oIdx].coerceIn(0f, 1f) * wgt
+                                            accB[gIdx] += outData[2 * outPlane + oIdx].coerceIn(0f, 1f) * wgt
+                                            accW[gIdx] += wgt
+                                        }
                                     }
                                 }
                             }
                         }
+                    } finally {
+                        runCatching { tensor.close() }
+                        runCatching { sigmaTensor?.close() }
                     }
                     if (tx + tileSize >= inW) break
                     x0 += step
@@ -254,7 +287,11 @@ object OnnxEnhancementRunner {
 
     @Synchronized
     fun invalidate(modelName: String) {
-        sessions.entries.filter { it.key.endsWith(File.separator + modelName) || it.key == modelName }.forEach { (k, s) ->
+        val canonical = CATALOG_ALIASES[modelName] ?: modelName
+        sessions.entries.filter {
+            it.key.endsWith(File.separator + canonical) || it.key == canonical ||
+                it.key.endsWith(File.separator + modelName) || it.key == modelName
+        }.forEach { (k, s) ->
             runCatching { s.close() }
             sessions.remove(k)
         }

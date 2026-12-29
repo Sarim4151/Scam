@@ -49,13 +49,16 @@ fun GalleryPortraitRefocusDialog(
     var aperture by remember { mutableFloatStateOf(PortraitOpticsStore.state.value.apertureFStop) }
     var bgStyle by remember { mutableStateOf(PortraitOpticsStore.state.value.backgroundStyle) }
     var isApplying by remember { mutableStateOf(false) }
-    val hasDepth = remember(depthKey) {
-        PortraitDepthSidecarStore.lastDepthMap != null ||
-            PortraitDepthSidecarStore.loadFromDisk(context, depthKey) != null
+    var hasDepth by remember(depthKey) { mutableStateOf(false) }
+    LaunchedEffect(depthKey) {
+        hasDepth = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PortraitDepthSidecarStore.loadFromDisk(context, depthKey) != null ||
+                (depthKey == "latest" && PortraitDepthSidecarStore.lastDepthMap != null)
+        }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isApplying) onDismiss() },
         title = { Text("Portrait Refocus") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -93,17 +96,22 @@ fun GalleryPortraitRefocusDialog(
                 onClick = {
                     isApplying = true
                     scope.launch {
-                        val depth = PortraitDepthSidecarStore.loadFromDisk(context, depthKey)
-                            ?: PortraitDepthSidecarStore.lastDepthMap
                         val prev = PortraitOpticsStore.state.value
-                        PortraitOpticsStore.update { it.copy(apertureFStop = aperture, backgroundStyle = bgStyle) }
-                        val updated = withContext(Dispatchers.Default) {
-                            PortraitOpticsPostProcessor.applyIfNeeded(sourceBitmap, depth, context)
+                        try {
+                            val depth = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                PortraitDepthSidecarStore.loadFromDisk(context, depthKey)
+                                    ?: if (depthKey == "latest") PortraitDepthSidecarStore.lastDepthMap else null
+                            }
+                            PortraitOpticsStore.update { it.copy(apertureFStop = aperture, backgroundStyle = bgStyle) }
+                            val updated = withContext(Dispatchers.Default) {
+                                PortraitOpticsPostProcessor.applyIfNeeded(sourceBitmap, depth, context)
+                            }
+                            onApply(updated)
+                            onDismiss()
+                        } finally {
+                            PortraitOpticsStore.update { prev }
+                            isApplying = false
                         }
-                        PortraitOpticsStore.update { prev }
-                        isApplying = false
-                        onApply(updated)
-                        onDismiss()
                     }
                 },
             ) {

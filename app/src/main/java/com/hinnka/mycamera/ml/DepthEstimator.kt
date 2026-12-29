@@ -258,13 +258,18 @@ class DepthEstimator(context: Context, private val model: DepthModel.Estimator =
     private fun readModelInputPixels(inputBitmap: Bitmap, rotate: Boolean): IntArray {
         val width = contract.inputWidth
         val height = contract.inputHeight
+        val swInput = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && inputBitmap.config == Bitmap.Config.HARDWARE) {
+            inputBitmap.copy(Bitmap.Config.ARGB_8888, false) ?: inputBitmap
+        } else {
+            inputBitmap
+        }
         val prepared = if (
             !rotate &&
-            inputBitmap.config == Bitmap.Config.ARGB_8888 &&
-            inputBitmap.width == width &&
-            inputBitmap.height == height
+            swInput.config == Bitmap.Config.ARGB_8888 &&
+            swInput.width == width &&
+            swInput.height == height
         ) {
-            inputBitmap
+            swInput
         } else {
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { output ->
                 val canvas = Canvas(output)
@@ -272,16 +277,17 @@ class DepthEstimator(context: Context, private val model: DepthModel.Estimator =
                     // (u, v) -> (width - v, u): the image's top edge becomes the right edge.
                     canvas.translate(width.toFloat(), 0f)
                     canvas.rotate(90f)
-                    canvas.drawBitmap(inputBitmap, null, Rect(0, 0, height, width), Paint(Paint.FILTER_BITMAP_FLAG))
+                    canvas.drawBitmap(swInput, null, Rect(0, 0, height, width), Paint(Paint.FILTER_BITMAP_FLAG))
                 } else {
-                    canvas.drawBitmap(inputBitmap, null, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
+                    canvas.drawBitmap(swInput, null, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
                 }
             }
         }
         return try {
             IntArray(width * height).also { prepared.getPixels(it, 0, width, 0, 0, width, height) }
         } finally {
-            if (prepared !== inputBitmap) prepared.recycle()
+            if (prepared !== swInput && prepared !== inputBitmap && !prepared.isRecycled) prepared.recycle()
+            if (swInput !== inputBitmap && !swInput.isRecycled) swInput.recycle()
         }
     }
 

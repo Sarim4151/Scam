@@ -75,7 +75,7 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
         void main() {
             vec2 c = vTexCoord - vec2(0.5);
             float mask;
-            if (uHasDepthMask > 0.5) {
+            if (uHasDepthMask > 0.5 && uMode != 4) {
                 // Depth disparity: 1.0 = near subject (sharp), 0.0 = far background (blurred)
                 float nearness = texture(uDepthMask, vTexCoord).r;
                 float farDist = 1.0 - nearness;
@@ -142,12 +142,13 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
 
         val liveMask = VideoRecorder.latestDepthMask
         if (liveMask != null && liveMask.width > 0 && liveMask.height > 0) {
-            uploadDepthMaskIfNeeded(liveMask)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            uploadDepthMaskIfNeeded(liveMask)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexId)
             GLES30.glUniform1i(depthMaskUniform, 1)
             GLES30.glUniform1f(hasDepthMaskUniform, 1f)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sourceTextureId)
         } else {
             GLES30.glUniform1f(hasDepthMaskUniform, 0f)
         }

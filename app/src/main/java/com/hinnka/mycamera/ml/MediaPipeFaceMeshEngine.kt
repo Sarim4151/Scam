@@ -75,11 +75,26 @@ object MediaPipeFaceMeshEngine {
     }
 
     fun installedModelFile(context: Context): File? {
-        val dir = File(context.filesDir, "ml_detection_models")
+        val dir = File(context.filesDir, "ml_detection_models").apply { mkdirs() }
         val taskFile = File(dir, "$MODEL_ID.task")
         if (taskFile.exists() && taskFile.length() > 1024L) return taskFile
         val tfliteFallback = File(dir, "$MODEL_ID.tflite")
         if (tfliteFallback.exists() && tfliteFallback.length() > 1024L) return tfliteFallback
+        // Auto-stage bundled offline assets/face_landmarker.task atomically.
+        synchronized(lock) {
+            if (taskFile.exists() && taskFile.length() > 1024L) return taskFile
+            runCatching {
+                val tmp = File(dir, "$MODEL_ID.task.tmp")
+                context.assets.open("face_landmarker.task").use { inp ->
+                    tmp.outputStream().use { out -> inp.copyTo(out) }
+                }
+                if (!tmp.renameTo(taskFile)) {
+                    tmp.copyTo(taskFile, overwrite = true)
+                    tmp.delete()
+                }
+            }
+            if (taskFile.exists() && taskFile.length() > 1024L) return taskFile
+        }
         return null
     }
 
@@ -95,10 +110,14 @@ object MediaPipeFaceMeshEngine {
         }
         if (!busy.compareAndSet(false, true)) return
         lastRunMs = now
+        var swCopy: Bitmap? = null
         try {
+            val safeBitmap = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)?.also { swCopy = it } ?: return
+            } else bitmap
             val result = synchronized(lock) {
                 val detector = ensureLandmarker(context.applicationContext, file) ?: return
-                val mpImage = BitmapImageBuilder(bitmap).build()
+                val mpImage = BitmapImageBuilder(safeBitmap).build()
                 detector.detect(mpImage)
             }
             val landmarksList = result?.faceLandmarks().orEmpty()
@@ -120,6 +139,7 @@ object MediaPipeFaceMeshEngine {
         } catch (err: Throwable) {
             PLog.w(TAG, "FaceLandmarker skipped frame: ${err.message}")
         } finally {
+            swCopy?.let { if (!it.isRecycled) it.recycle() }
             busy.set(false)
         }
     }

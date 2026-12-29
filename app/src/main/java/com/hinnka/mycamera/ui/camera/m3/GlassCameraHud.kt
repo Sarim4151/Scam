@@ -889,9 +889,10 @@ internal fun GlassZoomCapsule(
         if (!isDragging) scrubZoom = zoomRatio
     }
     LaunchedEffect(currentCameraId) {
-        isDragging = false
-        isScrubbing = false
-        lastHapticTick = -1
+        if (!isDragging) {
+            isScrubbing = false
+            lastHapticTick = -1
+        }
     }
     LaunchedEffect(isScrubbing, isDragging, lastInteractionSeq) {
         if (isScrubbing && !isDragging) {

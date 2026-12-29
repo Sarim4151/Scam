@@ -723,24 +723,47 @@ fun GalleryDetailScreen(
                             onClick = { showTrimDialog = true }
                         )
                         if (showTrimDialog) {
-                            var startSec by remember { mutableStateOf(0f) }
-                            var endSec by remember { mutableStateOf(15f) }
                             val targetUri = currentPhoto.uri
+                            var maxDurationSec by remember(targetUri) {
+                                mutableStateOf((currentPhoto.durationMs / 1000f).coerceAtLeast(2f))
+                            }
+                            var startSec by remember(targetUri) { mutableStateOf(0f) }
+                            var endSec by remember(targetUri) {
+                                mutableStateOf((currentPhoto.durationMs / 1000f).coerceAtLeast(2f))
+                            }
+                            LaunchedEffect(targetUri) {
+                                val resolvedSec = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    val r = android.media.MediaMetadataRetriever()
+                                    try {
+                                        r.setDataSource(context, targetUri)
+                                        (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000f
+                                    } catch (_: Exception) {
+                                        0f
+                                    } finally {
+                                        runCatching { r.release() }
+                                    }
+                                }
+                                if (resolvedSec >= 2f) {
+                                    maxDurationSec = resolvedSec
+                                    endSec = resolvedSec
+                                    startSec = startSec.coerceIn(0f, (resolvedSec - 1f).coerceAtLeast(0f))
+                                }
+                            }
                             AlertDialog(
                                 onDismissRequest = { showTrimDialog = false },
                                 title = { Text("Lossless Video Trim") },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Start: ${startSec.toInt()}s  •  End: ${endSec.toInt()}s", fontSize = 12.sp)
+                                        Text("Start: ${startSec.toInt()}s  •  End: ${endSec.toInt()}s  (Total: ${maxDurationSec.toInt()}s)", fontSize = 12.sp)
                                         Slider(
                                             value = startSec,
-                                            onValueChange = { startSec = it.coerceAtMost(endSec - 1f) },
-                                            valueRange = 0f..120f,
+                                            onValueChange = { startSec = it.coerceAtMost((endSec - 1f).coerceAtLeast(0f)) },
+                                            valueRange = 0f..maxDurationSec,
                                         )
                                         Slider(
                                             value = endSec,
-                                            onValueChange = { endSec = it.coerceAtLeast(startSec + 1f) },
-                                            valueRange = 1f..120f,
+                                            onValueChange = { endSec = it.coerceAtLeast((startSec + 1f).coerceAtMost(maxDurationSec)) },
+                                            valueRange = 1f..maxDurationSec,
                                         )
                                     }
                                 },

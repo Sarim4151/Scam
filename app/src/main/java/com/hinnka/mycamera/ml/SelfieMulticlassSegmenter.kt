@@ -55,9 +55,10 @@ object SelfieMulticlassSegmenter {
     }
 
     private fun mapAsset(context: Context, assetPath: String): MappedByteBuffer {
-        val afd = context.assets.openFd(assetPath)
-        return FileInputStream(afd.fileDescriptor).use { fis ->
-            fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
+        return context.assets.openFd(assetPath).use { afd ->
+            FileInputStream(afd.fileDescriptor).use { fis ->
+                fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
+            }
         }
     }
 

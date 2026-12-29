@@ -325,7 +325,12 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         )
     }
 
-    if (state.captureMode == CaptureMode.VIDEO && audioState.clippingDetected) {
+    val micClipNow = if (state.videoRecordingState.isRecording) {
+        videoTelemetry.audioClipping
+    } else {
+        audioState.clippingDetected
+    }
+    if (state.captureMode == CaptureMode.VIDEO && micClipNow) {
         Text(
             text = "MIC CLIP",
             color = Color.White,
@@ -440,7 +445,9 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             )
         }
     }
-    if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO) {
+    val isFrontCameraActive = state.getCurrentCameraInfo()?.lensFacing ==
+        android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+    if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO && isFrontCameraActive) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -498,7 +505,10 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 .zIndex(21f)
                 .padding(bottom = 176.dp, start = 16.dp)
                 .background(adaptiveAccent, RoundedCornerShape(10.dp))
-                .clickable { com.hinnka.mycamera.camera.ProPhotoControlsStore.setSheetOpen(true) }
+                .clickable {
+                    val cur = viewModel.macroModeState.value
+                    viewModel.updateMacroModeState(cur.copy(enabled = !cur.enabled))
+                }
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
@@ -523,33 +533,23 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         )
     }
 
-    // #7 Live RGB Highlight Clipping indicator
+    // #7 Live RGB Highlight Clipping indicator (driven by live histogram bins)
     if (state.captureMode == CaptureMode.PHOTO && proCtrl.rgbClipMonitorEnabled) {
-        var rgbClipped by remember { mutableStateOf(false) }
-        LaunchedEffect(viewModel.previewThumbnail) {
-            val bmp = viewModel.previewThumbnail
-            if (bmp != null && !bmp.isRecycled && bmp.width >= 16 && bmp.height >= 16) {
-                rgbClipped = withContext(Dispatchers.Default) {
-                    val stepX = (bmp.width / 20).coerceAtLeast(1)
-                    val stepY = (bmp.height / 20).coerceAtLeast(1)
-                    var clipped = 0
-                    var total = 0
-                    var y = 0
-                    while (y < bmp.height) {
-                        var x = 0
-                        while (x < bmp.width) {
-                            val px = bmp.getPixel(x, y)
-                            val r = (px shr 16) and 0xFF
-                            val g = (px shr 8) and 0xFF
-                            val b = px and 0xFF
-                            if (r >= 252 || g >= 252 || b >= 252) clipped += 1
-                            total += 1
-                            x += stepX
-                        }
-                        y += stepY
-                    }
-                    total > 0 && clipped.toFloat() / total.toFloat() > 0.04f
+        val histBins by viewModel.liveHistogramBins.collectAsState()
+        val rgbClipped = remember(histBins) {
+            val bins = histBins
+            if (bins == null || bins.size < 8) {
+                false
+            } else {
+                val topCount = (bins.size / 16).coerceAtLeast(2)
+                var topSum = 0f
+                var total = 0f
+                for (i in bins.indices) {
+                    val v = bins[i].coerceAtLeast(0f)
+                    total += v
+                    if (i >= bins.size - topCount) topSum += v
                 }
+                total > 0f && (topSum / total) > 0.045f
             }
         }
         if (rgbClipped) {
