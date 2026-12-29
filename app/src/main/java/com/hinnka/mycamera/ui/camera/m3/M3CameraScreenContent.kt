@@ -1499,6 +1499,7 @@ internal fun M3CameraLayout(
                 },
                 onSelectTab = { nextTab ->
                     onCloseParameterRuler()
+                    val prevTab = activeGlassTab
                     activeGlassTab = nextTab
                     viewModel.applyModeAutoPreset(nextTab.name)
                     // Cleanly disable macro mode & restore previous lens when switching off MACRO tab
@@ -1506,7 +1507,7 @@ internal fun M3CameraLayout(
                         viewModel.updateMacroModeState(viewModel.macroModeState.value.copy(enabled = false))
                     }
                     // Cleanly disable Night-only Photon HDR / JPG Max overrides when leaving NIGHT tab
-                    if (nextTab != GlassCameraTab.NIGHT && rawToneMappingParameters.usePhotonHdr && activeGlassTab == GlassCameraTab.NIGHT) {
+                    if (nextTab != GlassCameraTab.NIGHT && rawToneMappingParameters.usePhotonHdr && prevTab == GlassCameraTab.NIGHT) {
                         onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
                         viewModel.setUseJpgMax(false)
                     }

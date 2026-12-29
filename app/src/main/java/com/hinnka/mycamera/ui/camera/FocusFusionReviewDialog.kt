@@ -374,5 +374,7 @@ private fun decodeThumb(file: File, maxEdge: Int): Bitmap? = runCatching {
             else -> return@runCatching raw
         }
     }
-    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    if (rotated !== raw && !raw.isRecycled) raw.recycle()
+    rotated
 }.getOrNull()

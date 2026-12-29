@@ -6075,10 +6075,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val app = getApplication<Application>()
             val sig = com.hinnka.mycamera.camera.EngineSignatureStore.get(app, engine)
             if (sig.saved) {
-                val cur = com.hinnka.mycamera.camera.PerLensTuningStore.load(app, com.hinnka.mycamera.camera.CameraLensSlot.MAIN)
+                val activeSlot = com.hinnka.mycamera.camera.PerLensTuningStore.classifySlot(
+                    state.value.getCurrentCameraInfo()?.focalLength35mmEquivalent ?: 26f
+                )
+                val cur = com.hinnka.mycamera.camera.PerLensTuningStore.load(app, activeSlot)
                 com.hinnka.mycamera.camera.PerLensTuningStore.save(
                     app,
-                    com.hinnka.mycamera.camera.CameraLensSlot.MAIN,
+                    activeSlot,
                     cur.copy(sharpening = sig.sharpness, warmth = sig.warmth),
                 )
             }
@@ -9932,23 +9935,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             var modified = false
                             try {
                                 if (shouldRunHighIsoDenoise) {
-                                    val denoised = if (settings.state.isRawCaptureEnabled || macroAiCfg.enabled) {
-                                        com.hinnka.mycamera.camera.BayerRawDenoiser.denoiseIfAvailable(
-                                            context = context,
-                                            source = bmp,
-                                            iso = settings.state.iso,
-                                        )
-                                    } else {
-                                        val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
-                                        com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
-                                            context = context,
-                                            modelName = "ffdnet_color.onnx",
-                                            source = bmp,
-                                            tileSize = 256,
-                                            scale = 1,
-                                            sigma = isoSigma,
-                                        )
-                                    }
+                                    // Route 3-channel RGB Bitmap post-denoise to ffdnet_color.onnx (matches [1,3,H,W] tensor).
+                                    // pmrid_bayer.onnx stays staged for 4-channel Bayer RAW [1,4,384,384] denoising.
+                                    val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
+                                    val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
+                                        context = context,
+                                        modelName = "ffdnet_color.onnx",
+                                        source = bmp,
+                                        tileSize = 256,
+                                        scale = 1,
+                                        sigma = isoSigma,
+                                    )
                                     if (denoised != null && denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = denoised

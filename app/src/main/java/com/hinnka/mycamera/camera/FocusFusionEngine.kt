@@ -517,7 +517,22 @@ object FocusFusionEngine {
                             val testBmp = if (sc == 1f) bmp else {
                                 val sw = (w * sc).roundToInt().coerceAtLeast(32)
                                 val sh = (h * sc).roundToInt().coerceAtLeast(32)
-                                Bitmap.createScaledBitmap(bmp, sw, sh, true)
+                                val scaled = Bitmap.createScaledBitmap(bmp, sw, sh, true)
+                                try {
+                                    if (sw >= w && sh >= h) {
+                                        val cx = ((sw - w) / 2).coerceAtLeast(0)
+                                        val cy = ((sh - h) / 2).coerceAtLeast(0)
+                                        Bitmap.createBitmap(scaled, cx, cy, w, h)
+                                    } else {
+                                        val padded = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                        val canvas = android.graphics.Canvas(padded)
+                                        canvas.drawBitmap(bmp, 0f, 0f, null)
+                                        canvas.drawBitmap(scaled, (w - sw) / 2f, (h - sh) / 2f, null)
+                                        padded
+                                    }
+                                } finally {
+                                    if (scaled !== bmp && !scaled.isRecycled) scaled.recycle()
+                                }
                             }
                             val thumb = try {
                                 buildLumaThumb(testBmp, anchorThumbW, anchorThumbH)
