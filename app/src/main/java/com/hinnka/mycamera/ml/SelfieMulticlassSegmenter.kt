@@ -112,7 +112,7 @@ object SelfieMulticlassSegmenter {
             PLog.w(TAG, "Selfie multiclass inference failed: ${e.message}")
             null
         } finally {
-            if (scaled !== base && !scaled.isRecycled) scaled.recycle()
+            scaled?.let { if (it !== source && it !== safeSrc && !it.isRecycled) it.recycle() }
             safeSrc?.let { if (!it.isRecycled) it.recycle() }
         }
     }
