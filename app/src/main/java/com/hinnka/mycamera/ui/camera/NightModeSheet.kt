@@ -334,6 +334,12 @@ fun NightModeSheet(
                 checked = cfg.antiOrangeWb,
                 onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(antiOrangeWb = v) } },
             )
+            NightToggleRow(
+                title = "Auto AI Night Boost (night_v3.onnx)",
+                subtitle = "Bundled offline neural brightening after dark Night shots (slower)",
+                checked = cfg.autoAiNightV3,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(autoAiNightV3 = v) } },
+            )
             val proLabDepth by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
             val nightDepthOn = "NIGHT" in proLabDepth.depthEnabledModes
             NightToggleRow(

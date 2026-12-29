@@ -409,6 +409,29 @@ class NightSightPipeline(context: Context) : SensorEventListener {
 
     companion object {
         private const val GYRO_WINDOW_NS = 1_460_000_000L // ~1.46s smoothing window
+
+        /**
+         * Optional post-capture neural brightening using the bundled offline `night_v3.onnx`
+         * model when [UniversalNightModePlanner.NightModeConfig.autoAiNightV3] is enabled.
+         */
+        fun applyAutoAiNightBoostIfEnabled(
+            context: Context,
+            bitmap: android.graphics.Bitmap,
+        ): android.graphics.Bitmap {
+            val cfg = UniversalNightModePlanner.config.value
+            if (!cfg.enabled || !cfg.autoAiNightV3 || bitmap.isRecycled) return bitmap
+            val res = DeviceCapabilityProfile.current()?.resources
+            if (res != null && (res.lowMemory || res.backoffScale < 0.5f)) return bitmap
+            return runCatching {
+                com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
+                    context = context,
+                    modelName = "night_v3.onnx",
+                    source = bitmap,
+                    tileSize = 256,
+                    scale = 1,
+                ) ?: bitmap
+            }.getOrDefault(bitmap)
+        }
         private const val TRIPOD_STILL_THRESHOLD_RAD_S = 0.015f
         private const val ASTRO_OUTLIER_SIGMA = 3.5f
     }
