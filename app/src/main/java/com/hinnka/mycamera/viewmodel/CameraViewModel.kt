@@ -908,22 +908,56 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             maxEvIndex = evRange.upper,
         )
         val baseEv = curState.exposureCompensation
+        val app = getApplication<Application>()
         viewModelScope.launch {
+            val tempDir = java.io.File(app.cacheDir, "aeb_session").apply { mkdirs() }
+            runCatching { tempDir.listFiles()?.forEach { it.delete() } }
+            val stagedFiles = mutableListOf<java.io.File>()
             aebCaptureController.begin(steps.size)
             try {
                 steps.forEachIndexed { idx, evIdx ->
                     setExposureCompensation(evIdx)
                     kotlinx.coroutines.delay(140L)
+                    val savedDeferred = async(kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        }
+                    }
                     submitPhotoCapture()
+                    val savedId = savedDeferred.await()
+                    if (!savedId.isNullOrBlank()) {
+                        val src = GalleryManager.getPhotoFile(app, savedId)
+                        if (src.isFile && src.length() > 0L) {
+                            val dst = java.io.File(tempDir, "aeb_${idx}_${System.currentTimeMillis()}.jpg")
+                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { src.copyTo(dst, overwrite = true); dst.isFile && dst.length() > 0L }.getOrDefault(false)
+                            }
+                            if (copied) {
+                                stagedFiles.add(dst)
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { GalleryManager.deletePhoto(app, savedId) }
+                                }
+                            }
+                        }
+                    }
                     aebCaptureController.markShot(idx + 1)
-                    // Wait for current shot to finish (up to 3.5s) instead of fixed 450ms delay
-                    kotlinx.coroutines.withTimeoutOrNull(3_500L) {
-                        kotlinx.coroutines.delay(120L)
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) {
                         state.firstOrNull { !it.isCapturing }
                     }
-                    kotlinx.coroutines.delay(120L)
+                }
+                if (stagedFiles.size >= 2) {
+                    val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.hinnka.mycamera.utils.CreativeLabProcessors.mergeMertensHdr(app, stagedFiles, "AEB")
+                    }
+                    android.widget.Toast.makeText(
+                        app,
+                        if (merged != null) "AEB HDR merged (${stagedFiles.size} frames) — Gallery kept clean"
+                        else "AEB HDR merge failed",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
                 }
             } finally {
+                runCatching { tempDir.deleteRecursively() }
                 setExposureCompensation(baseEv)
                 aebCaptureController.finish()
             }

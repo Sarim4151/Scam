@@ -124,6 +124,7 @@ object CinemaMonitoringTools {
 
 @Composable
 fun VideoVectorscopeOverlay(
+    chromaPoints: List<Pair<Float, Float>> = emptyList(),
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -161,6 +162,12 @@ fun VideoVectorscopeOverlay(
             )
             targets.forEach { (col, pos) ->
                 drawCircle(color = col.copy(alpha = 0.8f), radius = 3f, center = pos)
+            }
+            // Real sampled Cb/Cr chroma scatter points from active frame
+            chromaPoints.forEach { (cb, cr) ->
+                val px = (c.x + cb * r * 1.8f).coerceIn(c.x - r, c.x + r)
+                val py = (c.y - cr * r * 1.8f).coerceIn(c.y - r, c.y + r)
+                drawCircle(color = Color(0xFF4ADE80).copy(alpha = 0.55f), radius = 1.6f, center = Offset(px, py))
             }
         }
         Text(

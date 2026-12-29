@@ -74,7 +74,35 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     val videoTelemetry by VideoRecorder.liveTelemetry.collectAsState()
 
     if (cinemaMonitorState.vectorscopeEnabled) {
+        var vecPoints by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
+        LaunchedEffect(cinemaMonitorState.vectorscopeEnabled, viewModel.previewThumbnail) {
+            val bmp = viewModel.previewThumbnail
+            if (bmp != null && !bmp.isRecycled && bmp.width >= 16 && bmp.height >= 16) {
+                vecPoints = withContext(Dispatchers.Default) {
+                    val pts = ArrayList<Pair<Float, Float>>(196)
+                    val stepX = (bmp.width / 14).coerceAtLeast(1)
+                    val stepY = (bmp.height / 14).coerceAtLeast(1)
+                    var y = 0
+                    while (y < bmp.height) {
+                        var x = 0
+                        while (x < bmp.width) {
+                            val px = bmp.getPixel(x, y)
+                            val r = ((px shr 16) and 0xFF) / 255f
+                            val g = ((px shr 8) and 0xFF) / 255f
+                            val b = (px and 0xFF) / 255f
+                            val cb = -0.1687f * r - 0.3313f * g + 0.5f * b
+                            val cr = 0.5f * r - 0.4187f * g - 0.0813f * b
+                            pts.add(cb to cr)
+                            x += stepX
+                        }
+                        y += stepY
+                    }
+                    pts
+                }
+            }
+        }
         VideoVectorscopeOverlay(
+            chromaPoints = vecPoints,
             onClose = { viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = false) } },
             modifier = Modifier
                 .align(Alignment.TopEnd)

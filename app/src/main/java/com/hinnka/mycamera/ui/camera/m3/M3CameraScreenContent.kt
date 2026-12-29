@@ -2731,7 +2731,19 @@ internal fun M3CameraLayout(
                 state = focusBracketState,
                 minimumFocusDistance = state.minimumFocusDistance.takeIf { it > 0f } ?: 10f,
                 canStart = state.isPreviewActive,
-                onStart = viewModel::startFocusBracket,
+                onStart = { near, far, count, _ ->
+                    val maxD = state.minimumFocusDistance.takeIf { it > 0.1f } ?: 10f
+                    val farF = (far / maxD).coerceIn(0f, 0.90f)
+                    val nearF = (near / maxD).coerceIn(farF + 0.05f, 1f)
+                    showFocusBracketDialog = false
+                    viewModel.armFocusFusion(
+                        viewModel.focusFusionState.value.config.copy(
+                            frameCount = count.coerceIn(5, 15),
+                            farFraction = farF,
+                            nearFraction = nearF,
+                        )
+                    )
+                },
                 onStop = viewModel::stopFocusBracket,
                 onDismiss = { showFocusBracketDialog = false },
                 onOpenFocusFusion = { viewModel.focusFusionSheetOpen.value = true },
