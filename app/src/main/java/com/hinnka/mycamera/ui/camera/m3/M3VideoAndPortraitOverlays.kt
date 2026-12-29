@@ -361,6 +361,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     val nightMotion by viewModel.nightSightPipeline.motionState.collectAsState()
     val nightStack by com.hinnka.mycamera.camera.UniversalNightModePlanner.stackProgress.collectAsState()
     if (nightCfg.enabled && state.captureMode == CaptureMode.PHOTO) {
+        var loupePrevZoom by remember { mutableStateOf<Float?>(null) }
         val badgeText = when {
             nightStack.active && nightStack.totalFrames > 0 -> "NIGHT ${nightStack.currentFrame}/${nightStack.totalFrames} • HOLD"
             nightCfg.moonModeEnabled -> "MOON · 1/250s ISO100"
@@ -368,18 +369,46 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             nightMotion.isTripodStill -> "TRIPOD READY"
             else -> "HANDHELD NIGHT"
         }
-        Text(
-            text = badgeText,
-            color = Color(0xFFA78BFA),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+        Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .zIndex(21f)
-                .padding(top = 84.dp, start = 16.dp)
-                .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+                .padding(top = 84.dp, start = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = badgeText,
+                color = Color(0xFFA78BFA),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+            Text(
+                text = if (loupePrevZoom != null) "★ 4×" else "★",
+                color = if (loupePrevZoom != null) Color.Black else Color(0xFFA78BFA),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(
+                        if (loupePrevZoom != null) Color(0xFFA78BFA) else Color.Black.copy(alpha = 0.65f),
+                        RoundedCornerShape(8.dp),
+                    )
+                    .clickable {
+                        val prev = loupePrevZoom
+                        if (prev != null) {
+                            viewModel.setZoomRatio(prev)
+                            loupePrevZoom = null
+                        } else {
+                            loupePrevZoom = state.zoomRatio
+                            viewModel.setZoomRatio((state.zoomRatio * 4f).coerceAtMost(8f))
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
     }
 
     val portraitOptsState by PortraitOpticsStore.state.collectAsState()

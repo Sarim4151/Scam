@@ -311,24 +311,82 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         if (frames.isEmpty() || width < 8 || height < 8 || sizeLong !in 1L..Int.MAX_VALUE.toLong()) return null
         val size = sizeLong.toInt()
         if (frames.any { it.size < size }) return null
-        val prepared = frames.map { frame ->
-            if (config.darkShadingCorrection) {
-                DarkShadingCorrector.removeThermalBanding(frame, width, height)
-            } else frame
+
+        // Gyro Shake Auto-Abort: if excessive shake occurs mid-burst, keep the sharper subset.
+        val usableFrames = if (motionState.value.smoothedRadPerSec > 0.35f && frames.size > 2) {
+            frames.take((frames.size / 2).coerceAtLeast(2))
+        } else {
+            frames
         }
-        val merged = mergeNightOrAstroStack(
-            frames = prepared,
-            width = width,
-            height = height,
-            darkFrame = darkFrame,
-            isAstro = plan.enableSigmaOutlierClip,
-        )
-        val cleaned = if (config.chromaCleanup && plan.enableChromaDenoise) {
-            applyFastChromaDenoise(merged, width, height, config.shadowCleanStrength)
-        } else merged
-        return if (config.bilateralLocalTone) {
-            FastBilateralNightTone.apply(cleaned, width, height)
-        } else cleaned
+
+        val total = usableFrames.size
+        UniversalNightModePlanner.updateStackProgress(active = true, current = 0, total = total)
+        try {
+            val prepared = usableFrames.mapIndexed { idx, frame ->
+                UniversalNightModePlanner.updateStackProgress(active = true, current = idx + 1, total = total)
+                if (config.darkShadingCorrection) {
+                    DarkShadingCorrector.removeThermalBanding(frame, width, height)
+                } else frame
+            }
+
+            // Lighten-Max composite for Star-Trail / Light Painting mode
+            val merged = if (config.lightTrailComposite && prepared.size >= 2) {
+                val out = prepared[0].copyOf()
+                for (i in 1 until prepared.size) {
+                    val f = prepared[i]
+                    for (p in 0 until size) {
+                        if (f[p] > out[p]) out[p] = f[p]
+                    }
+                }
+                out
+            } else {
+                mergeNightOrAstroStack(
+                    frames = prepared,
+                    width = width,
+                    height = height,
+                    darkFrame = darkFrame,
+                    isAstro = plan.enableSigmaOutlierClip,
+                )
+            }
+
+            val cleaned = if (config.chromaCleanup && plan.enableChromaDenoise) {
+                applyFastChromaDenoise(merged, width, height, config.shadowCleanStrength)
+            } else merged
+
+            // Anti-Orange Sodium-Lamp WB Neutralizer (gently pulls red/yellow city cast toward neutral)
+            if (config.antiOrangeWb) {
+                var p = 0
+                while (p + 2 < size) {
+                    cleaned[p] *= 0.89f
+                    cleaned[p + 1] *= 0.96f
+                    cleaned[p + 2] = (cleaned[p + 2] * 1.12f).coerceAtMost(1f)
+                    p += 3
+                }
+            }
+
+            // Night Tone Style (True Night / Balanced / Bright Lift)
+            when (config.toneStyle) {
+                UniversalNightModePlanner.NightToneStyle.TRUE_NIGHT -> {
+                    for (p in 0 until size) {
+                        val v = cleaned[p].coerceIn(0f, 1f)
+                        cleaned[p] = (v * v * 0.25f + v * 0.75f).coerceIn(0f, 1f)
+                    }
+                }
+                UniversalNightModePlanner.NightToneStyle.BRIGHT -> {
+                    for (p in 0 until size) {
+                        val v = cleaned[p].coerceIn(0f, 1f)
+                        cleaned[p] = kotlin.math.sqrt(v * 0.35f + v * v * 0.65f).coerceIn(0f, 1f)
+                    }
+                }
+                UniversalNightModePlanner.NightToneStyle.BALANCED -> Unit
+            }
+
+            return if (config.bilateralLocalTone && !config.lightTrailComposite) {
+                FastBilateralNightTone.apply(cleaned, width, height)
+            } else cleaned
+        } finally {
+            UniversalNightModePlanner.updateStackProgress(active = false, current = 0, total = 0)
+        }
     }
 
     companion object {
