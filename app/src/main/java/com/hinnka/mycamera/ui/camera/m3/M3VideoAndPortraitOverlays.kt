@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -772,5 +773,139 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             onDismiss = { com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false) },
             modifier = Modifier.zIndex(37f),
         )
+    }
+
+    // Pro Video: Styled 6-mode Stabilization Dropdown + Dynamic Rendering-Engine-Colored Info Strip
+    if (state.captureMode == CaptureMode.VIDEO && !stealthPureGlass) {
+        val ctx = LocalContext.current
+        var stabMenuExpanded by remember { mutableStateOf(false) }
+        val activeStab = cinemaMonitorState.stabPreset
+        val lensMm = (state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f).toInt()
+        val activeFps = state.videoConfig.fps.fps.coerceAtLeast(1)
+        val shutterSec = if (state.shutterSpeed > 0L) state.shutterSpeed / 1_000_000_000.0 else (1.0 / (activeFps * 2.0))
+        val shutterAngleDeg = (shutterSec * activeFps * 360.0).toInt().coerceIn(1, 360)
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(13f)
+                .padding(top = 98.dp, start = 12.dp, end = 12.dp)
+                .background(Color(0xD90E1016), RoundedCornerShape(14.dp))
+                .border(1.dp, adaptiveAccent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Styled Dropdown Menu trigger (never clips GIMBAL / 360°)
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(adaptiveAccent.copy(alpha = 0.18f))
+                        .border(1.dp, adaptiveAccent.copy(alpha = 0.70f), RoundedCornerShape(10.dp))
+                        .clickable { stabMenuExpanded = true }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = activeStab.shortLabel,
+                        color = adaptiveAccent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text("▾", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = stabMenuExpanded,
+                    onDismissRequest = { stabMenuExpanded = false },
+                    modifier = Modifier
+                        .background(Color(0xF514161D))
+                        .border(1.dp, adaptiveAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                ) {
+                    com.hinnka.mycamera.video.VideoStabPreset.entries.forEach { preset ->
+                        val selected = preset == activeStab
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = {
+                                androidx.compose.foundation.layout.Column {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = if (selected) "✓ ${preset.title}" else preset.title,
+                                            color = if (selected) adaptiveAccent else Color.White,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    }
+                                    Text(
+                                        text = preset.subtitle,
+                                        color = Color(0xFF9CA3AF),
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                stabMenuExpanded = false
+                                viewModel.updateCinemaMonitoring { it.copy(stabPreset = preset) }
+                                when (preset) {
+                                    com.hinnka.mycamera.video.VideoStabPreset.EIS -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = false
+                                        viewModel.setHorizonLockEnabled(false)
+                                    }
+                                    com.hinnka.mycamera.video.VideoStabPreset.OIS -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = false
+                                        viewModel.setHorizonLockEnabled(false)
+                                    }
+                                    com.hinnka.mycamera.video.VideoStabPreset.GIMBAL -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = true
+                                        viewModel.setHorizonLockEnabled(true)
+                                    }
+                                    com.hinnka.mycamera.video.VideoStabPreset.GYRO -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = true
+                                        viewModel.setHorizonLockEnabled(false)
+                                    }
+                                    com.hinnka.mycamera.video.VideoStabPreset.HORIZON -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = false
+                                        viewModel.setHorizonLockEnabled(true)
+                                    }
+                                    com.hinnka.mycamera.video.VideoStabPreset.LOCK_360 -> {
+                                        VideoRecorder.rollingShutterDeshakeEnabled = true
+                                        viewModel.setHorizonLockEnabled(true)
+                                    }
+                                }
+                                android.widget.Toast.makeText(
+                                    ctx,
+                                    "Stabilization: ${preset.title}",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                        )
+                    }
+                }
+            }
+
+            // Dynamic rendering-engine-colored Cinema Info Strip (LENS · FPS · SHUTTER A)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("LENS", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Text("${lensMm}mm", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("FPS", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Text("$activeFps", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("SHUTTER A", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Text("${shutterAngleDeg}°", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }

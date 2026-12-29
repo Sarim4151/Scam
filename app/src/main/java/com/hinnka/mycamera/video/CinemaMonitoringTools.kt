@@ -49,6 +49,15 @@ enum class SocialSafeGuide(val label: String, val ratio: Float?) {
     }
 }
 
+enum class VideoStabPreset(val shortLabel: String, val title: String, val subtitle: String) {
+    EIS("EIS", "EIS", "Electronic video stabilization"),
+    OIS("OIS", "OIS Only", "Optical lens stabilization"),
+    GIMBAL("GIMBAL", "Gimbal Follow", "Smooth pan/tilt damped follow"),
+    GYRO("GYRO", "Gyro + Deshake", "Gyro-assisted rolling shutter fix"),
+    HORIZON("HORIZ", "Horizon Level", "Locks horizon against phone tilt"),
+    LOCK_360("360°", "360° Horizon Lock", "Full-rotation dead-level horizon"),
+}
+
 data class CinemaMonitoringState(
     val shutter180Lock: Boolean = false,
     val falseColorEnabled: Boolean = false,
@@ -59,6 +68,7 @@ data class CinemaMonitoringState(
     val rollingShutterDeshake: Boolean = false,
     val safeGuide: SocialSafeGuide = SocialSafeGuide.OFF,
     val anamorphic: AnamorphicFactor = AnamorphicFactor.OFF,
+    val stabPreset: VideoStabPreset = VideoStabPreset.EIS,
 )
 
 object CinemaMonitoringTools {
