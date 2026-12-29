@@ -461,4 +461,111 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             )
         }
     }
+
+    // Normal & Pro Photo Controls: Auto Macro Hint, AEB pill, RGB Clipping monitor, Per-Lens hook & Sheet
+    val proCtrlCtx = LocalContext.current
+    LaunchedEffect(Unit) { com.hinnka.mycamera.camera.ProPhotoControlsStore.ensureLoaded(proCtrlCtx) }
+    val proCtrl by com.hinnka.mycamera.camera.ProPhotoControlsStore.state.collectAsState()
+    val proCtrlSheetOpen by com.hinnka.mycamera.camera.ProPhotoControlsStore.sheetOpen.collectAsState()
+    val aebState by viewModel.aebCaptureController.state.collectAsState()
+
+    // #10 Per-Lens Tuning live recall hook when switching UW / Main / Tele
+    val focal35 = state.getCurrentCameraInfo()?.focalLength35mmEquivalent ?: 26f
+    LaunchedEffect(focal35) {
+        val slot = com.hinnka.mycamera.camera.PerLensTuningStore.classifySlot(focal35)
+        com.hinnka.mycamera.camera.PerLensTuningStore.load(proCtrlCtx, slot)
+    }
+
+    // #4 Auto Macro Distance Hint pill
+    val minFocusD = state.minimumFocusDistance
+    val isCloseUp = minFocusD > 0f && state.focusDistance >= minFocusD * 0.85f
+    if (state.captureMode == CaptureMode.PHOTO && proCtrl.autoMacroHintEnabled && isCloseUp) {
+        Text(
+            text = "MACRO?",
+            color = Color.Black,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .zIndex(21f)
+                .padding(bottom = 176.dp, start = 16.dp)
+                .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                .clickable { com.hinnka.mycamera.camera.ProPhotoControlsStore.setSheetOpen(true) }
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+
+    // #9 Pro Mode AEB quick pill
+    if (state.captureMode == CaptureMode.PHOTO && state.isProfessionalMode) {
+        Text(
+            text = if (aebState.mode == com.hinnka.mycamera.camera.AebMode.OFF) "AEB" else "AEB ${aebState.mode.label}",
+            color = if (aebState.mode != com.hinnka.mycamera.camera.AebMode.OFF) Color.Black else Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .zIndex(21f)
+                .padding(bottom = 176.dp, end = 16.dp)
+                .background(
+                    if (aebState.mode != com.hinnka.mycamera.camera.AebMode.OFF) adaptiveAccent else Color.Black.copy(alpha = 0.60f),
+                    RoundedCornerShape(10.dp),
+                )
+                .clickable { viewModel.aebCaptureController.cycleMode() }
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+
+    // #7 Live RGB Highlight Clipping indicator
+    if (state.captureMode == CaptureMode.PHOTO && proCtrl.rgbClipMonitorEnabled) {
+        var rgbClipped by remember { mutableStateOf(false) }
+        LaunchedEffect(viewModel.previewThumbnail) {
+            val bmp = viewModel.previewThumbnail
+            if (bmp != null && !bmp.isRecycled && bmp.width >= 16 && bmp.height >= 16) {
+                rgbClipped = withContext(Dispatchers.Default) {
+                    val stepX = (bmp.width / 20).coerceAtLeast(1)
+                    val stepY = (bmp.height / 20).coerceAtLeast(1)
+                    var clipped = 0
+                    var total = 0
+                    var y = 0
+                    while (y < bmp.height) {
+                        var x = 0
+                        while (x < bmp.width) {
+                            val px = bmp.getPixel(x, y)
+                            val r = (px shr 16) and 0xFF
+                            val g = (px shr 8) and 0xFF
+                            val b = px and 0xFF
+                            if (r >= 252 || g >= 252 || b >= 252) clipped += 1
+                            total += 1
+                            x += stepX
+                        }
+                        y += stepY
+                    }
+                    total > 0 && clipped.toFloat() / total.toFloat() > 0.04f
+                }
+            }
+        }
+        if (rgbClipped) {
+            Text(
+                text = "RGB CLIP",
+                color = Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(21f)
+                    .padding(top = 84.dp, end = 16.dp)
+                    .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
+
+    if (proCtrlSheetOpen) {
+        com.hinnka.mycamera.ui.camera.ProPhotoControlsSheet(
+            viewModel = viewModel,
+            activeEngine = rawRenderingEngine,
+            accentColor = adaptiveAccent,
+            onDismiss = { com.hinnka.mycamera.camera.ProPhotoControlsStore.setSheetOpen(false) },
+        )
+    }
 }
