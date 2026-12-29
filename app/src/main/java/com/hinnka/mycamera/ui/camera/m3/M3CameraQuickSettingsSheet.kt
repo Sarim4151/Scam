@@ -215,6 +215,7 @@ internal class M3QuickSettingsActions(
     var onCinemaZebrasToggle: (Boolean) -> Unit = {},
     var onCinemaVectorscopeToggle: (Boolean) -> Unit = {},
     var onCinemaWaveformToggle: (Boolean) -> Unit = {},
+    var onCinemaFocusPeakingToggle: (Boolean) -> Unit = {},
     var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
     var onCinemaAnamorphicCycle: () -> Unit = {},
     var onAudioConsoleToggle: (Boolean) -> Unit = {},
@@ -666,7 +667,16 @@ private fun M3QuickSettingsSheetContent(
                         onCheckedChange = actions.onCinemaWaveformToggle,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    var peakingOn by remember { mutableStateOf(false) }
+                    M3ExpressiveToggleCard(
+                        title = "Focus Peaking",
+                        checked = peakingOn,
+                        onCheckedChange = {
+                            peakingOn = it
+                            actions.onCinemaFocusPeakingToggle(it)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(

@@ -207,6 +207,27 @@ fun VideoTuningSheet(
                 )
             }
 
+            // Timelapse / Hyperlapse Speed
+            var tlSpeed by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.timelapseMultiplier)
+            }
+            Text("Timelapse Speed (${tlSpeed}×)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(1, 2, 5, 10, 30).forEach { mult ->
+                    FilterChip(
+                        selected = tlSpeed == mult,
+                        onClick = {
+                            tlSpeed = mult
+                            com.hinnka.mycamera.video.VideoRecorder.timelapseMultiplier = mult
+                        },
+                        label = { Text(if (mult == 1) "1× Normal" else "${mult}×", fontSize = 11.sp) },
+                    )
+                }
+            }
+
             if (vCaps.availableResolutions.isNotEmpty()) {
                 Text("Resolution & FPS (${vCfg.resolution.displayName} · ${vCfg.fps.fps} fps)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Row(
@@ -389,6 +410,23 @@ fun VideoTuningSheet(
                 Switch(
                     checked = audioState.safetyLimiterEnabled,
                     onCheckedChange = { viewModel.audioConsoleController.setSafetyLimiter(it) },
+                )
+            }
+            var safetyPad by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.audioSafetyPadEnabled)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Safety Pad (R-ch −12 dB backup)", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = safetyPad,
+                    onCheckedChange = {
+                        safetyPad = it
+                        com.hinnka.mycamera.video.VideoRecorder.audioSafetyPadEnabled = it
+                    },
                 )
             }
         }

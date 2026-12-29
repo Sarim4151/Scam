@@ -24,6 +24,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Size
@@ -80,6 +81,12 @@ data class LiveVideoTelemetry(
     val preRecordSeconds: Int = 0,
     val sidecarEnabled: Boolean = true,
     val asyncEncoderActive: Boolean = false,
+    val remainingSeconds: Long = -1L,
+    val lowStorageWarning: Boolean = false,
+    val markerCount: Int = 0,
+    val audioLeftDbfs: Float = -60f,
+    val audioRightDbfs: Float = -60f,
+    val waveformColumns: List<Float> = emptyList(),
 )
 
 data class VideoCaptureMetadata(
@@ -155,6 +162,50 @@ class VideoRecorder(
 
         @Volatile
         var audioClipAlertActive: Boolean = false
+
+        @Volatile
+        var audioSafetyPadEnabled: Boolean = false
+
+        @Volatile
+        var timelapseMultiplier: Int = 1
+
+        private const val LOW_STORAGE_WARN_BYTES = 2L * 1024L * 1024L * 1024L
+        private const val LOW_STORAGE_STOP_BYTES = 250L * 1024L * 1024L
+        private const val SAFETY_PAD_GAIN = 0.2512f // -12 dB
+        private const val SAMPLE_POOL_MAX_SIZE = 24
+
+        private val pendingClipMarkers = ConcurrentLinkedQueue<Long>()
+        private val sampleBytePool = ConcurrentLinkedQueue<ByteArray>()
+
+        @Volatile
+        private var recordingStartWallMs: Long = 0L
+
+        fun dropClipMarker() {
+            val startMs = recordingStartWallMs
+            if (startMs <= 0L) return
+            val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+            pendingClipMarkers.add(elapsedMs)
+            _liveTelemetry.update { it.copy(markerCount = it.markerCount + 1) }
+        }
+
+        fun updateWaveformColumns(columns: List<Float>) {
+            _liveTelemetry.update { it.copy(waveformColumns = columns) }
+        }
+
+        fun updateLiveAudioLevels(leftDbfs: Float, rightDbfs: Float) {
+            _liveTelemetry.update { it.copy(audioLeftDbfs = leftDbfs, audioRightDbfs = rightDbfs) }
+        }
+
+        private fun acquireSampleBuffer(minSize: Int): ByteArray {
+            val pooled = sampleBytePool.poll()
+            return if (pooled != null && pooled.size >= minSize) pooled else ByteArray(minSize)
+        }
+
+        private fun recycleSampleBuffer(bytes: ByteArray) {
+            if (bytes.size <= 4 * 1024 * 1024 && sampleBytePool.size < SAMPLE_POOL_MAX_SIZE) {
+                sampleBytePool.add(bytes)
+            }
+        }
 
         @Volatile
         private var latestMetadata: VideoCaptureMetadata = VideoCaptureMetadata()
@@ -289,6 +340,7 @@ class VideoRecorder(
     private var statsRenderTimeTotalMs: Long = 0L
     private var statsRenderTimeMaxMs: Long = 0L
     private var totalDroppedFrames: Long = 0L
+    private var timelapseFrameCounter: Int = 0
     private var currentEncoderBitrateBps: Int = 0
     private var thermalBitrateSteppedDown: Boolean = false
     private var lastThermalPollMs: Long = 0L
@@ -415,6 +467,8 @@ class VideoRecorder(
             return false
         }
         isRecording = true
+        recordingStartWallMs = System.currentTimeMillis()
+        pendingClipMarkers.clear()
         if (rollingShutterDeshakeEnabled) {
             GyroRollingShutterTracker.ensureStarted(context)
         }
@@ -424,6 +478,9 @@ class VideoRecorder(
                 droppedFrames = 0L,
                 thermalWarning = false,
                 thermalHeadroom = 0f,
+                markerCount = 0,
+                lowStorageWarning = false,
+                remainingSeconds = -1L,
                 asyncEncoderActive = usingAsyncVideoEncoder,
                 preRecordSeconds = preRecordBufferSeconds,
                 sidecarEnabled = sidecarTelemetryEnabled,
@@ -1053,10 +1110,14 @@ class VideoRecorder(
                     com.hinnka.mycamera.video.MicIsolationMode.VOICE_FOCUS -> 0.9740f
                     com.hinnka.mycamera.video.MicIsolationMode.OFF -> 0f
                 }
-                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled || hpAlpha > 0f) {
+                if (audioCfg.gainLinear != 1f || audioCfg.limiterEnabled || hpAlpha > 0f || audioSafetyPadEnabled) {
                     val endByte = frameAlignedRead - 1
                     var idx = 0
                     var ch = 0
+                    var sumSqL = 0.0
+                    var sumSqR = 0.0
+                    var countL = 0
+                    var countR = 0
                     var windDuckGain = 1f
                     var hpStage2InL = 0f
                     var hpStage2OutL = 0f
@@ -1098,16 +1159,36 @@ class VideoRecorder(
                                 windDuckGain += (targetDuck - windDuckGain) * coeff
                                 sample *= windDuckGain
                             }
-                            if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         }
                         sample *= audioCfg.gainLinear
+                        if (audioSafetyPadEnabled && activeAudioConfig.channelCount > 1 && ch == 1) {
+                            // Right channel records at -12 dB safety pad so loud peaks never ruin the take
+                            sample *= SAFETY_PAD_GAIN
+                        }
                         if (audioCfg.limiterEnabled) {
                             sample = kotlin.math.tanh(sample.toDouble()).toFloat()
                         }
                         val out = (sample.coerceIn(-1f, 1f) * 32767f).toInt()
+                        if (ch == 0 || activeAudioConfig.channelCount == 1) {
+                            sumSqL += (sample * sample).toDouble()
+                            countL += 1
+                        } else {
+                            sumSqR += (sample * sample).toDouble()
+                            countR += 1
+                        }
                         buffer[idx] = (out and 0xFF).toByte()
                         buffer[idx + 1] = ((out shr 8) and 0xFF).toByte()
+                        if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         idx += 2
+                    }
+                    if (countL > 0) {
+                        val rmsL = kotlin.math.sqrt(sumSqL / countL).coerceAtLeast(1e-4)
+                        val dbL = (20.0 * kotlin.math.log10(rmsL)).toFloat().coerceIn(-60f, 0f)
+                        val dbR = if (countR > 0) {
+                            val rmsR = kotlin.math.sqrt(sumSqR / countR).coerceAtLeast(1e-4)
+                            (20.0 * kotlin.math.log10(rmsR)).toFloat().coerceIn(-60f, 0f)
+                        } else dbL
+                        updateLiveAudioLevels(dbL, dbR)
                     }
                 }
                 for (range in activeRanges) {
@@ -1553,6 +1634,14 @@ class VideoRecorder(
                         }
                     }
                 }
+                val tlMult = timelapseMultiplier.coerceAtLeast(1)
+                if (tlMult > 1) {
+                    val idx = timelapseFrameCounter++
+                    if (idx % tlMult != 0) {
+                        yuvFrame?.close()
+                        continue
+                    }
+                }
                 val presentationTimeNs = yuvFrame.use { frame ->
                     videoRenderer.renderLatestFrame(
                         mapPresentationTimeNs = ::mapCameraTimestampToBoottimeNs,
@@ -1607,35 +1696,64 @@ class VideoRecorder(
         val windowDropped = (statsIncomingFrames - statsRenderedFrames).coerceAtLeast(0).toLong()
         totalDroppedFrames += windowDropped
 
-        // Live Thermal Headroom Guard (API 30+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && nowMs - lastThermalPollMs >= THERMAL_POLL_INTERVAL_MS) {
+        // Live Thermal Headroom & Low-Storage Guard (every ~5s)
+        if (nowMs - lastThermalPollMs >= THERMAL_POLL_INTERVAL_MS) {
             lastThermalPollMs = nowMs
-            val headroom = runCatching { powerManager?.getThermalHeadroom(10) ?: 0f }.getOrDefault(0f)
-            val validHeadroom = if (headroom.isNaN() || headroom.isInfinite()) 0f else headroom.coerceAtLeast(0f)
-            val warn = validHeadroom >= THERMAL_STEPDOWN_THRESHOLD
-            if (warn && !thermalBitrateSteppedDown && currentEncoderBitrateBps > 8_000_000) {
-                thermalBitrateSteppedDown = true
-                val steppedBps = (currentEncoderBitrateBps * 3 / 4).coerceAtLeast(8_000_000)
-                currentEncoderBitrateBps = steppedBps
-                runCatching {
-                    val params = Bundle().apply {
-                        putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, steppedBps)
+            val freeBytes = runCatching {
+                StatFs(Environment.getExternalStorageDirectory().path).availableBytes
+            }.getOrDefault(Long.MAX_VALUE)
+            val bytesPerSec = (currentEncoderBitrateBps / 8L).coerceAtLeast(250_000L)
+            val estRemainingSec = if (freeBytes == Long.MAX_VALUE) -1L else (freeBytes / bytesPerSec).coerceAtLeast(0L)
+            val lowStorage = freeBytes < LOW_STORAGE_WARN_BYTES
+            if (freeBytes < LOW_STORAGE_STOP_BYTES && isRecording && !stopRequested) {
+                PLog.w(TAG, "Free storage critically low (${freeBytes / (1024 * 1024)} MB) — stopping recording safely to prevent corruption")
+                stopRecording()
+            }
+
+            var warn = false
+            var validHeadroom = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val headroom = runCatching { powerManager?.getThermalHeadroom(10) ?: 0f }.getOrDefault(0f)
+                validHeadroom = if (headroom.isNaN() || headroom.isInfinite()) 0f else headroom.coerceAtLeast(0f)
+                warn = validHeadroom >= THERMAL_STEPDOWN_THRESHOLD
+                if (warn && !thermalBitrateSteppedDown && currentEncoderBitrateBps > 8_000_000) {
+                    thermalBitrateSteppedDown = true
+                    val steppedBps = (currentEncoderBitrateBps * 3 / 4).coerceAtLeast(8_000_000)
+                    currentEncoderBitrateBps = steppedBps
+                    runCatching {
+                        val params = Bundle().apply {
+                            putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, steppedBps)
+                        }
+                        synchronized(videoCodecLock) {
+                            videoEncoder?.setParameters(params)
+                        }
                     }
-                    synchronized(videoCodecLock) {
-                        videoEncoder?.setParameters(params)
-                    }
+                    PLog.w(TAG, "Thermal headroom ${"%.2f".format(Locale.US, validHeadroom)} >= $THERMAL_STEPDOWN_THRESHOLD: stepped video bitrate down to ${steppedBps / 1_000_000} Mbps")
                 }
-                PLog.w(TAG, "Thermal headroom ${"%.2f".format(Locale.US, validHeadroom)} >= $THERMAL_STEPDOWN_THRESHOLD: stepped video bitrate down to ${steppedBps / 1_000_000} Mbps")
             }
             _liveTelemetry.update {
                 it.copy(
                     droppedFrames = totalDroppedFrames,
                     thermalWarning = warn,
                     thermalHeadroom = validHeadroom,
+                    remainingSeconds = estRemainingSec,
+                    lowStorageWarning = lowStorage,
                 )
             }
         } else {
             _liveTelemetry.update { it.copy(droppedFrames = totalDroppedFrames) }
+        }
+
+        // Flush user FLAG clip markers into SRT sidecar
+        if (sidecarTelemetryEnabled && isRecording) {
+            var markerIdx = _liveTelemetry.value.markerCount
+            while (true) {
+                val markMs = pendingClipMarkers.poll() ?: break
+                sidecarIndex += 1
+                sidecarBuilder.append(sidecarIndex).append('\n')
+                    .append(formatSrtTime(markMs)).append(" --> ").append(formatSrtTime(markMs + 1000L)).append('\n')
+                    .append("[MARK ").append(markerIdx.coerceAtLeast(1)).append("]\n\n")
+            }
         }
 
         // Metadata Sidecar (.srt) 1-second entry
@@ -1695,9 +1813,10 @@ class VideoRecorder(
                         drainedAny = true
                         writeSample(
                             isVideo = true,
-                            buffer = ByteBuffer.wrap(sample.data),
+                            buffer = ByteBuffer.wrap(sample.data, 0, sample.info.size),
                             info = sample.info,
                         )
+                        recycleSampleBuffer(sample.data)
                     }
                     if (asyncVideoEosSeen && asyncVideoSampleQueue.isEmpty()) {
                         break
@@ -1897,11 +2016,11 @@ class VideoRecorder(
         buffer: ByteBuffer,
         info: MediaCodec.BufferInfo
     ): EncodedSample {
-        val sampleBytes = ByteArray(info.size)
+        val sampleBytes = acquireSampleBuffer(info.size)
         val duplicate = buffer.duplicate()
         duplicate.position(info.offset)
         duplicate.limit(info.offset + info.size)
-        duplicate.get(sampleBytes)
+        duplicate.get(sampleBytes, 0, info.size)
         val copiedInfo = MediaCodec.BufferInfo().apply {
             set(0, info.size, info.presentationTimeUs, info.flags)
         }
@@ -2262,6 +2381,8 @@ class VideoRecorder(
         pendingVideoOutput = null
         isRecording = false
         stopRequested = false
+        recordingStartWallMs = 0L
+        pendingClipMarkers.clear()
         _liveTelemetry.update {
             it.copy(
                 isRecording = false,
@@ -2373,6 +2494,8 @@ class VideoRecorder(
         muxer = null
         isRecording = false
         stopRequested = false
+        recordingStartWallMs = 0L
+        pendingClipMarkers.clear()
         resetMuxerState()
     }
 

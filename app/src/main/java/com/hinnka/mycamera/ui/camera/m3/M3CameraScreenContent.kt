@@ -1616,7 +1616,9 @@ internal fun M3CameraLayout(
             )
         }
         if (cinemaMonitorState.waveformEnabled) {
+            val videoTel by com.hinnka.mycamera.video.VideoRecorder.liveTelemetry.collectAsState()
             com.hinnka.mycamera.video.VideoWaveformOverlay(
+                columns = videoTel.waveformColumns,
                 onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -2962,6 +2964,9 @@ internal fun M3CameraLayout(
             },
             onCinemaWaveformToggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = enabled) }
+            },
+            onCinemaFocusPeakingToggle = { enabled ->
+                viewModel.setFocusPeakingEnabled(enabled, Color(0xFFFF4D36))
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }

@@ -282,49 +282,110 @@ internal fun GlassTopToolbar(
                     val ss = totalSec % 60L
                     val videoTelemetry by com.hinnka.mycamera.video.VideoRecorder.liveTelemetry.collectAsState()
                     val bitLabel = if (videoTelemetry.bitDepth >= 10) "10-BIT" else "8-BIT"
-                    Row(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .frostedGlassSurface(RoundedCornerShape(11.dp), deep = true)
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
+                    val aeLocked = !state.isShutterSpeedAuto && !state.isIsoAuto
+                    val awbLocked = state.awbMode == 0
+                    val remSec = videoTelemetry.remainingSeconds
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
                             modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(GlassRecordRed),
-                        )
-                        Text(
-                            text = String.format("%02d:%02d", mm, ss),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = XProMono,
-                        )
-                        Text(
-                            text = bitLabel,
-                            color = if (videoTelemetry.bitDepth >= 10) GlassAmber else Color(0xFFD4D4D8),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = XProMono,
-                        )
-                        Text(
-                            text = "DROP ${videoTelemetry.droppedFrames}",
-                            color = if (videoTelemetry.droppedFrames > 0L) Color(0xFFF59E0B) else Color(0xFF9CA3AF),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = XProMono,
-                        )
-                        if (videoTelemetry.thermalWarning) {
+                                .height(34.dp)
+                                .frostedGlassSurface(RoundedCornerShape(11.dp), deep = true)
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(GlassRecordRed),
+                            )
                             Text(
-                                text = "HOT",
-                                color = Color(0xFFEF4444),
+                                text = String.format("%02d:%02d", mm, ss),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = XProMono,
+                            )
+                            if (remSec >= 0L) {
+                                Text(
+                                    text = "~${remSec / 60L}:${String.format("%02d", remSec % 60L)}",
+                                    color = if (videoTelemetry.lowStorageWarning) Color(0xFFEF4444) else Color(0xFF9CA3AF),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = XProMono,
+                                )
+                            }
+                            Text(
+                                text = bitLabel,
+                                color = if (videoTelemetry.bitDepth >= 10) GlassAmber else Color(0xFFD4D4D8),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = XProMono,
                             )
+                            Text(
+                                text = "DROP ${videoTelemetry.droppedFrames}",
+                                color = if (videoTelemetry.droppedFrames > 0L) Color(0xFFF59E0B) else Color(0xFF9CA3AF),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = XProMono,
+                            )
+                            if (aeLocked) {
+                                Text(text = "AE-L", color = GlassAmber, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = XProMono)
+                            }
+                            if (awbLocked) {
+                                Text(text = "AWB-L", color = Color(0xFF60A5FA), fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = XProMono)
+                            }
+                            if (videoTelemetry.thermalWarning) {
+                                Text(
+                                    text = "HOT",
+                                    color = Color(0xFFEF4444),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = XProMono,
+                                )
+                            }
+                            Text(
+                                text = if (videoTelemetry.markerCount > 0) "FLAG ${videoTelemetry.markerCount}" else "FLAG",
+                                color = GlassAmber,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = XProMono,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable { com.hinnka.mycamera.video.VideoRecorder.dropClipMarker() }
+                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                            )
+                        }
+                        // Compact live L/R audio level bar on Video HUD
+                        val lNorm = ((videoTelemetry.audioLeftDbfs + 60f) / 60f).coerceIn(0f, 1f)
+                        val rNorm = ((videoTelemetry.audioRightDbfs + 60f) / 60f).coerceIn(0f, 1f)
+                        Row(
+                            modifier = Modifier.width(120.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            listOf(lNorm, rNorm).forEach { lvl ->
+                                val barColor = when {
+                                    lvl > 0.90f -> Color(0xFFEF4444)
+                                    lvl > 0.72f -> Color(0xFFF59E0B)
+                                    else -> Color(0xFF22C55E)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.18f)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(lvl)
+                                            .fillMaxHeight()
+                                            .background(barColor),
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {

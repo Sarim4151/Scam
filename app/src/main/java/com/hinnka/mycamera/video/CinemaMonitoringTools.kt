@@ -152,6 +152,7 @@ fun VideoVectorscopeOverlay(
  */
 @Composable
 fun VideoWaveformOverlay(
+    columns: List<Float> = emptyList(),
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -177,11 +178,28 @@ fun VideoWaveformOverlay(
                 }
                 drawLine(col, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
             }
-            // Reference trace curve (simulated mid-tone safe band)
-            for (i in 0..24) {
-                val x = w * (i / 24f)
-                val y = h * (0.42f + 0.14f * kotlin.math.sin(i * 0.55f))
-                drawCircle(Color(0xFF4ADE80).copy(alpha = 0.75f), radius = 1.5f, center = Offset(x, y))
+            if (columns.isNotEmpty()) {
+                val n = columns.size
+                val step = w / n.toFloat().coerceAtLeast(1f)
+                columns.forEachIndexed { i, v ->
+                    val luma = v.coerceIn(0f, 1f)
+                    val x = i * step + step * 0.5f
+                    val y = h * (1f - luma)
+                    val traceColor = when {
+                        luma >= 0.95f -> Color(0xFFEF4444)
+                        luma >= 0.70f -> Color(0xFFF59E0B)
+                        else -> Color(0xFF4ADE80)
+                    }
+                    drawCircle(traceColor.copy(alpha = 0.85f), radius = 1.8f, center = Offset(x, y))
+                    drawLine(traceColor.copy(alpha = 0.28f), Offset(x, h), Offset(x, y), strokeWidth = 1.2f)
+                }
+            } else {
+                // Reference mid-tone safe band until live frame readback arrives
+                for (i in 0..24) {
+                    val x = w * (i / 24f)
+                    val y = h * (0.42f + 0.14f * kotlin.math.sin(i * 0.55f))
+                    drawCircle(Color(0xFF4ADE80).copy(alpha = 0.75f), radius = 1.5f, center = Offset(x, y))
+                }
             }
         }
         Text(
