@@ -824,8 +824,8 @@ internal fun M3CameraLayout(
                             id = "peaking",
                             label = "Peaking",
                             valueText = "ON",
-                            onCycle = { viewModel.setFocusPeakingEnabled(false, GlassAmber) },
-                            onDismiss = { viewModel.setFocusPeakingEnabled(false, GlassAmber) },
+                            onCycle = { viewModel.setFocusPeakingEnabled(false, adaptiveAccent) },
+                            onDismiss = { viewModel.setFocusPeakingEnabled(false, adaptiveAccent) },
                         )
                     )
                 }
@@ -1138,7 +1138,7 @@ internal fun M3CameraLayout(
                 lightingActive = vLightConfig.enabled,
                 histogramActive = isHistogramActive,
                 onLightingClick = { viewModel.setVirtualLightingStudioOpen(true) },
-                onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, GlassAmber) },
+                onFocusPeakingClick = { viewModel.setFocusPeakingEnabled(!focusPeakingOn, adaptiveAccent) },
                 onHistogramClick = { toggleHistogram(!isHistogramActive) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1721,7 +1721,7 @@ internal fun M3CameraLayout(
                     },
                     onFocusPeakingClick = {
                         val next = !focusPeakingOn
-                        viewModel.setFocusPeakingEnabled(next, GlassAmber)
+                        viewModel.setFocusPeakingEnabled(next, adaptiveAccent)
                         if (next) moreBentoOpen = false
                     },
                     onExposurePriorityClick = {
