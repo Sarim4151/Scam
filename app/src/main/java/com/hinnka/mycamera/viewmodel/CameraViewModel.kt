@@ -1042,9 +1042,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun setSubjectDetailBoost(enabled: Boolean) {
         com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = enabled) }
         userPreferencesRepository.updateAsync { subjectDetailBoostPref = enabled }
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
     }
 
@@ -1063,9 +1060,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         // Restart live loop immediately so switching away from a heavy model frees GPU right away.
         liveDepthJob?.cancel()
         liveDepthJob = null
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
     }
 
@@ -1417,9 +1411,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (next && _vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
             _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
             syncCreativeShadersToRenderers()
-        }
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
         }
         syncLiveDepthLoop()
     }
@@ -1783,9 +1774,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             glSurfaceView?.setFocusPeaking(profile.enableFocusPeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
         }
         syncCreativeShadersToRenderers()
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
     }
 
@@ -1807,9 +1795,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             glSurfaceView?.setFocusPeaking(false, androidx.compose.ui.graphics.Color(0xFFFF4D36))
         }
         syncCreativeShadersToRenderers()
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
     }
 
@@ -1862,10 +1847,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 setFocusPeakingEnabled(snapshot.focusPeaking, androidx.compose.ui.graphics.Color(0xFFFF4D36))
                 _virtualLightingConfig.value = _virtualLightingConfig.value.copy(enabled = snapshot.virtualLightingEnabled)
                 syncCreativeShadersToRenderers()
-                if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
-        syncLiveDepthLoop()
+                syncLiveDepthLoop()
             }
             override fun toggleZeroDceNight() = this@CameraViewModel.toggleZeroDceNight()
             override fun toggleNeuralWb() = this@CameraViewModel.toggleNeuralWb()
@@ -3642,9 +3624,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         userPreferencesRepository.updateAsync { autoSceneEnabledPref = enabled }
         autoSceneJob?.cancel()
         autoSceneJob = null
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
         if (!enabled) {
             autoSceneClassifier.reset()
@@ -3769,9 +3748,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _virtualLightingConfig.value = config
         com.hinnka.mycamera.lut.LutImageProcessor.virtualLightingConfig = config
         glSurfaceView?.setVirtualLightingConfig(config)
-        if (modeKey == "VIDEO" && !nowOn) {
-            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
-        }
         syncLiveDepthLoop()
     }
 
