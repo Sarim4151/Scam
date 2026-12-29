@@ -1144,6 +1144,7 @@ internal fun M3CameraLayout(
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
         var showAiModelCatalog by remember { mutableStateOf(false) }
+        var showPortraitStudioSheet by remember { mutableStateOf(false) }
         val activeSoulProfileId by viewModel.activeSoulProfileId.collectAsState()
         val keepManualEngineOnModeSwitch by viewModel.keepManualEngineOnModeSwitch.collectAsState()
         var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -2959,6 +2960,14 @@ internal fun M3CameraLayout(
                 onDismiss = { showAiModelCatalog = false },
             )
         }
+        if (showPortraitStudioSheet) {
+            com.hinnka.mycamera.ui.camera.PortraitOpticsStudioSheet(
+                accentColor = adaptiveAccent,
+                onSelectFocalZoom = { zoom -> viewModel.setZoomRatio(zoom) },
+                onTogglePortraitDepth = { viewModel.toggleDepthForMode("PORTRAIT") },
+                onDismiss = { showPortraitStudioSheet = false },
+            )
+        }
         if (showFocusBracketDialog) {
             com.hinnka.mycamera.ui.camera.FocusBracketDialog(
                 state = focusBracketState,
@@ -3222,6 +3231,9 @@ internal fun M3CameraLayout(
                     if (d == 0) "Rec Delay: OFF" else "Rec Delay: ${d}s",
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
+            },
+            onOpenPortraitStudio = {
+                showPortraitStudioSheet = true
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }

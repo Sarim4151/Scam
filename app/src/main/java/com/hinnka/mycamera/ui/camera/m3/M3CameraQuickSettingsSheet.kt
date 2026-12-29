@@ -223,6 +223,7 @@ internal class M3QuickSettingsActions(
     var onAutoStopCycle: () -> Unit = {},
     var onOrientationLockCycle: () -> Unit = {},
     var onCountdownCycle: () -> Unit = {},
+    var onOpenPortraitStudio: () -> Unit = {},
     var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
     var onCinemaAnamorphicCycle: () -> Unit = {},
     var onAudioConsoleToggle: (Boolean) -> Unit = {},
@@ -954,6 +955,45 @@ private fun M3QuickSettingsSheetContent(
             }
 
             Spacer(Modifier.height(8.dp))
+
+            // Dedicated Portrait Optics Studio shortcut (bokeh shapes, vintage lenses, focal presets, key light, depth)
+            if (isPhoto) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button) {
+                            actions.onDismiss()
+                            actions.onOpenPortraitStudio()
+                        }
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Portrait Optics Studio",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                        )
+                        Icon(
+                            imageVector = AppIcons.AutoAwesome,
+                            contentDescription = null,
+                            tint = androidx.compose.ui.graphics.Color(0xFFF472B6),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
 
             // All Features Hub & Custom Engine Studio (moved from standalone viewfinder pills into Quick Settings)
             Row(
