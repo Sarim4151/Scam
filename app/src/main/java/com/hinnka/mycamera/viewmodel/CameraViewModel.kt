@@ -6754,7 +6754,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
-        val effectivePlan = plan
+        // Normal Photo, Macro, and Night always use the Standard rendering engine.
+        // Custom rendering engines are selectable only in Pro and Video modes.
+        val allowCustomEngine = state.value.captureMode == CaptureMode.VIDEO || state.value.isProfessionalMode
+        val effectivePlan = if (allowCustomEngine) plan else null
         val previousPlan = yuvEnginePreviewPlan
         if (previousPlan === effectivePlan) return
         yuvEnginePreviewPlan = effectivePlan
@@ -9978,9 +9981,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
-            // Non-RAW JPEG saves apply the active RawRenderingEngine preview atlas across all photo modes
-            // so saved photos match the live viewfinder identically.
-            val applyPreviewEngine = !isRawCapture && !settings.preferences.phantomMode
+            // Non-RAW JPEG saves apply custom RawRenderingEngine only in Pro & Video modes;
+            // Normal Photo, Macro, and Night always use the Standard rendering engine.
+            val allowCustomSaveEngine = settings.state.captureMode == CaptureMode.VIDEO || settings.state.isProfessionalMode
+            val applyPreviewEngine = allowCustomSaveEngine && !isRawCapture && !settings.preferences.phantomMode
             val activeEnginePlan = if (applyPreviewEngine) {
                 yuvEnginePreviewPlan ?: currentEnginePreviewSettings.value?.let { previewSettings ->
                     withContext(Dispatchers.Default) {

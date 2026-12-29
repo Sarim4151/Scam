@@ -64,7 +64,6 @@ object BestShotBurstPicker {
         abs(rollDegrees) in 1.2f..3.0f -> "Almost level"
         highlightClip && hasFace -> "Backlit: tap face or enable HDR+"
         highlightClip -> "Highlights clipping"
-        shadowClip -> "Low light: hold steady"
         else -> null
     }
 }

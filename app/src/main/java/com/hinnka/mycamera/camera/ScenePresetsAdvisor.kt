@@ -34,7 +34,7 @@ enum class SceneAdvisorHint(
     BALANCED("Balanced", "Exposure is well balanced across highlights and shadows."),
     BACKLIT("Backlit", "Subject is darker than background; try +0.5 EV or fill light."),
     HIGHLIGHTS("Highlights", "Bright highlights detected; dial -0.3 to -0.7 EV to protect detail."),
-    LOW_LIGHT("Low light", "Low ambient light; hold steady or enable Night / Burst Super-Res."),
+    LOW_LIGHT("Low light", "Low ambient light detected; Night Mode ready."),
     ;
 
     companion object {
