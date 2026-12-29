@@ -407,7 +407,16 @@ class TiledRestorationModelRunner(private val context: Context) {
             ExifInterface.TAG_GPS_LONGITUDE_REF,
         )
 
-        fun findBestInstalledModelFile(context: Context): File? {
+        fun findBestInstalledModelFile(context: Context, preferredModelId: String = "AUTO"): File? {
+            if (preferredModelId.isNotBlank() && preferredModelId != "AUTO") {
+                val entry = ModelCatalog.entries.firstOrNull { it.id == preferredModelId }
+                if (entry != null) {
+                    val file = ModelCatalog.modelFile(context, entry)
+                    if (file.isFile && file.length() > 1024L) {
+                        return file
+                    }
+                }
+            }
             val dirs = listOf(
                 File(context.filesDir, "ml_restoration_models"),
                 File(context.filesDir, "ml_catalog_downloads"),

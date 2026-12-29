@@ -10227,7 +10227,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             var srEnhanced = false
             if (shouldRunAutoSr) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
-                val modelFile = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(context)
+                val modelFile = com.hinnka.mycamera.ml.TiledRestorationModelRunner.findBestInstalledModelFile(
+                    context = context,
+                    preferredModelId = settings.preferences.selectedZoomSrModelId,
+                )
                 if (modelFile != null && photoFile.exists() && photoFile.length() > 0L) {
                     val enhanced = withContext(Dispatchers.IO) {
                         val loaded = tiledRestorationRunner.ensureLoaded(modelFile)

@@ -246,6 +246,7 @@ class UserPreferences internal constructor(
     var burstSuperResEnabled by bool("burst_super_res_enabled", true)
     var autoAiZoomUpscaleEnabled by bool("auto_ai_zoom_upscale_enabled", true)
     var autoSuperResCaptureEnabled by bool("auto_super_res_capture_enabled", true)
+    var selectedZoomSrModelId by string("selected_zoom_sr_model_id", "AUTO")
     var selectedLiveDepthBackend by string("selected_live_depth_backend", "AUTO_FAST")
     var selectedSceneDetectorBackend by string("selected_scene_detector_backend", "ML_KIT_FAST")
     var selectedSubjectMaskBackend by string("selected_subject_mask_backend", "AUTO_BEST")
