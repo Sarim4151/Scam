@@ -482,6 +482,7 @@ internal object VivoX500ProMaxToneShader {
     val DEFINITION = RawEngineToneShaderDefinition(
         engineUniforms = "uniform mat3 uOutputTransform;",
         engineFunctions = """
+            $COMMON_HELPERS_GLSL
             vec3 applyVivoX500ProMax(vec3 linearSrgb) {
                 // Calibrated from 14 MIUI reference frames + real-world ZEISS Natural / TrueDynamic reviews:
                 // - True punchy reds (never clipping into orange)
@@ -493,8 +494,8 @@ internal object VivoX500ProMaxToneShader {
                     -0.032,  1.038,  0.058,
                     -0.023, -0.020,  0.970
                 );
-                // -0.08 EV dense TrueDynamic exposure bias (clean highlight headroom)
-                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.946;
+                // Exposure compensation (-0.10 EV) is applied by RawRenderingEngine.defaultExposureCompensationEv
+                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
                     // Balanced S-curve around 0.44 display pivot with tight grounded toe (no flat milky blacks)
@@ -543,6 +544,7 @@ internal object VivoX500NaturalToneShader {
     val DEFINITION = RawEngineToneShaderDefinition(
         engineUniforms = "uniform mat3 uOutputTransform;",
         engineFunctions = """
+            $COMMON_HELPERS_GLSL
             vec3 applyVivoX500Natural(vec3 linearSrgb) {
                 const mat3 M = mat3(
                      1.022, -0.008, -0.012,

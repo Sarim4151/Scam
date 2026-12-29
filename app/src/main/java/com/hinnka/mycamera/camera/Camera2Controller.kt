@@ -6388,7 +6388,9 @@ class Camera2Controller(private val context: Context) {
         val maxZoom = if (hasActiveXiaomiOpticalZoom(camera)) {
             maxOf(maxDigitalZoom, Xiaomi17UltraOpticalZoom.MAX_ZOOM_RATIO)
         } else maxDigitalZoom
-        return ratio.coerceIn(zoomRatioRange?.lower ?: 1f, maxZoom)
+        val lower = zoomRatioRange?.lower?.takeIf { it.isFinite() && it > 0f } ?: 1f
+        val safeRatio = if (ratio.isFinite()) ratio else lower
+        return safeRatio.coerceIn(lower, maxZoom)
     }
 
     private fun applyZoomRequestSettings(
@@ -6695,7 +6697,9 @@ class Camera2Controller(private val context: Context) {
                 builder.set(CaptureRequest.NOISE_REDUCTION_MODE, noiseReductionMode)
             } else if (availableNoiseReductionModes.contains(CaptureRequest.NOISE_REDUCTION_MODE_FAST)) {
                 builder.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_FAST)
-            } else if (!isCapture || (isVideo && currentState.videoConfig.effectiveInputMode == VideoInputMode.YUV)) {
+            } else if ((!isCapture || (isVideo && currentState.videoConfig.effectiveInputMode == VideoInputMode.YUV)) &&
+                availableNoiseReductionModes.contains(CaptureRequest.NOISE_REDUCTION_MODE_OFF)
+            ) {
                 builder.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
             }
         } catch (e: Exception) {

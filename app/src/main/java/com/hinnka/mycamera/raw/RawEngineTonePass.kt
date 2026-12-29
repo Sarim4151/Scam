@@ -228,6 +228,8 @@ internal class RawEngineTonePass(
         arriRevealAlgorithm.release()
         kodak2383Algorithm.release()
         redIpp2Algorithm.release()
+        vivoX500ProMaxAlgorithm.release()
+        vivoX500NaturalAlgorithm.release()
         aces2Algorithm.release()
         jp2499Algorithm.release()
         hncsAlgorithm.release()

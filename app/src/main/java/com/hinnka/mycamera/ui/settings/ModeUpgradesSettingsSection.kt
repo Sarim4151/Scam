@@ -3,9 +3,10 @@ package com.hinnka.mycamera.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -182,7 +183,10 @@ private fun UpgradeChipRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(text = title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             options.forEach { option ->
                 val active = option.equals(selected, ignoreCase = true)
                 Text(

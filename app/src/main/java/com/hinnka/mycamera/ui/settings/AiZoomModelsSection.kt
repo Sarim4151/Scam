@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -115,9 +114,9 @@ fun AiZoomModelsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = if (isAutoSelected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = if (isAutoSelected) accentColor else Color.White.copy(alpha = 0.45f),
+                    tint = if (isAutoSelected) accentColor else Color.White.copy(alpha = 0.28f),
                     modifier = Modifier.size(20.dp),
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -185,9 +184,9 @@ fun AiZoomModelsSection(
                     ) {
                         if (installed) {
                             Icon(
-                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                                imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = null,
-                                tint = if (isSelected) accentColor else Color.White.copy(alpha = 0.45f),
+                                tint = if (isSelected) accentColor else Color.White.copy(alpha = 0.28f),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -248,7 +247,12 @@ fun AiZoomModelsSection(
                                                 entry = entry,
                                                 restorationRunner = runner,
                                                 onProgress = { p ->
-                                                    installingIds[entry.id] = p.coerceIn(0f, 1f)
+                                                    val clamped = p.coerceIn(0f, 1f)
+                                                    scope.launch(Dispatchers.Main) {
+                                                        if (installingIds.containsKey(entry.id)) {
+                                                            installingIds[entry.id] = clamped
+                                                        }
+                                                    }
                                                 },
                                             )
                                         }

@@ -57,12 +57,14 @@ object DnCnnDenoiser {
      * Runs tiled or whole-frame DnCNN denoising with safe fallback returning [source] on failure.
      */
     fun denoise(context: Context, source: Bitmap, blendStrength: Float = 0.75f): Bitmap {
+        if (source.isRecycled) return source
         val res = DeviceCapabilityProfile.current()?.resources
         if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) return source
-        val interp = ensureInterpreter(context) ?: return source
         var safeCopy: Bitmap? = null
         var scaled: Bitmap? = null
-        return try {
+        return synchronized(this) {
+            val interp = ensureInterpreter(context) ?: return@synchronized source
+            try {
             val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
                 source.copy(Bitmap.Config.ARGB_8888, false)?.also { safeCopy = it } ?: return source
             } else source
@@ -98,9 +100,7 @@ object DnCnnDenoiser {
             }
             inBuf.rewind()
             val outBuf = ByteBuffer.allocateDirect(n * 3 * 4).order(ByteOrder.nativeOrder())
-            synchronized(this) {
-                interp.run(inBuf, outBuf)
-            }
+            interp.run(inBuf, outBuf)
             outBuf.rewind()
 
             val alpha = blendStrength.coerceIn(0f, 1f)
@@ -143,6 +143,7 @@ object DnCnnDenoiser {
         } finally {
             scaled?.let { if (it !== source && it !== safeCopy && !it.isRecycled) it.recycle() }
             safeCopy?.let { if (it !== source && !it.isRecycled) it.recycle() }
+        }
         }
     }
 

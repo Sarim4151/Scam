@@ -7330,7 +7330,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 viewModelScope.launch(Dispatchers.IO) {
                     gyroflowLogger.stopAndExport(app, fps)
                 }
-                cameraController.stopVideoRecording()
+                stopVideoRecording()
             } else {
                 val currentState = state.value
                 val look = currentLutLook.value
@@ -10292,7 +10292,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     name = "AI Zoom SR",
                                     timestampMs = nowMs,
                                     lutId = lutIdToSave,
-                                    paramsJson = """{"zoom":${settings.state.zoomRatio},"model":"${modelFile.name}"}""",
+                                    paramsJson = org.json.JSONObject()
+                                        .put("zoom", settings.state.zoomRatio.toDouble())
+                                        .put("model", modelFile.name)
+                                        .toString(),
                                 ),
                             )
                         }
@@ -11262,6 +11265,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        com.hinnka.mycamera.video.BackgroundRecordingService.stop(getApplication())
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
         com.hinnka.mycamera.camera.ActiveProLabModeStore.clear()

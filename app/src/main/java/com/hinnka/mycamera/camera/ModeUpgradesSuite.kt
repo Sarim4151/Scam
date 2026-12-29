@@ -49,25 +49,46 @@ object ModeUpgradesSuite {
     }
 
     /**
-     * Video: 1st-order high-pass audio filter for outdoor vlogs.
+     * Video: stateful 1st-order high-pass audio filter for outdoor vlogs.
      * Modes: `"OFF"`, `"WIND_CUT"` (120 Hz), `"VOICE_FOCUS"` (220 Hz).
      */
+    @Volatile private var hpfPrevX: Float = 0f
+    @Volatile private var hpfPrevY: Float = 0f
+    @Volatile private var hpfLastMode: String = "OFF"
+
+    fun resetAudioFilter() {
+        hpfPrevX = 0f
+        hpfPrevY = 0f
+        hpfLastMode = "OFF"
+    }
+
     fun applyHighPassAudioFilter(
         samples: ShortArray,
         sampleRate: Int,
         mode: String,
     ) {
-        val cutoffHz = when (mode.uppercase()) {
+        val normMode = mode.uppercase()
+        val cutoffHz = when (normMode) {
             "WIND_CUT" -> 120.0
             "VOICE_FOCUS" -> 220.0
-            else -> return
+            else -> {
+                hpfLastMode = "OFF"
+                hpfPrevX = 0f
+                hpfPrevY = 0f
+                return
+            }
         }
         if (samples.isEmpty() || sampleRate <= 0) return
+        if (hpfLastMode != normMode) {
+            hpfPrevX = 0f
+            hpfPrevY = 0f
+            hpfLastMode = normMode
+        }
         val rc = 1.0 / (2.0 * PI * cutoffHz)
         val dt = 1.0 / sampleRate.toDouble()
         val alpha = (rc / (rc + dt)).toFloat()
-        var prevX = 0f
-        var prevY = 0f
+        var prevX = hpfPrevX
+        var prevY = hpfPrevY
         for (i in samples.indices) {
             val x = samples[i].toFloat()
             val y = alpha * (prevY + x - prevX)
@@ -75,5 +96,7 @@ object ModeUpgradesSuite {
             prevY = y
             samples[i] = y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
+        hpfPrevX = prevX
+        hpfPrevY = prevY
     }
 }

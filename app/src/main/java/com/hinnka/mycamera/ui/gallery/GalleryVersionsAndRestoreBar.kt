@@ -94,23 +94,63 @@ fun GalleryVersionsAndRestoreBar(
                                 runCatching {
                                     val file = GalleryManager.getPhotoFile(context, photoId)
                                     if (!file.exists()) return@runCatching false
-                                    val src = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching false
-                                    val out = DnCnnDenoiser.denoise(context, src, 0.72f)
-                                    val changed = out !== src
-                                    if (changed) {
-                                        val tmp = File(file.parentFile, "${file.name}.dncnn.tmp")
-                                        FileOutputStream(tmp).use { fos -> out.compress(Bitmap.CompressFormat.JPEG, 95, fos) }
-                                        if (tmp.length() > 1024L && (tmp.renameTo(file) || run { tmp.copyTo(file, true); tmp.delete(); true })) {
+                                    val srcExif = runCatching { androidx.exifinterface.media.ExifInterface(file.absolutePath) }.getOrNull()
+                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                                    val maxEdge = maxOf(bounds.outWidth, bounds.outHeight)
+                                    var sample = 1
+                                    while (maxEdge / sample > 4096) sample *= 2
+                                    val src = BitmapFactory.decodeFile(
+                                        file.absolutePath,
+                                        BitmapFactory.Options().apply {
+                                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                                            inSampleSize = sample
+                                        },
+                                    ) ?: return@runCatching false
+                                    var out: Bitmap? = null
+                                    val tmp = File(file.parentFile, "${file.name}.dncnn.tmp")
+                                    try {
+                                        val denoised = DnCnnDenoiser.denoise(context, src, 0.72f)
+                                        if (denoised === src) return@runCatching false
+                                        out = denoised
+                                        val compressed = FileOutputStream(tmp).use { fos ->
+                                            denoised.compress(Bitmap.CompressFormat.JPEG, 95, fos)
+                                        }
+                                        if (!compressed || tmp.length() <= 1024L) return@runCatching false
+                                        if (srcExif != null) {
+                                            runCatching {
+                                                val dstExif = androidx.exifinterface.media.ExifInterface(tmp.absolutePath)
+                                                listOf(
+                                                    androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_MAKE,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_MODEL,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_DATETIME,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH,
+                                                    androidx.exifinterface.media.ExifInterface.TAG_WHITE_BALANCE,
+                                                ).forEach { tag ->
+                                                    srcExif.getAttribute(tag)?.let { dstExif.setAttribute(tag, it) }
+                                                }
+                                                dstExif.saveAttributes()
+                                            }
+                                        }
+                                        val saved = tmp.renameTo(file)
+                                        if (saved) {
                                             NamedEditVersionStore.save(
                                                 context,
                                                 photoId,
                                                 NamedEditVersionStore.VersionSnapshot("dncnn", "DnCNN Clean", System.currentTimeMillis(), null, "{}"),
                                             )
                                         }
-                                        if (!out.isRecycled) out.recycle()
+                                        saved
+                                    } finally {
+                                        if (tmp.exists()) tmp.delete()
+                                        out?.let { if (it !== src && !it.isRecycled) it.recycle() }
+                                        if (!src.isRecycled) src.recycle()
                                     }
-                                    if (!src.isRecycled) src.recycle()
-                                    changed
                                 }.getOrDefault(false)
                             }
                             busyLabel = null

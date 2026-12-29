@@ -1,11 +1,13 @@
 package com.hinnka.mycamera.video
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -32,9 +34,19 @@ class BackgroundRecordingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
         val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            val hasCam = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            var mask = 0
+            if (hasCam) mask = mask or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if (hasMic) mask = mask or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            mask
         } else 0
         runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && fgsType == 0) {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, 0)
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
         }.onFailure {
             PLog.w(TAG, "Unable to enter foreground for background recording: ${it.message}")

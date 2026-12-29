@@ -24,17 +24,18 @@ object ThermalPostProcessGuard {
     var throttled: Boolean = false
         private set
 
+    @Synchronized
     fun update(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val now = SystemClock.elapsedRealtime()
-        if (now - lastPollMs < POLL_INTERVAL_MS) return throttled
+        if (lastPollMs > 0L && now - lastPollMs < POLL_INTERVAL_MS) return throttled
         lastPollMs = now
         val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
             ?: return throttled
-        val h = runCatching { pm.getThermalHeadroom(10) }.getOrDefault(0f)
-        val valid = if (h.isNaN() || h.isInfinite()) 0f else h.coerceAtLeast(0f)
-        cachedHeadroom = valid
-        throttled = valid >= THROTTLE_THRESHOLD
+        val h = runCatching { pm.getThermalHeadroom(10) }.getOrNull() ?: return throttled
+        if (h.isNaN() || h.isInfinite() || h < 0f) return throttled
+        cachedHeadroom = h
+        throttled = h >= THROTTLE_THRESHOLD
         return throttled
     }
 

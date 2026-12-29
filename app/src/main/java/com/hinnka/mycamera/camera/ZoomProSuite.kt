@@ -120,8 +120,8 @@ object ZoomProSuite {
         val w = source.width
         val h = source.height
         val n = w * h
-        // Safety cap against OOM on huge 50MP frames
-        if (n.toLong() > 18_000_000L) return source
+        // Safety cap against OOM on huge 48-50MP frames (~4x ARGB frame footprint)
+        if (n.toLong() > 12_000_000L) return source
 
         return try {
             val px = IntArray(n)
@@ -182,8 +182,12 @@ object ZoomProSuite {
             if (out === src) return false
             enhanced = out
             val tmp = File(photoFile.parentFile, "${photoFile.name}.txt.tmp")
-            FileOutputStream(tmp).use { fos ->
+            val compressed = FileOutputStream(tmp).use { fos ->
                 out.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(85, 98), fos)
+            }
+            if (!compressed || tmp.length() <= 1024L) {
+                tmp.delete()
+                return false
             }
             if (srcExif != null && tmp.exists()) {
                 runCatching {
@@ -194,19 +198,31 @@ object ZoomProSuite {
                         ExifInterface.TAG_MODEL,
                         ExifInterface.TAG_DATETIME,
                         ExifInterface.TAG_DATETIME_ORIGINAL,
+                        ExifInterface.TAG_SUBSEC_TIME,
+                        ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
                         ExifInterface.TAG_EXPOSURE_TIME,
+                        ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
                         ExifInterface.TAG_F_NUMBER,
+                        ExifInterface.TAG_APERTURE_VALUE,
+                        ExifInterface.TAG_SHUTTER_SPEED_VALUE,
                         ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
                         ExifInterface.TAG_FOCAL_LENGTH,
                         ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+                        ExifInterface.TAG_FLASH,
+                        ExifInterface.TAG_METERING_MODE,
                         ExifInterface.TAG_WHITE_BALANCE,
+                        ExifInterface.TAG_COLOR_SPACE,
+                        ExifInterface.TAG_GPS_LATITUDE,
+                        ExifInterface.TAG_GPS_LATITUDE_REF,
+                        ExifInterface.TAG_GPS_LONGITUDE,
+                        ExifInterface.TAG_GPS_LONGITUDE_REF,
                     ).forEach { tag ->
                         srcExif.getAttribute(tag)?.let { dstExif.setAttribute(tag, it) }
                     }
                     dstExif.saveAttributes()
                 }
             }
-            val ok = tmp.length() > 1024L && (tmp.renameTo(photoFile) || run { tmp.copyTo(photoFile, overwrite = true); tmp.delete(); true })
+            val ok = tmp.length() > 1024L && tmp.renameTo(photoFile)
             if (!ok) tmp.delete()
             ok
         } catch (e: Throwable) {
