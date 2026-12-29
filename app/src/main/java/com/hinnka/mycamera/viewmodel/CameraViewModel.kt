@@ -10277,6 +10277,26 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
+            if (settings.preferences.autoAiZoomUpscaleEnabled &&
+                settings.state.zoomRatio >= com.hinnka.mycamera.camera.ZoomProSuite.TEXT_RESCUE_ZOOM_THRESHOLD
+            ) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                withContext(Dispatchers.Default) {
+                    val rescued = com.hinnka.mycamera.camera.ZoomProSuite.enhanceFileTextContrast(
+                        photoFile = photoFile,
+                        zoomRatio = settings.state.zoomRatio,
+                        jpegQuality = photoQualityValue.coerceAtLeast(95),
+                    )
+                    if (rescued) {
+                        val capNs = com.hinnka.mycamera.camera.ZoomProSuite.recommendedShutterCapNs(settings.state.zoomRatio)
+                        PLog.i(
+                            TAG,
+                            "Applied adaptive text-contrast rescue to $photoId (${settings.state.zoomRatio}x, " +
+                                "targetShutterCap=${capNs?.let(com.hinnka.mycamera.camera.ZoomProSuite::formatShutterCapLabel) ?: "AUTO"})",
+                        )
+                    }
+                }
+            }
             PLog.d(TAG, "Image saved: $photoId, LUT: $lutIdToSave, Frame: $frameIdToSave")
             markCapturedThumbnailSaved(settings, photoId)
             _imageSavedEvent.emit(photoId)

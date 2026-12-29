@@ -2592,6 +2592,17 @@ internal fun M3CameraLayout(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
+        if (state.captureMode.isPhoto &&
+            state.zoomRatio >= com.hinnka.mycamera.camera.ZoomProSuite.RADAR_ZOOM_THRESHOLD
+        ) {
+            com.hinnka.mycamera.ui.camera.ZoomRadarOverlay(
+                zoomRatio = state.zoomRatio,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 14.dp, bottom = 92.dp)
+                    .zIndex(12f),
+            )
+        }
         if (proLabState.slitScan.isScanning) {
             androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier

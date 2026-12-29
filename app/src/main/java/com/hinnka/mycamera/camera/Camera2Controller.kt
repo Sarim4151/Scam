@@ -6011,6 +6011,20 @@ class Camera2Controller(private val context: Context) {
 
         if (useCameraAe) {
             builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, state.exposureCompensation)
+            if (isCapture && state.captureMode.isPhoto &&
+                state.zoomRatio >= ZoomProSuite.SHUTTER_FLOOR_ZOOM_THRESHOLD
+            ) {
+                // Gently prefer a faster AE FPS floor at >= 3x zoom so handheld shots freeze letter edges
+                runCatching {
+                    val characteristics = getActiveOpenCameraCharacteristics() ?: return@runCatching
+                    val availableFpsRanges =
+                        characteristics.readMetadataOrNull(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                    val fastRange = availableFpsRanges
+                        ?.filter { it.lower >= 24 && it.upper >= 30 }
+                        ?.maxByOrNull { it.lower }
+                    fastRange?.let { builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+                }
+            }
         } else {
             builder.set(CaptureRequest.SENSOR_SENSITIVITY, state.iso)
             val exposureTime = if (isCapture) state.shutterSpeed else coercePreviewExposureTime(state)
