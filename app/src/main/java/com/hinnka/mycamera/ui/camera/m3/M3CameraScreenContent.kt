@@ -754,6 +754,9 @@ internal fun M3CameraLayout(
                 onMacroToolsClick = {
                     viewModel.focusFusionSheetOpen.value = true
                 },
+                onMacroSettingsClick = {
+                    com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(true)
+                },
             )
             val coachSubjectState by viewModel.subjectAwareLightingEngine.state.collectAsState()
             val histSnapshot = viewModel.liveHistogramBins.value

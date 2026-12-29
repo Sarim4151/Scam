@@ -9899,8 +9899,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val shouldRunNightAi = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.let { it.enabled && it.autoAiNightV3 }
-            val shouldRunHighIsoDenoise = com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.autoHighIsoDenoise &&
-                settings.state.iso >= 1600
+            val macroAiCfg = _macroModeState.value
+            val shouldRunMacroDenoise = macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DENOISE"
+            val shouldRunHighIsoDenoise = (com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.autoHighIsoDenoise &&
+                settings.state.iso >= 1600) || shouldRunMacroDenoise
             if (shouldRunNightAi || shouldRunHighIsoDenoise) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {
@@ -10042,7 +10044,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
-                (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
+                (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f) ||
+                (macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DETAIL_SR")
             var srEnhanced = false
             if (shouldRunAutoSr) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)

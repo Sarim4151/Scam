@@ -41,6 +41,9 @@ data class MacroModeState(
     val timerSeconds: Int = 2,                 // 0 or 2s anti-shake delay
     val diffuseFillLight: Boolean = false,
     val fillLightBrightness: Float = 0.45f,
+    // AI Model option for Macro mode:
+    val aiModelEnabled: Boolean = false,
+    val aiModelMode: String = "DETAIL_SR",   // DETAIL_SR | DENOISE | DEPTH_BOKEH
 )
 
 object MacroModeController {

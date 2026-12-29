@@ -746,4 +746,24 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             }
         }
     }
+
+    val macroSheetOpen by com.hinnka.mycamera.camera.MacroModeController.sheetOpen.collectAsState()
+    val liveMacroState by viewModel.macroModeState.collectAsState()
+    if (macroSheetOpen) {
+        com.hinnka.mycamera.ui.camera.MacroModeSheet(
+            state = liveMacroState,
+            accentColor = adaptiveAccent,
+            onUpdate = { next ->
+                viewModel.updateMacroModeState(next)
+                if (next.aiModelEnabled && next.aiModelMode == "DEPTH_BOKEH") {
+                    com.hinnka.mycamera.camera.ProLabStore.update { cur ->
+                        cur.copy(depthEnabledModes = cur.depthEnabledModes + "MACRO")
+                    }
+                }
+            },
+            onOpenFocusFusion = { viewModel.focusFusionSheetOpen.value = true },
+            onDismiss = { com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false) },
+            modifier = Modifier.zIndex(37f),
+        )
+    }
 }

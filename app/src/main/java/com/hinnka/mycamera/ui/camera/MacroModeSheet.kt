@@ -53,6 +53,7 @@ fun MacroModeSheet(
     accentColor: Color,
     onUpdate: (MacroModeState) -> Unit,
     onDismiss: () -> Unit,
+    onOpenFocusFusion: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var localFill by remember(state.fillLightBrightness) { mutableFloatStateOf(state.fillLightBrightness) }
@@ -190,6 +191,49 @@ fun MacroModeSheet(
                     onValueChangeFinished = { onUpdate(state.copy(fillLightBrightness = localFill)) },
                     valueRange = 0.1f..1f,
                 )
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("AI Model for Macro", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Enhance micro-detail, denoise high ISO, or apply AI depth bokeh", color = Color(0xFFA1A1AA), fontSize = 11.sp)
+                }
+                Switch(
+                    checked = state.aiModelEnabled,
+                    onCheckedChange = { onUpdate(state.copy(aiModelEnabled = it)) },
+                )
+            }
+            if (state.aiModelEnabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        "DETAIL_SR" to "Detail Enhance",
+                        "DENOISE" to "Clean Denoise",
+                        "DEPTH_BOKEH" to "AI Depth Bokeh",
+                    ).forEach { (id, label) ->
+                        FilterChip(
+                            selected = state.aiModelMode == id,
+                            onClick = { onUpdate(state.copy(aiModelMode = id, aiModelEnabled = true)) },
+                            label = { Text(label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+            if (onOpenFocusFusion != null) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenFocusFusion()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Open Focus Fusion (Stacking & Refocus)", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

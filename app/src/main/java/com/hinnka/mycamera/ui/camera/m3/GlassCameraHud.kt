@@ -570,6 +570,7 @@ internal fun GlassContextualSubPills(
     onLightingClick: () -> Unit,
     onNightSightToggle: () -> Unit,
     onMacroToolsClick: () -> Unit = {},
+    onMacroSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var apertureSliderExpanded by remember(activeTab) { mutableStateOf(false) }
@@ -651,19 +652,40 @@ internal fun GlassContextualSubPills(
                 Row(
                     modifier = Modifier
                         .padding(top = 4.dp)
-                        .height(36.dp)
-                        .frostedGlassSurface(RoundedCornerShape(50), highlighted = true)
-                        .clickable(onClick = onMacroToolsClick)
-                        .padding(horizontal = 16.dp),
+                        .height(36.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = "✿ Macro · Focus Fusion",
-                        color = Color(0xFF34D399),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .frostedGlassSurface(RoundedCornerShape(50), highlighted = true)
+                            .clickable(onClick = onMacroSettingsClick)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "✿ Macro Settings ▾",
+                            color = Color(0xFF34D399),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .frostedGlassSurface(RoundedCornerShape(50))
+                            .clickable(onClick = onMacroToolsClick)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Focus Fusion",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
 
