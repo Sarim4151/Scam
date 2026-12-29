@@ -122,6 +122,8 @@ object VideoLosslessTrimmer {
                     extractor.advance()
                 }
                 localMuxer.stop()
+                runCatching { localMuxer.release() }
+                muxer = null
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val doneValues = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }

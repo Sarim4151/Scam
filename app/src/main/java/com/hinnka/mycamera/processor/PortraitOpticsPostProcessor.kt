@@ -143,6 +143,9 @@ object PortraitOpticsPostProcessor {
         val dW = depthMap.width
         val dH = depthMap.height
         val dVals = depthMap.values
+        if (dW <= 0 || dH <= 0 || dVals.size.toLong() < dW.toLong() * dH.toLong()) {
+            return mutable
+        }
 
         var minV = Float.POSITIVE_INFINITY
         var maxV = Float.NEGATIVE_INFINITY

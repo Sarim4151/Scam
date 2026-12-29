@@ -1668,24 +1668,30 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startFocusBracket(near: Float, far: Float, count: Int, autoMerge: Boolean) {
         focusBracketJob?.cancel()
+        val wasAutoFocus = state.value.isAutoFocus
         focusBracketJob = viewModelScope.launch {
             _focusBracketState.value = com.hinnka.mycamera.camera.FocusBracketState(
                 outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.RUNNING,
                 total = count,
                 accepted = 0,
             )
-            for (i in 0 until count) {
-                val frac = if (count <= 1) 0f else i.toFloat() / (count - 1).toFloat()
-                val targetDist = near + (far - near) * frac
-                setFocusDistance(targetDist)
-                kotlinx.coroutines.delay(140L)
-                capture()
-                _focusBracketState.value = _focusBracketState.value.copy(accepted = i + 1)
-                kotlinx.coroutines.delay(450L)
+            try {
+                setAutoFocus(false)
+                for (i in 0 until count) {
+                    val frac = if (count <= 1) 0f else i.toFloat() / (count - 1).toFloat()
+                    val targetDist = near + (far - near) * frac
+                    setFocusDistance(targetDist)
+                    kotlinx.coroutines.delay(140L)
+                    capture()
+                    _focusBracketState.value = _focusBracketState.value.copy(accepted = i + 1)
+                    kotlinx.coroutines.delay(450L)
+                }
+                _focusBracketState.value = _focusBracketState.value.copy(
+                    outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.COMPLETE,
+                )
+            } finally {
+                setAutoFocus(wasAutoFocus)
             }
-            _focusBracketState.value = _focusBracketState.value.copy(
-                outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.COMPLETE,
-            )
         }
     }
 

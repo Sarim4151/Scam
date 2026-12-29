@@ -291,6 +291,7 @@ internal fun GlassTopToolbar(
                         Row(
                             modifier = Modifier
                                 .height(34.dp)
+                                .horizontalScroll(rememberScrollState())
                                 .frostedGlassSurface(RoundedCornerShape(11.dp), deep = true)
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,

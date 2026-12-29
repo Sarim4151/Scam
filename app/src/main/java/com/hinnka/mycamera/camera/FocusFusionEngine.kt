@@ -541,16 +541,28 @@ object FocusFusionEngine {
                         if (abs(shiftX) > maxAbsShiftX) maxAbsShiftX = abs(shiftX)
                         if (abs(shiftY) > maxAbsShiftY) maxAbsShiftY = abs(shiftY)
                     }
-                    // If focus breathing scale differs, center-resample once into pxBuf
+                    // If focus breathing scale differs, center-crop (>1f) or center-pad (<1f) into pxBuf
                     if (bestScale != 1f) {
                         val sw = (w * bestScale).roundToInt().coerceAtLeast(32)
                         val sh = (h * bestScale).roundToInt().coerceAtLeast(32)
                         val tmpScaled = Bitmap.createScaledBitmap(bmp, sw, sh, true)
                         try {
-                            val cx = ((sw - w) / 2).coerceAtLeast(0)
-                            val cy = ((sh - h) / 2).coerceAtLeast(0)
                             if (sw >= w && sh >= h) {
+                                val cx = ((sw - w) / 2).coerceAtLeast(0)
+                                val cy = ((sh - h) / 2).coerceAtLeast(0)
                                 tmpScaled.getPixels(pxBuf, 0, w, cx, cy, w, h)
+                            } else {
+                                val padded = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                try {
+                                    val canvas = android.graphics.Canvas(padded)
+                                    canvas.drawBitmap(bmp, 0f, 0f, null)
+                                    val px = ((w - sw) / 2f)
+                                    val py = ((h - sh) / 2f)
+                                    canvas.drawBitmap(tmpScaled, px, py, null)
+                                    padded.getPixels(pxBuf, 0, w, 0, 0, w, h)
+                                } finally {
+                                    if (!padded.isRecycled) padded.recycle()
+                                }
                             }
                         } finally {
                             if (tmpScaled !== bmp && !tmpScaled.isRecycled) tmpScaled.recycle()
