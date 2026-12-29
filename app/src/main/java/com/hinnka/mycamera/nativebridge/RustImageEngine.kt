@@ -45,4 +45,38 @@ object RustImageEngine {
             nativeAdaptiveTextContrastRescue(pixels, width, height, strength) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeFocusFusionAccumulate(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        shiftX: Int,
+        shiftY: Int,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Int
+
+    /**
+     * Step 2: Multi-threaded (`rayon`) Focus Fusion pass across all CPU cores.
+     * Returns true when Rust completed the pass, false to trigger Kotlin fallback.
+     */
+    fun focusFusionAccumulate(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        shiftX: Int,
+        shiftY: Int,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3) return false
+        return runCatching {
+            nativeFocusFusionAccumulate(pixels, width, height, shiftX, shiftY, accR, accG, accB, accW) == 1
+        }.getOrDefault(false)
+    }
 }

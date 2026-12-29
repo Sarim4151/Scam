@@ -584,6 +584,18 @@ object FocusFusionEngine {
                         }
                     }
 
+                    val rustFused = com.hinnka.mycamera.nativebridge.RustImageEngine.focusFusionAccumulate(
+                        pixels = pxBuf,
+                        width = w,
+                        height = h,
+                        shiftX = shiftX,
+                        shiftY = shiftY,
+                        accR = accR,
+                        accG = accG,
+                        accB = accB,
+                        accW = accW,
+                    )
+                    if (!rustFused) {
                     // Fill luminance array
                     for (i in 0 until n) {
                         val c = pxBuf[i]
@@ -641,6 +653,7 @@ object FocusFusionEngine {
                             accB[dstIdx] += (c and 0xFF) * wt
                             accW[dstIdx] += wt
                         }
+                    }
                     }
                     usedCount++
                 } finally {
