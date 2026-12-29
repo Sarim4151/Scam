@@ -6,10 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -115,7 +115,7 @@ fun AiZoomModelsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = if (isAutoSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                    imageVector = if (isAutoSelected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
                     contentDescription = null,
                     tint = if (isAutoSelected) accentColor else Color.White.copy(alpha = 0.45f),
                     modifier = Modifier.size(20.dp),
@@ -185,7 +185,7 @@ fun AiZoomModelsSection(
                     ) {
                         if (installed) {
                             Icon(
-                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
                                 contentDescription = null,
                                 tint = if (isSelected) accentColor else Color.White.copy(alpha = 0.45f),
                                 modifier = Modifier.size(20.dp),
@@ -266,7 +266,7 @@ fun AiZoomModelsSection(
                                 modifier = Modifier.height(30.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Download,
+                                    imageVector = Icons.Filled.Add,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp),
                                 )
