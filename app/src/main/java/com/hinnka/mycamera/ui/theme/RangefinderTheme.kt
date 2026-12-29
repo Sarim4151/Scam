@@ -37,29 +37,84 @@ object RangefinderColors {
     val LevelSnapGreen = Color(0xFF4CD964)
 
     fun accentForEngine(engine: RawRenderingEngine): Color = when (engine) {
-        RawRenderingEngine.Leica,
-        RawRenderingEngine.OpenDRT,
-        RawRenderingEngine.Aces2,
-        RawRenderingEngine.Jp2499 -> AnodizedVermilion
-        RawRenderingEngine.OppoLumoHasselblad,
-        RawRenderingEngine.OppoMaster,
-        RawRenderingEngine.Hncs -> HasselbladOrange
-        RawRenderingEngine.Fotufilm,
-        RawRenderingEngine.Spektrafilm -> FilmJade
-        RawRenderingEngine.SilverMonochrome -> BrushedSilver
-        RawRenderingEngine.SonyInspiredNatural,
-        RawRenderingEngine.GalaxyS26,
-        RawRenderingEngine.SamsungIvory,
-        RawRenderingEngine.ApplePhotonic -> IceBlue
-        else -> AnodizedVermilion
+        RawRenderingEngine.Standard -> Color(0xFFFF6A1A)            // X-PRO II Signature Amber
+        RawRenderingEngine.Hncs -> Color(0xFFFF9F1C)                // Hasselblad Warm Amber
+        RawRenderingEngine.Leica -> Color(0xFFE30613)               // Leica Classic Red
+        RawRenderingEngine.XiaomiLeicaAuth -> Color(0xFFDC2626)     // Xiaomi Leica Crimson
+        RawRenderingEngine.Canon -> Color(0xFFEF4444)               // Canon Scarlet
+        RawRenderingEngine.NikonRichPortrait -> Color(0xFFFFD400)   // Nikon Signature Yellow
+        RawRenderingEngine.Lumix -> Color(0xFF38BDF8)               // Lumix Electric Blue
+        RawRenderingEngine.SonyInspiredNatural -> Color(0xFFFF6B00) // Sony Alpha Orange
+        RawRenderingEngine.SonySCinetone -> Color(0xFFFB923C)       // Sony S-Cinetone Copper
+        RawRenderingEngine.ApplePhotonic -> Color(0xFF93C5FD)       // Titanium Silver-Blue
+        RawRenderingEngine.GalaxyS26 -> Color(0xFF3B82F6)           // Galaxy Cobalt
+        RawRenderingEngine.SamsungIvory -> Color(0xFF60A5FA)        // Samsung Sky Blue
+        RawRenderingEngine.GooglePixelHdr -> Color(0xFF34D399)      // Pixel Mint-Teal
+        RawRenderingEngine.OppoMaster -> Color(0xFFF59E0B)          // Oppo Warm Gold
+        RawRenderingEngine.OppoLumoHasselblad -> Color(0xFFFF7A00)  // Lumo×Hasselblad Orange
+        RawRenderingEngine.FujifilmClassicChrome -> Color(0xFF10B981) // Fuji Emerald
+        RawRenderingEngine.FujifilmClassicNeg -> Color(0xFF059669)  // Fuji Classic Green
+        RawRenderingEngine.FujifilmEterna -> Color(0xFF14B8A6)      // Fuji Eterna Teal
+        RawRenderingEngine.RicohPositiveFilm -> Color(0xFFFB7185)   // Ricoh GR Rose-Coral
+        RawRenderingEngine.Fotufilm -> Color(0xFF2EC4B6)            // Fotufilm Jade
+        RawRenderingEngine.Spektrafilm -> Color(0xFFF97316)         // Spektrafilm Copper
+        RawRenderingEngine.Kodak2383 -> Color(0xFFFACC15)           // Kodak Cinema Gold
+        RawRenderingEngine.ArriReveal -> Color(0xFF0EA5E9)          // ARRI Broadcast Blue
+        RawRenderingEngine.RedIpp2 -> Color(0xFFF43F5E)             // RED Scarlet
+        RawRenderingEngine.Aces2 -> Color(0xFF22D3EE)               // ACES Cyan
+        RawRenderingEngine.OpenDRT -> Color(0xFFA78BFA)             // OpenDRT Violet
+        RawRenderingEngine.AgX -> Color(0xFF818CF8)                 // AgX Indigo
+        RawRenderingEngine.Jp2499 -> Color(0xFFC084FC)              // JP2499 Lavender
+        RawRenderingEngine.DarktableSigmoid -> Color(0xFF2DD4BF)    // Sigmoid Aqua
+        RawRenderingEngine.DarktableFilmic -> Color(0xFF34D399)     // Filmic Sage
+        RawRenderingEngine.SoftPortrait -> Color(0xFFFDA4AF)        // Soft Portrait Blush
+        RawRenderingEngine.NeutralTone -> Color(0xFFD4D4D8)         // Neutral Titanium
+        RawRenderingEngine.SilverMonochrome -> Color(0xFFE5E7EB)    // Pure Brushed Silver
+    }
+
+    fun accentForModeOrScene(
+        engine: RawRenderingEngine,
+        isProfessionalMode: Boolean,
+        activeTabName: String?,
+        isConcert: Boolean,
+        isMacro: Boolean,
+        sceneCategory: String?,
+    ): Color = when {
+        isConcert -> Color(0xFFE879F9)                              // Stage Magenta
+        isMacro -> Color(0xFF34D399)                                // Macro Leaf Emerald
+        activeTabName == "VIDEO" -> Color(0xFFEF4444)               // Cinema Record Red
+        activeTabName == "NIGHT" -> Color(0xFF818CF8)               // Moonlight Indigo
+        activeTabName == "PORTRAIT" -> Color(0xFFFB7185)            // Portrait Rose-Gold
+        sceneCategory == "RETRO_FILM" -> Color(0xFFF59E0B)          // Vintage Kodak Amber
+        sceneCategory == "NIGHT" -> Color(0xFF818CF8)               // Night Indigo
+        sceneCategory == "CINEMA" -> Color(0xFF22D3EE)              // Cinema Cyan
+        sceneCategory == "NATURE" -> Color(0xFF10B981)              // Nature Emerald
+        sceneCategory == "PEOPLE" -> Color(0xFFFB7185)              // People Warm Rose
+        sceneCategory == "STREET" -> Color(0xFFFF6A1A)              // Street Amber
+        isProfessionalMode -> accentForEngine(engine)
+        else -> accentForEngine(engine)
     }
 }
 
 @Composable
-fun rememberEngineAdaptiveAccent(engine: RawRenderingEngine): State<Color> =
+fun rememberEngineAdaptiveAccent(
+    engine: RawRenderingEngine,
+    isProfessionalMode: Boolean = true,
+    activeTabName: String? = null,
+    isConcert: Boolean = false,
+    isMacro: Boolean = false,
+    sceneCategory: String? = null,
+): State<Color> =
     animateColorAsState(
-        targetValue = RangefinderColors.accentForEngine(engine),
-        animationSpec = tween(durationMillis = 280),
+        targetValue = RangefinderColors.accentForModeOrScene(
+            engine = engine,
+            isProfessionalMode = isProfessionalMode,
+            activeTabName = activeTabName,
+            isConcert = isConcert,
+            isMacro = isMacro,
+            sceneCategory = sceneCategory,
+        ),
+        animationSpec = tween(durationMillis = 320),
         label = "EngineAdaptiveAccent",
     )
 

@@ -111,12 +111,22 @@ import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.roundToInt
 
+internal val LocalXProAccent = androidx.compose.runtime.compositionLocalOf { Color(0xFFFF6A1A) }
 internal val GlassPillFill = Color(0xA80A0A0D)
 internal val GlassDeepFill = Color(0xDB060609)
 internal val GlassHairline = Color.White.copy(alpha = 0.12f)
-internal val GlassAmber = Color(0xFFFF6A1A)
-internal val GlassAmberSoft = Color(0x29FF6A1A)
-internal val GlassAmberBorder = Color(0xC7FF6A1A)
+internal val GlassAmber: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = LocalXProAccent.current
+internal val GlassAmberSoft: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = LocalXProAccent.current.copy(alpha = 0.16f)
+internal val GlassAmberBorder: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = LocalXProAccent.current.copy(alpha = 0.78f)
 internal val GlassRecordRed = Color(0xFFEF3E36)
 internal val XProMono = FontFamily.Monospace
 internal val XProTitaniumBrush = Brush.verticalGradient(
@@ -131,6 +141,7 @@ internal enum class GlassCameraTab(val label: String) {
     PRO("Pro"),
 }
 
+@Composable
 internal fun Modifier.frostedGlassSurface(
     shape: androidx.compose.ui.graphics.Shape = CircleShape,
     highlighted: Boolean = false,
@@ -595,6 +606,7 @@ internal fun GlassProSideRailAndScopes(
                     .clickable(onClick = onHistogramClick)
                     .padding(8.dp),
             ) {
+                val canvasAccent = LocalXProAccent.current
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val maxBin = (lumaBins.maxOrNull() ?: 1f).coerceAtLeast(1f)
                     val path = Path()
@@ -625,7 +637,7 @@ internal fun GlassProSideRailAndScopes(
                         path = path,
                         brush = Brush.horizontalGradient(
                             colors = listOf(
-                                GlassAmber.copy(alpha = 0.72f),
+                                canvasAccent.copy(alpha = 0.72f),
                                 Color(0xFF60A5FA).copy(alpha = 0.72f),
                             )
                         ),
@@ -861,6 +873,7 @@ internal fun GlassZoomCapsule(
                     .then(dragZoomModifier),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                val wheelAccent = LocalXProAccent.current
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
@@ -921,24 +934,24 @@ internal fun GlassZoomCapsule(
                             val dy = centerY + (dotR * kotlin.math.sin(rad)).toFloat()
                             val active = abs(stop - scrubZoom) < 0.08f
                             drawCircle(
-                                color = if (active) GlassAmber else Color.White.copy(alpha = 0.55f),
+                                color = if (active) wheelAccent else Color.White.copy(alpha = 0.55f),
                                 radius = if (active) 3.5.dp.toPx() else 2.2.dp.toPx(),
                                 center = Offset(dx, dy),
                             )
                         }
                     }
 
-                    // Glowing #FF6A1A top center index needle
+                    // Glowing dynamic-accent top center index needle
                     val needleTop = centerY - wheelR - 3.dp.toPx()
                     drawLine(
-                        color = GlassAmber,
+                        color = wheelAccent,
                         start = Offset(centerX, needleTop),
                         end = Offset(centerX, needleTop + 20.dp.toPx()),
                         strokeWidth = 2.8.dp.toPx(),
                         cap = StrokeCap.Round,
                     )
                     drawCircle(
-                        color = GlassAmber,
+                        color = wheelAccent,
                         radius = 3.2.dp.toPx(),
                         center = Offset(centerX, needleTop),
                     )
@@ -1182,6 +1195,7 @@ private fun GlassProCell(
             maxLines = 1,
         )
         // Mini slider indicator track matching Screenshot 4
+        val trackAccent = LocalXProAccent.current
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1198,14 +1212,14 @@ private fun GlassProCell(
             )
             val thumbX = (progress.coerceIn(0f, 1f) * size.width)
             drawLine(
-                color = if (selected) GlassAmber else Color.White.copy(alpha = 0.85f),
+                color = if (selected) trackAccent else Color.White.copy(alpha = 0.85f),
                 start = Offset(0f, cy),
                 end = Offset(thumbX, cy),
                 strokeWidth = 1.5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             drawCircle(
-                color = if (selected) GlassAmber else Color.White,
+                color = if (selected) trackAccent else Color.White,
                 radius = 2.6.dp.toPx(),
                 center = Offset(thumbX, cy),
             )
@@ -1594,6 +1608,7 @@ private fun GlassHollowRingShutter(
             },
         contentAlignment = Alignment.Center,
     ) {
+        val shutterAccent = LocalXProAccent.current
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -1684,16 +1699,16 @@ private fun GlassHollowRingShutter(
                         )
                     }
                     val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutPath)
-                    drawPath(path = crescent, color = GlassAmber)
+                    drawPath(path = crescent, color = shutterAccent)
                 } else {
-                    // 4. Signature glowing #FF6A1A X-PRO II center dot (.shutter-dot)
+                    // 4. Signature glowing dynamic-accent X-PRO II center dot (.shutter-dot)
                     drawCircle(
-                        color = GlassAmber.copy(alpha = 0.35f),
+                        color = shutterAccent.copy(alpha = 0.35f),
                         radius = 9.dp.toPx(),
                         center = center,
                     )
                     drawCircle(
-                        color = GlassAmber,
+                        color = shutterAccent,
                         radius = 5.5.dp.toPx(),
                         center = center,
                     )
@@ -1708,7 +1723,7 @@ private fun GlassHollowRingShutter(
                 val startDeg = if (hasDeterminate) -90f else spinAngle
                 val sweepDeg = if (hasDeterminate) 360f * frac.coerceIn(0.05f, 1f) else 100f
                 drawArc(
-                    color = GlassAmber,
+                    color = shutterAccent,
                     startAngle = startDeg,
                     sweepAngle = sweepDeg,
                     useCenter = false,

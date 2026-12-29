@@ -470,9 +470,6 @@ internal fun M3CameraLayout(
         )
         val ndAccumState by viewModel.virtualNdState.collectAsState()
         val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
-        val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(
-            if (state.isProfessionalMode) rawRenderingEngine else RawRenderingEngine.Standard
-        )
         var engineFilmStripOpen by remember { mutableStateOf(false) }
         val showEngineFilmStrip = state.isProfessionalMode && engineFilmStripOpen
         var moreBentoOpen by remember { mutableStateOf(false) }
@@ -503,6 +500,21 @@ internal fun M3CameraLayout(
                     activeGlassTab = GlassCameraTab.PHOTO
             }
         }
+        val activeConcertOn = com.hinnka.mycamera.camera.ConcertModeProfile.config.collectAsState().value.enabled
+        val activeMacroOn = viewModel.macroModeState.collectAsState().value.enabled
+        val activeSceneProfileId by viewModel.activeSoulProfileId.collectAsState()
+        val activeSceneCategory = remember(activeSceneProfileId) {
+            com.hinnka.mycamera.camera.CameraSoulProfile.ALL
+                .firstOrNull { it.id == activeSceneProfileId }?.category?.name
+        }
+        val adaptiveAccent by com.hinnka.mycamera.ui.theme.rememberEngineAdaptiveAccent(
+            engine = if (state.isProfessionalMode) rawRenderingEngine else RawRenderingEngine.Standard,
+            isProfessionalMode = state.isProfessionalMode,
+            activeTabName = activeGlassTab.name,
+            isConcert = activeConcertOn,
+            isMacro = activeMacroOn,
+            sceneCategory = activeSceneCategory,
+        )
         LaunchedEffect(state.isProfessionalMode) {
             if (!state.isProfessionalMode) engineFilmStripOpen = false
         }
@@ -664,6 +676,7 @@ internal fun M3CameraLayout(
                 .padding(top = topSafeInset)
                 .graphicsLayer { alpha = hudAlpha },
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalXProAccent provides adaptiveAccent) {
             GlassTopToolbar(
                 activeTab = activeGlassTab,
                 state = state,
@@ -720,6 +733,7 @@ internal fun M3CameraLayout(
                     )
                 },
             )
+            }
             GlassContextualSubPills(
                 activeTab = activeGlassTab,
                 virtualAperture = state.virtualAperture.takeIf { it > 0f } ?: (state.physicalAperture ?: 2.8f),
@@ -1434,6 +1448,7 @@ internal fun M3CameraLayout(
             }
 
             // Zoom Pill Capsule (0.5x | (1x) | 2x | 5x)
+            androidx.compose.runtime.CompositionLocalProvider(LocalXProAccent provides adaptiveAccent) {
             if (!isXpan && activePanel != ActivePanel.FILTERS) {
                 GlassZoomCapsule(
                     viewModel = viewModel,
@@ -1541,6 +1556,7 @@ internal fun M3CameraLayout(
                 onSwitchCamera = onSwitchCamera,
                 onGalleryThumbnailBoundsChanged = onGalleryThumbnailBoundsChanged,
             )
+            }
         }
 
         // Frosted Modal Sheet for LUTs / Presets / Frames when Looks button is tapped
