@@ -1,0 +1,410 @@
+package com.hinnka.mycamera.ui.camera.m3
+
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.hinnka.mycamera.camera.CameraState
+import com.hinnka.mycamera.camera.CaptureMode
+import com.hinnka.mycamera.camera.PortraitBackgroundStyle
+import com.hinnka.mycamera.camera.PortraitOpticsStore
+import com.hinnka.mycamera.camera.RackFocusState
+import com.hinnka.mycamera.camera.ZoomRampState
+import com.hinnka.mycamera.raw.RawRenderingEngine
+import com.hinnka.mycamera.video.SocialSafeGuide
+import com.hinnka.mycamera.video.SocialSafeGuideOverlay
+import com.hinnka.mycamera.video.TeleprompterOverlay
+import com.hinnka.mycamera.video.VideoRecorder
+import com.hinnka.mycamera.video.VideoVectorscopeOverlay
+import com.hinnka.mycamera.video.VideoWaveformOverlay
+import com.hinnka.mycamera.viewmodel.CameraViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Extracted out of M3CameraLayout to keep its JVM bytecode well under the 64 KB method limit.
+ */
+@Composable
+internal fun BoxScope.M3VideoAndPortraitOverlays(
+    viewModel: CameraViewModel,
+    state: CameraState,
+    rawRenderingEngine: RawRenderingEngine,
+    adaptiveAccent: Color,
+    stealthPureGlass: Boolean,
+    redNightUi: Boolean,
+    zoomRampState: ZoomRampState,
+    rackFocusState: RackFocusState,
+) {
+    val cinemaMonitorState by viewModel.cinemaMonitoringState.collectAsState()
+    val teleprompterState by viewModel.teleprompterState.collectAsState()
+    val audioState by viewModel.audioConsoleController.state.collectAsState()
+
+    if (cinemaMonitorState.vectorscopeEnabled) {
+        VideoVectorscopeOverlay(
+            onClose = { viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = false) } },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .zIndex(20f)
+                .padding(top = 84.dp, end = 16.dp),
+        )
+    }
+
+    if (cinemaMonitorState.waveformEnabled) {
+        val videoTel by VideoRecorder.liveTelemetry.collectAsState()
+        LaunchedEffect(cinemaMonitorState.waveformEnabled, viewModel.previewThumbnail) {
+            val bmp = viewModel.previewThumbnail
+            if (bmp != null && !bmp.isRecycled && bmp.width >= 24 && bmp.height >= 4) {
+                val bins = withContext(Dispatchers.Default) {
+                    val n = 24
+                    val stepX = (bmp.width / n).coerceAtLeast(1)
+                    val stepY = (bmp.height / 12).coerceAtLeast(1)
+                    List(n) { col ->
+                        val x = (col * stepX).coerceIn(0, bmp.width - 1)
+                        var sum = 0f
+                        var count = 0
+                        var y = 0
+                        while (y < bmp.height) {
+                            val px = bmp.getPixel(x, y)
+                            val r = (px shr 16) and 0xFF
+                            val g = (px shr 8) and 0xFF
+                            val b = px and 0xFF
+                            sum += (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+                            count += 1
+                            y += stepY
+                        }
+                        if (count > 0) (sum / count).coerceIn(0f, 1f) else 0f
+                    }
+                }
+                VideoRecorder.updateWaveformColumns(bins)
+            }
+        }
+        VideoWaveformOverlay(
+            columns = videoTel.waveformColumns,
+            onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .zIndex(20f)
+                .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 188.dp else 84.dp, end = 16.dp),
+        )
+    }
+
+    if (cinemaMonitorState.safeGuide != SocialSafeGuide.OFF) {
+        SocialSafeGuideOverlay(
+            guide = cinemaMonitorState.safeGuide,
+            modifier = Modifier.fillMaxSize().zIndex(6f),
+        )
+    }
+
+    val autoStopSec by viewModel.videoAutoStopSeconds.collectAsState()
+    LaunchedEffect(state.videoRecordingState.isRecording, state.videoRecordingState.elapsedMs, autoStopSec) {
+        if (state.videoRecordingState.isRecording && autoStopSec > 0 && state.videoRecordingState.elapsedMs >= autoStopSec * 1000L) {
+            viewModel.stopVideoRecording()
+        }
+    }
+
+    val orientLock by viewModel.videoOrientationLock.collectAsState()
+    val hostActivity = LocalContext.current as? Activity
+    LaunchedEffect(state.captureMode, orientLock) {
+        if (hostActivity != null) {
+            hostActivity.requestedOrientation = if (state.captureMode == CaptureMode.VIDEO) {
+                when (orientLock) {
+                    "PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    "LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+    }
+
+    if (state.captureMode == CaptureMode.VIDEO && zoomRampState.enabled) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(21f)
+                .padding(bottom = if (rackFocusState.enabled) 216.dp else 176.dp)
+                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "RAMP ${zoomRampState.duration.label}",
+                color = Color(0xFFD4D4D8),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { viewModel.zoomRampController.cycleDuration() },
+            )
+            Text(
+                text = if (zoomRampState.isRunning) "STOP" else "ZOOM",
+                color = Color.Black,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                    .clickable { viewModel.triggerZoomRamp() }
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+    }
+
+    var videoScreenDimmed by remember { mutableStateOf(false) }
+    if (state.captureMode == CaptureMode.VIDEO && state.videoRecordingState.isRecording) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(21f)
+                .padding(bottom = 132.dp)
+                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (state.videoRecordingState.isPaused) "RESUME" else "PAUSE",
+                color = if (state.videoRecordingState.isPaused) adaptiveAccent else Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    if (state.videoRecordingState.isPaused) viewModel.resumeVideoRecording()
+                    else viewModel.pauseVideoRecording()
+                },
+            )
+            Text(
+                text = "SNAP",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { viewModel.snapPhotoWhileRecording() },
+            )
+            Text(
+                text = if (videoScreenDimmed) "WAKE" else "DIM",
+                color = Color(0xFFD4D4D8),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { videoScreenDimmed = !videoScreenDimmed },
+            )
+        }
+    } else if (videoScreenDimmed) {
+        videoScreenDimmed = false
+    }
+
+    if (videoScreenDimmed && state.videoRecordingState.isRecording) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(50f)
+                .background(Color.Black.copy(alpha = 0.85f))
+                .clickable { videoScreenDimmed = false },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "REC DIMMED • Tap to wake",
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+
+    if (state.captureMode == CaptureMode.VIDEO && rackFocusState.enabled) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(21f)
+                .padding(bottom = 176.dp)
+                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (rackFocusState.pointA != null) "A✓" else "SET A",
+                color = if (!rackFocusState.atPointB && rackFocusState.pointA != null) adaptiveAccent else Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { viewModel.rackFocusController.setPointA(state.focusDistance) },
+            )
+            Text(
+                text = if (rackFocusState.pointB != null) "B✓" else "SET B",
+                color = if (rackFocusState.atPointB && rackFocusState.pointB != null) adaptiveAccent else Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { viewModel.rackFocusController.setPointB(state.focusDistance) },
+            )
+            Text(
+                text = rackFocusState.duration.label,
+                color = Color(0xFFD4D4D8),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { viewModel.rackFocusController.cycleDuration() },
+            )
+            Text(
+                text = if (rackFocusState.isPulling) "STOP" else "PULL",
+                color = Color.Black,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                    .clickable { viewModel.triggerRackFocusPull() }
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+    }
+
+    var heldOriginalEngine by remember { mutableStateOf<RawRenderingEngine?>(null) }
+    val latestEngine by rememberUpdatedState(rawRenderingEngine)
+    if (rawRenderingEngine != RawRenderingEngine.Standard && !stealthPureGlass || heldOriginalEngine != null) {
+        Text(
+            text = if (heldOriginalEngine != null) "ORIG" else "CMP",
+            color = if (heldOriginalEngine != null) Color.Black else Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .zIndex(21f)
+                .padding(top = 50.dp, end = 14.dp)
+                .background(
+                    if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
+                    RoundedCornerShape(8.dp),
+                )
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            val saved = latestEngine
+                            if (saved != RawRenderingEngine.Standard) {
+                                heldOriginalEngine = saved
+                                viewModel.setRawColorEngine(RawRenderingEngine.Standard)
+                            }
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                heldOriginalEngine?.let { viewModel.setRawColorEngine(it) }
+                                heldOriginalEngine = null
+                            }
+                        }
+                    )
+                }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+
+    if (state.captureMode == CaptureMode.VIDEO && audioState.clippingDetected) {
+        Text(
+            text = "MIC CLIP",
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .zIndex(21f)
+                .padding(top = 84.dp, start = 16.dp)
+                .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+
+    TeleprompterOverlay(
+        state = teleprompterState,
+        onTogglePlay = { viewModel.updateTeleprompter { it.copy(isPlaying = !it.isPlaying) } },
+        onSpeedChange = { spd -> viewModel.updateTeleprompter { it.copy(scrollSpeed = spd) } },
+        onFontSizeChange = { sp -> viewModel.updateTeleprompter { it.copy(fontSizeSp = sp) } },
+        onScriptChange = { txt -> viewModel.updateTeleprompter { it.copy(script = txt) } },
+        onClose = { viewModel.updateTeleprompter { it.copy(visible = false, isPlaying = false) } },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 88.dp),
+    )
+
+    if (redNightUi) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x38FF0000)),
+        )
+    }
+
+    val portraitOptsState by PortraitOpticsStore.state.collectAsState()
+    if (state.captureMode == CaptureMode.PHOTO && portraitOptsState.backgroundStyle == PortraitBackgroundStyle.STUDIO_DARK) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(5f)
+                .background(
+                    Brush.radialGradient(colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f))),
+                ),
+        )
+    }
+    if (portraitOptsState.keyLightEnabled && state.captureMode == CaptureMode.PHOTO) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(5f)
+                .background(
+                    Brush.radialGradient(colors = listOf(Color(0x28FFF3DC), Color.Transparent)),
+                ),
+        )
+    }
+    if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(18f)
+                .border(width = 18.dp, color = Color(0xD9FFF5E4), shape = RoundedCornerShape(28.dp)),
+        )
+    }
+    if (portraitOptsState.headroomGuideEnabled && state.captureMode == CaptureMode.PHOTO) {
+        Canvas(modifier = Modifier.fillMaxSize().zIndex(7f)) {
+            val ovalW = size.width * 0.46f
+            val ovalH = size.height * 0.34f
+            val left = (size.width - ovalW) / 2f
+            val top = size.height * 0.16f
+            drawOval(
+                color = Color.White.copy(alpha = 0.50f),
+                topLeft = Offset(left, top),
+                size = Size(ovalW, ovalH),
+                style = Stroke(width = 2f),
+            )
+            val eyeY = top + ovalH * 0.42f
+            drawLine(
+                color = Color.White.copy(alpha = 0.30f),
+                start = Offset(left, eyeY),
+                end = Offset(left + ovalW, eyeY),
+                strokeWidth = 1f,
+            )
+        }
+    }
+}
