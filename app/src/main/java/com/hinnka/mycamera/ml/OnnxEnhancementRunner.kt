@@ -232,6 +232,7 @@ object OnnxEnhancementRunner {
                                 fb.get(outData)
                                 if (outData.size < 3 * outPlane) {
                                     PLog.w(TAG, "Unexpected ONNX output size ${outData.size} < ${3 * outPlane} for $modelName")
+                                    swSrc?.let { b -> if (b !== source && !b.isRecycled) b.recycle() }
                                     return null
                                 }
                                 if (true) {

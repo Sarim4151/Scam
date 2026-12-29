@@ -77,9 +77,12 @@ class GpuComputeDenoiseRunner(context: Context) {
         if (width <= 0 || height <= 0 || inputTexId == 0 || outputTexId == 0 || inputTexId == outputTexId) return false
         if (!ensureCompiled()) return false
         return try {
+            val safeSpatial = if (sigmaSpatial.isFinite()) sigmaSpatial.coerceIn(0.4f, 4.0f) else 1.6f
+            val safeRange = if (sigmaRange.isFinite()) sigmaRange.coerceIn(0.01f, 0.35f) else 0.08f
+            while (GLES31.glGetError() != GLES31.GL_NO_ERROR) { /* drain prior errors */ }
             GLES31.glUseProgram(programId)
-            GLES31.glUniform1f(0, sigmaSpatial.coerceIn(0.4f, 4.0f))
-            GLES31.glUniform1f(1, sigmaRange.coerceIn(0.01f, 0.35f))
+            GLES31.glUniform1f(0, safeSpatial)
+            GLES31.glUniform1f(1, safeRange)
             GLES31.glBindImageTexture(0, inputTexId, 0, false, 0, GLES31.GL_READ_ONLY, GLES31.GL_RGBA8)
             GLES31.glBindImageTexture(1, outputTexId, 0, false, 0, GLES31.GL_WRITE_ONLY, GLES31.GL_RGBA8)
             val gx = (width + 7) / 8

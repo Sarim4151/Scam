@@ -6633,6 +6633,14 @@ class Camera2Controller(private val context: Context) {
                     vTune.nrMode != com.hinnka.mycamera.video.VideoTuningController.HardwareMode.FAST
                 ) {
                     com.hinnka.mycamera.video.VideoTuningController.applyToCaptureRequest(builder)
+                    val requestedEdge = builder.get(CaptureRequest.EDGE_MODE)
+                    if (requestedEdge != null && !availableEdgeModes.contains(requestedEdge)) {
+                        builder.set(
+                            CaptureRequest.EDGE_MODE,
+                            if (availableEdgeModes.contains(CaptureRequest.EDGE_MODE_FAST)) CaptureRequest.EDGE_MODE_FAST
+                            else edgeMode,
+                        )
+                    }
                 }
                 com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()?.let { concert ->
                     val ab = when (concert.antiFlickerHz.toInt()) {

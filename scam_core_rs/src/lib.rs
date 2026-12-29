@@ -70,12 +70,14 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     width: jint,
     height: jint,
 ) -> jfloat {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 3 || h < 3 {
+    if width < 3 || height < 3 {
         return 0.0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0.0;
+    };
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
         return 0.0;
@@ -192,12 +194,14 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     acc_b: JFloatArray,
     acc_w: JFloatArray,
 ) -> jint {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 3 || h < 3 {
+    if width < 3 || height < 3 {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut px = vec![0i32; len];
     let mut ar = vec![0f32; len];
     let mut ag = vec![0f32; len];
@@ -310,12 +314,14 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     height: jint,
     max_shift: jint,
 ) -> jlong {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 16 || h < 16 || max_shift <= 0 {
+    if width < 16 || height < 16 || max_shift <= 0 {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut rpx = vec![0i32; len];
     let mut cpx = vec![0i32; len];
     if env.get_int_array_region(&ref_pixels, 0, &mut rpx).is_err()
@@ -428,12 +434,14 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     acc_b: JFloatArray,
     acc_w: JFloatArray,
 ) -> jint {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 2 || h < 2 {
+    if width < 2 || height < 2 {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut rpx = vec![0i32; len];
     let mut cpx = vec![0i32; len];
     let mut ar = vec![0f32; len];
@@ -530,7 +538,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 
     // Build clipped & redistributed CDF LUT per tile (256 bins)
     let mut cdfs = vec![0.0f32; gx * gy * 256];
-    let clip_factor = clip_limit.clamp(1.0, 6.0);
+    let clip_factor = if clip_limit.is_finite() { clip_limit.clamp(1.0, 6.0) } else { 2.0 };
     cdfs.par_chunks_mut(256).enumerate().for_each(|(tid, lut)| {
         let tx = tid % gx;
         let ty = tid / gx;
@@ -636,8 +644,14 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     prev_x_bits: jint,
     prev_y_bits: jint,
 ) -> jlong {
-    let mut prev_x = f32::from_bits(prev_x_bits as u32);
-    let mut prev_y = f32::from_bits(prev_y_bits as u32);
+    let mut prev_x = {
+        let v = f32::from_bits(prev_x_bits as u32);
+        if v.is_finite() { v } else { 0.0 }
+    };
+    let mut prev_y = {
+        let v = f32::from_bits(prev_y_bits as u32);
+        if v.is_finite() { v } else { 0.0 }
+    };
     let len = env.get_array_length(&samples).unwrap_or(0) as usize;
     if len == 0 || sample_rate <= 0 || !(cutoff_hz > 1.0 && cutoff_hz.is_finite()) {
         return ((prev_x.to_bits() as u64 as i64) << 32) | (prev_y.to_bits() as u64 as i64);
@@ -676,18 +690,20 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     height: jint,
     hot_threshold: jfloat,
 ) -> jint {
-    let w = width as usize;
-    let h = height as usize;
-    if w < 3 || h < 3 {
+    if width < 3 || height < 3 {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
         return 0;
     }
 
-    let thresh = hot_threshold.clamp(12.0, 120.0);
+    let thresh = if hot_threshold.is_finite() { hot_threshold.clamp(12.0, 120.0) } else { 42.0 };
     let mut out = px.clone();
 
     out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {

@@ -627,7 +627,7 @@ fun GalleryDetailScreen(
                         selectedSrModelId = selectedZoomSrModelId,
                         onPhotoUpdated = {
                             viewModel.invalidatePreviewCache(photo.id)
-                            versionsScope.launch { viewModel.loadPhotos(reset = false) }
+                            versionsScope.launch { viewModel.loadPhotos(reset = true) }
                         },
                     )
                 }
