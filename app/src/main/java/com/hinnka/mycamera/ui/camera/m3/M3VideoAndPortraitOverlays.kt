@@ -357,6 +357,31 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         )
     }
 
+    val nightCfg by com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState()
+    val nightMotion by viewModel.nightSightPipeline.motionState.collectAsState()
+    val nightStack by com.hinnka.mycamera.camera.UniversalNightModePlanner.stackProgress.collectAsState()
+    if (nightCfg.enabled && state.captureMode == CaptureMode.PHOTO) {
+        val badgeText = when {
+            nightStack.active && nightStack.totalFrames > 0 -> "NIGHT ${nightStack.currentFrame}/${nightStack.totalFrames} • HOLD"
+            nightCfg.moonModeEnabled -> "MOON · 1/250s ISO100"
+            nightCfg.lightTrailComposite -> "LIGHT TRAIL"
+            nightMotion.isTripodStill -> "TRIPOD READY"
+            else -> "HANDHELD NIGHT"
+        }
+        Text(
+            text = badgeText,
+            color = Color(0xFFA78BFA),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .zIndex(21f)
+                .padding(top = 84.dp, start = 16.dp)
+                .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+
     val portraitOptsState by PortraitOpticsStore.state.collectAsState()
     if (state.captureMode == CaptureMode.PHOTO && portraitOptsState.backgroundStyle == PortraitBackgroundStyle.STUDIO_DARK) {
         Box(

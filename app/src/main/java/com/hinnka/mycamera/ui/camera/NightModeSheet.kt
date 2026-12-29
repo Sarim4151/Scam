@@ -287,6 +287,61 @@ fun NightModeSheet(
                 checked = cfg.bilateralLocalTone,
                 onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(bilateralLocalTone = v) } },
             )
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Text("Night Tone Style", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                UniversalNightModePlanner.NightToneStyle.entries.forEach { style ->
+                    val selected = cfg.toneStyle == style
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) nightAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, if (selected) nightAccent else Color.Transparent, RoundedCornerShape(10.dp))
+                            .clickable { UniversalNightModePlanner.update(context) { it.copy(toneStyle = style) } }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(style.label, color = if (selected) nightAccent else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            NightToggleRow(
+                title = "Star-Trail / Light Painting (Lighten-Max)",
+                subtitle = "Preserves bright trails from cars, sparklers & stars",
+                checked = cfg.lightTrailComposite,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(lightTrailComposite = v) } },
+            )
+            NightToggleRow(
+                title = "Infinity Focus Lock (★ Stars)",
+                subtitle = "Locks focus to infinity for razor-sharp night skies",
+                checked = cfg.infinityFocusLock,
+                onCheckedChange = { v ->
+                    UniversalNightModePlanner.update(context) { it.copy(infinityFocusLock = v) }
+                    if (v) viewModel.setFocusDistance(0f)
+                },
+            )
+            NightToggleRow(
+                title = "Sky / Moon AE Mode (1/250s · ISO 100)",
+                subtitle = "Stops bright moons & planets from clipping white",
+                checked = cfg.moonModeEnabled,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(moonModeEnabled = v) } },
+            )
+            NightToggleRow(
+                title = "Anti-Orange Sodium-Lamp WB Fix",
+                subtitle = "Neutralizes harsh yellow/orange streetlight casts",
+                checked = cfg.antiOrangeWb,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(antiOrangeWb = v) } },
+            )
+            val proLabDepth by com.hinnka.mycamera.camera.ProLabStore.state.collectAsState()
+            val nightDepthOn = "NIGHT" in proLabDepth.depthEnabledModes
+            NightToggleRow(
+                title = "Depth Model (NIGHT mode only)",
+                subtitle = if (nightDepthOn) "ON • Active during Night captures" else "OFF • Recommended OFF for faster bursts",
+                checked = nightDepthOn,
+                onCheckedChange = { viewModel.toggleDepthForMode("NIGHT") },
+            )
         }
     }
 }

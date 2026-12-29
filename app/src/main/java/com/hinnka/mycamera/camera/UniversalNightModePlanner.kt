@@ -34,6 +34,18 @@ object UniversalNightModePlanner {
         MOVING_FAST("Moving · Anti-Blur"),
     }
 
+    enum class NightToneStyle(val label: String) {
+        TRUE_NIGHT("True Night"),
+        BALANCED("Balanced"),
+        BRIGHT("Bright Lift"),
+    }
+
+    data class NightStackProgress(
+        val active: Boolean = false,
+        val currentFrame: Int = 0,
+        val totalFrames: Int = 0,
+    )
+
     data class DeviceConstraints(
         val supportsRaw: Boolean = true,
         val hasOis: Boolean = false,
@@ -56,6 +68,11 @@ object UniversalNightModePlanner {
         val motionRejectAlign: Boolean = true,
         val starFieldAlign: Boolean = true,
         val bilateralLocalTone: Boolean = true,
+        val toneStyle: NightToneStyle = NightToneStyle.BALANCED,
+        val lightTrailComposite: Boolean = false,
+        val infinityFocusLock: Boolean = false,
+        val moonModeEnabled: Boolean = false,
+        val antiOrangeWb: Boolean = false,
     )
 
     data class NightModePlan(
@@ -87,6 +104,13 @@ object UniversalNightModePlanner {
     private val _sheetOpen = MutableStateFlow(false)
     val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
 
+    private val _stackProgress = MutableStateFlow(NightStackProgress())
+    val stackProgress: StateFlow<NightStackProgress> = _stackProgress.asStateFlow()
+
+    fun updateStackProgress(active: Boolean, current: Int, total: Int) {
+        _stackProgress.value = NightStackProgress(active, current, total)
+    }
+
     fun setSheetOpen(open: Boolean) {
         _sheetOpen.value = open
     }
@@ -101,6 +125,8 @@ object UniversalNightModePlanner {
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val modeName = prefs.getString("scene_mode", SceneMode.AUTO.name)
             val mode = SceneMode.entries.firstOrNull { it.name == modeName } ?: SceneMode.AUTO
+            val toneName = prefs.getString("tone_style", NightToneStyle.BALANCED.name)
+            val tone = NightToneStyle.entries.firstOrNull { it.name == toneName } ?: NightToneStyle.BALANCED
             _config.value = NightModeConfig(
                 enabled = prefs.getBoolean("enabled", false),
                 sceneMode = mode,
@@ -113,6 +139,11 @@ object UniversalNightModePlanner {
                 motionRejectAlign = prefs.getBoolean("motion_reject", true),
                 starFieldAlign = prefs.getBoolean("star_align", true),
                 bilateralLocalTone = prefs.getBoolean("bilateral_tone", true),
+                toneStyle = tone,
+                lightTrailComposite = prefs.getBoolean("light_trail", false),
+                infinityFocusLock = prefs.getBoolean("infinity_focus", false),
+                moonModeEnabled = prefs.getBoolean("moon_mode", false),
+                antiOrangeWb = prefs.getBoolean("anti_orange_wb", false),
             )
             loaded = true
         }
@@ -138,6 +169,11 @@ object UniversalNightModePlanner {
                 .putBoolean("motion_reject", next.motionRejectAlign)
                 .putBoolean("star_align", next.starFieldAlign)
                 .putBoolean("bilateral_tone", next.bilateralLocalTone)
+                .putString("tone_style", next.toneStyle.name)
+                .putBoolean("light_trail", next.lightTrailComposite)
+                .putBoolean("infinity_focus", next.infinityFocusLock)
+                .putBoolean("moon_mode", next.moonModeEnabled)
+                .putBoolean("anti_orange_wb", next.antiOrangeWb)
                 .apply()
         }
     }
@@ -153,6 +189,20 @@ object UniversalNightModePlanner {
         autoExposureNs: Long = 33_333_333L,
         autoIso: Int = 1600,
     ): NightModePlan {
+        if (config.moonModeEnabled) {
+            return NightModePlan(
+                tier = StabilityTier.TRIPOD_ULTRA,
+                frameCount = if (device.supportsRaw) 6 else 4,
+                shutterNs = (4_000_000L).coerceIn(device.minExposureNs, device.maxExposureNs), // ~1/250s
+                iso = 100.coerceIn(device.minIso, device.maxIso),
+                evBias = -2.0f,
+                isoReductionFactor = (autoIso.toFloat() / 100f).coerceAtLeast(1f),
+                usesRawPipeline = device.supportsRaw,
+                enableSigmaOutlierClip = true,
+                enableChromaDenoise = config.chromaCleanup,
+            )
+        }
+
         val tier = when (config.sceneMode) {
             SceneMode.TRIPOD, SceneMode.ASTRO -> StabilityTier.TRIPOD_ULTRA
             SceneMode.HANDHELD -> if (motion.smoothedRadPerSec > 0.14f) StabilityTier.MOVING_FAST else StabilityTier.HANDHELD_STEADY
