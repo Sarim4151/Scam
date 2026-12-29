@@ -730,7 +730,16 @@ private fun M3QuickSettingsSheetContent(
                         onClick = actions.onCountdownCycle,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    var bgBlur by remember { mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle) }
+                    M3ExpressiveToggleCard(
+                        title = "BG Blur: ${bgBlur.label}",
+                        checked = bgBlur != com.hinnka.mycamera.video.VideoBackgroundBlurStyle.OFF,
+                        onCheckedChange = {
+                            bgBlur = bgBlur.next()
+                            com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle = bgBlur
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(

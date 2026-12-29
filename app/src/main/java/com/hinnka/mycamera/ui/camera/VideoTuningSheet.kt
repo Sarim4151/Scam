@@ -228,6 +228,27 @@ fun VideoTuningSheet(
                 }
             }
 
+            // Subtle Background Blur Styles (ON/OFF + 5 styles)
+            var blurStyle by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle)
+            }
+            Text("Background Blur (${blurStyle.label})", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                com.hinnka.mycamera.video.VideoBackgroundBlurStyle.entries.forEach { st ->
+                    FilterChip(
+                        selected = blurStyle == st,
+                        onClick = {
+                            blurStyle = st
+                            com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle = st
+                        },
+                        label = { Text(st.label, fontSize = 11.sp) },
+                    )
+                }
+            }
+
             if (vCaps.availableResolutions.isNotEmpty()) {
                 Text("Resolution & FPS (${vCfg.resolution.displayName} · ${vCfg.fps.fps} fps)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Row(

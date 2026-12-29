@@ -91,6 +91,7 @@ class RealtimeVideoRenderer(
     private val basicToneTextures = BasicToneGlTextures()
     private val filmGrainGl = FilmGrainGl(TAG)
     private val rollingShutterGl = com.hinnka.mycamera.video.RollingShutterDeshakeGl(TAG)
+    private val bgBlurGl = com.hinnka.mycamera.video.VideoBackgroundBlurGl(TAG)
     private val timing = VideoRenderTiming.create("record")
     private val mgcEisRenderer = MgcEisRenderer(TAG, timing)
     private val previewYuvRenderer = PreviewYuvRenderer(TAG, timing)
@@ -450,6 +451,19 @@ class RealtimeVideoRenderer(
                 omegaX = com.hinnka.mycamera.video.GyroRollingShutterTracker.omegaX,
                 omegaY = com.hinnka.mycamera.video.GyroRollingShutterTracker.omegaY,
                 omegaZ = com.hinnka.mycamera.video.GyroRollingShutterTracker.omegaZ,
+                drawQuad = ::drawSimpleQuad,
+            )?.let { out ->
+                textureId = out.textureId
+                framebufferId = out.framebufferId
+            }
+        }
+        val activeBlur = com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle
+        if (activeBlur != com.hinnka.mycamera.video.VideoBackgroundBlurStyle.OFF) {
+            bgBlurGl.renderToTexture(
+                sourceTextureId = textureId,
+                width = width,
+                height = height,
+                style = activeBlur,
                 drawQuad = ::drawSimpleQuad,
             )?.let { out ->
                 textureId = out.textureId
@@ -1115,6 +1129,7 @@ class RealtimeVideoRenderer(
         }
         cameraFramePending.set(false)
         rollingShutterGl.release()
+        bgBlurGl.release()
         timing?.closeGl()
         sharedRgbPool?.close()
         sharedRgbPool = null

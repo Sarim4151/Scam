@@ -169,6 +169,9 @@ class VideoRecorder(
         @Volatile
         var timelapseMultiplier: Int = 1
 
+        @Volatile
+        var backgroundBlurStyle: VideoBackgroundBlurStyle = VideoBackgroundBlurStyle.OFF
+
         private const val LOW_STORAGE_WARN_BYTES = 2L * 1024L * 1024L * 1024L
         private const val LOW_STORAGE_STOP_BYTES = 250L * 1024L * 1024L
         private const val SAFETY_PAD_GAIN = 0.2512f // -12 dB
