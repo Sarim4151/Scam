@@ -1,0 +1,508 @@
+package com.hinnka.mycamera.camera
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.SystemClock
+import android.provider.MediaStore
+import androidx.exifinterface.media.ExifInterface
+import com.hinnka.mycamera.utils.PLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+enum class FocusFusionPresetMode(val label: String, val subtitle: String, val defaultFrames: Int) {
+    SMART_AUTO("Smart Auto", "Balanced sweep tuned to subject depth", 7),
+    AUTO("Auto", "General near-to-far sharpness blend", 7),
+    MACRO("Macro", "Dense near-field spacing for tiny subjects", 9),
+    PRO("Pro", "Full manual range, spacing & alignment", 9),
+}
+
+enum class FocusPlaneSpacing(val label: String) {
+    UNIFORM("Uniform"),
+    NEAR_DETAIL("Near detail"),
+    FAR_DETAIL("Far detail"),
+}
+
+enum class FocusFusionPhase {
+    IDLE,
+    CAPTURING,
+    REVIEW,
+    MERGING,
+    DONE,
+    ERROR,
+}
+
+data class FocusFusionConfig(
+    val mode: FocusFusionPresetMode = FocusFusionPresetMode.AUTO,
+    val frameCount: Int = 7,
+    val farFraction: Float = 0f,
+    val nearFraction: Float = 1f,
+    val spacing: FocusPlaneSpacing = FocusPlaneSpacing.UNIFORM,
+    val sweepNearToFar: Boolean = false,
+    val alignFrames: Boolean = true,
+    val autoCropBorders: Boolean = true,
+    val aiDepthOverlay: Boolean = false,
+) {
+    fun withModeDefaults(newMode: FocusFusionPresetMode): FocusFusionConfig = when (newMode) {
+        FocusFusionPresetMode.SMART_AUTO -> copy(
+            mode = newMode,
+            frameCount = 7,
+            farFraction = 0.05f,
+            nearFraction = 0.90f,
+            spacing = FocusPlaneSpacing.NEAR_DETAIL,
+            alignFrames = true,
+        )
+        FocusFusionPresetMode.AUTO -> copy(
+            mode = newMode,
+            frameCount = 7,
+            farFraction = 0f,
+            nearFraction = 1f,
+            spacing = FocusPlaneSpacing.UNIFORM,
+            alignFrames = true,
+        )
+        FocusFusionPresetMode.MACRO -> copy(
+            mode = newMode,
+            frameCount = 9,
+            farFraction = 0.45f,
+            nearFraction = 1f,
+            spacing = FocusPlaneSpacing.NEAR_DETAIL,
+            sweepNearToFar = true,
+            alignFrames = true,
+        )
+        FocusFusionPresetMode.PRO -> copy(mode = newMode)
+    }
+}
+
+data class FocusFusionFrame(
+    val index: Int,
+    val focusDiopter: Float,
+    val distanceLabel: String,
+    val file: File,
+    val included: Boolean = true,
+    val isAnchor: Boolean = false,
+)
+
+data class FocusFusionState(
+    val phase: FocusFusionPhase = FocusFusionPhase.IDLE,
+    val config: FocusFusionConfig = FocusFusionConfig(),
+    val capturedCount: Int = 0,
+    val totalCount: Int = 0,
+    val frames: List<FocusFusionFrame> = emptyList(),
+    val lastSavedUri: Uri? = null,
+    val lastElapsedMs: Long = 0L,
+    val errorMessage: String? = null,
+) {
+    val isBusy: Boolean
+        get() = phase == FocusFusionPhase.CAPTURING || phase == FocusFusionPhase.MERGING
+    val selectedCount: Int
+        get() = frames.count { it.included }
+}
+
+/**
+ * Fast, lightweight Focus Fusion (focus stacking) engine.
+ *
+ * Upgrades over plain Laplacian stackers:
+ * - Hybrid Sobel + Laplacian sharpness energy (crisper edges, less noise boost)
+ * - Fast 128px coarse translation alignment against the locked anchor frame
+ * - 3x3 box-smoothed feather weights (eliminates abrupt halo seams)
+ * - Optional border auto-crop after handheld shift compensation
+ * - Streaming single-frame-at-a-time processing (low RAM, RAM-guarded up to 3072px)
+ * - Full EXIF preservation + MediaStore `IS_PENDING` atomic save
+ */
+object FocusFusionEngine {
+    private const val TAG = "FocusFusionEngine"
+    private const val MAX_LONG_EDGE = 3072
+    private const val ALIGN_SIZE = 128
+    private const val ALIGN_SEARCH_PX = 8 // in 128px space (~6% frame shift allowance)
+
+    fun formatDiopterDistance(diopter: Float): String {
+        if (!diopter.isFinite() || diopter <= 0.08f) return "∞"
+        val cm = 100f / diopter
+        return when {
+            cm >= 100f -> String.format(Locale.US, "%.1f m", cm / 100f)
+            else -> String.format(Locale.US, "%.1f cm", cm)
+        }
+    }
+
+    fun buildFocusSteps(minFocusDiopter: Float, config: FocusFusionConfig): List<Float> {
+        val limit = minFocusDiopter.takeIf { it.isFinite() && it > 0.1f } ?: 10f
+        val count = config.frameCount.coerceIn(3, 15)
+        val farF = config.farFraction.coerceIn(0f, 0.95f)
+        val nearF = config.nearFraction.coerceIn(farF + 0.05f, 1f)
+        val farD = farF * limit
+        val nearD = nearF * limit
+
+        val steps = (0 until count).map { i ->
+            val u = if (count <= 1) 0f else i.toFloat() / (count - 1).toFloat()
+            val eased = when (config.spacing) {
+                FocusPlaneSpacing.UNIFORM -> u
+                // Bias steps closer to near end (index u=1) for macro/near subjects
+                FocusPlaneSpacing.NEAR_DETAIL -> 1f - (1f - u).pow(1.55f)
+                // Bias steps closer to far/infinity end (index u=0) for landscapes
+                FocusPlaneSpacing.FAR_DETAIL -> u.pow(1.55f)
+            }
+            (farD + (nearD - farD) * eased).coerceIn(0f, limit)
+        }
+        return if (config.sweepNearToFar) steps.reversed() else steps
+    }
+
+    data class BlendResult(
+        val uri: Uri?,
+        val elapsedMs: Long,
+        val mergedCount: Int,
+        val error: String? = null,
+    )
+
+    suspend fun blendAndSave(
+        context: Context,
+        frames: List<FocusFusionFrame>,
+        config: FocusFusionConfig,
+        jpegQuality: Int = 96,
+    ): BlendResult = withContext(Dispatchers.IO) {
+        val t0 = SystemClock.elapsedRealtime()
+        val selected = frames.filter { it.included && it.file.isFile && it.file.length() > 0L }
+        if (selected.size < 2) {
+            return@withContext BlendResult(null, 0L, selected.size, "Select at least 2 frames to blend")
+        }
+
+        val anchor = selected.firstOrNull { it.isAnchor } ?: selected[selected.size / 2]
+        val recommended = DeviceCapabilityProfile.recommendedProcessingEdge(context, selected.size)
+        val maxEdge = recommended.coerceIn(1280, MAX_LONG_EDGE)
+
+        var anchorBmp: Bitmap? = null
+        var anchorThumb: FloatArray? = null
+        var anchorThumbW = 0
+        var anchorThumbH = 0
+        var outBmp: Bitmap? = null
+        try {
+            anchorBmp = decodeOriented(anchor.file, maxEdge)
+                ?: return@withContext BlendResult(null, 0L, 0, "Could not decode anchor frame")
+            val w = anchorBmp.width
+            val h = anchorBmp.height
+            val n = w * h
+
+            val accR = FloatArray(n)
+            val accG = FloatArray(n)
+            val accB = FloatArray(n)
+            val accW = FloatArray(n)
+
+            val pxBuf = IntArray(n)
+            val lumBuf = FloatArray(n)
+            val energyBuf = FloatArray(n)
+            val smoothBuf = FloatArray(n)
+
+            if (config.alignFrames) {
+                val scale = ALIGN_SIZE.toFloat() / maxOf(w, h).toFloat()
+                anchorThumbW = (w * scale).roundToInt().coerceAtLeast(16)
+                anchorThumbH = (h * scale).roundToInt().coerceAtLeast(16)
+                anchorThumb = buildLumaThumb(anchorBmp, anchorThumbW, anchorThumbH)
+            }
+
+            var maxAbsShiftX = 0
+            var maxAbsShiftY = 0
+            var usedCount = 0
+
+            for (frame in selected) {
+                val isAnchorFrame = frame === anchor
+                val decoded = if (isAnchorFrame) anchorBmp else decodeOriented(frame.file, maxEdge) ?: continue
+                var scaled: Bitmap? = null
+                try {
+                    val bmp = if (decoded.width != w || decoded.height != h) {
+                        Bitmap.createScaledBitmap(decoded, w, h, true).also { scaled = it }
+                    } else {
+                        decoded
+                    }
+                    bmp.getPixels(pxBuf, 0, w, 0, 0, w, h)
+
+                    var shiftX = 0
+                    var shiftY = 0
+                    if (config.alignFrames && !isAnchorFrame && anchorThumb != null) {
+                        val thumb = buildLumaThumb(bmp, anchorThumbW, anchorThumbH)
+                        val (dxThumb, dyThumb) = estimateTranslation(anchorThumb, thumb, anchorThumbW, anchorThumbH)
+                        shiftX = (dxThumb.toFloat() * w / anchorThumbW.toFloat()).roundToInt()
+                            .coerceIn(-w / 14, w / 14)
+                        shiftY = (dyThumb.toFloat() * h / anchorThumbH.toFloat()).roundToInt()
+                            .coerceIn(-h / 14, h / 14)
+                        if (abs(shiftX) > maxAbsShiftX) maxAbsShiftX = abs(shiftX)
+                        if (abs(shiftY) > maxAbsShiftY) maxAbsShiftY = abs(shiftY)
+                    }
+
+                    // Fill luminance array
+                    for (i in 0 until n) {
+                        val c = pxBuf[i]
+                        lumBuf[i] = 0.2126f * ((c shr 16) and 0xFF) +
+                            0.7152f * ((c shr 8) and 0xFF) +
+                            0.0722f * (c and 0xFF)
+                    }
+
+                    // Hybrid Laplacian + Sobel focus measure
+                    for (y in 1 until h - 1) {
+                        val yw = y * w
+                        for (x in 1 until w - 1) {
+                            val idx = yw + x
+                            val lap = abs(
+                                4f * lumBuf[idx] -
+                                    lumBuf[idx - 1] -
+                                    lumBuf[idx + 1] -
+                                    lumBuf[idx - w] -
+                                    lumBuf[idx + w]
+                            )
+                            val gx = abs(lumBuf[idx + 1] - lumBuf[idx - 1])
+                            val gy = abs(lumBuf[idx + w] - lumBuf[idx - w])
+                            val e = lap * 0.72f + (gx + gy) * 0.28f
+                            // Raise to >2 power for crisp focus-plane selection without ringing
+                            energyBuf[idx] = e * e * (1f + 0.015f * e) + 0.01f
+                        }
+                    }
+
+                    // 3x3 box feather smoothing eliminates abrupt halo seams between planes
+                    for (y in 1 until h - 1) {
+                        val yw = y * w
+                        for (x in 1 until w - 1) {
+                            val idx = yw + x
+                            smoothBuf[idx] = (
+                                energyBuf[idx - w - 1] + energyBuf[idx - w] + energyBuf[idx - w + 1] +
+                                    energyBuf[idx - 1] + energyBuf[idx] * 2f + energyBuf[idx + 1] +
+                                    energyBuf[idx + w - 1] + energyBuf[idx + w] + energyBuf[idx + w + 1]
+                                ) * 0.1f
+                        }
+                    }
+
+                    // Accumulate aligned pixel RGB weighted by smoothed focus energy
+                    for (y in 0 until h) {
+                        val sy = (y - shiftY).coerceIn(0, h - 1)
+                        val dstRow = y * w
+                        val srcRow = sy * w
+                        for (x in 0 until w) {
+                            val sx = (x - shiftX).coerceIn(0, w - 1)
+                            val dstIdx = dstRow + x
+                            val srcIdx = srcRow + sx
+                            val wt = smoothBuf[srcIdx].takeIf { it > 0f } ?: 0.01f
+                            val c = pxBuf[srcIdx]
+                            accR[dstIdx] += ((c shr 16) and 0xFF) * wt
+                            accG[dstIdx] += ((c shr 8) and 0xFF) * wt
+                            accB[dstIdx] += (c and 0xFF) * wt
+                            accW[dstIdx] += wt
+                        }
+                    }
+                    usedCount++
+                } finally {
+                    scaled?.let { if (!it.isRecycled) it.recycle() }
+                    if (!isAnchorFrame && !decoded.isRecycled) decoded.recycle()
+                }
+            }
+
+            if (usedCount < 2) {
+                return@withContext BlendResult(null, 0L, usedCount, "Could not decode enough frames")
+            }
+
+            val outPx = IntArray(n)
+            for (i in 0 until n) {
+                val inv = if (accW[i] > 0f) 1f / accW[i] else 0f
+                val r = (accR[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                val g = (accG[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                val b = (accB[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                outPx[i] = Color.argb(255, r, g, b)
+            }
+
+            val fullBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            fullBmp.setPixels(outPx, 0, w, 0, 0, w, h)
+            outBmp = if (config.autoCropBorders && (maxAbsShiftX > 0 || maxAbsShiftY > 0)) {
+                val cropX = maxAbsShiftX.coerceAtMost(w / 12)
+                val cropY = maxAbsShiftY.coerceAtMost(h / 12)
+                val cw = (w - cropX * 2).coerceAtLeast(w / 2)
+                val ch = (h - cropY * 2).coerceAtLeast(h / 2)
+                Bitmap.createBitmap(fullBmp, cropX, cropY, cw, ch).also {
+                    if (it !== fullBmp && !fullBmp.isRecycled) fullBmp.recycle()
+                }
+            } else {
+                fullBmp
+            }
+
+            val uri = saveWithExif(context, outBmp, anchor.file, jpegQuality)
+            val elapsed = SystemClock.elapsedRealtime() - t0
+            PLog.i(TAG, "Focus Fusion saved ($usedCount frames, ${outBmp.width}x${outBmp.height}) in ${elapsed}ms -> $uri")
+            BlendResult(uri, elapsed, usedCount, if (uri == null) "Failed to write output photo" else null)
+        } catch (e: Throwable) {
+            PLog.e(TAG, "Focus Fusion failed", e)
+            BlendResult(null, SystemClock.elapsedRealtime() - t0, 0, e.message ?: "Blend failed")
+        } finally {
+            outBmp?.let { if (!it.isRecycled) it.recycle() }
+            anchorBmp?.let { if (!it.isRecycled && it !== outBmp) it.recycle() }
+        }
+    }
+
+    private fun decodeOriented(file: File, maxEdge: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return null
+
+        var sample = 1
+        while (maxOf(rawW, rawH) / sample > maxEdge * 2) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        var bmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
+        val longEdge = maxOf(bmp.width, bmp.height)
+        if (longEdge > maxEdge) {
+            val ratio = maxEdge.toFloat() / longEdge.toFloat()
+            val nw = (bmp.width * ratio).roundToInt().coerceAtLeast(1)
+            val nh = (bmp.height * ratio).roundToInt().coerceAtLeast(1)
+            val resized = Bitmap.createScaledBitmap(bmp, nw, nh, true)
+            if (resized !== bmp && !bmp.isRecycled) bmp.recycle()
+            bmp = resized
+        }
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val matrix = Matrix().apply {
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
+                else -> return bmp
+            }
+        }
+        val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+        if (rotated !== bmp && !bmp.isRecycled) bmp.recycle()
+        return rotated
+    }
+
+    private fun buildLumaThumb(bmp: Bitmap, tw: Int, th: Int): FloatArray {
+        val scaled = Bitmap.createScaledBitmap(bmp, tw, th, true)
+        val px = IntArray(tw * th)
+        try {
+            scaled.getPixels(px, 0, tw, 0, 0, tw, th)
+        } finally {
+            if (scaled !== bmp && !scaled.isRecycled) scaled.recycle()
+        }
+        return FloatArray(tw * th) { i ->
+            val c = px[i]
+            0.2126f * ((c shr 16) and 0xFF) +
+                0.7152f * ((c shr 8) and 0xFF) +
+                0.0722f * (c and 0xFF)
+        }
+    }
+
+    private fun estimateTranslation(ref: FloatArray, cur: FloatArray, w: Int, h: Int): Pair<Int, Int> {
+        var bestDx = 0
+        var bestDy = 0
+        var bestErr = Float.MAX_VALUE
+        val margin = ALIGN_SEARCH_PX + 2
+        if (w <= margin * 2 || h <= margin * 2) return 0 to 0
+
+        for (dy in -ALIGN_SEARCH_PX..ALIGN_SEARCH_PX) {
+            for (dx in -ALIGN_SEARCH_PX..ALIGN_SEARCH_PX) {
+                var err = 0f
+                var samples = 0
+                var y = margin
+                while (y < h - margin) {
+                    val refRow = y * w
+                    val curRow = (y - dy) * w
+                    var x = margin
+                    while (x < w - margin) {
+                        err += abs(ref[refRow + x] - cur[curRow + (x - dx)])
+                        samples++
+                        x += 2
+                    }
+                    y += 2
+                }
+                val avg = if (samples > 0) err / samples else Float.MAX_VALUE
+                if (avg < bestErr) {
+                    bestErr = avg
+                    bestDx = dx
+                    bestDy = dy
+                }
+            }
+        }
+        return bestDx to bestDy
+    }
+
+    private fun saveWithExif(context: Context, bmp: Bitmap, anchorFile: File, jpegQuality: Int): Uri? {
+        val tmpFile = File(context.cacheDir, "focus_fusion_out_${System.currentTimeMillis()}.jpg")
+        try {
+            FileOutputStream(tmpFile).use { out ->
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(85, 100), out)) {
+                    return null
+                }
+                out.flush()
+            }
+            // Copy key EXIF tags from anchor (orientation already baked into pixels)
+            runCatching {
+                val srcExif = ExifInterface(anchorFile.absolutePath)
+                val dstExif = ExifInterface(tmpFile.absolutePath)
+                val tags = listOf(
+                    ExifInterface.TAG_MAKE,
+                    ExifInterface.TAG_MODEL,
+                    ExifInterface.TAG_DATETIME,
+                    ExifInterface.TAG_DATETIME_ORIGINAL,
+                    ExifInterface.TAG_EXPOSURE_TIME,
+                    ExifInterface.TAG_F_NUMBER,
+                    ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+                    ExifInterface.TAG_FOCAL_LENGTH,
+                    ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+                    ExifInterface.TAG_GPS_LATITUDE,
+                    ExifInterface.TAG_GPS_LATITUDE_REF,
+                    ExifInterface.TAG_GPS_LONGITUDE,
+                    ExifInterface.TAG_GPS_LONGITUDE_REF,
+                )
+                tags.forEach { tag -> srcExif.getAttribute(tag)?.let { v -> dstExif.setAttribute(tag, v) } }
+                dstExif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+                dstExif.saveAttributes()
+            }
+
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "SCAM_FUSION_${stamp}.jpg")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/Scam_FocusFusion")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+            val ok = runCatching {
+                resolver.openOutputStream(uri)?.use { out ->
+                    tmpFile.inputStream().use { inp -> inp.copyTo(out) }
+                } != null
+            }.getOrDefault(false)
+            if (!ok) {
+                runCatching { resolver.delete(uri, null, null) }
+                return null
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                runCatching { resolver.update(uri, done, null, null) }
+            }
+            return uri
+        } finally {
+            runCatching { if (tmpFile.exists()) tmpFile.delete() }
+        }
+    }
+}

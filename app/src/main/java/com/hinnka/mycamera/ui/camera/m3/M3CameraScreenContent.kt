@@ -2709,6 +2709,7 @@ internal fun M3CameraLayout(
                 onStart = viewModel::startFocusBracket,
                 onStop = viewModel::stopFocusBracket,
                 onDismiss = { showFocusBracketDialog = false },
+                onOpenFocusFusion = { viewModel.focusFusionSheetOpen.value = true },
             )
         }
         depthImportUri?.let { uri ->

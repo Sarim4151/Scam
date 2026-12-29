@@ -13,6 +13,7 @@ import com.hinnka.mycamera.camera.FocusBracketOutcome
 fun FocusBracketDialog(
     state: FocusBracketState, minimumFocusDistance: Float, canStart: Boolean,
     onStart: (Float, Float, Int, Boolean) -> Unit, onStop: () -> Unit, onDismiss: () -> Unit,
+    onOpenFocusFusion: (() -> Unit)? = null,
 ) {
     val limit = minimumFocusDistance.takeIf { it.isFinite() && it > 0f } ?: 0f
     var near by remember(limit) { mutableFloatStateOf(limit) }
@@ -54,6 +55,16 @@ fun FocusBracketDialog(
                 if (state.isRunning) onStop() else onStart(near, far, count, autoMerge)
             }) { Text(stringResource(if (state.isRunning) R.string.interval_capture_stop else R.string.interval_capture_start)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.interval_capture_close)) } },
+        dismissButton = {
+            Row {
+                if (onOpenFocusFusion != null && !state.isRunning) {
+                    TextButton(onClick = {
+                        onDismiss()
+                        onOpenFocusFusion()
+                    }) { Text("Focus Fusion") }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.interval_capture_close)) }
+            }
+        },
     )
 }

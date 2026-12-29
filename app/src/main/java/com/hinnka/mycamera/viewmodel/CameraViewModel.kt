@@ -1098,6 +1098,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _focusBracketState = MutableStateFlow(com.hinnka.mycamera.camera.FocusBracketState())
     val focusBracketState = _focusBracketState.asStateFlow()
+    private val _focusFusionState = MutableStateFlow(com.hinnka.mycamera.camera.FocusFusionState())
+    val focusFusionState = _focusFusionState.asStateFlow()
+    val focusFusionSheetOpen = MutableStateFlow(false)
+    private var focusFusionJob: kotlinx.coroutines.Job? = null
 
     private val _intervalCaptureState = MutableStateFlow(com.hinnka.mycamera.camera.IntervalCaptureState())
     val intervalCaptureState = _intervalCaptureState.asStateFlow()
@@ -1689,6 +1693,165 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         focusBracketJob?.cancel()
         _focusBracketState.value = _focusBracketState.value.copy(
             outcome = com.hinnka.mycamera.camera.FocusBracketOutcome.STOPPED,
+        )
+    }
+
+    fun updateFocusFusionConfig(config: com.hinnka.mycamera.camera.FocusFusionConfig) {
+        _focusFusionState.value = _focusFusionState.value.copy(config = config)
+    }
+
+    fun startFocusFusion(config: com.hinnka.mycamera.camera.FocusFusionConfig) {
+        if (_focusFusionState.value.isBusy) return
+        focusFusionSheetOpen.value = false
+        focusFusionJob?.cancel()
+        val app = getApplication<Application>()
+        val minFocus = state.value.minimumFocusDistance.takeIf { it.isFinite() && it > 0.1f } ?: 10f
+        val steps = com.hinnka.mycamera.camera.FocusFusionEngine.buildFocusSteps(minFocus, config)
+        focusFusionJob = viewModelScope.launch {
+            val captured = mutableListOf<com.hinnka.mycamera.camera.FocusFusionFrame>()
+            _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                phase = com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING,
+                config = config,
+                capturedCount = 0,
+                totalCount = steps.size,
+                frames = emptyList(),
+                errorMessage = null,
+            )
+            try {
+                for ((i, diopter) in steps.withIndex()) {
+                    setFocusDistance(diopter)
+                    kotlinx.coroutines.delay(180L)
+                    val savedIdDeferred = async {
+                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        }
+                    }
+                    kotlinx.coroutines.delay(40L)
+                    submitPhotoCapture()
+                    val savedId = savedIdDeferred.await()
+                    if (!savedId.isNullOrBlank()) {
+                        val f = GalleryManager.getPhotoFile(app, savedId)
+                        if (f.isFile && f.length() > 0L) {
+                            captured.add(
+                                com.hinnka.mycamera.camera.FocusFusionFrame(
+                                    index = i,
+                                    focusDiopter = diopter,
+                                    distanceLabel = com.hinnka.mycamera.camera.FocusFusionEngine.formatDiopterDistance(diopter),
+                                    file = f,
+                                    included = true,
+                                    isAnchor = false,
+                                )
+                            )
+                        }
+                    }
+                    _focusFusionState.value = _focusFusionState.value.copy(
+                        capturedCount = i + 1,
+                        frames = captured.toList(),
+                    )
+                    // Wait briefly for camera capture state to clear before stepping focus again
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                        state.firstOrNull { !it.isCapturing }
+                    }
+                }
+                if (captured.size >= 2) {
+                    val midIdx = captured.size / 2
+                    val withAnchor = captured.mapIndexed { idx, fr -> fr.copy(isAnchor = idx == midIdx) }
+                    _focusFusionState.value = _focusFusionState.value.copy(
+                        phase = com.hinnka.mycamera.camera.FocusFusionPhase.REVIEW,
+                        frames = withAnchor,
+                    )
+                } else {
+                    _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                        phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+                        config = config,
+                    )
+                    android.widget.Toast.makeText(app, "Focus Fusion needs at least 2 frames", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                    phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+                    config = config,
+                )
+            } finally {
+                setAutoFocus(true)
+            }
+        }
+    }
+
+    fun stopFocusFusion() {
+        focusFusionJob?.cancel()
+        setAutoFocus(true)
+        _focusFusionState.value = _focusFusionState.value.copy(
+            phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+        )
+    }
+
+    fun toggleFocusFusionFrame(frameIndex: Int) {
+        _focusFusionState.value = _focusFusionState.value.copy(
+            frames = _focusFusionState.value.frames.map {
+                if (it.index == frameIndex) it.copy(included = !it.included) else it
+            },
+        )
+    }
+
+    fun setFocusFusionAnchor(frameIndex: Int) {
+        _focusFusionState.value = _focusFusionState.value.copy(
+            frames = _focusFusionState.value.frames.map {
+                if (it.index == frameIndex) it.copy(isAnchor = !it.isAnchor, included = true)
+                else it.copy(isAnchor = false)
+            },
+        )
+    }
+
+    fun selectAllFocusFusionFrames() {
+        _focusFusionState.value = _focusFusionState.value.copy(
+            frames = _focusFusionState.value.frames.map { it.copy(included = true) },
+        )
+    }
+
+    fun blendFocusFusion() {
+        val cur = _focusFusionState.value
+        if (cur.phase == com.hinnka.mycamera.camera.FocusFusionPhase.MERGING) return
+        val app = getApplication<Application>()
+        _focusFusionState.value = cur.copy(phase = com.hinnka.mycamera.camera.FocusFusionPhase.MERGING)
+        viewModelScope.launch {
+            val result = com.hinnka.mycamera.camera.FocusFusionEngine.blendAndSave(
+                context = app,
+                frames = cur.frames,
+                config = cur.config,
+            )
+            if (result.uri != null) {
+                val sec = String.format(java.util.Locale.US, "%.1fs", result.elapsedMs / 1000f)
+                android.widget.Toast.makeText(
+                    app,
+                    "Focus Fusion saved (${result.mergedCount} frames, $sec) → DCIM/Scam_FocusFusion",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+                _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+                    phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+                    config = cur.config,
+                    lastSavedUri = result.uri,
+                    lastElapsedMs = result.elapsedMs,
+                )
+            } else {
+                android.widget.Toast.makeText(
+                    app,
+                    result.error ?: "Focus Fusion blend failed",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                _focusFusionState.value = cur.copy(
+                    phase = com.hinnka.mycamera.camera.FocusFusionPhase.REVIEW,
+                    errorMessage = result.error,
+                )
+            }
+        }
+    }
+
+    fun discardFocusFusion() {
+        focusFusionJob?.cancel()
+        _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
+            phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
+            config = _focusFusionState.value.config,
         )
     }
 
