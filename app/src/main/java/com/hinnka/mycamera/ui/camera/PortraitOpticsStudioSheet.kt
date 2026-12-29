@@ -277,6 +277,102 @@ fun PortraitOpticsStudioSheet(
                 valueText = "${(opts.eyeCatchlight * 100).roundToInt()}%",
                 accentColor = accentColor,
             ) { v -> PortraitOpticsStore.update { it.copy(eyeCatchlight = v) } }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // #7 Portrait Background Styles (Color Pop / B&W BG / Studio Dark)
+            Text("Background Style", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                com.hinnka.mycamera.camera.PortraitBackgroundStyle.entries.forEach { st ->
+                    FilterChip(
+                        selected = opts.backgroundStyle == st,
+                        onClick = { PortraitOpticsStore.update { it.copy(backgroundStyle = st) } },
+                        label = { Text(st.label, fontSize = 11.sp) },
+                    )
+                }
+            }
+
+            // #4 Dual-Light Rim Light
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Dual Rim Light (Hair Separator)", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.rimLightEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(rimLightEnabled = on) } },
+                )
+            }
+            if (opts.rimLightEnabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (opts.rimLightWarm) "Rim Tint: Warm Gold" else "Rim Tint: Cool Cyan", color = Color(0xFFD4D4D8), fontSize = 11.sp)
+                    Switch(
+                        checked = opts.rimLightWarm,
+                        onCheckedChange = { warm -> PortraitOpticsStore.update { it.copy(rimLightWarm = warm) } },
+                    )
+                }
+                PortraitSlider(
+                    label = "Rim Light Intensity",
+                    value = opts.rimLightIntensity,
+                    range = 0f..1f,
+                    valueText = "${(opts.rimLightIntensity * 100).roundToInt()}%",
+                    accentColor = accentColor,
+                ) { v -> PortraitOpticsStore.update { it.copy(rimLightIntensity = v) } }
+            }
+
+            // #5 Front-Camera Ring Fill Light, #6 Eye-AF & Smile Shutter, #8 Headroom Oval Guide
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Selfie Ring Fill-Light Border", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.frontFillRingEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(frontFillRingEnabled = on) } },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Headroom & Eyes Oval Guide", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.headroomGuideEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(headroomGuideEnabled = on) } },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Face/Eye-AF Priority", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.faceEyeAfEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(faceEyeAfEnabled = on) } },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Smile Shutter (Hands-Free)", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.smileShutterEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(smileShutterEnabled = on) } },
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
         }
     }

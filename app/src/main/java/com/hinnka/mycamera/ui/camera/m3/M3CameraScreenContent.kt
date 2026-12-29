@@ -1881,6 +1881,44 @@ internal fun M3CameraLayout(
                     .background(Color(0x38FF0000)),
             )
         }
+        // Portrait Optics Studio: Selfie Ring Fill Light & Headroom Oval Guide overlays
+        val portraitOptsState by com.hinnka.mycamera.camera.PortraitOpticsStore.state.collectAsState()
+        if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(18f)
+                    .border(
+                        width = 18.dp,
+                        color = Color(0xD9FFF5E4),
+                        shape = RoundedCornerShape(28.dp),
+                    ),
+            )
+        }
+        if (portraitOptsState.headroomGuideEnabled && state.captureMode == CaptureMode.PHOTO) {
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier.fillMaxSize().zIndex(7f),
+            ) {
+                val ovalW = size.width * 0.46f
+                val ovalH = size.height * 0.34f
+                val left = (size.width - ovalW) / 2f
+                val top = size.height * 0.16f
+                drawOval(
+                    color = Color.White.copy(alpha = 0.50f),
+                    topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                    size = androidx.compose.ui.geometry.Size(ovalW, ovalH),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                )
+                // Upper-third eye alignment line
+                val eyeY = top + ovalH * 0.42f
+                drawLine(
+                    color = Color.White.copy(alpha = 0.30f),
+                    start = androidx.compose.ui.geometry.Offset(left, eyeY),
+                    end = androidx.compose.ui.geometry.Offset(left + ovalW, eyeY),
+                    strokeWidth = 1f,
+                )
+            }
+        }
 
         val focalMmNum = state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f
         val apNum = (state.physicalAperture ?: 0f).takeIf { it > 0f } ?: 1.8f

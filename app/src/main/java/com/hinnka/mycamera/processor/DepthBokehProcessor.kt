@@ -141,11 +141,13 @@ class DepthBokehProcessor(context: Context) {
             portrait = portrait,
             restoreGrainSigma = grainSigma,
         )
+        PortraitDepthSidecarStore.save(baseDepth)
+        val processed = result?.let { PortraitOpticsPostProcessor.applyIfNeeded(it, baseDepth) }
         val finishedAt = SystemClock.elapsedRealtime()
         PLog.d(TAG, "Lens blur pipeline: model=$depthModel depthCache=$depthFromCache " +
             "depth=${depthReadyAt - startedAt}ms subjectAndMatte=${renderStartedAt - depthReadyAt}ms " +
             "renderAndRelease=${finishedAt - renderStartedAt}ms total=${finishedAt - startedAt}ms")
-        result ?: originalImage
+        processed ?: originalImage
     }
 
     private suspend fun applyPortraitBokeh(

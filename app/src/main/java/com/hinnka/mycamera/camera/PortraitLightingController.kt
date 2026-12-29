@@ -45,6 +45,13 @@ enum class PortraitFocalPreset(val label: String, val zoomRatio: Float, val defa
     MM_135("135mm", 5.2f, 2.0f),
 }
 
+enum class PortraitBackgroundStyle(val label: String) {
+    NORMAL("Natural"),
+    COLOR_POP("Color Pop"),
+    BW_BACKGROUND("B&W BG"),
+    STUDIO_DARK("Studio Dark"),
+}
+
 data class PortraitLightingState(
     val virtualAperture: Float = 2.8f,
     val frontFillEnabled: Boolean = false,
@@ -56,6 +63,7 @@ data class PortraitOpticsState(
     val bokehShape: PortraitBokehShape = PortraitBokehShape.ROUND,
     val vintageBokeh: PortraitVintageBokeh = PortraitVintageBokeh.OFF,
     val focalPreset: PortraitFocalPreset = PortraitFocalPreset.MM_50,
+    val backgroundStyle: PortraitBackgroundStyle = PortraitBackgroundStyle.NORMAL,
     val apertureFStop: Float = 2.0f,
     val specularBoost: Float = 0.35f,
     val skinPolish: Float = 0.0f,
@@ -66,6 +74,16 @@ data class PortraitOpticsState(
     val keyLightY: Float = 0.25f,
     val keyLightEnabled: Boolean = false,
     val keyLightIntensity: Float = 0.50f,
+    val rimLightEnabled: Boolean = false,
+    val rimLightX: Float = 0.80f,
+    val rimLightY: Float = 0.30f,
+    val rimLightIntensity: Float = 0.45f,
+    val rimLightWarm: Boolean = false,
+    val frontFillRingEnabled: Boolean = false,
+    val frontFillWarmth: Float = 0.5f,
+    val faceEyeAfEnabled: Boolean = true,
+    val smileShutterEnabled: Boolean = false,
+    val headroomGuideEnabled: Boolean = false,
 )
 
 object PortraitOpticsStore {
