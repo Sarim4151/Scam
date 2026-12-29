@@ -776,7 +776,10 @@ private fun M3QuickSettingsSheetContent(
                         id = M3QuickDropdownId.CODEC,
                         title = stringResource(R.string.video_codec_chip),
                         valueLabel = uiState.videoCodec.displayName,
-                        choices = VideoCodec.entries.map { codec ->
+                        choices = VideoCodec.entries.filter { codec ->
+                            codec != VideoCodec.APV ||
+                                com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder?.supportsApv422 == true
+                        }.map { codec ->
                             M3DropdownChoice(
                                 label = codec.displayName,
                                 selected = codec == uiState.videoCodec,

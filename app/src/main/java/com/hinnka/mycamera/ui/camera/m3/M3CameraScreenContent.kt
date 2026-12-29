@@ -2738,6 +2738,7 @@ internal fun M3CameraLayout(
                 },
             )
         }
+        val audioState by viewModel.audioConsoleController.state.collectAsState()
         if (audioState.isMonitoring) {
             com.hinnka.mycamera.video.AudioConsolePanel(
                 state = audioState,

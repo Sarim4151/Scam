@@ -7,8 +7,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.opengl.GLES30
 import com.hinnka.mycamera.utils.PLog
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Lightweight gyro-assisted rolling-shutter row-skew correction (GLSL fragment shader).

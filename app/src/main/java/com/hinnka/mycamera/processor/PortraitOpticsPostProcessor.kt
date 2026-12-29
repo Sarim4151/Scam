@@ -38,18 +38,18 @@ object PortraitDepthSidecarStore {
                 val vals = depth.values
                 var minV = Float.POSITIVE_INFINITY
                 var maxV = Float.NEGATIVE_INFINITY
-                for (i in vals.indices step 4) {
-                    val v = vals[i]
+                for (v in vals) {
                     if (v < minV) minV = v
                     if (v > maxV) maxV = v
                 }
                 val span = (maxV - minV).takeIf { it > 1e-4f } ?: 1f
+                val bytes = ByteArray(vals.size) { i ->
+                    ((((vals[i] - minV) / span).coerceIn(0f, 1f)) * 255f).toInt().toByte()
+                }
                 DataOutputStream(file.outputStream().buffered()).use { out ->
                     out.writeInt(depth.width)
                     out.writeInt(depth.height)
-                    for (v in vals) {
-                        out.writeByte((((v - minV) / span).coerceIn(0f, 1f) * 255f).toInt())
-                    }
+                    out.write(bytes)
                 }
                 val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return@runCatching
                 if (files.size > MAX_FILES) {

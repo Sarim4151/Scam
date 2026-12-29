@@ -37,12 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.hinnka.mycamera.camera.CameraState
-import com.hinnka.mycamera.camera.CaptureMode
 import com.hinnka.mycamera.camera.PortraitBackgroundStyle
 import com.hinnka.mycamera.camera.PortraitOpticsStore
 import com.hinnka.mycamera.camera.RackFocusState
 import com.hinnka.mycamera.camera.ZoomRampState
 import com.hinnka.mycamera.raw.RawRenderingEngine
+import com.hinnka.mycamera.video.CaptureMode
 import com.hinnka.mycamera.video.SocialSafeGuide
 import com.hinnka.mycamera.video.SocialSafeGuideOverlay
 import com.hinnka.mycamera.video.TeleprompterOverlay
@@ -182,6 +182,11 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     }
 
     var videoScreenDimmed by remember { mutableStateOf(false) }
+    LaunchedEffect(state.videoRecordingState.isRecording) {
+        if (!state.videoRecordingState.isRecording) {
+            videoScreenDimmed = false
+        }
+    }
     if (state.captureMode == CaptureMode.VIDEO && state.videoRecordingState.isRecording) {
         Row(
             modifier = Modifier
@@ -218,8 +223,6 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 modifier = Modifier.clickable { videoScreenDimmed = !videoScreenDimmed },
             )
         }
-    } else if (videoScreenDimmed) {
-        videoScreenDimmed = false
     }
 
     if (videoScreenDimmed && state.videoRecordingState.isRecording) {
@@ -423,14 +426,19 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         )
     }
     if (portraitOptsState.keyLightEnabled && state.captureMode == CaptureMode.PHOTO) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(5f)
-                .background(
-                    Brush.radialGradient(colors = listOf(Color(0x28FFF3DC), Color.Transparent)),
+        Canvas(modifier = Modifier.fillMaxSize().zIndex(5f)) {
+            val centerPt = Offset(size.width * portraitOptsState.keyLightX, size.height * portraitOptsState.keyLightY)
+            val rad = size.maxDimension * 0.55f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x28FFF3DC), Color.Transparent),
+                    center = centerPt,
+                    radius = rad,
                 ),
-        )
+                radius = rad,
+                center = centerPt,
+            )
+        }
     }
     if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO) {
         Box(

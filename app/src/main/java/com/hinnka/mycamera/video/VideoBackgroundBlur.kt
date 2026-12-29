@@ -42,6 +42,7 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
     private var lastDepthVersion = -1L
     private var depthAllocW = 0
     private var depthAllocH = 0
+    private var depthUploadBuf: java.nio.ByteBuffer? = null
     private var fboId = 0
     private var texId = 0
     private var allocW = 0
@@ -199,11 +200,14 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
         }
+        if (mask.maskBytes.size < mask.width * mask.height) return
         if (mask.version == lastDepthVersion && depthAllocW == mask.width && depthAllocH == mask.height) return
-        val buf = java.nio.ByteBuffer.allocateDirect(mask.maskBytes.size).apply {
-            put(mask.maskBytes)
-            rewind()
-        }
+        val needed = mask.width * mask.height
+        val buf = depthUploadBuf?.takeIf { it.capacity() >= needed }
+            ?: java.nio.ByteBuffer.allocateDirect(needed).also { depthUploadBuf = it }
+        buf.clear()
+        buf.put(mask.maskBytes, 0, needed)
+        buf.flip()
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexId)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         if (depthAllocW != mask.width || depthAllocH != mask.height) {

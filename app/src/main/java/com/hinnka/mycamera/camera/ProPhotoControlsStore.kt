@@ -156,12 +156,14 @@ object ProPhotoControlsStore {
         while (y < bitmap.height - stepY) {
             var x = stepX
             while (x < bitmap.width - stepX) {
-                val c = bitmap.getPixel(x, y) and 0xFF
-                val l = bitmap.getPixel(x - stepX, y) and 0xFF
-                val r = bitmap.getPixel(x + stepX, y) and 0xFF
-                val u = bitmap.getPixel(x, y - stepY) and 0xFF
-                val d = bitmap.getPixel(x, y + stepY) and 0xFF
-                acc += abs(4 * c - l - r - u - d)
+                fun luma(px: Int): Float =
+                    0.2126f * ((px shr 16) and 0xFF) + 0.7152f * ((px shr 8) and 0xFF) + 0.0722f * (px and 0xFF)
+                val c = luma(bitmap.getPixel(x, y))
+                val l = luma(bitmap.getPixel(x - stepX, y))
+                val r = luma(bitmap.getPixel(x + stepX, y))
+                val u = luma(bitmap.getPixel(x, y - stepY))
+                val d = luma(bitmap.getPixel(x, y + stepY))
+                acc += abs(4f * c - l - r - u - d)
                 count += 1
                 x += stepX
             }

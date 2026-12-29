@@ -3,6 +3,7 @@ package com.hinnka.mycamera.camera
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.pow
 
@@ -152,7 +153,7 @@ object ProLabStore {
     fun getFocusPointForPhoto(photoId: String): AfFocusPoint? = afRectsByPhotoId[photoId]
 
     fun update(transform: (ProLabState) -> ProLabState) {
-        _state.value = transform(_state.value)
+        _state.update(transform)
     }
 
     fun nextHolyGrailEv(meteredEv: Float): Float {

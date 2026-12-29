@@ -567,7 +567,7 @@ object DeviceCapabilityProfile {
         // Clear foreground trim flags only after memory comfortably recovers (hysteresis >25% total RAM)
         val recoveryThreshold = maxOf(512L * 1024L * 1024L, memInfo.totalMem / 4L)
         if (!memInfo.lowMemory && memInfo.availMem > recoveryThreshold &&
-            currentTrimMemoryLevel < ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            currentTrimMemoryLevel <= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
         ) {
             currentTrimMemoryLevel = 0
         }

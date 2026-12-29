@@ -81,14 +81,19 @@ private fun resolve10BitProfile(codecInfo: MediaCodecInfo, codecMime: String): I
     val supportedProfiles = capabilities.profileLevels.map { it.profile }.toSet()
     return when (codecMime) {
         MediaFormat.MIMETYPE_VIDEO_HEVC -> {
-            MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10.takeIf { supportedProfiles.contains(it) }
+            val preferred = listOf(
+                MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
+                MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10,
+                MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus,
+            )
+            preferred.firstOrNull { supportedProfiles.contains(it) }
         }
         MediaFormat.MIMETYPE_VIDEO_AVC -> {
             MediaCodecInfo.CodecProfileLevel.AVCProfileHigh10.takeIf { supportedProfiles.contains(it) }
         }
         "video/apv" -> {
             // Android 16 APV 4:2:2 10-bit profiles (APVProfile422_10 = 1, APVProfile422_10HDR10 = 2)
-            supportedProfiles.firstOrNull { it == 1 || it == 2 } ?: supportedProfiles.firstOrNull()
+            supportedProfiles.firstOrNull { it == 1 || it == 2 }
         }
         else -> null
     }

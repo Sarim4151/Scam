@@ -36,7 +36,7 @@ object VideoFrameGrabber {
                 ?: retriever.frameAtTime
             val frame = bitmap ?: return@withContext null
 
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
             val fileName = "SCAM_FRAME_${stamp}.jpg"
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
@@ -48,8 +48,16 @@ object VideoFrameGrabber {
             }
             val resolver = context.contentResolver
             val outUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
-            resolver.openOutputStream(outUri)?.use { out ->
-                frame.compress(Bitmap.CompressFormat.JPEG, 96, out)
+            val ok = try {
+                resolver.openOutputStream(outUri)?.use { out ->
+                    frame.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                } == true
+            } catch (e: Exception) {
+                false
+            }
+            if (!ok) {
+                runCatching { resolver.delete(outUri, null, null) }
+                return@withContext null
             }
             PLog.i(TAG, "Saved video frame grab: $fileName (${frame.width}x${frame.height})")
             outUri

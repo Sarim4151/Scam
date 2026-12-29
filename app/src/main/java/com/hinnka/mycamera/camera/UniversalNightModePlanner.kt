@@ -90,7 +90,7 @@ object UniversalNightModePlanner {
             get() {
                 val sec = shutterNs / 1_000_000_000.0
                 return if (sec >= 0.5) {
-                    String.format("%.1fs", sec)
+                    String.format(java.util.Locale.US, "%.1fs", sec)
                 } else {
                     val denom = max(1, (1.0 / max(sec, 1e-6)).roundToInt())
                     "1/${denom}s"

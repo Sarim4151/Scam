@@ -220,6 +220,8 @@ class VideoRecorder(
 
         @Volatile
         private var recordingStartWallMs: Long = 0L
+        @Volatile
+        private var recordingStartElapsedMs: Long = 0L
 
         fun dropClipMarker() {
             val startMs = recordingStartWallMs
@@ -512,6 +514,7 @@ class VideoRecorder(
         }
         isRecording = true
         recordingStartWallMs = System.currentTimeMillis()
+        recordingStartElapsedMs = SystemClock.elapsedRealtime()
         pendingClipMarkers.clear()
         if (rollingShutterDeshakeEnabled) {
             GyroRollingShutterTracker.ensureStarted(context)
@@ -796,6 +799,13 @@ class VideoRecorder(
 
                         override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
                             PLog.e(TAG, "Async video encoder error: isTransient=${e.isTransient}, errorCode=${e.errorCode}", e)
+                            if (!e.isTransient) {
+                                asyncVideoEosSeen = true
+                                errorCallback?.invoke("Video encoder error: ${e.diagnosticInfo}")
+                                if (!stopRequested) {
+                                    forceStop()
+                                }
+                            }
                         }
 
                         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
@@ -1100,6 +1110,11 @@ class VideoRecorder(
             var hpPrevOutL = 0f
             var hpPrevInR = 0f
             var hpPrevOutR = 0f
+            var windDuckGain = 1f
+            var hpStage2InL = 0f
+            var hpStage2OutL = 0f
+            var hpStage2InR = 0f
+            var hpStage2OutR = 0f
             recordingLoop@ while (isRecording && !stopRequested) {
                 val read = try {
                     recorder.read(buffer, 0, buffer.size)
@@ -1166,11 +1181,6 @@ class VideoRecorder(
                     var sumSqR = 0.0
                     var countL = 0
                     var countR = 0
-                    var windDuckGain = 1f
-                    var hpStage2InL = 0f
-                    var hpStage2OutL = 0f
-                    var hpStage2InR = 0f
-                    var hpStage2OutR = 0f
                     while (idx < endByte) {
                         val lo = buffer[idx].toInt() and 0xFF
                         val hi = buffer[idx + 1].toInt()
@@ -1804,9 +1814,10 @@ class VideoRecorder(
             }
         }
 
-        // Metadata Sidecar (.srt) 1-second entry
+        // Metadata Sidecar (.srt) 1-second entry (both nowMs & recordingStartElapsedMs use elapsedRealtime)
         if (sidecarTelemetryEnabled && isRecording && !isPaused) {
-            val recSec = ((nowMs - outputDateTakenMs).coerceAtLeast(0L) / 1000L)
+            val baseMs = recordingStartElapsedMs.takeIf { it > 0L } ?: nowMs
+            val recSec = ((nowMs - baseMs).coerceAtLeast(0L) / 1000L)
             if (recSec > lastSidecarSecond) {
                 lastSidecarSecond = recSec
                 sidecarIndex += 1
@@ -2193,16 +2204,18 @@ class VideoRecorder(
             val sample = preRecordVideoBuffer.removeFirst()
             writeEncodedSampleLocked(
                 isVideo = true,
-                buffer = ByteBuffer.wrap(sample.data),
+                buffer = ByteBuffer.wrap(sample.data, 0, sample.info.size),
                 info = sample.info,
             )
+            recycleSampleBuffer(sample.data)
         }
         pendingVideoSamples.forEach { sample ->
             writeEncodedSampleLocked(
                 isVideo = true,
-                buffer = ByteBuffer.wrap(sample.data),
+                buffer = ByteBuffer.wrap(sample.data, 0, sample.info.size),
                 info = sample.info,
             )
+            recycleSampleBuffer(sample.data)
         }
         pendingVideoSamples.clear()
 
@@ -2210,16 +2223,18 @@ class VideoRecorder(
             val sample = preRecordAudioBuffer.removeFirst()
             writeEncodedSampleLocked(
                 isVideo = false,
-                buffer = ByteBuffer.wrap(sample.data),
+                buffer = ByteBuffer.wrap(sample.data, 0, sample.info.size),
                 info = sample.info,
             )
+            recycleSampleBuffer(sample.data)
         }
         pendingAudioSamples.forEach { sample ->
             writeEncodedSampleLocked(
                 isVideo = false,
-                buffer = ByteBuffer.wrap(sample.data),
+                buffer = ByteBuffer.wrap(sample.data, 0, sample.info.size),
                 info = sample.info,
             )
+            recycleSampleBuffer(sample.data)
         }
         pendingAudioSamples.clear()
         preRecordBufferedBytes = 0L
@@ -2548,7 +2563,12 @@ class VideoRecorder(
         isRecording = false
         stopRequested = false
         recordingStartWallMs = 0L
+        recordingStartElapsedMs = 0L
         pendingClipMarkers.clear()
+        asyncCodecThread?.quitSafely()
+        asyncCodecThread = null
+        asyncCodecHandler = null
+        usingAsyncVideoEncoder = false
         resetMuxerState()
     }
 

@@ -108,7 +108,9 @@ class RealtimeVideoRenderer(
     private val softLightEnabled = softLightAmount > 0.001f
     private val highlightDiffusionEnabled = bloomAmount > 0.001f || redHalationAmount > 0.001f
     private val postProcessEnabled: Boolean
-        get() = softLightEnabled || highlightDiffusionEnabled || finalFilmGrainEnabled
+        get() = softLightEnabled || highlightDiffusionEnabled || finalFilmGrainEnabled ||
+            com.hinnka.mycamera.video.VideoRecorder.rollingShutterDeshakeEnabled ||
+            com.hinnka.mycamera.video.VideoRecorder.backgroundBlurStyle != com.hinnka.mycamera.video.VideoBackgroundBlurStyle.OFF
     private val softLightGl = SoftLightGl(TAG)
     private val highlightDiffusionGl = HighlightDiffusionGl(TAG)
 

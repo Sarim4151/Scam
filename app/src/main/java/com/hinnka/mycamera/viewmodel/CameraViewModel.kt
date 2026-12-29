@@ -1166,6 +1166,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val st = state.value
         return when {
             st.captureMode == CaptureMode.VIDEO -> "VIDEO"
+            com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled -> "NIGHT"
             _macroModeState.value.enabled -> "MACRO"
             st.isProfessionalMode -> "PRO"
             else -> "PHOTO"
@@ -1178,13 +1179,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleDepthForMode(modeKey: String = currentDepthModeKey()) {
-        val cur = com.hinnka.mycamera.camera.ProLabStore.state.value.depthEnabledModes
-        val nextSet = if (modeKey in cur) cur - modeKey else cur + modeKey
-        val nowOn = modeKey in nextSet
-        com.hinnka.mycamera.camera.ProLabStore.update {
-            it.copy(
+        var nowOn = false
+        com.hinnka.mycamera.camera.ProLabStore.update { cur ->
+            val nextSet = if (modeKey in cur.depthEnabledModes) {
+                cur.depthEnabledModes - modeKey
+            } else {
+                cur.depthEnabledModes + modeKey
+            }
+            nowOn = modeKey in nextSet
+            cur.copy(
                 depthEnabledModes = nextSet,
-                universalDepthEnabled = nowOn,
+                universalDepthEnabled = nextSet.isNotEmpty(),
             )
         }
         if (modeKey == "VIDEO" && !nowOn) {

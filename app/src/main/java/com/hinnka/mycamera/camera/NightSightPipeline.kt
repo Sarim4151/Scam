@@ -353,29 +353,47 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 applyFastChromaDenoise(merged, width, height, config.shadowCleanStrength)
             } else merged
 
-            // Anti-Orange Sodium-Lamp WB Neutralizer (gently pulls red/yellow city cast toward neutral)
+            // Anti-Orange Sodium-Lamp WB Neutralizer (proportional balance without clipping HDR >1.0 channels)
             if (config.antiOrangeWb) {
                 var p = 0
                 while (p + 2 < size) {
-                    cleaned[p] *= 0.89f
-                    cleaned[p + 1] *= 0.96f
-                    cleaned[p + 2] = (cleaned[p + 2] * 1.12f).coerceAtMost(1f)
+                    cleaned[p] = (cleaned[p] * 0.89f).coerceAtLeast(0f)
+                    cleaned[p + 1] = (cleaned[p + 1] * 0.96f).coerceAtLeast(0f)
+                    cleaned[p + 2] = (cleaned[p + 2] * 1.12f).coerceAtLeast(0f)
                     p += 3
                 }
             }
 
-            // Night Tone Style (True Night / Balanced / Bright Lift)
+            // Night Tone Style (luminance-preserving so hues stay natural)
             when (config.toneStyle) {
                 UniversalNightModePlanner.NightToneStyle.TRUE_NIGHT -> {
-                    for (p in 0 until size) {
-                        val v = cleaned[p].coerceIn(0f, 1f)
-                        cleaned[p] = (v * v * 0.25f + v * 0.75f).coerceIn(0f, 1f)
+                    var p = 0
+                    while (p + 2 < size) {
+                        val r = cleaned[p].coerceAtLeast(0f)
+                        val g = cleaned[p + 1].coerceAtLeast(0f)
+                        val b = cleaned[p + 2].coerceAtLeast(0f)
+                        val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(1e-5f, 1f)
+                        val target = (luma * luma * 0.25f + luma * 0.75f).coerceIn(0f, 1f)
+                        val scale = target / luma
+                        cleaned[p] = r * scale
+                        cleaned[p + 1] = g * scale
+                        cleaned[p + 2] = b * scale
+                        p += 3
                     }
                 }
                 UniversalNightModePlanner.NightToneStyle.BRIGHT -> {
-                    for (p in 0 until size) {
-                        val v = cleaned[p].coerceIn(0f, 1f)
-                        cleaned[p] = kotlin.math.sqrt(v * 0.35f + v * v * 0.65f).coerceIn(0f, 1f)
+                    var p = 0
+                    while (p + 2 < size) {
+                        val r = cleaned[p].coerceAtLeast(0f)
+                        val g = cleaned[p + 1].coerceAtLeast(0f)
+                        val b = cleaned[p + 2].coerceAtLeast(0f)
+                        val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(1e-5f, 1f)
+                        val target = kotlin.math.sqrt(luma * 0.35f + luma * luma * 0.65f).coerceIn(0f, 1f)
+                        val scale = (target / luma).coerceAtMost(2.5f)
+                        cleaned[p] = r * scale
+                        cleaned[p + 1] = g * scale
+                        cleaned[p + 2] = b * scale
+                        p += 3
                     }
                 }
                 UniversalNightModePlanner.NightToneStyle.BALANCED -> Unit
