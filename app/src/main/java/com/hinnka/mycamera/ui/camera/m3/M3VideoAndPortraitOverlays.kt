@@ -77,8 +77,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             onClose = { viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = false) } },
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .zIndex(20f)
-                .padding(top = 84.dp, end = 16.dp),
+                .zIndex(12f)
+                .padding(top = 252.dp, end = 14.dp),
         )
     }
 
@@ -115,8 +115,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .zIndex(20f)
-                .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 188.dp else 84.dp, end = 16.dp),
+                .zIndex(12f)
+                .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 356.dp else 252.dp, end = 14.dp),
         )
     }
 
@@ -299,7 +299,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(12f)
-                .padding(top = 152.dp, end = 14.dp)
+                .padding(top = 148.dp, end = 14.dp)
                 .background(
                     if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
                     RoundedCornerShape(8.dp),
@@ -338,8 +338,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .zIndex(21f)
-                .padding(top = 84.dp, start = 16.dp)
+                .zIndex(12f)
+                .padding(top = 186.dp, start = 14.dp)
                 .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
@@ -380,8 +380,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .zIndex(21f)
-                .padding(top = 84.dp, start = 16.dp),
+                .zIndex(12f)
+                .padding(top = 218.dp, start = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -560,8 +560,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .zIndex(21f)
-                    .padding(top = 84.dp, end = 16.dp)
+                    .zIndex(12f)
+                    .padding(top = 222.dp, end = 14.dp)
                     .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -606,8 +606,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .zIndex(35f)
-                .padding(top = 86.dp)
+                .zIndex(14f)
+                .padding(top = 148.dp)
                 .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
                 .border(1.dp, adaptiveAccent.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -690,8 +690,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .zIndex(30f)
-                    .padding(top = 86.dp)
+                    .zIndex(14f)
+                    .padding(top = 148.dp)
                     .background(adaptiveAccent, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -703,8 +703,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .zIndex(21f)
-                .padding(top = 114.dp, start = 14.dp)
+                .zIndex(12f)
+                .padding(top = 152.dp, start = 14.dp)
                 .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(14.dp))
                 .border(1.dp, adaptiveAccent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .clickable {
