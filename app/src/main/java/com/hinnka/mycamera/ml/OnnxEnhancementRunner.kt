@@ -31,10 +31,39 @@ object OnnxEnhancementRunner {
 
     fun modelsDir(context: Context): File = File(context.filesDir, MODELS_DIR).apply { mkdirs() }
 
-    fun modelFile(context: Context, modelName: String): File = File(modelsDir(context), modelName)
+    private val BUNDLED_ASSETS = mapOf(
+        "pmrid_bayer.onnx" to "denoise/pmrid_bayer.onnx",
+        "ffdnet_color.onnx" to "denoise/ffdnet_color.onnx",
+    )
+
+    private val CATALOG_ALIASES = mapOf(
+        "pmrid_bayer_onnx.onnx" to "pmrid_bayer.onnx",
+        "night_to_day_v3_onnx.onnx" to "night_v3.onnx",
+        "night_to_day_v2_onnx.onnx" to "night_v2.onnx",
+        "rrdbnet_lowlight_4x_sr_onnx.onnx" to "rrdb_sr.onnx",
+    )
+
+    fun modelFile(context: Context, modelName: String): File {
+        val dir = modelsDir(context)
+        val canonical = CATALOG_ALIASES[modelName] ?: modelName
+        val primary = File(dir, canonical)
+        if (primary.isFile && primary.length() > 1024L) return primary
+        // Auto-stage bundled offline denoisers from assets/denoise/ if present.
+        BUNDLED_ASSETS[canonical]?.let { assetPath ->
+            runCatching {
+                context.assets.open(assetPath).use { inp ->
+                    primary.outputStream().use { out -> inp.copyTo(out) }
+                }
+            }
+            if (primary.isFile && primary.length() > 1024L) return primary
+        }
+        val legacy = File(dir, modelName)
+        return if (legacy.isFile && legacy.length() > 1024L) legacy else primary
+    }
 
     fun isModelAvailable(context: Context, modelName: String): Boolean {
-        val f = modelFile(context, modelName)
+        val canonical = CATALOG_ALIASES[modelName] ?: modelName
+        val f = modelFile(context, canonical)
         return f.isFile && f.length() > 1024L
     }
 

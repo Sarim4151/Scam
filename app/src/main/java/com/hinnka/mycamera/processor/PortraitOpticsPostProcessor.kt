@@ -122,11 +122,16 @@ object PortraitOpticsPostProcessor {
             opts.keyLightEnabled ||
             opts.rimLightEnabled ||
             opts.locaFringing ||
+            opts.skinPolish > 0.02f ||
             opts.eyeCatchlight > 0.02f ||
             opts.specularBoost > 0.05f
         if (!hasEffect || bitmap.isRecycled || depthMap == null) return bitmap
         // Skip heavy per-pixel pass under critical memory/thermal pressure so capture never OOMs or stalls.
         if (!canRunFullQuality(context)) return bitmap
+
+        val selfieMasks = if (context != null && (opts.skinPolish > 0.02f || opts.eyeCatchlight > 0.02f)) {
+            com.hinnka.mycamera.ml.SelfieMulticlassSegmenter.segment(context, bitmap)
+        } else null
 
         val mutable = if (bitmap.isMutable && bitmap.config == Bitmap.Config.ARGB_8888) {
             bitmap
@@ -236,8 +241,28 @@ object PortraitOpticsPostProcessor {
                     }
                 }
 
-                // Subject Eye Catchlight & Micro-Pop
-                if (opts.eyeCatchlight > 0.02f && fgMask > 0.35f) {
+                // Subject Eye Catchlight & Natural Skin Polish (6-class SelfieMulticlass masks when available!)
+                if (selfieMasks != null) {
+                    val mx = (nx * selfieMasks.width).toInt().coerceIn(0, selfieMasks.width - 1)
+                    val my = (ny * selfieMasks.height).toInt().coerceIn(0, selfieMasks.height - 1)
+                    val mIdx = my * selfieMasks.width + mx
+                    val skinMask = (selfieMasks.faceSkin[mIdx] + selfieMasks.bodySkin[mIdx]).coerceIn(0f, 1f)
+                    val faceMask = selfieMasks.faceSkin[mIdx].coerceIn(0f, 1f)
+                    if (opts.skinPolish > 0.02f && skinMask > 0.25f) {
+                        // Gentle skin tone evening (never touches hair, eyes, or clothes)
+                        val soft = opts.skinPolish * 0.14f * skinMask
+                        val warmMid = (r * 0.45f + g * 0.35f + b * 0.20f)
+                        r = lerp(r, warmMid + 0.04f, soft)
+                        g = lerp(g, warmMid, soft)
+                        b = lerp(b, warmMid - 0.03f, soft)
+                    }
+                    if (opts.eyeCatchlight > 0.02f && faceMask > 0.30f) {
+                        val pop = opts.eyeCatchlight * 0.16f * faceMask
+                        r += (r - 0.5f) * pop
+                        g += (g - 0.5f) * pop
+                        b += (b - 0.5f) * pop
+                    }
+                } else if (opts.eyeCatchlight > 0.02f && fgMask > 0.35f) {
                     val pop = opts.eyeCatchlight * 0.14f * fgMask
                     r += (r - 0.5f) * pop
                     g += (g - 0.5f) * pop

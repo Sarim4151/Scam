@@ -10454,6 +10454,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         liveCompositeCapture.reset()
         multiExposureCapture.reset()
         zslRingBuffer.clear()
+        com.hinnka.mycamera.ml.SelfieMulticlassSegmenter.release()
+        com.hinnka.mycamera.processor.PortraitDepthSidecarStore.clear()
         virtualNdCapture.reset()
         audioConsoleController.release()
         cameraController.onEnhancedStabilizationUnavailable = null

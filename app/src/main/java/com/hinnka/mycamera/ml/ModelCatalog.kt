@@ -469,6 +469,12 @@ object ModelCatalog {
         entry.builtInDepthModel?.let { builtIn ->
             return DepthModelManager.isInstalled(context, builtIn)
         }
+        if (entry.id == "selfie_multiclass_256" && SelfieMulticlassSegmenter.isAvailable(context)) {
+            return true
+        }
+        if (entry.id == "pmrid_bayer_onnx" && OnnxEnhancementRunner.isModelAvailable(context, "pmrid_bayer.onnx")) {
+            return true
+        }
         return modelFile(context, entry).let { it.exists() && it.length() > 1024L }
     }
 
