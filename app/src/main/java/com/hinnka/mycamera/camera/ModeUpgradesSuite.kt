@@ -84,6 +84,18 @@ object ModeUpgradesSuite {
             hpfPrevY = 0f
             hpfLastMode = normMode
         }
+        // Step 5: native Rust stateful high-pass filter with soft tanh limiter
+        com.hinnka.mycamera.nativebridge.RustImageEngine.highPassFilterI16InPlace(
+            samples = samples,
+            sampleRate = sampleRate,
+            cutoffHz = cutoffHz.toFloat(),
+            prevX = hpfPrevX,
+            prevY = hpfPrevY,
+        )?.let { (nextX, nextY) ->
+            hpfPrevX = nextX
+            hpfPrevY = nextY
+            return
+        }
         val rc = 1.0 / (2.0 * PI * cutoffHz)
         val dt = 1.0 / sampleRate.toDouble()
         val alpha = (rc / (rc + dt)).toFloat()

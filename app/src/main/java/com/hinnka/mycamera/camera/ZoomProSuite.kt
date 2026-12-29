@@ -129,6 +129,15 @@ object ZoomProSuite {
             source.getPixels(px, 0, w, 0, 0, w, h)
             val gain = strength.coerceIn(0f, 0.8f)
             if (com.hinnka.mycamera.nativebridge.RustImageEngine.adaptiveTextContrastRescueInPlace(px, w, h, gain)) {
+                // Step 4: subtle bilinear-interpolated tiled CLAHE luminance boost for backlit text/signs
+                com.hinnka.mycamera.nativebridge.RustImageEngine.claheLuminanceInPlace(
+                    pixels = px,
+                    width = w,
+                    height = h,
+                    gridSize = 8,
+                    clipLimit = 1.8f,
+                    blendStrength = 0.18f,
+                )
                 return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
                     setPixels(px, 0, w, 0, 0, w, h)
                 }
