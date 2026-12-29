@@ -1608,6 +1608,34 @@ internal fun M3CameraLayout(
         }
         if (cinemaMonitorState.waveformEnabled) {
             val videoTel by com.hinnka.mycamera.video.VideoRecorder.liveTelemetry.collectAsState()
+            // Live luminance IRE column readback from previewThumbnail (zero GL stall)
+            LaunchedEffect(cinemaMonitorState.waveformEnabled, viewModel.previewThumbnail) {
+                val bmp = viewModel.previewThumbnail
+                if (bmp != null && !bmp.isRecycled && bmp.width >= 24 && bmp.height >= 4) {
+                    val bins = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val n = 24
+                        val stepX = (bmp.width / n).coerceAtLeast(1)
+                        val stepY = (bmp.height / 12).coerceAtLeast(1)
+                        List(n) { col ->
+                            val x = (col * stepX).coerceIn(0, bmp.width - 1)
+                            var sum = 0f
+                            var count = 0
+                            var y = 0
+                            while (y < bmp.height) {
+                                val px = bmp.getPixel(x, y)
+                                val r = (px shr 16) and 0xFF
+                                val g = (px shr 8) and 0xFF
+                                val b = px and 0xFF
+                                sum += (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+                                count += 1
+                                y += stepY
+                            }
+                            if (count > 0) (sum / count).coerceIn(0f, 1f) else 0f
+                        }
+                    }
+                    com.hinnka.mycamera.video.VideoRecorder.updateWaveformColumns(bins)
+                }
+            }
             com.hinnka.mycamera.video.VideoWaveformOverlay(
                 columns = videoTel.waveformColumns,
                 onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
@@ -1615,6 +1643,88 @@ internal fun M3CameraLayout(
                     .align(Alignment.TopEnd)
                     .zIndex(20f)
                     .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 188.dp else 84.dp, end = 16.dp),
+            )
+        }
+        // #3 Focus Pull (Rack Focus) floating A/B HUD pill in Video mode
+        if (state.captureMode == CaptureMode.VIDEO && rackFocusState.enabled) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(21f)
+                    .padding(bottom = 176.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (rackFocusState.pointA != null) "A✓" else "SET A",
+                    color = if (!rackFocusState.atPointB && rackFocusState.pointA != null) adaptiveAccent else Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { viewModel.rackFocusController.setPointA(state.focusDistance) },
+                )
+                Text(
+                    text = if (rackFocusState.pointB != null) "B✓" else "SET B",
+                    color = if (rackFocusState.atPointB && rackFocusState.pointB != null) adaptiveAccent else Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { viewModel.rackFocusController.setPointB(state.focusDistance) },
+                )
+                Text(
+                    text = rackFocusState.duration.label,
+                    color = Color(0xFFD4D4D8),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { viewModel.rackFocusController.cycleDuration() },
+                )
+                Text(
+                    text = if (rackFocusState.isPulling) "STOP" else "PULL",
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                        .clickable { viewModel.triggerRackFocusPull() }
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+        }
+        // #7 Hold-to-Compare RAW/Standard vs Active Engine pill
+        var heldOriginalEngine by remember { mutableStateOf<RawRenderingEngine?>(null) }
+        val latestEngine by rememberUpdatedState(rawRenderingEngine)
+        if (rawRenderingEngine != RawRenderingEngine.Standard && !stealthPureGlass || heldOriginalEngine != null) {
+            Text(
+                text = if (heldOriginalEngine != null) "ORIG" else "CMP",
+                color = if (heldOriginalEngine != null) Color.Black else Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(21f)
+                    .padding(top = 50.dp, end = 14.dp)
+                    .background(
+                        if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(8.dp),
+                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                val saved = latestEngine
+                                if (saved != RawRenderingEngine.Standard) {
+                                    heldOriginalEngine = saved
+                                    viewModel.setRawColorEngine(RawRenderingEngine.Standard)
+                                }
+                                try {
+                                    tryAwaitRelease()
+                                } finally {
+                                    heldOriginalEngine?.let { viewModel.setRawColorEngine(it) }
+                                    heldOriginalEngine = null
+                                }
+                            }
+                        )
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
         if (state.captureMode == CaptureMode.VIDEO && audioState.clippingDetected) {

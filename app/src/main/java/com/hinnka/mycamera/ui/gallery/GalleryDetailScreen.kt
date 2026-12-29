@@ -683,6 +683,37 @@ fun GalleryDetailScreen(
                         )
                     }
 
+                    if (currentPhoto?.isVideo == true) {
+                        val grabScope = androidx.compose.runtime.rememberCoroutineScope()
+                        var isGrabbingFrame by remember { mutableStateOf(false) }
+                        GalleryGroupedActionButton(
+                            icon = AppIcons.CameraAlt,
+                            contentDescription = "Grab Frame",
+                            enabled = !isCurrentPhotoProcessing && !isGrabbingFrame,
+                            isLoading = isGrabbingFrame,
+                            onClick = {
+                                val targetUri = currentPhoto.uri
+                                isGrabbingFrame = true
+                                grabScope.launch {
+                                    try {
+                                        val saved = VideoFrameGrabber.grabAndSaveFrame(
+                                            context = context,
+                                            videoUri = targetUri,
+                                            positionMs = 0L,
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            if (saved != null) "Frame saved to DCIM/Scam_FrameGrabs" else "Could not extract video frame",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } finally {
+                                        isGrabbingFrame = false
+                                    }
+                                }
+                            }
+                        )
+                    }
+
                     GalleryGroupedActionButton(
                         icon = Icons.Default.Delete,
                         contentDescription = stringResource(R.string.delete),
