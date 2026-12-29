@@ -6709,6 +6709,10 @@ class Camera2Controller(private val context: Context) {
         isCapture: Boolean
     ) {
         if (!isCapture || !state.captureMode.isPhoto) {
+            if (StockBeaterSuite.shouldForceHqLensCorrection(state.zoomRatio)) {
+                applyHighQualityStillPostProcessingSettings(builder)
+                return
+            }
             applyFastStillPostProcessingSettings(builder)
             return
         }

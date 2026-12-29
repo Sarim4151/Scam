@@ -188,6 +188,9 @@ class UserPreferences internal constructor(
     var deletedBuiltInIds by string("deleted_built_in_ids", "")
     var showLevelIndicator by bool("show_level_indicator", false)  // 水平仪显示
     var focusPeakingEnabled by bool("focus_peaking_enabled", true)  // 手动对焦峰值显示
+    var zebraThresholdPercent by int("zebra_threshold_percent", 98)
+    var focusPeakingColorName by string("focus_peaking_color_name", "AMBER")
+    var hdrHighlightProtectEnabled by bool("hdr_highlight_protect_enabled", true)
     var focusMagnifierEnabled by bool("focus_magnifier_enabled", false)
     var showHistogram by bool("show_histogram", true)
     var showGrid by bool("show_grid", false)  // 网格线显示
@@ -242,7 +245,7 @@ class UserPreferences internal constructor(
     var showAestheticScores by bool("show_aesthetic_scores", false)
     var enableLogicalMultiCameraDiscovery by bool("enable_logical_multi_camera_discovery", false)  // 是否自动探测逻辑多摄物理镜头绑定
     var horizonLockEnabled by bool("horizon_lock_enabled", false)
-    var zslEnabled by bool("zsl_enabled", false)
+    var zslEnabled by bool("zsl_enabled", true)
     var burstSuperResEnabled by bool("burst_super_res_enabled", true)
     var autoAiZoomUpscaleEnabled by bool("auto_ai_zoom_upscale_enabled", true)
     var autoSuperResCaptureEnabled by bool("auto_super_res_capture_enabled", true)

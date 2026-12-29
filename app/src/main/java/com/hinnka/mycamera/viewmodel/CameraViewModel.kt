@@ -7833,6 +7833,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
      * 切换摄像头（前后置切换）
      */
     fun switchCamera() {
+        val currentState = state.value
+        com.hinnka.mycamera.camera.StockBeaterSuite.recordBeforeLensSwitch(
+            exposureCompensation = currentState.exposureCompensation,
+            awbLocked = currentState.awbMode == 0,
+        )
         cameraController.switchCamera()
         reopenCamera(
             preserveVideoRecording = true
@@ -10217,7 +10222,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val resProfile = com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.resources
-            val srMemoryOk = resProfile == null || (!resProfile.lowMemory && resProfile.backoffScale > 0.25f)
+            val thermalOrBatteryThrottled = com.hinnka.mycamera.camera.StockBeaterSuite.shouldThrottleHeavyAi(context)
+            val srMemoryOk = !thermalOrBatteryThrottled &&
+                (resProfile == null || (!resProfile.lowMemory && resProfile.backoffScale > 0.25f))
             val isHighZoomCapture = settings.state.zoomRatio >= com.hinnka.mycamera.raw.ZoomSuperResShader.AUTO_AI_UPSCALE_ZOOM_THRESHOLD
             val shouldRunAutoSr = srMemoryOk && (
                 (settings.preferences.autoSuperResCaptureEnabled && isHighZoomCapture) ||
@@ -10252,6 +10259,33 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         } else false
                     }
                     srEnhanced = enhanced
+                    if (enhanced) {
+                        runCatching {
+                            val nowMs = System.currentTimeMillis()
+                            com.hinnka.mycamera.gallery.NamedEditVersionStore.save(
+                                context = context,
+                                photoId = photoId,
+                                snapshot = com.hinnka.mycamera.gallery.NamedEditVersionStore.VersionSnapshot(
+                                    id = "orig",
+                                    name = "Original",
+                                    timestampMs = nowMs - 1L,
+                                    lutId = lutIdToSave,
+                                    paramsJson = """{"zoom":${settings.state.zoomRatio},"stage":"original"}""",
+                                ),
+                            )
+                            com.hinnka.mycamera.gallery.NamedEditVersionStore.save(
+                                context = context,
+                                photoId = photoId,
+                                snapshot = com.hinnka.mycamera.gallery.NamedEditVersionStore.VersionSnapshot(
+                                    id = "ai_sr",
+                                    name = "AI Zoom SR",
+                                    timestampMs = nowMs,
+                                    lutId = lutIdToSave,
+                                    paramsJson = """{"zoom":${settings.state.zoomRatio},"model":"${modelFile.name}"}""",
+                                ),
+                            )
+                        }
+                    }
                     PLog.i(TAG, "Auto ESRGAN/SRNet photo=$photoId model=${modelFile.name} enhanced=$enhanced")
                 } else if (modelFile == null) {
                     PLog.w(TAG, "Auto ESRGAN/SRNet enabled, but no restoration .tflite model is installed yet")
