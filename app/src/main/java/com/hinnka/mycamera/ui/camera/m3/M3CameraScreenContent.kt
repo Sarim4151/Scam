@@ -471,10 +471,7 @@ internal fun M3CameraLayout(
         val ndAccumState by viewModel.virtualNdState.collectAsState()
         val horizonLockHudState by viewModel.horizonLockStabilizer.state.collectAsState()
         val activeMacroOn = viewModel.macroModeState.collectAsState().value.enabled
-        val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
-        val allowEngineSelector = state.isProfessionalMode || isMacroEngineActive
         var engineFilmStripOpen by remember { mutableStateOf(false) }
-        val showEngineFilmStrip = allowEngineSelector && engineFilmStripOpen
         var moreBentoOpen by remember { mutableStateOf(false) }
         var virtualNdPanelOpen by remember { mutableStateOf(false) }
         var splitCompareVisible by remember { mutableStateOf(false) }
@@ -494,6 +491,9 @@ internal fun M3CameraLayout(
                 }
             )
         }
+        val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
+        val allowEngineSelector = state.isProfessionalMode || isMacroEngineActive
+        val showEngineFilmStrip = allowEngineSelector && engineFilmStripOpen
         LaunchedEffect(state.captureMode, state.isProfessionalMode) {
             when {
                 state.captureMode == CaptureMode.VIDEO -> activeGlassTab = GlassCameraTab.VIDEO
