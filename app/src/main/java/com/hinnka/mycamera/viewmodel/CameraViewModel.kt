@@ -918,7 +918,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 steps.forEachIndexed { idx, evIdx ->
                     setExposureCompensation(evIdx)
                     kotlinx.coroutines.delay(140L)
-                    val savedDeferred = async(kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    val savedDeferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                         kotlinx.coroutines.withTimeoutOrNull(4_500L) {
                             imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
                         }
