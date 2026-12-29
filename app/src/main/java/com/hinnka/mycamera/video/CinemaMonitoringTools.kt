@@ -35,6 +35,20 @@ enum class AnamorphicFactor(
     }
 }
 
+enum class SocialSafeGuide(val label: String, val ratio: Float?) {
+    OFF("OFF", null),
+    REELS_916("9:16", 9f / 16f),
+    IG_45("4:5", 4f / 5f),
+    WIDE_169("16:9", 16f / 9f),
+    SCOPE_239("2.39:1", 2.39f),
+    ;
+
+    fun next(): SocialSafeGuide {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
 data class CinemaMonitoringState(
     val shutter180Lock: Boolean = false,
     val falseColorEnabled: Boolean = false,
@@ -43,6 +57,7 @@ data class CinemaMonitoringState(
     val vectorscopeEnabled: Boolean = false,
     val waveformEnabled: Boolean = false,
     val rollingShutterDeshake: Boolean = false,
+    val safeGuide: SocialSafeGuide = SocialSafeGuide.OFF,
     val anamorphic: AnamorphicFactor = AnamorphicFactor.OFF,
 )
 
@@ -207,6 +222,49 @@ fun VideoWaveformOverlay(
             color = Color.White.copy(alpha = 0.60f),
             fontSize = 8.sp,
             modifier = Modifier.align(Alignment.BottomEnd),
+        )
+    }
+}
+
+/**
+ * Action-safe & social framing guide overlay (9:16, 4:5, 16:9, 2.39:1).
+ */
+@Composable
+fun SocialSafeGuideOverlay(
+    guide: SocialSafeGuide,
+    modifier: Modifier = Modifier,
+) {
+    val targetRatio = guide.ratio ?: return
+    Canvas(modifier = modifier) {
+        val viewW = size.width
+        val viewH = size.height
+        if (viewW <= 0f || viewH <= 0f) return@Canvas
+        val viewRatio = viewW / viewH
+        val boxW: Float
+        val boxH: Float
+        if (targetRatio > viewRatio) {
+            boxW = viewW
+            boxH = viewW / targetRatio
+        } else {
+            boxH = viewH
+            boxW = viewH * targetRatio
+        }
+        val left = (viewW - boxW) / 2f
+        val top = (viewH - boxH) / 2f
+        val mask = Color.Black.copy(alpha = 0.38f)
+        if (top > 1f) {
+            drawRect(mask, Offset(0f, 0f), androidx.compose.ui.geometry.Size(viewW, top))
+            drawRect(mask, Offset(0f, top + boxH), androidx.compose.ui.geometry.Size(viewW, top))
+        }
+        if (left > 1f) {
+            drawRect(mask, Offset(0f, top), androidx.compose.ui.geometry.Size(left, boxH))
+            drawRect(mask, Offset(left + boxW, top), androidx.compose.ui.geometry.Size(left, boxH))
+        }
+        drawRect(
+            color = Color.White.copy(alpha = 0.72f),
+            topLeft = Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(boxW, boxH),
+            style = Stroke(width = 1.5f),
         )
     }
 }

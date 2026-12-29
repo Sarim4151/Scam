@@ -6552,6 +6552,80 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraController.resumeVideoRecording()
     }
 
+    fun stopVideoRecording() {
+        cameraController.stopVideoRecording()
+    }
+
+    val videoAutoStopSeconds = MutableStateFlow(0) // 0=OFF, 15, 30, 60, 300
+    val videoOrientationLock = MutableStateFlow("AUTO") // AUTO, PORTRAIT, LANDSCAPE
+    val videoCountdownSeconds = MutableStateFlow(0) // 0=OFF, 3, 5
+
+    fun cycleVideoAutoStop() {
+        videoAutoStopSeconds.value = when (videoAutoStopSeconds.value) {
+            0 -> 15
+            15 -> 30
+            30 -> 60
+            60 -> 300
+            else -> 0
+        }
+    }
+
+    fun cycleVideoOrientationLock() {
+        videoOrientationLock.value = when (videoOrientationLock.value) {
+            "AUTO" -> "PORTRAIT"
+            "PORTRAIT" -> "LANDSCAPE"
+            else -> "AUTO"
+        }
+    }
+
+    fun cycleVideoCountdown() {
+        videoCountdownSeconds.value = when (videoCountdownSeconds.value) {
+            0 -> 3
+            3 -> 5
+            else -> 0
+        }
+    }
+
+    fun snapPhotoWhileRecording() {
+        val app = getApplication<Application>()
+        val ok = cameraController.captureVideoFrame { snapshot ->
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val bmp = snapshot.bitmap
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                    val name = "SCAM_SNAP_${stamp}.jpg"
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(android.provider.MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_DCIM}/Scam_LiveSnaps")
+                        }
+                    }
+                    val resolver = app.contentResolver
+                    val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+                        }
+                    }
+                    if (!bmp.isRecycled) bmp.recycle()
+                    launch(Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            app,
+                            if (uri != null) "Live photo saved to DCIM/Scam_LiveSnaps" else "Snapshot failed",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (!ok) {
+            android.widget.Toast.makeText(app, "Start video recording to snap a photo", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun refreshMultipleExposurePreview(sessionId: String): Job {
         return viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()

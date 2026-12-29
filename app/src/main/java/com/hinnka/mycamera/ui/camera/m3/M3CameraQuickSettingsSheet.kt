@@ -219,6 +219,10 @@ internal class M3QuickSettingsActions(
     var onCinemaFocusPeakingToggle: (Boolean) -> Unit = {},
     var onOpenModelSelector: () -> Unit = {},
     var onToggleModeDepth: () -> Unit = {},
+    var onSafeGuideCycle: () -> Unit = {},
+    var onAutoStopCycle: () -> Unit = {},
+    var onOrientationLockCycle: () -> Unit = {},
+    var onCountdownCycle: () -> Unit = {},
     var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
     var onCinemaAnamorphicCycle: () -> Unit = {},
     var onAudioConsoleToggle: (Boolean) -> Unit = {},
@@ -680,6 +684,53 @@ private fun M3QuickSettingsSheetContent(
                         },
                         modifier = Modifier.weight(1f)
                     )
+                }
+                M3QuickTileRow {
+                    var tlMult by remember { mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.timelapseMultiplier) }
+                    M3ExpressiveToggleCard(
+                        title = if (tlMult == 1) "Timelapse: OFF" else "Timelapse: ${tlMult}×",
+                        checked = tlMult > 1,
+                        onCheckedChange = {
+                            tlMult = when (tlMult) {
+                                1 -> 2
+                                2 -> 5
+                                5 -> 10
+                                10 -> 30
+                                else -> 1
+                            }
+                            com.hinnka.mycamera.video.VideoRecorder.timelapseMultiplier = tlMult
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveToggleCard(
+                        title = "Safe Guide: ${uiState.cinemaState.safeGuide.label}",
+                        checked = uiState.cinemaState.safeGuide != com.hinnka.mycamera.video.SocialSafeGuide.OFF,
+                        onCheckedChange = { actions.onSafeGuideCycle() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveActionCard(
+                        title = "Auto-Stop Timer",
+                        active = false,
+                        onClick = actions.onAutoStopCycle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    M3ExpressiveActionCard(
+                        title = "Orient Lock",
+                        active = false,
+                        onClick = actions.onOrientationLockCycle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveActionCard(
+                        title = "Rec Delay (0/3/5s)",
+                        active = false,
+                        onClick = actions.onCountdownCycle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
                 }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(

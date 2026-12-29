@@ -1645,6 +1645,125 @@ internal fun M3CameraLayout(
                     .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 188.dp else 84.dp, end = 16.dp),
             )
         }
+        // #5 Social Safe-Area & Action-Safe Guide overlay
+        if (cinemaMonitorState.safeGuide != com.hinnka.mycamera.video.SocialSafeGuide.OFF) {
+            com.hinnka.mycamera.video.SocialSafeGuideOverlay(
+                guide = cinemaMonitorState.safeGuide,
+                modifier = Modifier.fillMaxSize().zIndex(6f),
+            )
+        }
+        // #8 Auto-Stop Recording Timer
+        val autoStopSec by viewModel.videoAutoStopSeconds.collectAsState()
+        LaunchedEffect(state.videoRecordingState.isRecording, state.videoRecordingState.elapsedMs, autoStopSec) {
+            if (state.videoRecordingState.isRecording && autoStopSec > 0 && state.videoRecordingState.elapsedMs >= autoStopSec * 1000L) {
+                viewModel.stopVideoRecording()
+            }
+        }
+        // #9 Video Orientation Lock
+        val orientLock by viewModel.videoOrientationLock.collectAsState()
+        val hostActivity = LocalContext.current as? android.app.Activity
+        LaunchedEffect(state.captureMode, orientLock) {
+            if (hostActivity != null) {
+                hostActivity.requestedOrientation = if (state.captureMode == CaptureMode.VIDEO) {
+                    when (orientLock) {
+                        "PORTRAIT" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "LANDSCAPE" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                } else {
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }
+        }
+        // #1 Smooth Dolly-Zoom / Zoom Ramp HUD pill in Video mode
+        if (state.captureMode == CaptureMode.VIDEO && zoomRampState.enabled) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(21f)
+                    .padding(bottom = if (rackFocusState.enabled) 216.dp else 176.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "RAMP ${zoomRampState.duration.label}",
+                    color = Color(0xFFD4D4D8),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { viewModel.zoomRampController.cycleDuration() },
+                )
+                Text(
+                    text = if (zoomRampState.isRunning) "STOP" else "ZOOM",
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                        .clickable { viewModel.triggerZoomRamp() }
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+        }
+        // #2 Pause/Resume, #3 Photo Snap While Recording, #4 Stealth Screen Dimmer
+        var videoScreenDimmed by remember { mutableStateOf(false) }
+        if (state.captureMode == CaptureMode.VIDEO && state.videoRecordingState.isRecording) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(21f)
+                    .padding(bottom = 132.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (state.videoRecordingState.isPaused) "RESUME" else "PAUSE",
+                    color = if (state.videoRecordingState.isPaused) adaptiveAccent else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        if (state.videoRecordingState.isPaused) viewModel.resumeVideoRecording()
+                        else viewModel.pauseVideoRecording()
+                    },
+                )
+                Text(
+                    text = "SNAP",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { viewModel.snapPhotoWhileRecording() },
+                )
+                Text(
+                    text = if (videoScreenDimmed) "WAKE" else "DIM",
+                    color = Color(0xFFD4D4D8),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { videoScreenDimmed = !videoScreenDimmed },
+                )
+            }
+        } else if (videoScreenDimmed) {
+            videoScreenDimmed = false
+        }
+        if (videoScreenDimmed && state.videoRecordingState.isRecording) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(50f)
+                    .background(Color.Black.copy(alpha = 0.85f))
+                    .clickable { videoScreenDimmed = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "REC DIMMED • Tap to wake",
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
         // #3 Focus Pull (Rack Focus) floating A/B HUD pill in Video mode
         if (state.captureMode == CaptureMode.VIDEO && rackFocusState.enabled) {
             Row(
@@ -3074,6 +3193,35 @@ internal fun M3CameraLayout(
             },
             onToggleModeDepth = {
                 viewModel.toggleDepthForMode()
+            },
+            onSafeGuideCycle = {
+                viewModel.updateCinemaMonitoring { it.copy(safeGuide = it.safeGuide.next()) }
+            },
+            onAutoStopCycle = {
+                viewModel.cycleVideoAutoStop()
+                val s = viewModel.videoAutoStopSeconds.value
+                android.widget.Toast.makeText(
+                    contextForToast,
+                    if (s == 0) "Auto-Stop: OFF" else "Auto-Stop: ${s}s",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onOrientationLockCycle = {
+                viewModel.cycleVideoOrientationLock()
+                android.widget.Toast.makeText(
+                    contextForToast,
+                    "Orientation Lock: ${viewModel.videoOrientationLock.value}",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onCountdownCycle = {
+                viewModel.cycleVideoCountdown()
+                val d = viewModel.videoCountdownSeconds.value
+                android.widget.Toast.makeText(
+                    contextForToast,
+                    if (d == 0) "Rec Delay: OFF" else "Rec Delay: ${d}s",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }
