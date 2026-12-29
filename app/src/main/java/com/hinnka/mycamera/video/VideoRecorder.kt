@@ -341,6 +341,7 @@ class VideoRecorder(
     private var statsRenderTimeMaxMs: Long = 0L
     private var totalDroppedFrames: Long = 0L
     private var timelapseFrameCounter: Int = 0
+    @Volatile private var sessionTimelapseMultiplier: Int = 1
     private var currentEncoderBitrateBps: Int = 0
     private var thermalBitrateSteppedDown: Boolean = false
     private var lastThermalPollMs: Long = 0L
@@ -442,6 +443,8 @@ class VideoRecorder(
         statsRenderTimeTotalMs = 0L
         statsRenderTimeMaxMs = 0L
         totalDroppedFrames = 0L
+        timelapseFrameCounter = 0
+        sessionTimelapseMultiplier = timelapseMultiplier.coerceAtLeast(1)
         thermalBitrateSteppedDown = false
         lastThermalPollMs = 0L
         asyncVideoEosSeen = false
@@ -832,6 +835,10 @@ class VideoRecorder(
     }
 
     private fun initAudioEncoder(startLoop: Boolean = true): Boolean {
+        if (sessionTimelapseMultiplier > 1) {
+            PLog.i(TAG, "Timelapse ${sessionTimelapseMultiplier}x active: skipping audio track for clean speed-up")
+            return false
+        }
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             PLog.w(TAG, "Audio permission missing, continue without audio")
             return false
@@ -1634,7 +1641,7 @@ class VideoRecorder(
                         }
                     }
                 }
-                val tlMult = timelapseMultiplier.coerceAtLeast(1)
+                val tlMult = sessionTimelapseMultiplier
                 if (tlMult > 1) {
                     val idx = timelapseFrameCounter++
                     if (idx % tlMult != 0) {
@@ -2034,7 +2041,7 @@ class VideoRecorder(
         isVideo: Boolean,
         info: MediaCodec.BufferInfo
     ): MediaCodec.BufferInfo? {
-        val normalizedSourceTimeUs = synchronized(timelineLock) {
+        val rawNormalizedTimeUs = synchronized(timelineLock) {
             val originUs = timelineOriginUs
             if (originUs == UNSET_TIMESTAMP || info.presentationTimeUs < originUs) {
                 if (!isVideo && originUs != UNSET_TIMESTAMP) {
@@ -2044,6 +2051,11 @@ class VideoRecorder(
             }
             info.presentationTimeUs - originUs -
                 pausedDurationBetweenLocked(originUs, info.presentationTimeUs)
+        }
+        val normalizedSourceTimeUs = if (isVideo && sessionTimelapseMultiplier > 1) {
+            rawNormalizedTimeUs / sessionTimelapseMultiplier.toLong()
+        } else {
+            rawNormalizedTimeUs
         }
         val lastPresentationTimeUs = if (isVideo) {
             lastMuxedVideoPresentationTimeUs
