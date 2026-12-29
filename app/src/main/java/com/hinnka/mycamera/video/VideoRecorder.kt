@@ -415,6 +415,9 @@ class VideoRecorder(
             return false
         }
         isRecording = true
+        if (rollingShutterDeshakeEnabled) {
+            GyroRollingShutterTracker.ensureStarted(context)
+        }
         _liveTelemetry.update {
             it.copy(
                 isRecording = true,
@@ -2214,6 +2217,7 @@ class VideoRecorder(
                 }
                 videoEncoder = null
             }
+            GyroRollingShutterTracker.stop()
             asyncCodecThread?.quitSafely()
             asyncCodecThread = null
             asyncCodecHandler = null

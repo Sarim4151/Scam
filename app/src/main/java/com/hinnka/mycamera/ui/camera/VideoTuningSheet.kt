@@ -198,6 +198,13 @@ fun VideoTuningSheet(
                     },
                     label = { Text("RS Deshake", fontSize = 11.sp) },
                 )
+                val apvSupported = com.hinnka.mycamera.camera.DeviceCapabilityProfile.current()?.displayAndEncoder?.supportsApv422 == true
+                FilterChip(
+                    selected = vCfg.codec == VideoCodec.APV,
+                    enabled = apvSupported,
+                    onClick = { if (apvSupported) viewModel.setVideoCodec(VideoCodec.APV) },
+                    label = { Text(if (apvSupported) "APV 4:2:2" else "APV (No HW)", fontSize = 11.sp) },
+                )
             }
 
             if (vCaps.availableResolutions.isNotEmpty()) {

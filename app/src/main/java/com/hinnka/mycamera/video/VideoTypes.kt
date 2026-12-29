@@ -97,7 +97,8 @@ enum class VideoBitratePreset(val bitrateMbps: Int) {
 
 enum class VideoCodec(val displayName: String, val mimeType: String) {
     H264("H.264", "video/avc"),
-    H265("H.265", "video/hevc");
+    H265("H.265", "video/hevc"),
+    APV("APV 4:2:2", "video/apv");
 }
 
 enum class VideoRecordingPath(val relativePath: String?) {

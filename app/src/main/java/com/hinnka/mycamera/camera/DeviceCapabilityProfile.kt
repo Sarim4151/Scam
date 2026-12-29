@@ -138,6 +138,10 @@ object DeviceCapabilityProfile {
         val maxAvcWidth: Int = 3840,
         val maxAvcHeight: Int = 2160,
         val maxAvcBitrateBps: Int = 60_000_000,
+        val supportsApv422: Boolean = false,
+        val maxApvWidth: Int = 0,
+        val maxApvHeight: Int = 0,
+        val maxApvBitrateBps: Int = 0,
     ) {
         val maxHevcBitrateMbps: Int
             get() = (maxHevcBitrateBps / 1_000_000).coerceAtLeast(1)
@@ -747,6 +751,10 @@ object DeviceCapabilityProfile {
         var maxAvcW = 3840
         var maxAvcH = 2160
         var maxAvcBitrate = 60_000_000
+        var supportsApv422 = false
+        var maxApvW = 0
+        var maxApvH = 0
+        var maxApvBitrate = 0
 
         val codecs = runCatching { MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos }.getOrNull()
         codecs?.filter { it.isEncoder && !it.isSoftwareOnly }?.forEach { info ->
@@ -770,6 +778,11 @@ object DeviceCapabilityProfile {
                     maxAvcW = maxOf(maxAvcW, vc.supportedWidths.upper)
                     maxAvcH = maxOf(maxAvcH, vc.supportedHeights.upper)
                     maxAvcBitrate = maxOf(maxAvcBitrate, vc.bitrateRange.upper)
+                } else if (type.equals("video/apv", ignoreCase = true)) {
+                    supportsApv422 = true
+                    maxApvW = maxOf(maxApvW, vc.supportedWidths.upper)
+                    maxApvH = maxOf(maxApvH, vc.supportedHeights.upper)
+                    maxApvBitrate = maxOf(maxApvBitrate, vc.bitrateRange.upper)
                 }
             }
         }
@@ -785,6 +798,10 @@ object DeviceCapabilityProfile {
             maxAvcWidth = maxAvcW,
             maxAvcHeight = maxAvcH,
             maxAvcBitrateBps = maxAvcBitrate,
+            supportsApv422 = supportsApv422,
+            maxApvWidth = maxApvW,
+            maxApvHeight = maxApvH,
+            maxApvBitrateBps = maxApvBitrate,
         )
     }
 
