@@ -227,10 +227,13 @@ object TfliteVisionModelRunner {
             .also { entry.inputBuffer = it }
         buf.clear()
 
-        val scaled = if (bitmap.width == width && bitmap.height == height) {
-            bitmap
+        val safeSrc = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
+        } else bitmap
+        val scaled = if (safeSrc.width == width && safeSrc.height == height) {
+            safeSrc
         } else {
-            Bitmap.createScaledBitmap(bitmap, width, height, true)
+            Bitmap.createScaledBitmap(safeSrc, width, height, true)
         }
         val pixels = entry.pixelBuf?.takeIf { it.size == pixelCount } ?: IntArray(pixelCount).also {
             entry.pixelBuf = it
@@ -238,7 +241,8 @@ object TfliteVisionModelRunner {
         try {
             scaled.getPixels(pixels, 0, width, 0, 0, width, height)
         } finally {
-            if (scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+            if (scaled !== safeSrc && scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+            if (safeSrc !== bitmap && !safeSrc.isRecycled) safeSrc.recycle()
         }
 
         when (dataType) {

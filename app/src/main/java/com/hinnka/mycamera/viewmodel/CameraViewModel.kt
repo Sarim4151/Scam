@@ -6757,23 +6757,30 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraController.setExposureCompensation(0)
     }
 
+    @Volatile
     private var lastResolvedYuvEnginePlan: RawEnginePreviewPlan? = null
+    private val yuvEnginePlanLock = Any()
 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
-        lastResolvedYuvEnginePlan = plan
-        // Normal Photo and Night always use the Standard rendering engine.
-        // Custom rendering engines are selectable in Pro, Video, and Macro modes.
-        val allowCustomEngine = state.value.captureMode == CaptureMode.VIDEO ||
-            state.value.isProfessionalMode ||
-            _macroModeState.value.enabled
-        val effectivePlan = if (allowCustomEngine) plan else null
-        val previousPlan = yuvEnginePreviewPlan
-        if (previousPlan === effectivePlan) return
-        yuvEnginePreviewPlan = effectivePlan
-        if (previousPlan?.engine != effectivePlan?.engine || previousPlan?.restoration != effectivePlan?.restoration) {
-            PLog.d(TAG, "YUV engine preview active: engine=${effectivePlan?.engine} restoration=${effectivePlan?.restoration}")
+        synchronized(yuvEnginePlanLock) {
+            lastResolvedYuvEnginePlan = plan
+            // Normal Photo and Night always use the Standard rendering engine.
+            // Custom rendering engines are selectable in Pro, Video, and Macro modes (not Night).
+            val isNightActive = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+            val allowCustomEngine = !isNightActive && (
+                state.value.captureMode == CaptureMode.VIDEO ||
+                    state.value.isProfessionalMode ||
+                    _macroModeState.value.enabled
+                )
+            val effectivePlan = if (allowCustomEngine) plan else null
+            val previousPlan = yuvEnginePreviewPlan
+            if (previousPlan === effectivePlan) return
+            yuvEnginePreviewPlan = effectivePlan
+            if (previousPlan?.engine != effectivePlan?.engine || previousPlan?.restoration != effectivePlan?.restoration) {
+                PLog.d(TAG, "YUV engine preview active: engine=${effectivePlan?.engine} restoration=${effectivePlan?.restoration}")
+            }
+            glSurfaceView?.setYuvEnginePreview(effectivePlan)
         }
-        glSurfaceView?.setYuvEnginePreview(effectivePlan)
     }
 
     private suspend fun resolveYuvEnginePreviewPlan(
@@ -7522,9 +7529,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             return@launch
                         }
                     }
+                    val prevSavedId = imageSavedEvent.value
                     val savedDeferred = async {
-                        withTimeoutOrNull(4_500L) {
-                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        withTimeoutOrNull(12_000L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() && it != prevSavedId }
                         }
                     }
                     delay(40L)
@@ -7532,8 +7540,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     savedDeferred.await()
                 } finally {
                     withContext(kotlinx.coroutines.NonCancellable) {
-                        if (!abortedByUser &&
-                            state.value.captureMode != CaptureMode.VIDEO &&
+                        if (state.value.captureMode != CaptureMode.VIDEO &&
                             state.value.flashMode != android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF
                         ) {
                             // Always turn flash OFF after capture completes so the LED/icon never stay stuck on
@@ -9992,11 +9999,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
-            // Non-RAW JPEG saves apply custom RawRenderingEngine in Pro, Video & Macro modes;
+            // Non-RAW JPEG saves apply custom RawRenderingEngine in Pro, Video & Macro modes (not Night);
             // Normal Photo and Night always use the Standard rendering engine.
-            val allowCustomSaveEngine = settings.state.captureMode == CaptureMode.VIDEO ||
-                settings.state.isProfessionalMode ||
-                _macroModeState.value.enabled
+            val isNightSaveActive = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+            val allowCustomSaveEngine = !isNightSaveActive && (
+                settings.state.captureMode == CaptureMode.VIDEO ||
+                    settings.state.isProfessionalMode ||
+                    _macroModeState.value.enabled
+                )
             val applyPreviewEngine = allowCustomSaveEngine && !isRawCapture && !settings.preferences.phantomMode
             val activeEnginePlan = if (applyPreviewEngine) {
                 yuvEnginePreviewPlan ?: currentEnginePreviewSettings.value?.let { previewSettings ->
@@ -10108,9 +10118,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } else 0
             }.getOrDefault(0)
             val effectiveIso = maxOf(settings.state.iso, actualExifIso)
-            // Always run GCam-style Night Sight lift + shadow chroma cleanup on dark frames
+            // Always run GCam-style Night Sight lift + shadow chroma cleanup on dark non-RAW frames
             // (fixes pitch-black ISO 8960 captures when auto exposure sets state.iso=100)
-            if (nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
+            if (!isRawCapture && !settings.preferences.phantomMode && nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
                         photoFile = nightPhotoFile,
@@ -10119,7 +10129,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         jpegQuality = photoQualityValue.coerceAtLeast(95),
                         toneMapStrength = nightCfg.toneMapStrength,
                         shadowsLift = nightCfg.shadowsLift,
-                        highlightGuardStrength = nightCfg.highlightGuardStrength,
+                        highlightGuardStrength = if (nightCfg.highlightGuard) nightCfg.highlightGuardStrength else 0f,
                         gyroMotionRadPerSec = nightSightPipeline.motionState.value.smoothedRadPerSec,
                         skinSafeFaceRestore = nightCfg.saliencyFaceAeEnabled,
                     )

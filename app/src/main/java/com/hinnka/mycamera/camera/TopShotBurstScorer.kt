@@ -76,17 +76,22 @@ object TopShotBurstScorer {
 
     private fun fallbackSharpness(px: IntArray, w: Int, h: Int): Float {
         var sum = 0.0
+        var sumSq = 0.0
         var count = 0
+        fun luma(c: Int): Float = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
         for (y in 1 until h - 1 step 2) {
             val row = y * w
             for (x in 1 until w - 1 step 2) {
-                val c = px[row + x] and 0xFF
-                val l = (px[row + x - 1] and 0xFF) + (px[row + x + 1] and 0xFF) +
-                    (px[row - w + x] and 0xFF) + (px[row + w + x] and 0xFF)
-                sum += abs(4 * c - l)
+                val c = luma(px[row + x])
+                val lap = 4f * c - luma(px[row + x - 1]) - luma(px[row + x + 1]) -
+                    luma(px[row - w + x]) - luma(px[row + w + x])
+                sum += lap
+                sumSq += lap * lap
                 count++
             }
         }
-        return if (count > 0) (sum / count).toFloat() else 0f
+        if (count <= 0) return 0f
+        val mean = sum / count
+        return (sumSq / count - mean * mean).coerceAtLeast(0.0).toFloat()
     }
 }

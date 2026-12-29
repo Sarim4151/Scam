@@ -243,10 +243,9 @@ fun FeaturesHubAndProAssistLayer(
     val videoTuningOpen by com.hinnka.mycamera.video.VideoTuningController.sheetOpen.collectAsState()
     val camUiState by viewModel.state.collectAsState()
     val isVideoMode = camUiState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO
-    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen || macroOpen || videoTuningOpen) {
+    androidx.activity.compose.BackHandler(enabled = sheetOpen || concertOpen || calibrateOpen || nightOpen || videoTuningOpen) {
         when {
             videoTuningOpen -> com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false)
-            macroOpen -> com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false)
             nightOpen -> UniversalNightModePlanner.setSheetOpen(false)
             calibrateOpen -> ScamFeaturesHub.setCalibrateOpen(false)
             concertOpen -> ConcertModeProfile.setSheetOpen(false)
@@ -379,15 +378,6 @@ fun FeaturesHubAndProAssistLayer(
                 viewModel = viewModel,
                 accentColor = accentColor,
                 onDismiss = { com.hinnka.mycamera.video.VideoTuningController.setSheetOpen(false) },
-            )
-        }
-        if (macroOpen) {
-            MacroModeSheet(
-                state = macroState,
-                accentColor = accentColor,
-                onUpdate = { viewModel.updateMacroModeState(it) },
-                onDismiss = { com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false) },
-                modifier = Modifier.fillMaxSize(),
             )
         }
         if (nightOpen) {

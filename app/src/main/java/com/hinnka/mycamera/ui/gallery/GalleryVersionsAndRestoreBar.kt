@@ -55,7 +55,6 @@ fun GalleryVersionsAndRestoreBar(
     val versions = remember(photoId, versionTick, showVersions) {
         if (showVersions) NamedEditVersionStore.list(context, photoId) else emptyList()
     }
-    if (versions.isEmpty() && !showOneTapRestore) return
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showHdrEditor) {

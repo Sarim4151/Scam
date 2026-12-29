@@ -51,7 +51,8 @@ object RustImageEngine {
         height: Int,
         strength: Float,
     ): Boolean {
-        if (!isAvailable || pixels.isEmpty() || width < 5 || height < 5) return false
+        if (!isAvailable || pixels.isEmpty() || width < 5 || height < 5 || !strength.isFinite() || strength <= 0.01f) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
         return runCatching {
             nativeAdaptiveTextContrastRescue(pixels, width, height, strength) == 1
         }.getOrDefault(false)
@@ -180,7 +181,8 @@ object RustImageEngine {
         clipLimit: Float = 2.0f,
         blendStrength: Float = 0.35f,
     ): Boolean {
-        if (!isAvailable || pixels.isEmpty() || width < 16 || height < 16) return false
+        if (!isAvailable || pixels.isEmpty() || width < 16 || height < 16 || !blendStrength.isFinite() || blendStrength <= 0.01f) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
         return runCatching {
             nativeClaheLuminance(pixels, width, height, gridSize, clipLimit, blendStrength) == 1
         }.getOrDefault(false)
@@ -309,12 +311,12 @@ object RustImageEngine {
         if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
         val n = nLong.toInt()
         if (frames.take(fc).any { it.size < n }) return null
-        val flat = IntArray(n * fc)
-        for (i in 0 until fc) {
-            System.arraycopy(frames[i], 0, flat, i * n, n)
-        }
-        val out = IntArray(n)
         return runCatching {
+            val flat = IntArray(n * fc)
+            for (i in 0 until fc) {
+                System.arraycopy(frames[i], 0, flat, i * n, n)
+            }
+            val out = IntArray(n)
             if (nativeTemporalMedianMerge(flat, fc, width, height, ghostThreshold, out) == 1) out else null
         }.getOrNull()
     }
@@ -329,7 +331,8 @@ object RustImageEngine {
         height: Int,
         strength: Float = 0.45f,
     ): Boolean {
-        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3 || strength <= 0.01f) return false
+        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3 || !strength.isFinite() || strength <= 0.01f) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
         return runCatching {
             nativeMotionDeblur(pixels, width, height, strength) == 1
         }.getOrDefault(false)
@@ -359,12 +362,12 @@ object RustImageEngine {
         if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
         val n = nLong.toInt()
         if (frames.take(fc).any { it.size < n }) return null
-        val flat = IntArray(n * fc)
-        for (i in 0 until fc) {
-            System.arraycopy(frames[i], 0, flat, i * n, n)
-        }
-        val out = IntArray(n)
         return runCatching {
+            val flat = IntArray(n * fc)
+            for (i in 0 until fc) {
+                System.arraycopy(frames[i], 0, flat, i * n, n)
+            }
+            val out = IntArray(n)
             if (nativeExposureFusionHdr(flat, fc, width, height, out) == 1) out else null
         }.getOrNull()
     }

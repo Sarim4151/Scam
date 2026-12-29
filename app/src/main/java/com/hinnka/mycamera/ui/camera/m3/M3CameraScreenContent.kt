@@ -503,6 +503,25 @@ internal fun M3CameraLayout(
                     activeGlassTab = GlassCameraTab.PHOTO
             }
         }
+        val nightPlannerOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState().value.enabled
+        var wasMacroOn by remember { mutableStateOf(activeMacroOn) }
+        LaunchedEffect(activeMacroOn) {
+            if (activeMacroOn && !wasMacroOn && activeGlassTab != GlassCameraTab.MACRO) {
+                activeGlassTab = GlassCameraTab.MACRO
+            } else if (!activeMacroOn && wasMacroOn && activeGlassTab == GlassCameraTab.MACRO) {
+                activeGlassTab = if (state.isProfessionalMode) GlassCameraTab.PRO else GlassCameraTab.PHOTO
+            }
+            wasMacroOn = activeMacroOn
+        }
+        var wasNightOn by remember { mutableStateOf(nightPlannerOn) }
+        LaunchedEffect(nightPlannerOn) {
+            if (!nightPlannerOn && wasNightOn && activeGlassTab == GlassCameraTab.NIGHT) {
+                activeGlassTab = if (state.isProfessionalMode) GlassCameraTab.PRO else GlassCameraTab.PHOTO
+                onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
+                viewModel.setUseJpgMax(false)
+            }
+            wasNightOn = nightPlannerOn
+        }
         val activeConcertOn = com.hinnka.mycamera.camera.ConcertModeProfile.config.collectAsState().value.enabled
         val activeSceneProfileId by viewModel.activeSoulProfileId.collectAsState()
         val activeSceneCategory = remember(activeSceneProfileId) {

@@ -149,7 +149,7 @@ object UniversalNightModePlanner {
             _config.value = NightModeConfig(
                 enabled = prefs.getBoolean("enabled", false),
                 sceneMode = mode,
-                shadowCleanStrength = prefs.getFloat("shadow_clean", 0.72f).coerceIn(0f, 1f),
+                shadowCleanStrength = prefs.getFloat("shadow_clean", 0.72f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.72f,
                 highlightGuard = prefs.getBoolean("highlight_guard", true),
                 chromaCleanup = prefs.getBoolean("chroma_cleanup", true),
                 darkFrameSubtraction = prefs.getBoolean("dark_frame", false),
@@ -164,9 +164,9 @@ object UniversalNightModePlanner {
                 moonModeEnabled = prefs.getBoolean("moon_mode", false),
                 antiOrangeWb = prefs.getBoolean("anti_orange_wb", false),
                 autoAiNightV3 = prefs.getBoolean("auto_ai_night_v3", true),
-                toneMapStrength = prefs.getFloat("tone_map_strength", 0.28f).coerceIn(0f, 1f),
-                shadowsLift = prefs.getFloat("shadows_lift", 0.65f).coerceIn(0f, 1f),
-                highlightGuardStrength = prefs.getFloat("highlight_guard_strength", 0.70f).coerceIn(0f, 1f),
+                toneMapStrength = prefs.getFloat("tone_map_strength", 0.28f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.28f,
+                shadowsLift = prefs.getFloat("shadows_lift", 0.65f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f,
+                highlightGuardStrength = prefs.getFloat("highlight_guard_strength", 0.70f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f,
                 saliencyFaceAeEnabled = prefs.getBoolean("saliency_face_ae", true),
             )
             loaded = true
@@ -175,15 +175,18 @@ object UniversalNightModePlanner {
 
     fun update(context: Context, transform: (NightModeConfig) -> NightModeConfig) {
         ensureLoaded(context)
-        val next = transform(_config.value).let {
-            it.copy(
-                shadowCleanStrength = it.shadowCleanStrength.coerceIn(0f, 1f),
-                toneMapStrength = it.toneMapStrength.coerceIn(0f, 1f),
-                shadowsLift = it.shadowsLift.coerceIn(0f, 1f),
-                highlightGuardStrength = it.highlightGuardStrength.coerceIn(0f, 1f),
-            )
+        var next = _config.value
+        synchronized(this) {
+            next = transform(_config.value).let {
+                it.copy(
+                    shadowCleanStrength = it.shadowCleanStrength.takeIf { v -> v.isFinite() }?.coerceIn(0f, 1f) ?: 0.72f,
+                    toneMapStrength = it.toneMapStrength.takeIf { v -> v.isFinite() }?.coerceIn(0f, 1f) ?: 0.28f,
+                    shadowsLift = it.shadowsLift.takeIf { v -> v.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f,
+                    highlightGuardStrength = it.highlightGuardStrength.takeIf { v -> v.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f,
+                )
+            }
+            _config.value = next
         }
-        _config.value = next
         runCatching {
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
@@ -274,8 +277,8 @@ object UniversalNightModePlanner {
         val evScale = Math.pow(2.0, evBias.toDouble())
         val totalExposureBudget = rawBaseExpNs.toDouble() * rawBaseIso.toDouble() * evScale
 
-        // Exposure/ISO splitting: push shutter up to safe max to slash ISO for dramatically lower noise
-        val targetShutterNs = maxShutterNs.coerceAtLeast(rawBaseExpNs).coerceIn(device.minExposureNs, device.maxExposureNs)
+        // Exposure/ISO splitting: push shutter up to safe ceiling to slash ISO without exceeding anti-blur limit
+        val targetShutterNs = rawBaseExpNs.coerceAtMost(maxShutterNs).coerceIn(device.minExposureNs, device.maxExposureNs)
         val splitIso = (totalExposureBudget / max(targetShutterNs.toDouble(), 1.0))
             .roundToInt()
             .coerceIn(device.minIso, device.maxIso)

@@ -28,26 +28,32 @@ object PanoramaStitcher {
         val scale = (maxOf(w, h) / 320f).coerceAtLeast(1f)
         val tw = (w / scale).roundToInt().coerceAtLeast(16)
         val th = (h / scale).roundToInt().coerceAtLeast(16)
-        val maxThumbShift = (maxSearchShiftPx / scale).roundToInt().coerceIn(8, 64)
+        val maxThumbShift = (maxSearchShiftPx / scale).roundToInt()
+            .coerceAtMost((minOf(tw, th) / 2 - 8).coerceAtLeast(8))
+            .coerceIn(8, 64)
 
         val offsetsX = IntArray(valid.size)
         val offsetsY = IntArray(valid.size)
         var prevThumb = Bitmap.createScaledBitmap(valid[0], tw, th, true)
         var prevPx = IntArray(tw * th).also { prevThumb.getPixels(it, 0, tw, 0, 0, tw, th) }
-        for (i in 1 until valid.size) {
-            val curThumb = Bitmap.createScaledBitmap(valid[i], tw, th, true)
-            val curPx = IntArray(tw * th).also { curThumb.getPixels(it, 0, tw, 0, 0, tw, th) }
-            val shift = RustImageEngine.alignTranslationSad(prevPx, curPx, tw, th, maxShift = maxThumbShift)
-                ?: (if (horizontal) (tw / 3) to 0 else 0 to (th / 3))
-            val dx = (shift.first * scale).roundToInt()
-            val dy = (shift.second * scale).roundToInt()
-            offsetsX[i] = offsetsX[i - 1] + dx
-            offsetsY[i] = offsetsY[i - 1] + dy
-            if (prevThumb !== valid[0] && !prevThumb.isRecycled) prevThumb.recycle()
-            prevThumb = curThumb
-            prevPx = curPx
+        try {
+            for (i in 1 until valid.size) {
+                val curThumb = Bitmap.createScaledBitmap(valid[i], tw, th, true)
+                val curPx = IntArray(tw * th).also { curThumb.getPixels(it, 0, tw, 0, 0, tw, th) }
+                // alignTranslationSad finds (dx, dy) minimizing |prev[y,x] - cur[y+dy,x+dx]|, so negate to place cur on canvas
+                val shift = RustImageEngine.alignTranslationSad(prevPx, curPx, tw, th, maxShift = maxThumbShift)
+                    ?: (if (horizontal) -(tw / 3) to 0 else 0 to -(th / 3))
+                val dx = -(shift.first * scale).roundToInt()
+                val dy = -(shift.second * scale).roundToInt()
+                offsetsX[i] = offsetsX[i - 1] + dx
+                offsetsY[i] = offsetsY[i - 1] + dy
+                if (valid.none { it === prevThumb } && !prevThumb.isRecycled) prevThumb.recycle()
+                prevThumb = curThumb
+                prevPx = curPx
+            }
+        } finally {
+            if (valid.none { it === prevThumb } && !prevThumb.isRecycled) prevThumb.recycle()
         }
-        if (!prevThumb.isRecycled) prevThumb.recycle()
 
         val minX = offsetsX.minOrNull() ?: 0
         val minY = offsetsY.minOrNull() ?: 0

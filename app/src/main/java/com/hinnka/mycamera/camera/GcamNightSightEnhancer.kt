@@ -84,7 +84,7 @@ object GcamNightSightEnhancer {
             },
         ) ?: return false
 
-        val tmp = File(photoFile.parentFile, "${photoFile.name}.night.tmp")
+        val tmp = File(photoFile.absoluteFile.parentFile, "${photoFile.name}.night.tmp")
         var out: Bitmap? = null
         return try {
             val meanLuma = computeMeanLuma(src)
@@ -93,8 +93,11 @@ object GcamNightSightEnhancer {
                 meanLuma < 0.06f
             if (!shouldLift) return false
 
+            val safeShadows = shadowsLift.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f
+            val safeToneMap = toneMapStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.28f
+            val safeHlGuard = highlightGuardStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f
             val profile = NightDeviceProfileRegistry.resolveProfile(SensorSpecificTuningState.enabled.value)
-            val effectiveShadowLift = minOf(shadowsLift.coerceIn(0f, 1f), profile.maxShadowLift)
+            val effectiveShadowLift = minOf(safeShadows, profile.maxShadowLift)
             // Adaptive gamma + gain: lifts pitch-dark 0.01-0.08 frames dramatically while keeping blacks grounded
             val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
             val liftScale = (0.55f + 0.90f * effectiveShadowLift)
@@ -107,17 +110,17 @@ object GcamNightSightEnhancer {
                 meanLuma < 0.08f -> 1.75f
                 meanLuma < 0.14f -> 1.35f
                 else -> 1.12f
-            }) * (0.80f + 0.40f * shadowsLift.coerceIn(0f, 1f))
+            }) * (0.80f + 0.40f * effectiveShadowLift)
 
             // Shadow-safe tone LUT with sky/black-floor anchor + streetlight highlight roll-off
-            val hlRoll = 0.08f + 0.42f * highlightGuardStrength.coerceIn(0f, 1f)
+            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.08f + 0.42f * safeHlGuard)
             val lut = IntArray(256) { i ->
                 val x = i / 255f
                 val lifted = (x * linearGain).coerceAtMost(1.45f).pow(gamma)
                 // Smooth black-floor anchor so deep night skies remain rich black instead of milky grey
                 val skyWeight = ((lifted - 0.02f) / 0.07f).coerceIn(0f, 1f)
                 val anchored = lifted * (0.68f + 0.32f * skyWeight)
-                val shoulder = anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f))
+                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f)))
                 (shoulder * 255f).roundToInt().coerceIn(0, 255)
             }
 
@@ -147,8 +150,8 @@ object GcamNightSightEnhancer {
                 }
             }
 
-            // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup
-            if (n.toLong() <= 12_000_000L) {
+            // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup (covers up to 16.8 MP / 4096x4096)
+            if (n.toLong() <= 16_800_000L) {
                 RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
                 // 2b. Optional skin-safe gentle highlight/chroma balance for night portraits
                 if (skinSafeFaceRestore) {
@@ -160,7 +163,7 @@ object GcamNightSightEnhancer {
                     RustImageEngine.motionDeblurInPlace(px, w, h, strength = deblurStrength)
                 }
                 // 4. Parallel Rust 8x8 tiled CLAHE driven by Snap-style Tone Map Strength slider
-                val claheBlend = toneMapStrength.coerceIn(0f, 0.85f)
+                val claheBlend = safeToneMap.coerceIn(0f, 0.85f)
                 if (claheBlend > 0.02f) {
                     RustImageEngine.claheLuminanceInPlace(
                         pixels = px,
@@ -208,7 +211,11 @@ object GcamNightSightEnhancer {
                     dstExif.saveAttributes()
                 }
             }
-            val renamed = tmp.renameTo(photoFile)
+            val renamed = tmp.renameTo(photoFile) || runCatching {
+                tmp.copyTo(photoFile, overwrite = true)
+                tmp.delete()
+                true
+            }.getOrDefault(false)
             if (renamed) {
                 PLog.i(
                     TAG,

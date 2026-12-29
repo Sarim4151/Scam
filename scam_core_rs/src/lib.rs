@@ -126,7 +126,9 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     if width < 5 || height < 5 || !(strength > 0.01 && strength.is_finite()) {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
         return 0;
@@ -522,7 +524,9 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     if width < 16 || height < 16 || !(blend_strength > 0.01 && blend_strength.is_finite()) {
         return 0;
     }
-    let len = w.saturating_mul(h);
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
         return 0;
@@ -810,8 +814,8 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let sigma = noise_sigma.max(4.0);
     let inv_sigma2 = 1.0 / (sigma * sigma);
 
-    let cols = ((w.saturating_sub(ts)) / stride) + 1;
-    let rows = ((h.saturating_sub(ts)) / stride) + 1;
+    let cols = ((w.saturating_sub(ts) + stride - 1) / stride) + 1;
+    let rows = ((h.saturating_sub(ts) + stride - 1) / stride) + 1;
 
     // Parallel per-tile L1 motion vector search (step-2 inside tile for blazing speed)
     let tile_shifts: Vec<(isize, isize)> = (0..(rows * cols))
@@ -1137,7 +1141,8 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
             let rr = (sum_r * inv * 255.0).round().clamp(0.0, 255.0) as i32;
             let gg = (sum_g * inv * 255.0).round().clamp(0.0, 255.0) as i32;
             let bb = (sum_b * inv * 255.0).round().clamp(0.0, 255.0) as i32;
-            row[x] = (0xFF << 24) | (rr << 16) | (gg << 8) | bb;
+            let a = (flat[idx] >> 24) & 0xFF;
+            row[x] = (a << 24) | (rr << 16) | (gg << 8) | bb;
         }
     });
 
@@ -1197,7 +1202,8 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
                 g = (g * 45 + y * 55) / 100;
                 b = (b * 45 + y * 55) / 100;
             }
-            *p = (0xFF << 24) | (r << 16) | (g << 8) | b;
+            let a = (c >> 24) & 0xFF;
+            *p = (a << 24) | (r << 16) | (g << 8) | b;
         }
     });
 

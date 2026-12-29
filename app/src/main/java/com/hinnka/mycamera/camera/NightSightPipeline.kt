@@ -82,6 +82,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         if (!omega.isFinite()) return
         val nowNs = event.timestamp
         synchronized(samples) {
+            if (!isMonitoring) return
             samples.addLast(nowNs to omega)
             val cutoffNs = nowNs - GYRO_WINDOW_NS
             while (samples.isNotEmpty() && samples.first.first < cutoffNs) {
@@ -239,6 +240,10 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         ghostThreshold: Float = 36f,
     ): IntArray {
         if (frames.isEmpty() || width < 2 || height < 2) return frames.firstOrNull() ?: IntArray(0)
+        val nLong = width.toLong() * height.toLong()
+        if (nLong <= 0L || nLong > 12_000_000L) return frames[0]
+        val res = DeviceCapabilityProfile.current()?.resources
+        if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) return frames[0]
         if (frames.size == 1) return frames[0]
         return com.hinnka.mycamera.nativebridge.RustImageEngine.temporalMedianMerge(
             frames = frames,

@@ -10383,7 +10383,7 @@ class Camera2Controller(private val context: Context) {
         }
     }
 
-    private fun resetPreviewAfterCapture() {
+    private fun resetPreviewAfterCapture(forcePreviewRestore: Boolean = false) {
         pendingContinuousBurstCapture?.let {
             failPhotoCapture(it, "continuous burst preparation cancelled")
         }
@@ -10423,7 +10423,7 @@ class Camera2Controller(private val context: Context) {
         pendingCaptureReader = null
         pendingCaptureBaseExposureResult = null
 
-        if (!needsPreviewRestore) {
+        if (!needsPreviewRestore && !forcePreviewRestore) {
             clearCaptureFocusState("capture sequence finished without preview override")
             return
         }
@@ -11257,7 +11257,7 @@ class Camera2Controller(private val context: Context) {
             PLog.w(TAG, "Capture session closed during burst stop", e)
             invalidateCaptureSession(session, "session closed during burst stop")
         } finally {
-            resetPreviewAfterCapture()
+            resetPreviewAfterCapture(forcePreviewRestore = true)
         }
     }
 }

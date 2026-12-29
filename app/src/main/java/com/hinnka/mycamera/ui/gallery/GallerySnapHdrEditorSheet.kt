@@ -117,16 +117,11 @@ fun GallerySnapHdrEditorSheet(
         previewThumb = rendered
     }
 
-    DisposableEffect(photoId) {
-        onDispose {
-            baseThumb?.takeIf { !it.isRecycled }?.recycle()
-            previewThumb?.takeIf { !it.isRecycled }?.recycle()
-        }
-    }
-
+    // Let ART reclaim 512px UI-bound thumbnails safely without risking use-after-recycle in draw/Default threads.
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(max = 360.dp)
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .background(Color(0xF012141A))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
@@ -153,6 +148,7 @@ fun GallerySnapHdrEditorSheet(
         // Fast 512px Live Preview with Press-and-Hold Before/After Compare
         val shownBmp = if (comparingOriginal) baseThumb else (previewThumb ?: baseThumb)
         if (shownBmp != null && !shownBmp.isRecycled) {
+            val imageBitmap = remember(shownBmp) { shownBmp.asImageBitmap() }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,7 +156,7 @@ fun GallerySnapHdrEditorSheet(
                     .padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black)
-                    .pointerInput(Unit) {
+                    .pointerInput(photoId) {
                         detectTapGestures(
                             onPress = {
                                 comparingOriginal = true
@@ -171,7 +167,7 @@ fun GallerySnapHdrEditorSheet(
                     },
             ) {
                 Image(
-                    bitmap = shownBmp.asImageBitmap(),
+                    bitmap = imageBitmap,
                     contentDescription = "HDR live preview",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -226,21 +222,33 @@ fun GallerySnapHdrEditorSheet(
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (saving) Color.Gray else accentColor)
                     .clickable(enabled = !saving) {
+                        val sShadows = shadows
+                        val sHighlights = highlights
+                        val sLocalContrast = localContrast
+                        val sWarmth = warmth
+                        val sVignette = vignette
+                        val sDenoise = denoise
+                        val sSharpness = sharpness
+                        val sActionPan = actionPan
                         saving = true
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
-                                runCatching {
+                                var out: Bitmap? = null
+                                var tmp: File? = null
+                                try {
                                     val file = GalleryManager.getPhotoFile(context, photoId)
-                                    if (!file.exists()) return@runCatching false
+                                    if (!file.exists()) return@withContext false
                                     val srcExif = runCatching { ExifInterface(file.absolutePath) }.getOrNull()
-                                    if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
-                                        NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
-                                        NamedEditVersionStore.save(
-                                            context, photoId,
-                                            NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
-                                        )
-                                    }
-                                    val src = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching false
+                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                                    val maxEdge = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                                    val edgeCap = if (sActionPan) 3400 else 4096
+                                    var sample = 1
+                                    while (maxEdge / sample > edgeCap) sample *= 2
+                                    val src = BitmapFactory.decodeFile(
+                                        file.absolutePath,
+                                        BitmapFactory.Options().apply { inSampleSize = sample },
+                                    ) ?: return@withContext false
                                     val w = src.width
                                     val h = src.height
                                     val px = IntArray(w * h)
@@ -249,46 +257,61 @@ fun GallerySnapHdrEditorSheet(
 
                                     applySnapHdrEdits(
                                         px, w, h,
-                                        shadows, highlights, localContrast,
-                                        warmth, vignette, denoise, sharpness,
+                                        sShadows, sHighlights, sLocalContrast,
+                                        sWarmth, sVignette, sDenoise, sSharpness,
                                     )
-                                    var out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                                    var rendered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
                                         setPixels(px, 0, w, 0, 0, w, h)
                                     }
-                                    if (actionPan) {
-                                        val panned = ActionPanAndLongExposureEngine.renderActionPan(out)
+                                    if (sActionPan) {
+                                        val panned = ActionPanAndLongExposureEngine.renderActionPan(rendered)
                                         if (panned != null) {
-                                            out.recycle()
-                                            out = panned
+                                            rendered.recycle()
+                                            rendered = panned
                                         }
                                     }
-                                    val tmp = File(file.parentFile, "${file.name}.hdr.tmp")
-                                    FileOutputStream(tmp).use { os ->
-                                        out.compress(Bitmap.CompressFormat.JPEG, 96, os)
+                                    out = rendered
+                                    val tmpFile = File(file.absoluteFile.parentFile, "${file.name}.hdr.tmp")
+                                    tmp = tmpFile
+                                    val wrote = FileOutputStream(tmpFile).use { os ->
+                                        rendered.compress(Bitmap.CompressFormat.JPEG, 96, os)
                                     }
-                                    out.recycle()
+                                    if (!wrote || tmpFile.length() <= 1024L) return@withContext false
                                     if (srcExif != null) {
-                                        copyKeyExifTags(srcExif, tmp)
+                                        copyKeyExifTags(srcExif, tmpFile)
                                     }
-                                    val savedOk = tmp.length() > 1024L && tmp.renameTo(file)
-                                    if (!savedOk) {
-                                        tmp.delete()
-                                        return@runCatching false
+                                    if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
+                                        NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
+                                        NamedEditVersionStore.save(
+                                            context, photoId,
+                                            NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
+                                        )
                                     }
+                                    val savedOk = tmpFile.renameTo(file) || runCatching {
+                                        tmpFile.copyTo(file, overwrite = true)
+                                        tmpFile.delete()
+                                        true
+                                    }.getOrDefault(false)
+                                    if (!savedOk) return@withContext false
                                     val verId = "hdr_${System.currentTimeMillis()}"
                                     NamedEditVersionStore.saveBackup(context, photoId, verId, file)
                                     NamedEditVersionStore.save(
                                         context, photoId,
                                         NamedEditVersionStore.VersionSnapshot(
                                             verId,
-                                            if (actionPan) "HDR + Pan" else "HDR Edit",
+                                            if (sActionPan) "HDR + Pan" else "HDR Edit",
                                             System.currentTimeMillis(),
                                             null,
                                             "{}",
                                         ),
                                     )
                                     true
-                                }.getOrDefault(false)
+                                } catch (_: Throwable) {
+                                    false
+                                } finally {
+                                    tmp?.takeIf { it.exists() }?.delete()
+                                    out?.takeIf { !it.isRecycled }?.recycle()
+                                }
                             }
                             saving = false
                             Toast.makeText(
@@ -346,7 +369,7 @@ private fun HdrEditorSlider(
         Text(label, color = Color(0xFFE4E4E7), fontSize = 11.sp)
         Text("${(value * 100).roundToInt()}%", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
-    Slider(value = value, onValueChange = onValueChange, valueRange = range, modifier = Modifier.height(26.dp))
+    Slider(value = value, onValueChange = onValueChange, valueRange = range)
 }
 
 private fun applySnapHdrEdits(

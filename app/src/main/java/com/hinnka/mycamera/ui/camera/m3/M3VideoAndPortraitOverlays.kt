@@ -802,8 +802,11 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
 
     val macroSheetOpen by com.hinnka.mycamera.camera.MacroModeController.sheetOpen.collectAsState()
     val liveMacroState by viewModel.macroModeState.collectAsState()
-    if (macroSheetOpen) {
-        com.hinnka.mycamera.ui.camera.MacroModeSheet(
+        if (macroSheetOpen) {
+            androidx.activity.compose.BackHandler {
+                com.hinnka.mycamera.camera.MacroModeController.setSheetOpen(false)
+            }
+            com.hinnka.mycamera.ui.camera.MacroModeSheet(
             state = liveMacroState,
             accentColor = adaptiveAccent,
             onUpdate = { next ->

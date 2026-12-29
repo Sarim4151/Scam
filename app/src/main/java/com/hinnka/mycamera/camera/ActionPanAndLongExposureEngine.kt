@@ -15,7 +15,7 @@ object ActionPanAndLongExposureEngine {
     /** Averages 2+ equal-sized ARGB bitmaps cleanly for silky-water / light-smoothing long exposure. */
     fun averageLongExposure(frames: List<Bitmap>): Bitmap? {
         if (frames.isEmpty()) return null
-        val ref = frames.first().takeIf { !it.isRecycled } ?: return null
+        val ref = frames.firstOrNull { !it.isRecycled && it.width >= 2 && it.height >= 2 } ?: return null
         val w = ref.width
         val h = ref.height
         val nLong = w.toLong() * h.toLong()
@@ -69,7 +69,7 @@ object ActionPanAndLongExposureEngine {
         val w = source.width
         val h = source.height
         val nLong = w.toLong() * h.toLong()
-        if (nLong <= 0L || nLong > 12_000_000L) return null
+        if (nLong <= 0L || nLong > 16_800_000L) return null
         val n = nLong.toInt()
         val src = IntArray(n)
         source.getPixels(src, 0, w, 0, 0, w, h)
