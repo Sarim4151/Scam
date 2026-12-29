@@ -204,6 +204,7 @@ class UserPreferences internal constructor(
     var portraitFacePriorityAeEnabled by bool("portrait_face_priority_ae_enabled", true)
     var portraitEdgeRefineEnabled by bool("portrait_edge_refine_enabled", true)
     var portraitApertureRampEnabled by bool("portrait_aperture_ramp_enabled", true)
+    var hybridCoarseDepthEnabled by bool("hybrid_coarse_depth_enabled", false)
     var videoBackgroundRecordingEnabled by bool("video_background_recording_enabled", false)
     var videoAudioFilterMode by string("video_audio_filter_mode", "OFF")
     var videoThermalAutoStepDownEnabled by bool("video_thermal_auto_step_down_enabled", true)

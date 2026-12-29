@@ -28,6 +28,7 @@ object ModeUpgradeRuntimeState {
     @Volatile var portraitFacePriorityAeEnabled: Boolean = true
     @Volatile var portraitEdgeRefineEnabled: Boolean = true
     @Volatile var portraitApertureRampEnabled: Boolean = true
+    @Volatile var hybridCoarseDepthEnabled: Boolean = false
     // Video
     @Volatile var videoBackgroundRecordingEnabled: Boolean = false
     @Volatile var videoAudioFilterMode: String = "OFF"

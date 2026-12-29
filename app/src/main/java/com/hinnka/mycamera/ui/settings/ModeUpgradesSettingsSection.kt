@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.ModeUpgradeRuntimeState
 import com.hinnka.mycamera.data.UserPreferences
+import com.hinnka.mycamera.ml.DepthModel
+import com.hinnka.mycamera.ml.DepthModelManager
+import com.hinnka.mycamera.ml.HfModelSource
 import com.hinnka.mycamera.ui.prefs.rememberPreference
 import com.hinnka.mycamera.video.AudioConsoleController
 import com.hinnka.mycamera.video.MicIsolationMode
@@ -54,6 +57,14 @@ fun ModeUpgradesSettingsSection(
     var portraitFaceAe by rememberPreference(UserPreferences::portraitFacePriorityAeEnabled)
     var portraitEdgeRefine by rememberPreference(UserPreferences::portraitEdgeRefineEnabled)
     var portraitApertureRamp by rememberPreference(UserPreferences::portraitApertureRampEnabled)
+    var hybridCoarseDepth by rememberPreference(UserPreferences::hybridCoarseDepthEnabled)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var da3Installed by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            DepthModelManager.installedModelFileOrNull(context, DepthModel.DEPTH_ANYTHING_V3) != null
+        )
+    }
+    var da3Downloading by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // Video
     var videoBgRec by rememberPreference(UserPreferences::videoBackgroundRecordingEnabled)
     var videoAudioFilter by rememberPreference(UserPreferences::videoAudioFilterMode)
@@ -140,6 +151,37 @@ fun ModeUpgradesSettingsSection(
         }
 
         ModeGroupCard("PORTRAIT MODE") {
+            UpgradeToggleRow(
+                title = "Hybrid Coarse Depth (DA3 + Hair Matte)",
+                subtitle = when {
+                    da3Installed -> "Ready ✓ · DA3 Small + bundled hair matte (ON/OFF)"
+                    da3Downloading -> "Downloading Depth Anything 3 Small (~52 MB)…"
+                    else -> "Toggle ON to auto-download DA3 Small (~52 MB) + use bundled hair matte"
+                },
+                checked = hybridCoarseDepth,
+                onCheckedChange = { enable ->
+                    if (enable && !da3Installed) {
+                        val alreadyHere = DepthModelManager.installedModelFileOrNull(context, DepthModel.DEPTH_ANYTHING_V3) != null
+                        if (alreadyHere) {
+                            da3Installed = true
+                            hybridCoarseDepth = true
+                            ModeUpgradeRuntimeState.hybridCoarseDepthEnabled = true
+                        } else {
+                            da3Downloading = true
+                            DepthModelManager.download(
+                                context = context,
+                                source = HfModelSource.preferred(context),
+                                model = DepthModel.DEPTH_ANYTHING_V3,
+                            )
+                            hybridCoarseDepth = true
+                            ModeUpgradeRuntimeState.hybridCoarseDepthEnabled = true
+                        }
+                    } else {
+                        hybridCoarseDepth = enable
+                        ModeUpgradeRuntimeState.hybridCoarseDepthEnabled = enable
+                    }
+                },
+            )
             UpgradeToggleRow("Face-Priority AE / Skin-Tone Lock", "Keep backlit portrait faces naturally exposed", portraitFaceAe) {
                 portraitFaceAe = it; ModeUpgradeRuntimeState.portraitFacePriorityAeEnabled = it
             }

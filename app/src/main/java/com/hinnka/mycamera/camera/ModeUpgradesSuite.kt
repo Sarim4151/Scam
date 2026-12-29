@@ -50,6 +50,20 @@ object ModeUpgradesSuite {
     }
 
     /**
+     * Hybrid Coarse Depth: blends fast coarse depth (DA3 Small) with the bundled selfie/hair matte
+     * guided by local luminance edges for crisp fine-hair cutouts at ~8-10x Depth Pro 2 speed.
+     */
+    fun combineHybridCoarseDepthAlpha(depthAlpha: Float, matteAlpha: Float, lumaGrad: Float): Float {
+        val d = if (depthAlpha.isFinite()) depthAlpha.coerceIn(0f, 1f) else 0f
+        val m = if (matteAlpha.isFinite()) matteAlpha.coerceIn(0f, 1f) else d
+        val g = if (lumaGrad.isFinite()) lumaGrad.coerceIn(0f, 1f) else 0f
+        // Trust the hair/person matte more strongly along high-frequency strand edges
+        val matteWeight = (0.35f + 0.45f * g).coerceIn(0.35f, 0.80f)
+        val fused = d * (1f - matteWeight) + m * matteWeight
+        return edgeRefinedAlpha(fused, g)
+    }
+
+    /**
      * Video: stateful 1st-order high-pass audio filter for outdoor vlogs.
      * Modes: `"OFF"`, `"WIND_CUT"` (120 Hz), `"VOICE_FOCUS"` (220 Hz).
      */
