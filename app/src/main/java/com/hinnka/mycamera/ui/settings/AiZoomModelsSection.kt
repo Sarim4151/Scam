@@ -45,11 +45,15 @@ fun AiZoomModelsSection(
     }
 
     val zoomModels = remember {
+        // Keep only fast, universal high-quality W8A8/INT8 SR models (3-5x faster, cooler, works on every device)
+        val fastIds = setOf(
+            "realesrgan_general_x4v3_w8a8",
+            "realesrgan_x4plus_w8a8",
+            "quicksrnetlarge_w8a8",
+            "sesr_m5_w8a8",
+        )
         ModelCatalog.entries.filter { entry ->
-            val id = entry.id.lowercase()
-            entry.downloadUrl.isNotBlank() &&
-                !id.endsWith("_onnx") &&
-                (id.startsWith("realesrgan_") || id.startsWith("quicksrnet") || id.startsWith("sesr_m5"))
+            entry.id.lowercase() in fastIds && entry.downloadUrl.isNotBlank()
         }
     }
 

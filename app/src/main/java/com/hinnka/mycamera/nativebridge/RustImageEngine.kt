@@ -236,4 +236,42 @@ object RustImageEngine {
             nativeRemoveHotPixelsAndCleanChroma(pixels, width, height, hotThreshold) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeTiledL1AlignMerge(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        tileSize: Int,
+        searchRadius: Int,
+        noiseSigma: Float,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Int
+
+    /**
+     * HDR+ / Sabre-inspired overlapping-tile L1 alignment & Wiener confidence temporal merge.
+     * Runs across all CPU cores with ARM64 NEON luminance extraction.
+     */
+    fun tiledL1AlignMerge(
+        refPixels: IntArray,
+        candPixels: IntArray,
+        width: Int,
+        height: Int,
+        tileSize: Int = 32,
+        searchRadius: Int = 8,
+        noiseSigma: Float = 16f,
+        accR: FloatArray,
+        accG: FloatArray,
+        accB: FloatArray,
+        accW: FloatArray,
+    ): Boolean {
+        if (!isAvailable || refPixels.isEmpty() || candPixels.isEmpty() || width < 16 || height < 16) return false
+        return runCatching {
+            nativeTiledL1AlignMerge(refPixels, candPixels, width, height, tileSize, searchRadius, noiseSigma, accR, accG, accB, accW) == 1
+        }.getOrDefault(false)
+    }
 }

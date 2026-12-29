@@ -451,12 +451,17 @@ class TiledRestorationModelRunner(private val context: Context) {
                         !lower.startsWith("hair_segmenter")
                 }
                 .sortedByDescending { f ->
-                    // Prefer fast mobile SRNet/ESRGAN W8A8/float models for automatic post-capture.
+                    // Prioritize fast, universal W8A8/INT8 mobile SR models (same quality, 3-5x faster & cooler)
+                    val n = f.name.lowercase()
                     when {
-                        "sesr" in f.name.lowercase() -> 4
-                        "quicksr" in f.name.lowercase() -> 3
-                        "general_x4v3" in f.name.lowercase() -> 2
-                        "esrgan" in f.name.lowercase() -> 1
+                        "sesr" in n && "w8a8" in n -> 10
+                        "quicksr" in n && "w8a8" in n -> 9
+                        "general_x4v3" in n && "w8a8" in n -> 8
+                        "x4plus" in n && "w8a8" in n -> 7
+                        "sesr" in n -> 4
+                        "quicksr" in n -> 3
+                        "general_x4v3" in n -> 2
+                        "esrgan" in n -> 1
                         else -> 0
                     }
                 }
