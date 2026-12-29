@@ -147,7 +147,7 @@ fun ModeUpgradesSettingsSection(
             UpgradeChipRow("Audio Wind / Voice Filter", listOf("OFF", "WIND_CUT", "VOICE_FOCUS"), videoAudioFilter, accentColor) {
                 videoAudioFilter = it
                 ModeUpgradeRuntimeState.videoAudioFilterMode = it
-                AudioConsoleController.setIsolationMode(
+                AudioConsoleController.applyIsolationMode(
                     when (it) {
                         "WIND_CUT" -> MicIsolationMode.WIND_CUT
                         "VOICE_FOCUS" -> MicIsolationMode.VOICE_FOCUS

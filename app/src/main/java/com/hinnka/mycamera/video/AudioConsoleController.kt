@@ -225,6 +225,10 @@ class AudioConsoleController(private val context: Context) {
         @Volatile private var latestLimiterEnabled: Boolean = true
         @Volatile private var latestIsolationMode: MicIsolationMode = MicIsolationMode.OFF
 
+        fun applyIsolationMode(mode: MicIsolationMode) {
+            latestIsolationMode = mode
+        }
+
         fun liveGainSnapshot(): LiveGainSnapshot {
             val concert = com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.activeConcertOverrides()
             val totalDb = latestGainDb + (concert?.audioPadDb?.toFloat() ?: 0f) +

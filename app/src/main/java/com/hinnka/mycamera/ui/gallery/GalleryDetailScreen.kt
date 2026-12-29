@@ -618,6 +618,7 @@ fun GalleryDetailScreen(
                 val showNamedVersionsUi by rememberPreference(UserPreferences::galleryNamedVersionsUiEnabled)
                 val showOneTapAiRestore by rememberPreference(UserPreferences::galleryOneTapAiRestoreEnabled)
                 val selectedZoomSrModelId by rememberPreference(UserPreferences::selectedZoomSrModelId)
+                val versionsScope = androidx.compose.runtime.rememberCoroutineScope()
                 currentPhoto?.takeIf { it.isImage && !isCurrentPhotoProcessing }?.let { photo ->
                     GalleryVersionsAndRestoreBar(
                         photoId = photo.id,
@@ -626,7 +627,7 @@ fun GalleryDetailScreen(
                         selectedSrModelId = selectedZoomSrModelId,
                         onPhotoUpdated = {
                             viewModel.invalidatePreviewCache(photo.id)
-                            scope.launch { viewModel.loadPhotos(reset = false) }
+                            versionsScope.launch { viewModel.loadPhotos(reset = false) }
                         },
                     )
                 }
