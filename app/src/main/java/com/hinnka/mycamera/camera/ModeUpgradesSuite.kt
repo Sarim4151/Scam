@@ -1,0 +1,79 @@
+package com.hinnka.mycamera.camera
+
+import kotlin.math.PI
+import kotlin.math.roundToInt
+
+/**
+ * Pure, universal helpers powering the 7-mode upgrade suite:
+ * - Photo: Smart Action/Pet Freeze shutter cap
+ * - Macro: Flash diffuser bias & gyro stillness check
+ * - Night: Bundled V2/V3 model resolver & tripod auto-detect
+ * - Portrait: Luminance-edge refined alpha
+ * - Video: Real 1st-order IIR high-pass audio filter (Wind Cut 120Hz / Voice Focus 220Hz)
+ */
+object ModeUpgradesSuite {
+
+    /** Photo: fast shutter cap in ns when moving subject delta is detected. */
+    fun computeActionFreezeShutterCapNs(motionDelta: Float): Long? {
+        if (!motionDelta.isFinite() || motionDelta < 0.08f) return null
+        val denom = when {
+            motionDelta >= 0.35f -> 500L
+            motionDelta >= 0.20f -> 250L
+            else -> 160L
+        }
+        return 1_000_000_000L / denom
+    }
+
+    /** Macro: gentle negative EV step (~-0.7 EV) to prevent close-up flash blowout. */
+    fun macroFlashDiffuserBiasEv(enabled: Boolean): Int = if (enabled) -2 else 0
+
+    /** Macro: returns true when gyro angular velocity is calm enough for razor-sharp close-up stacking. */
+    fun isGyroStill(gyroRadPerSec: Float, threshold: Float = 0.08f): Boolean =
+        gyroRadPerSec.isFinite() && gyroRadPerSec <= threshold
+
+    /** Night: maps user toggle ("V2" / "V3") to bundled offline asset path. */
+    fun resolveNightBundledAsset(choice: String): String =
+        if (choice.equals("V2", ignoreCase = true)) "night_models/night_v2.tflite"
+        else "night_models/night_v3.tflite"
+
+    /** Night: tripod stability detector based on gyro variance. */
+    fun isTripodStable(gyroVariance: Float): Boolean =
+        gyroVariance.isFinite() && gyroVariance < 0.0004f
+
+    /** Portrait: luminance-edge guided mask feathering to reduce hair/glasses halos. */
+    fun edgeRefinedAlpha(origMask: Float, lumaGrad: Float): Float {
+        val m = origMask.coerceIn(0f, 1f)
+        val g = lumaGrad.coerceIn(0f, 1f)
+        val contrast = 1f + g * 1.4f
+        return (((m - 0.5f) * contrast) + 0.5f).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Video: 1st-order high-pass audio filter for outdoor vlogs.
+     * Modes: `"OFF"`, `"WIND_CUT"` (120 Hz), `"VOICE_FOCUS"` (220 Hz).
+     */
+    fun applyHighPassAudioFilter(
+        samples: ShortArray,
+        sampleRate: Int,
+        mode: String,
+    ) {
+        val cutoffHz = when (mode.uppercase()) {
+            "WIND_CUT" -> 120.0
+            "VOICE_FOCUS" -> 220.0
+            else -> return
+        }
+        if (samples.isEmpty() || sampleRate <= 0) return
+        val rc = 1.0 / (2.0 * PI * cutoffHz)
+        val dt = 1.0 / sampleRate.toDouble()
+        val alpha = (rc / (rc + dt)).toFloat()
+        var prevX = 0f
+        var prevY = 0f
+        for (i in samples.indices) {
+            val x = samples[i].toFloat()
+            val y = alpha * (prevY + x - prevX)
+            prevX = x
+            prevY = y
+            samples[i] = y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+    }
+}

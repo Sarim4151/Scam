@@ -7115,6 +7115,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun stopVideoRecording() {
+        com.hinnka.mycamera.video.BackgroundRecordingService.stop(getApplication())
         cameraController.stopVideoRecording()
     }
 
@@ -7352,6 +7353,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                     gyroflowLogger.startRecording(getApplication())
+                    if (userPreferencesRepository.current.videoBackgroundRecordingEnabled) {
+                        com.hinnka.mycamera.video.BackgroundRecordingService.start(getApplication())
+                    }
                     audioConsoleController.stopMeteringAndAwait()
                     cameraController.startVideoRecording(
                         creativeLutConfig = look.config.takeIf { currentState.lutEnabled },
@@ -10113,10 +10117,17 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     }
                                 }
                                 if (shouldRunNightAi) {
-                                    val boosted = com.hinnka.mycamera.camera.NightSightPipeline.applyAutoAiNightBoostIfEnabled(
+                                    val boostedRaw = com.hinnka.mycamera.camera.NightSightPipeline.applyAutoAiNightBoostIfEnabled(
                                         context = context,
                                         bitmap = bmp,
                                     )
+                                    val boosted = if (boostedRaw !== bmp) boostedRaw else {
+                                        com.hinnka.mycamera.ml.NightBundledModelRunner.enhance(
+                                            context = context,
+                                            source = bmp,
+                                            choice = settings.preferences.nightBundledModelChoice,
+                                        )
+                                    }
                                     if (boosted !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = boosted
