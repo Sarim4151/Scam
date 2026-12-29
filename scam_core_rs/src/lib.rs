@@ -1,4 +1,4 @@
-use jni::objects::{JClass, JFloatArray, JIntArray};
+use jni::objects::{JClass, JFloatArray, JIntArray, JShortArray};
 use jni::sys::{jfloat, jint, jlong};
 use jni::JNIEnv;
 use rayon::prelude::*;
@@ -564,6 +564,122 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
             let g = (((c >> 8) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
             let b = ((c & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
             row[x] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &out).is_ok() {
+        1
+    } else {
+        0
+    }
+}
+
+/// Step 5: Stateful 1st-order high-pass audio filter with soft limiter (`tanh`).
+/// Returns packed `(prevX.to_bits() as u64) << 32 | (prevY.to_bits() as u64)` as `jlong`.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeHighPassFilterI16(
+    mut env: JNIEnv,
+    _class: JClass,
+    samples: JShortArray,
+    sample_rate: jint,
+    cutoff_hz: jfloat,
+    prev_x_bits: jint,
+    prev_y_bits: jint,
+) -> jlong {
+    let mut prev_x = f32::from_bits(prev_x_bits as u32);
+    let mut prev_y = f32::from_bits(prev_y_bits as u32);
+    let len = env.get_array_length(&samples).unwrap_or(0) as usize;
+    if len == 0 || sample_rate <= 0 || cutoff_hz <= 1.0 {
+        return ((prev_x.to_bits() as u64 as i64) << 32) | (prev_y.to_bits() as u64 as i64);
+    }
+    let mut buf = vec![0i16; len];
+    if env.get_short_array_region(&samples, 0, &mut buf).is_err() {
+        return ((prev_x.to_bits() as u64 as i64) << 32) | (prev_y.to_bits() as u64 as i64);
+    }
+
+    let rc = 1.0 / (2.0 * std::f64::consts::PI * (cutoff_hz as f64));
+    let dt = 1.0 / (sample_rate as f64);
+    let alpha = (rc / (rc + dt)) as f32;
+
+    for s in buf.iter_mut() {
+        let x = (*s as f32) / 32768.0;
+        let y = alpha * (prev_y + x - prev_x);
+        prev_x = x;
+        prev_y = y;
+        // Soft limiter prevents harsh digital clipping on wind gusts
+        let limited = y.tanh();
+        *s = (limited * 32767.0).round().clamp(-32768.0, 32767.0) as i16;
+    }
+
+    let _ = env.set_short_array_region(&samples, 0, &buf);
+    ((prev_x.to_bits() as u64 as i64) << 32) | (prev_y.to_bits() as u64 as i64)
+}
+
+/// Step 6: Parallel isolated hot-pixel suppression + gentle chroma speckle cleanup (`rayon`).
+/// Preserves true stars/edges while removing single-pixel high-ISO spikes and color blotches.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeRemoveHotPixelsAndCleanChroma(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    hot_threshold: jfloat,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 3 || h < 3 {
+        return 0;
+    }
+    let len = w.saturating_mul(h);
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+
+    let thresh = hot_threshold.clamp(12.0, 120.0);
+    let mut out = px.clone();
+
+    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        if y == 0 || y >= h - 1 {
+            return;
+        }
+        let yw = y * w;
+        for x in 1..(w - 1) {
+            let i = yw + x;
+            let c = px[i];
+            let a = (c >> 24) & 0xFF;
+            let r = ((c >> 16) & 0xFF) as f32;
+            let g = ((c >> 8) & 0xFF) as f32;
+            let b = (c & 0xFF) as f32;
+            let l = 0.299 * r + 0.587 * g + 0.114 * b;
+
+            let n0 = px[i - w];
+            let n1 = px[i + w];
+            let n2 = px[i - 1];
+            let n3 = px[i + 1];
+
+            let mut lums = [argb_luma(n0), argb_luma(n1), argb_luma(n2), argb_luma(n3)];
+            lums.sort_by(|u, v| u.partial_cmp(v).unwrap_or(std::cmp::Ordering::Equal));
+            let med_l = 0.5 * (lums[1] + lums[2]);
+
+            if (l - med_l).abs() > thresh && (lums[3] - lums[0]) < thresh * 0.65 {
+                // Isolated hot/dead pixel: replace cleanly with neighbor average
+                let ar = (((n0 >> 16) & 0xFF) + ((n1 >> 16) & 0xFF) + ((n2 >> 16) & 0xFF) + ((n3 >> 16) & 0xFF)) / 4;
+                let ag = (((n0 >> 8) & 0xFF) + ((n1 >> 8) & 0xFF) + ((n2 >> 8) & 0xFF) + ((n3 >> 8) & 0xFF)) / 4;
+                let ab = ((n0 & 0xFF) + (n1 & 0xFF) + (n2 & 0xFF) + (n3 & 0xFF)) / 4;
+                row[x] = (a << 24) | (ar << 16) | (ag << 8) | ab;
+            } else {
+                // Gentle chroma-only speckle smoothing preserving luma sharpness
+                let avg_r = (((n0 >> 16) & 0xFF) + ((n1 >> 16) & 0xFF) + ((n2 >> 16) & 0xFF) + ((n3 >> 16) & 0xFF)) as f32 * 0.25;
+                let avg_g = (((n0 >> 8) & 0xFF) + ((n1 >> 8) & 0xFF) + ((n2 >> 8) & 0xFF) + ((n3 >> 8) & 0xFF)) as f32 * 0.25;
+                let avg_b = ((n0 & 0xFF) + (n1 & 0xFF) + (n2 & 0xFF) + (n3 & 0xFF)) as f32 * 0.25;
+                let avg_l = 0.299 * avg_r + 0.587 * avg_g + 0.114 * avg_b;
+                let nr = (l + (avg_r - avg_l) * 0.35 + (r - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                let ng = (l + (avg_g - avg_l) * 0.35 + (g - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                let nb = (l + (avg_b - avg_l) * 0.35 + (b - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                row[x] = (a << 24) | (nr << 16) | (ng << 8) | nb;
+            }
         }
     });
 

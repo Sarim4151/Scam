@@ -174,4 +174,55 @@ object RustImageEngine {
             nativeClaheLuminance(pixels, width, height, gridSize, clipLimit, blendStrength) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeHighPassFilterI16(
+        samples: ShortArray,
+        sampleRate: Int,
+        cutoffHz: Float,
+        prevXBits: Int,
+        prevYBits: Int,
+    ): Long
+
+    @JvmStatic
+    private external fun nativeRemoveHotPixelsAndCleanChroma(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        hotThreshold: Float,
+    ): Int
+
+    /**
+     * Step 5: Stateful 1st-order high-pass audio filter with soft `tanh` limiter.
+     * Returns updated `Pair(prevX, prevY)` or `null` if Rust core is unavailable.
+     */
+    fun highPassFilterI16InPlace(
+        samples: ShortArray,
+        sampleRate: Int,
+        cutoffHz: Float,
+        prevX: Float,
+        prevY: Float,
+    ): Pair<Float, Float>? {
+        if (!isAvailable || samples.isEmpty() || sampleRate <= 0 || cutoffHz <= 1f) return null
+        return runCatching {
+            val packed = nativeHighPassFilterI16(samples, sampleRate, cutoffHz, prevX.toRawBits(), prevY.toRawBits())
+            Float.fromBits((packed shr 32).toInt()) to Float.fromBits(packed.toInt())
+        }.getOrNull()
+    }
+
+    /**
+     * Step 6: Parallel isolated hot-pixel suppressor & gentle chroma speckle cleanup (`rayon`).
+     * Mutates [pixels] in-place while preserving true stars and sharp edges.
+     */
+    fun removeHotPixelsAndCleanChromaInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        hotThreshold: Float = 42f,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3) return false
+        return runCatching {
+            nativeRemoveHotPixelsAndCleanChroma(pixels, width, height, hotThreshold) == 1
+        }.getOrDefault(false)
+    }
 }
