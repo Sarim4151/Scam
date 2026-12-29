@@ -18,6 +18,17 @@ object RustImageEngine {
     }.getOrDefault(false)
 
     @JvmStatic
+    private external fun nativeEngineInfo(): String?
+
+    /** Returns a short human-readable summary of active Rust/NEON native acceleration. */
+    fun engineInfoSummary(): String {
+        if (!isAvailable) return "Kotlin fallback · GLSL ES 3.1 compute ready"
+        val core = runCatching { nativeEngineInfo() }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: "scam_core_rs · active"
+        return "$core · GLSL ES 3.1 compute ready"
+    }
+
+    @JvmStatic
     private external fun nativeLaplacianSharpness(pixels: IntArray, width: Int, height: Int): Float
 
     @JvmStatic

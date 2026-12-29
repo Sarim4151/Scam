@@ -78,6 +78,16 @@ fun ModeUpgradesSettingsSection(
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 12.sp,
         )
+        Text(
+            text = "⚡ ${com.hinnka.mycamera.nativebridge.RustImageEngine.engineInfoSummary()}",
+            color = accentColor.copy(alpha = 0.9f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(accentColor.copy(alpha = 0.14f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
 
         ModeGroupCard("PHOTO MODE") {
             UpgradeToggleRow("ETTR Highlight Protection", "Pull exposure slightly on bright skies to prevent clipping", hdrHighlightProtect) {

@@ -1,5 +1,5 @@
 use jni::objects::{JClass, JFloatArray, JIntArray, JShortArray};
-use jni::sys::{jfloat, jint, jlong};
+use jni::sys::{jfloat, jint, jlong, jstring};
 use jni::JNIEnv;
 use rayon::prelude::*;
 
@@ -9,6 +9,57 @@ fn argb_luma(c: i32) -> f32 {
     let g = ((c >> 8) & 0xFF) as f32;
     let b = (c & 0xFF) as f32;
     0.299 * r + 0.587 * g + 0.114 * b
+}
+
+/// ARM64 NEON SIMD 4-pixel-at-a-time BT.601 luminance extraction.
+/// Falls back cleanly to parallel scalar math on non-aarch64 targets.
+#[allow(dead_code)]
+fn extract_luma_fast(px: &[i32]) -> Vec<f32> {
+    #[cfg(target_arch = "aarch64")]
+    {
+        use std::arch::aarch64::*;
+        let len = px.len();
+        let mut out = vec![0.0f32; len];
+        let chunks = len / 4;
+        unsafe {
+            let wr = vdupq_n_f32(0.299);
+            let wg = vdupq_n_f32(0.587);
+            let wb = vdupq_n_f32(0.114);
+            let mask = vdupq_n_u32(0xFF);
+            for i in 0..chunks {
+                let base = i * 4;
+                let p = vld1q_u32(px.as_ptr().add(base) as *const u32);
+                let r = vcvtq_f32_u32(vandq_u32(vshrq_n_u32(p, 16), mask));
+                let g = vcvtq_f32_u32(vandq_u32(vshrq_n_u32(p, 8), mask));
+                let b = vcvtq_f32_u32(vandq_u32(p, mask));
+                let l = vmlaq_f32(vmlaq_f32(vmulq_f32(r, wr), g, wg), b, wb);
+                vst1q_f32(out.as_mut_ptr().add(base), l);
+            }
+        }
+        for i in (chunks * 4)..len {
+            out[i] = argb_luma(px[i]);
+        }
+        out
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        px.par_iter().map(|&c| argb_luma(c)).collect()
+    }
+}
+
+/// Reports active Rust acceleration capabilities (architecture + SIMD + thread pool).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeEngineInfo(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    #[cfg(target_arch = "aarch64")]
+    let label = "scam_core_rs · ARM64 NEON · rayon";
+    #[cfg(not(target_arch = "aarch64"))]
+    let label = "scam_core_rs · scalar · rayon";
+    env.new_string(label)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }
 
 /// Exact f64-precision Laplacian variance sharpness metric for lucky-imaging frame picking.
@@ -274,8 +325,8 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         return 0;
     }
 
-    let rlum: Vec<f32> = rpx.par_iter().map(|&c| argb_luma(c)).collect();
-    let clum: Vec<f32> = cpx.par_iter().map(|&c| argb_luma(c)).collect();
+    let rlum: Vec<f32> = extract_luma_fast(&rpx);
+    let clum: Vec<f32> = extract_luma_fast(&cpx);
 
     let ms = max_shift.clamp(1, 96) as isize;
     let coarse_step = 4usize;
@@ -475,8 +526,8 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let tile_w = (w as f32) / (gx as f32);
     let tile_h = (h as f32) / (gy as f32);
 
-    // Parallel luminance extraction
-    let lum: Vec<f32> = px.par_iter().map(|&c| argb_luma(c)).collect();
+    // Parallel/NEON luminance extraction
+    let lum: Vec<f32> = extract_luma_fast(&px);
 
     // Build clipped & redistributed CDF LUT per tile (256 bins)
     let mut cdfs = vec![0.0f32; gx * gy * 256];
