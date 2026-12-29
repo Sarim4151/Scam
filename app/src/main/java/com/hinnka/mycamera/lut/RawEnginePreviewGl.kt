@@ -314,10 +314,7 @@ internal class RawEnginePreviewGl {
                 engine == RawRenderingEngine.NeutralTone ||
                 engine == RawRenderingEngine.SoftPortrait ||
                 engine == RawRenderingEngine.SilverMonochrome ||
-                engine == RawRenderingEngine.SonyInspiredNatural ||
-                engine == RawRenderingEngine.Aces2 ||
-                engine == RawRenderingEngine.Jp2499 ||
-                engine == RawRenderingEngine.OpenDRT
+                engine == RawRenderingEngine.SonyInspiredNatural
             val prepareScene = when {
                 !sceneLinearInput && isDisplayLinearEngine -> """
                     vec3 scene = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));
