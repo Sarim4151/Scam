@@ -6072,7 +6072,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun setRawColorEngine(engine: RawRenderingEngine) {
         viewModelScope.launch {
-            com.hinnka.mycamera.camera.EngineSignatureStore.ensureLoaded(getApplication())
+            val app = getApplication<Application>()
+            val sig = com.hinnka.mycamera.camera.EngineSignatureStore.get(app, engine)
+            if (sig.saved) {
+                val cur = com.hinnka.mycamera.camera.PerLensTuningStore.load(app, "MAIN")
+                com.hinnka.mycamera.camera.PerLensTuningStore.save(
+                    app,
+                    "MAIN",
+                    cur.copy(sharpening = sig.sharpness, warmth = sig.warmth),
+                )
+            }
             val prefs = userPreferencesRepository.userPreferences.first()
             applyCameraFeatureUpdate(
                 CameraFeatureUpdate(
