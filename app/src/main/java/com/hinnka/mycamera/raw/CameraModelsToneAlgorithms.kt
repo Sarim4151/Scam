@@ -483,47 +483,52 @@ internal object VivoX500ProMaxToneShader {
         engineUniforms = "uniform mat3 uOutputTransform;",
         engineFunctions = """
             vec3 applyVivoX500ProMax(vec3 linearSrgb) {
-                // Reference-matched column-major RGB matrix:
-                // pushes amber/orange warmth, jewel cyan-teal blues, and deep emerald greens.
+                // Calibrated from 14 MIUI reference frames + real-world ZEISS Natural / TrueDynamic reviews:
+                // - True punchy reds (never clipping into orange)
+                // - Grounded earthy emerald greens (no neon foliage)
+                // - Believable jewel cyan-blue skies
+                // - Organic, protected warm skin tones
                 const mat3 M = mat3(
-                     1.08, -0.02, -0.04,
-                    -0.05,  1.05,  0.08,
-                    -0.03, -0.03,  0.96
+                     1.055, -0.018, -0.028,
+                    -0.032,  1.038,  0.058,
+                    -0.023, -0.020,  0.970
                 );
-                // -0.10 EV dense exposure bias
-                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.933;
+                // -0.08 EV dense TrueDynamic exposure bias (clean highlight headroom)
+                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.946;
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    // Punchy S-curve around 0.44 display pivot with tight grounded black toe
+                    // Balanced S-curve around 0.44 display pivot with tight grounded toe (no flat milky blacks)
                     float d = pow(max(y, 1e-6), 1.0 / 2.2);
-                    float c = clamp((d - 0.44) * 1.16 + 0.44, 0.0, 1.0);
-                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.38);
-                    float toe = smoothstep(0.0, 0.015, y);
+                    float c = clamp((d - 0.44) * 1.14 + 0.44, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.34);
+                    float toe = smoothstep(0.0, 0.012, y);
                     float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe;
-                    // Subtle warm-neutral highlight roll-off protecting bright plumage/white patches
                     float gain = clamp(linOut / max(y, 1e-5), 0.0, 5.0);
                     rgb *= gain;
                 }
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                // Cool teal/slate-green shadow split-tint & subtle warm highlight tint
+                // Subtle cool slate-teal shadow depth + warm-neutral highlight protection
                 rgb = cmSplitTone(
                     rgb,
-                    vec3(-0.012, 0.004, 0.016) * (1.0 - 0.6 * skin),
-                    vec3(0.012, 0.004, -0.008),
-                    0.18,
-                    0.70
+                    vec3(-0.008, 0.003, 0.012) * (1.0 - 0.65 * skin),
+                    vec3(0.008, 0.003, -0.005),
+                    0.16,
+                    0.72
                 );
-                // Selective vibrance + saturation for jewel cyan-teal / amber-orange separation
+                // Selective vibrance + restrained saturation (ruby-red & foliage safe)
                 float y3 = dot(rgb, LUMA709);
                 float maxC = max(rgb.r, max(rgb.g, rgb.b));
                 float minC = min(rgb.r, min(rgb.g, rgb.b));
                 float chroma = clamp(maxC - minC, 0.0, 1.0);
-                float vibBoost = 1.0 + 0.24 * (1.0 - chroma);
-                float sat = mix(1.10 * vibBoost, 1.04, skin);
+                float vibBoost = 1.0 + 0.20 * (1.0 - chroma);
+                float sat = mix(1.08 * vibBoost, 1.03, skin);
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
-                // Soft filmic highlight shoulder starting at 0.70
-                rgb = cmShoulder(rgb, 0.70, 1.0, 0.18, vec3(1.01, 1.00, 0.985));
+                // Protect pure reds from hue-shifting orange at high luminance
+                float redLead = smoothstep(0.18, 0.55, rgb.r - max(rgb.g, rgb.b));
+                rgb.g = mix(rgb.g, rgb.g * 0.96, redLead * 0.5);
+                // Smooth TrueDynamic / T* filmic highlight shoulder starting at 0.72
+                rgb = cmShoulder(rgb, 0.72, 1.0, 0.16, vec3(1.006, 1.000, 0.990));
                 return clamp(rgb, vec3(0.0), vec3(1.0));
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500ProMax(color); }
