@@ -73,7 +73,7 @@ object UniversalNightModePlanner {
         val infinityFocusLock: Boolean = false,
         val moonModeEnabled: Boolean = false,
         val antiOrangeWb: Boolean = false,
-        val autoAiNightV3: Boolean = false,
+        val autoAiNightV3: Boolean = true,
     )
 
     data class NightModePlan(
@@ -145,7 +145,7 @@ object UniversalNightModePlanner {
                 infinityFocusLock = prefs.getBoolean("infinity_focus", false),
                 moonModeEnabled = prefs.getBoolean("moon_mode", false),
                 antiOrangeWb = prefs.getBoolean("anti_orange_wb", false),
-                autoAiNightV3 = prefs.getBoolean("auto_ai_night_v3", false),
+                autoAiNightV3 = prefs.getBoolean("auto_ai_night_v3", true),
             )
             loaded = true
         }

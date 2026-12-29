@@ -10082,11 +10082,32 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
-            val shouldRunNightAi = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.let { it.enabled && it.autoAiNightV3 }
+            val nightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+            val nightPhotoFile = GalleryManager.getPhotoFile(context, photoId)
+            val actualExifIso = runCatching {
+                if (nightPhotoFile.exists()) {
+                    androidx.exifinterface.media.ExifInterface(nightPhotoFile.absolutePath)
+                        .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
+                } else 0
+            }.getOrDefault(0)
+            val effectiveIso = maxOf(settings.state.iso, actualExifIso)
+            // Always run GCam-style Night Sight lift + shadow chroma cleanup on dark frames
+            // (fixes pitch-black ISO 8960 captures when auto exposure sets state.iso=100)
+            if (nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
+                withContext(Dispatchers.IO) {
+                    com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
+                        photoFile = nightPhotoFile,
+                        isNightMode = nightCfg.enabled,
+                        exifIso = effectiveIso,
+                        jpegQuality = photoQualityValue.coerceAtLeast(95),
+                    )
+                }
+            }
+            val shouldRunNightAi = nightCfg.enabled && (nightCfg.autoAiNightV3 || effectiveIso >= 3200)
             val macroAiCfg = _macroModeState.value
             val shouldRunMacroDenoise = macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DENOISE"
             val shouldRunHighIsoDenoise = (com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.autoHighIsoDenoise &&
-                settings.state.iso >= 1600) || shouldRunMacroDenoise
+                effectiveIso >= 1600) || shouldRunMacroDenoise
             if (shouldRunNightAi || shouldRunHighIsoDenoise) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {
@@ -10105,7 +10126,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 if (shouldRunHighIsoDenoise) {
                                     // Route 3-channel RGB Bitmap post-denoise to ffdnet_color.onnx (matches [1,3,H,W] tensor).
                                     // pmrid_bayer.onnx stays staged for 4-channel Bayer RAW [1,4,384,384] denoising.
-                                    val isoSigma = (settings.state.iso / 6400f).coerceIn(0.03f, 0.20f)
+                                    val isoSigma = (effectiveIso / 6400f).coerceIn(0.03f, 0.22f)
                                     val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
                                         context = context,
                                         modelName = "ffdnet_color.onnx",
@@ -10116,7 +10137,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     ) ?: com.hinnka.mycamera.ml.DnCnnDenoiser.denoise(
                                         context = context,
                                         source = bmp,
-                                        blendStrength = (settings.state.iso / 6400f).coerceIn(0.35f, 0.80f),
+                                        blendStrength = (effectiveIso / 6400f).coerceIn(0.35f, 0.82f),
                                     )
                                     if (denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
