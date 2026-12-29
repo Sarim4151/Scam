@@ -687,6 +687,8 @@ fun GalleryDetailScreen(
                     if (currentPhoto?.isVideo == true) {
                         val grabScope = androidx.compose.runtime.rememberCoroutineScope()
                         var isGrabbingFrame by remember { mutableStateOf(false) }
+                        var showTrimDialog by remember { mutableStateOf(false) }
+                        var isTrimming by remember { mutableStateOf(false) }
                         GalleryGroupedActionButton(
                             icon = AppIcons.CameraAlt,
                             contentDescription = "Grab Frame",
@@ -713,6 +715,63 @@ fun GalleryDetailScreen(
                                 }
                             }
                         )
+                        GalleryGroupedActionButton(
+                            icon = AppIcons.Crop169,
+                            contentDescription = "Lossless Trim",
+                            enabled = !isCurrentPhotoProcessing && !isTrimming,
+                            isLoading = isTrimming,
+                            onClick = { showTrimDialog = true }
+                        )
+                        if (showTrimDialog) {
+                            var startSec by remember { mutableStateOf(0f) }
+                            var endSec by remember { mutableStateOf(15f) }
+                            val targetUri = currentPhoto.uri
+                            AlertDialog(
+                                onDismissRequest = { showTrimDialog = false },
+                                title = { Text("Lossless Video Trim") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Start: ${startSec.toInt()}s  •  End: ${endSec.toInt()}s", fontSize = 12.sp)
+                                        Slider(
+                                            value = startSec,
+                                            onValueChange = { startSec = it.coerceAtMost(endSec - 1f) },
+                                            valueRange = 0f..120f,
+                                        )
+                                        Slider(
+                                            value = endSec,
+                                            onValueChange = { endSec = it.coerceAtLeast(startSec + 1f) },
+                                            valueRange = 1f..120f,
+                                        )
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showTrimDialog = false
+                                        isTrimming = true
+                                        grabScope.launch {
+                                            try {
+                                                val saved = VideoLosslessTrimmer.trimToMediaStore(
+                                                    context = context,
+                                                    sourceUri = targetUri,
+                                                    startMs = (startSec * 1000f).toLong(),
+                                                    endMs = (endSec * 1000f).toLong(),
+                                                )
+                                                Toast.makeText(
+                                                    context,
+                                                    if (saved != null) "Trimmed MP4 saved to DCIM/Scam_Trimmed" else "Trim failed",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            } finally {
+                                                isTrimming = false
+                                            }
+                                        }
+                                    }) { Text("Trim") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showTrimDialog = false }) { Text("Cancel") }
+                                },
+                            )
+                        }
                     }
 
                     GalleryGroupedActionButton(

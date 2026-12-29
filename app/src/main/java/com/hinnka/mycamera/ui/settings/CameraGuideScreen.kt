@@ -89,6 +89,35 @@ fun CameraGuideScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Latest updates card covering Video, Portrait, Night, Bundled Offline Models, Depth & Gallery tools
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF151515))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "What's New in Scam",
+                    color = accent,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "• Pro Video: Async MediaCodec encoder, live 10-BIT/DROP/HOT/~MM:SS HUD, AE-L/AWB-L pills, live L/R audio meter, -12 dB R-ch Safety Pad, 160 Hz Wind-Cut, Pre-Record (3s/5s), Timelapse (2×–30×), custom bitrate (8–250 Mbps), HLG HDR, APV 4:2:2 probing, RS Deshake GL shader, Waveform IRE, SRT sidecar + FLAG markers, Social Safe Guides, Auto-Stop, Orientation Lock, Rec Delay, Zoom Ramp, Rack Focus A/B, Pause/Resume, Live Snap & Dimmer.\n" +
+                        "• Video Background Blur: Off / Natural / Cinema / Portrait / Dreamy / Tilt-Shift using live Depth Model mask with uniform engine colors on subject & background.\n" +
+                        "• Portrait Optics Studio (Quick Settings): 35/50/85/135mm presets, virtual aperture f/1.2–f/8.0, bokeh shapes, vintage Helios/Petzval/Noctilux, dual Key + Rim lights, BG styles, LoCA, Skin Polish & Eye Catchlight powered by bundled 6-class selfie_multiclass model, Selfie Ring Fill Light & Headroom Oval Guide.\n" +
+                        "• Night Mode: Tone styles (True Night / Balanced / Bright), Star-Trail Light-Painting, Infinity Focus Lock + 4× ★ Loupe, Moon AE (1/250s · ISO 100), Anti-Orange WB, shake auto-abort, and optional Auto AI Night Boost (night_v3.onnx).\n" +
+                        "• Pro Controls (Quick Settings): C1–C3 custom slots, Auto-ISO min shutter floor, Auto-Level horizon, FocusTiles Best-Frame scorer, Macro? hint, AEB pill, RGB Clip badge, Per-Lens Tuning (UW/Main/Tele), and Auto High-ISO Denoise.\n" +
+                        "• Quick Settings & Depth: Model Selector moved into Quick Settings; dedicated per-mode Depth Model ON/OFF (PHOTO, PRO, MACRO, PORTRAIT, NIGHT, VIDEO).\n" +
+                        "• Bundled Offline Models (no download needed): selfie_multiclass_256x256.tflite, face_landmarker.task, night_v2.onnx, night_v3.onnx, pmrid_bayer.onnx, ffdnet_color.onnx, print_model.json.\n" +
+                        "• Gallery: Video Frame-Grab (DCIM/Scam_FrameGrabs), Lossless Video Trim (DCIM/Scam_Trimmed), Portrait Refocus (.depth sidecar), multi-model AI tab & Flash precapture fix.",
+                    color = Color(0xFFD4D4D8),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                )
+            }
             if (onAutoSceneToggle != null && onSceneBackendSelected != null) {
                 Column(
                     modifier = Modifier

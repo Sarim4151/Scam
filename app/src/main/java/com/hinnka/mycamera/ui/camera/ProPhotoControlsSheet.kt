@@ -167,6 +167,9 @@ fun ProPhotoControlsSheet(
             ProToggle("Async Save Queue RAM Guard", "Prevents lag during rapid RAW bursts", cfg.asyncSaveThrottleEnabled) { v ->
                 ProPhotoControlsStore.update(context) { it.copy(asyncSaveThrottleEnabled = v) }
             }
+            ProToggle("Auto High-ISO Denoise (Bundled ONNX)", "Runs offline ffdnet_color.onnx automatically at ISO ≥ 1600", cfg.autoHighIsoDenoise) { v ->
+                ProPhotoControlsStore.update(context) { it.copy(autoHighIsoDenoise = v) }
+            }
 
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 

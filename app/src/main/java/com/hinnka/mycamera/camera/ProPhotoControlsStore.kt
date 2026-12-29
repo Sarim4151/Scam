@@ -27,6 +27,7 @@ data class ProPhotoControlsState(
     val rgbClipMonitorEnabled: Boolean = false,
     val autoIsoMinShutterDenom: Int = 0, // 0=Auto, 60, 125, 250, 500
     val asyncSaveThrottleEnabled: Boolean = true,
+    val autoHighIsoDenoise: Boolean = false,
     val activeSlot: String = "",
     val customSlots: Map<String, CustomModeSlotData> = emptyMap(),
 )
@@ -79,6 +80,7 @@ object ProPhotoControlsStore {
                 rgbClipMonitorEnabled = sp.getBoolean("rgb_clip", false),
                 autoIsoMinShutterDenom = sp.getInt("min_shutter_denom", 0),
                 asyncSaveThrottleEnabled = sp.getBoolean("save_throttle", true),
+                autoHighIsoDenoise = sp.getBoolean("auto_high_iso_denoise", false),
                 customSlots = slots,
             )
             loaded = true
@@ -98,6 +100,7 @@ object ProPhotoControlsStore {
                 .putBoolean("rgb_clip", next.rgbClipMonitorEnabled)
                 .putInt("min_shutter_denom", next.autoIsoMinShutterDenom)
                 .putBoolean("save_throttle", next.asyncSaveThrottleEnabled)
+                .putBoolean("auto_high_iso_denoise", next.autoHighIsoDenoise)
                 .apply()
         }
     }

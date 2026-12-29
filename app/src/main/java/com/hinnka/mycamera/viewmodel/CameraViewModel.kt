@@ -9454,6 +9454,55 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
+            val shouldRunNightAi = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.let { it.enabled && it.autoAiNightV3 }
+            val shouldRunHighIsoDenoise = com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.autoHighIsoDenoise &&
+                settings.state.iso >= 1600
+            if (shouldRunNightAi || shouldRunHighIsoDenoise) {
+                val photoFile = GalleryManager.getPhotoFile(context, photoId)
+                if (photoFile.exists() && photoFile.length() > 0L) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val opts = android.graphics.BitmapFactory.Options().apply {
+                                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                            }
+                            var bmp = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
+                                ?: return@runCatching
+                            try {
+                                if (shouldRunHighIsoDenoise) {
+                                    val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
+                                        context = context,
+                                        modelName = "ffdnet_color.onnx",
+                                        source = bmp,
+                                        tileSize = 256,
+                                        scale = 1,
+                                    )
+                                    if (denoised != null && denoised !== bmp) {
+                                        if (!bmp.isRecycled) bmp.recycle()
+                                        bmp = denoised
+                                    }
+                                }
+                                if (shouldRunNightAi) {
+                                    val boosted = com.hinnka.mycamera.camera.NightSightPipeline.applyAutoAiNightBoostIfEnabled(
+                                        context = context,
+                                        bitmap = bmp,
+                                    )
+                                    if (boosted !== bmp) {
+                                        if (!bmp.isRecycled) bmp.recycle()
+                                        bmp = boosted
+                                    }
+                                }
+                                photoFile.outputStream().use { out ->
+                                    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, out)
+                                }
+                            } finally {
+                                if (!bmp.isRecycled) bmp.recycle()
+                            }
+                        }.onFailure { err ->
+                            PLog.w(TAG, "Auto AI Night/Denoise skipped for $photoId: ${err.message}")
+                        }
+                    }
+                }
+            }
             val shouldRunAutoSr = settings.preferences.autoSuperResCaptureEnabled ||
                 (settings.preferences.autoAiZoomUpscaleEnabled && settings.state.zoomRatio >= 3f)
             var srEnhanced = false
