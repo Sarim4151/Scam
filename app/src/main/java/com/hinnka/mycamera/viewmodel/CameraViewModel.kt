@@ -6075,10 +6075,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val app = getApplication<Application>()
             val sig = com.hinnka.mycamera.camera.EngineSignatureStore.get(app, engine)
             if (sig.saved) {
-                val cur = com.hinnka.mycamera.camera.PerLensTuningStore.load(app, "MAIN")
+                val cur = com.hinnka.mycamera.camera.PerLensTuningStore.load(app, com.hinnka.mycamera.camera.CameraLensSlot.MAIN)
                 com.hinnka.mycamera.camera.PerLensTuningStore.save(
                     app,
-                    "MAIN",
+                    com.hinnka.mycamera.camera.CameraLensSlot.MAIN,
                     cur.copy(sharpening = sig.sharpness, warmth = sig.warmth),
                 )
             }
