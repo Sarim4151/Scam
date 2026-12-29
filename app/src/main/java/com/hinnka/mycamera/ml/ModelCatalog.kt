@@ -384,63 +384,65 @@ object ModelCatalog {
         CatalogModelEntry(
             id = "pmrid_bayer_onnx",
             title = "PMRID Bayer RAW Denoise (ONNX, ~4 MB)",
-            subtitle = "4-channel Bayer RAW denoiser (R/Gr/Gb/B, 384×384 tiles, +14.6 dB PSNR gain)",
+            subtitle = "4-channel Bayer RAW denoiser — manual ONNX import from MegEngine/PMRID",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://github.com/MegEngine/PMRID",
+            downloadUrl = "",
             repoUrl = "https://github.com/MegEngine/PMRID",
-            badge = "★ BEST RAW DENOISE",
+            badge = "MANUAL ONNX",
         ),
         CatalogModelEntry(
             id = "night_to_day_v3_onnx",
             title = "Night-to-Day Enhancement v3 (ONNX, ~7 MB)",
-            subtitle = "256×256 tiled neural low-light enhancement with natural shadow lift",
+            subtitle = "256×256 tiled neural low-light enhancement — manual ONNX import from HuggingFace",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v3",
+            downloadUrl = "",
             repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v3",
-            badge = "★ BEST NIGHT AI",
+            badge = "MANUAL ONNX",
         ),
         CatalogModelEntry(
             id = "night_to_day_v2_onnx",
             title = "Night-to-Day Enhancement v2 (ONNX, ~7 MB)",
-            subtitle = "256×256 tiled low-light neural brightening fallback",
+            subtitle = "256×256 tiled low-light neural brightening — manual ONNX import from HuggingFace",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v2",
+            downloadUrl = "",
             repoUrl = "https://huggingface.co/tyakovenko/night-to-day-enhancement-model-v2",
+            badge = "MANUAL ONNX",
         ),
         CatalogModelEntry(
             id = "rrdbnet_lowlight_4x_sr_onnx",
             title = "RRDBNet Low-Light 4× SR (ONNX, ~65 MB)",
-            subtitle = "128×128 tiled 4× super-resolution tuned for noisy low-light frames",
+            subtitle = "128×128 tiled 4× super-resolution — manual ONNX import from HuggingFace",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
+            downloadUrl = "",
             repoUrl = "https://huggingface.co/TanishqSinghIITM/RRDBNET-LOWLIGHT-4x-SR",
+            badge = "MANUAL ONNX",
         ),
         CatalogModelEntry(
             id = "unreflect_anything_cvpr2026",
             title = "UnReflectAnything (CVPR 2026)",
-            subtitle = "RGB-only glass reflection & specular highlight removal from a single photo",
+            subtitle = "RGB-only glass reflection removal — repo reference (weights not hosted directly)",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://github.com/alberto-rota/UnReflectAnything",
+            downloadUrl = "",
             repoUrl = "https://github.com/alberto-rota/UnReflectAnything",
-            badge = "CVPR 2026",
+            badge = "REPO ONLY",
         ),
         CatalogModelEntry(
             id = "unicac_aberration_cvpr2026",
             title = "UniCAC Aberration Correction (CVPR 2026)",
-            subtitle = "Universal corner softness, coma & chromatic aberration correction",
+            subtitle = "Corner softness & chromatic aberration — repo reference (weights not hosted directly)",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://github.com/XiaolongQian/UniCAC",
+            downloadUrl = "",
             repoUrl = "https://github.com/XiaolongQian/UniCAC",
-            badge = "CVPR 2026",
+            badge = "REPO ONLY",
         ),
         CatalogModelEntry(
             id = "mobile_spectral_cc_cvpr2026",
             title = "Mobile Spectral Color Correction (CVPR 2026)",
-            subtitle = "Multispectral-inspired mixed-lighting color correction for mobile sensors",
+            subtitle = "Mixed-lighting color correction — repo reference (weights not hosted directly)",
             category = CatalogModelCategory.RESTORATION,
-            downloadUrl = "https://github.com/LucaCogo/Mobile-Spectral-CC",
+            downloadUrl = "",
             repoUrl = "https://github.com/LucaCogo/Mobile-Spectral-CC",
-            badge = "CVPR 2026",
+            badge = "REPO ONLY",
         ),
     )
 
@@ -451,8 +453,9 @@ object ModelCatalog {
     }
 
     fun modelFile(context: Context, entry: CatalogModelEntry): File {
-        val dir = when (entry.category) {
-            CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
+        val dir = when {
+            entry.id.endsWith("_onnx", ignoreCase = true) -> OnnxEnhancementRunner.modelsDir(context)
+            entry.category == CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models")
             else -> File(context.filesDir, "ml_catalog_downloads")
         }
         val primary = File(dir, "${entry.id}.${modelExt(entry)}")
@@ -525,10 +528,13 @@ object ModelCatalog {
         onProgress: (Float) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val dir = if (entry.category == CatalogModelCategory.DETECTION) {
-                File(context.filesDir, "ml_detection_models").apply { mkdirs() }
-            } else {
-                File(context.filesDir, "ml_catalog_downloads").apply { mkdirs() }
+            if (entry.downloadUrl.isBlank()) {
+                error("Manual import required — visit ${entry.repoUrl} to obtain model weights.")
+            }
+            val dir = when {
+                entry.id.endsWith("_onnx", ignoreCase = true) -> OnnxEnhancementRunner.modelsDir(context).apply { mkdirs() }
+                entry.category == CatalogModelCategory.DETECTION -> File(context.filesDir, "ml_detection_models").apply { mkdirs() }
+                else -> File(context.filesDir, "ml_catalog_downloads").apply { mkdirs() }
             }
             val cleanUrl = entry.downloadUrl.substringBefore('?')
             val isDirectTask = cleanUrl.endsWith(".task", ignoreCase = true)

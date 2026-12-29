@@ -137,7 +137,11 @@ fun VideoTuningSheet(
             }
 
             // Bitrate, Codec, Resolution, FPS, Stabilization & Log Profile
-            Text("Bitrate (${vCfg.bitrate.bitrateMbps} Mbps)", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            var customMbps by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.customBitrateMbpsOverride)
+            }
+            val displayMbps = if (customMbps > 0) customMbps else vCfg.bitrate.bitrateMbps
+            Text("Bitrate ($displayMbps Mbps${if (customMbps > 0) " · Custom" else ""})", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -145,11 +149,55 @@ fun VideoTuningSheet(
                 val bitrates = vCaps.availableBitrates.ifEmpty { VideoBitratePreset.entries }
                 bitrates.forEach { br ->
                     FilterChip(
-                        selected = vCfg.bitrate == br,
-                        onClick = { viewModel.setVideoBitrate(br) },
+                        selected = customMbps == 0 && vCfg.bitrate == br,
+                        onClick = {
+                            customMbps = 0
+                            com.hinnka.mycamera.video.VideoRecorder.customBitrateMbpsOverride = 0
+                            viewModel.setVideoBitrate(br)
+                        },
                         label = { Text("${br.bitrateMbps} Mbps", fontSize = 11.sp) },
                     )
                 }
+            }
+            TuningSlider(
+                "Custom Bitrate",
+                displayMbps.toFloat().coerceIn(8f, 250f),
+                8f..250f,
+                "$displayMbps Mbps",
+                accentColor,
+            ) { v ->
+                val mbps = v.roundToInt().coerceIn(8, 250)
+                customMbps = mbps
+                com.hinnka.mycamera.video.VideoRecorder.customBitrateMbpsOverride = mbps
+            }
+
+            // One-Tap HLG HDR + Rolling-Shutter Deshake
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val isHlg = vCfg.logProfile == com.hinnka.mycamera.video.VideoLogProfile.HLG_BT2020
+                FilterChip(
+                    selected = isHlg,
+                    onClick = {
+                        viewModel.setVideoLogProfile(
+                            if (isHlg) com.hinnka.mycamera.video.VideoLogProfile.OFF
+                            else com.hinnka.mycamera.video.VideoLogProfile.HLG_BT2020
+                        )
+                    },
+                    label = { Text("HLG HDR 10-bit", fontSize = 11.sp) },
+                )
+                var rsDeshake by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.rollingShutterDeshakeEnabled)
+                }
+                FilterChip(
+                    selected = rsDeshake,
+                    onClick = {
+                        rsDeshake = !rsDeshake
+                        com.hinnka.mycamera.video.VideoRecorder.rollingShutterDeshakeEnabled = rsDeshake
+                    },
+                    label = { Text("RS Deshake", fontSize = 11.sp) },
+                )
             }
 
             if (vCaps.availableResolutions.isNotEmpty()) {
@@ -326,7 +374,11 @@ fun VideoTuningSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Safety Limiter (Anti-Clip)", color = Color.White, fontSize = 12.sp)
+                Text(
+                    if (audioState.clippingDetected) "Safety Limiter (CLIPPING!)" else "Safety Limiter (Anti-Clip)",
+                    color = if (audioState.clippingDetected) Color(0xFFEF4444) else Color.White,
+                    fontSize = 12.sp,
+                )
                 Switch(
                     checked = audioState.safetyLimiterEnabled,
                     onCheckedChange = { viewModel.audioConsoleController.setSafetyLimiter(it) },

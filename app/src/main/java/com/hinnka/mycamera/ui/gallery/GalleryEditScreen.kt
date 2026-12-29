@@ -1988,11 +1988,14 @@ fun GalleryEditScreen(
                                                     }
                                                     if (outBmp != null) {
                                                         if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        aiUndoStack.add(srcBmp to "One-Tap Remaster")
+                                                        if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                                                        appliedAiSteps.add("One-Tap Remaster")
                                                         pendingAiBitmap = outBmp
                                                         pendingAiTag = "remaster"
                                                         showingBeforeAi = false
                                                         previewBitmap = outBmp
-                                                        Toast.makeText(context, "Remastered — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, "Remastered — tap ✓ then Export in Gallery", Toast.LENGTH_SHORT).show()
                                                     } else {
                                                         Toast.makeText(context, "Remaster skipped (low memory)", Toast.LENGTH_SHORT).show()
                                                     }
@@ -2019,11 +2022,14 @@ fun GalleryEditScreen(
                                                     }
                                                     if (outBmp != null) {
                                                         if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = srcBmp
+                                                        aiUndoStack.add(srcBmp to "Auto Tone")
+                                                        if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                                                        appliedAiSteps.add("Auto Tone")
                                                         pendingAiBitmap = outBmp
                                                         pendingAiTag = "adaptive_tone"
                                                         showingBeforeAi = false
                                                         previewBitmap = outBmp
-                                                        Toast.makeText(context, "Auto Tone applied — tap More → Export AI Edit to save", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, "Auto Tone applied — tap ✓ then Export in Gallery", Toast.LENGTH_SHORT).show()
                                                     } else {
                                                         Toast.makeText(context, "Auto Tone skipped", Toast.LENGTH_SHORT).show()
                                                     }

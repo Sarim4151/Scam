@@ -214,6 +214,7 @@ internal class M3QuickSettingsActions(
     var onCinemaFalseColorToggle: (Boolean) -> Unit = {},
     var onCinemaZebrasToggle: (Boolean) -> Unit = {},
     var onCinemaVectorscopeToggle: (Boolean) -> Unit = {},
+    var onCinemaWaveformToggle: (Boolean) -> Unit = {},
     var onCinemaShutter180Toggle: (Boolean) -> Unit = {},
     var onCinemaAnamorphicCycle: () -> Unit = {},
     var onAudioConsoleToggle: (Boolean) -> Unit = {},
@@ -657,6 +658,15 @@ private fun M3QuickSettingsSheetContent(
                         },
                         modifier = Modifier.weight(1f)
                     )
+                }
+                M3QuickTileRow {
+                    M3ExpressiveToggleCard(
+                        title = "Waveform IRE",
+                        checked = uiState.cinemaState.waveformEnabled,
+                        onCheckedChange = actions.onCinemaWaveformToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
                 }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(

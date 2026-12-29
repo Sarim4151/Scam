@@ -1615,6 +1615,29 @@ internal fun M3CameraLayout(
                     .padding(top = 84.dp, end = 16.dp),
             )
         }
+        if (cinemaMonitorState.waveformEnabled) {
+            com.hinnka.mycamera.video.VideoWaveformOverlay(
+                onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(20f)
+                    .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 188.dp else 84.dp, end = 16.dp),
+            )
+        }
+        if (state.captureMode == CaptureMode.VIDEO && audioState.clippingDetected) {
+            Text(
+                text = "MIC CLIP",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .zIndex(21f)
+                    .padding(top = 84.dp, start = 16.dp)
+                    .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
         com.hinnka.mycamera.video.TeleprompterOverlay(
             state = teleprompterState,
             onTogglePlay = { viewModel.updateTeleprompter { it.copy(isPlaying = !it.isPlaying) } },
@@ -2936,6 +2959,9 @@ internal fun M3CameraLayout(
             },
             onCinemaVectorscopeToggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(vectorscopeEnabled = enabled) }
+            },
+            onCinemaWaveformToggle = { enabled ->
+                viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = enabled) }
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }

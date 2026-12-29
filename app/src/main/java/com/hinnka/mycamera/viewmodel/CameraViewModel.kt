@@ -955,6 +955,34 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val audioConsoleController = com.hinnka.mycamera.video.AudioConsoleController(getApplication())
 
     val nightSightPipeline = com.hinnka.mycamera.camera.NightSightPipeline(getApplication())
+    @Volatile private var lastNightModePlan: com.hinnka.mycamera.camera.UniversalNightModePlanner.NightModePlan? = null
+
+    fun pushZslFrameSnapshot(timestampNs: Long, jpegBytes: ByteArray) {
+        if (!zslRingBuffer.enabled || jpegBytes.isEmpty()) return
+        zslRingBuffer.pushFrame(timestampNs, jpegBytes)
+    }
+
+    fun executePlannedNightSightMerge(
+        frames: List<FloatArray>,
+        width: Int,
+        height: Int,
+        darkFrame: FloatArray? = null,
+    ): FloatArray? {
+        val cfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+        val plan = lastNightModePlan ?: com.hinnka.mycamera.camera.UniversalNightModePlanner.computePlan(
+            config = cfg,
+            motion = nightSightPipeline.motionState.value,
+            autoIso = state.value.iso.takeIf { it > 0 } ?: 1600,
+        )
+        return nightSightPipeline.executePlannedMerge(
+            frames = frames,
+            width = width,
+            height = height,
+            config = cfg,
+            plan = plan,
+            darkFrame = darkFrame,
+        )
+    }
     val liveCompositeCapture = com.hinnka.mycamera.camera.LiveCompositeCapture()
     val multiExposureCapture = com.hinnka.mycamera.camera.MultiExposureCapture()
 
@@ -6655,11 +6683,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 motion = nightSightPipeline.motionState.value,
                 autoIso = state.value.iso.takeIf { it > 0 } ?: 1600,
             )
+            lastNightModePlan = plan
             PLog.i(
                 TAG,
                 "UniversalNight plan: tier=${plan.tier} frames=${plan.frameCount} " +
                     "shutterMs=${plan.shutterNs / 1_000_000} iso=${plan.iso} raw=${plan.usesRawPipeline}",
             )
+        } else {
+            lastNightModePlan = null
         }
 
         val macroCfg = _macroModeState.value

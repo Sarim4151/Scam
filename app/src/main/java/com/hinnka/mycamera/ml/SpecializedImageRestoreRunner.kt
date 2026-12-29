@@ -488,7 +488,12 @@ object SpecializedImageRestoreRunner {
                 if (patch !== rawOut && !rawOut.isRecycled) rawOut.recycle()
 
                 // Paste ONLY the masked pixels back into the untouched full-res source photo!
-                val result = source.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching patch
+                val safeSrc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
+                    source.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    source
+                } ?: return@runCatching null
+                val result = safeSrc.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching null
                 try {
                     val basePx = IntArray(cw * ch)
                     val patchPx = IntArray(cw * ch)

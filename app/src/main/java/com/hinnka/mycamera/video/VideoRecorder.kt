@@ -146,6 +146,16 @@ class VideoRecorder(
         @Volatile
         var asyncEncoderEnabled: Boolean = true
 
+        /** 0 = use preset bitrate; >0 = free custom bitrate override (Mbps), clamped to hardware cap. */
+        @Volatile
+        var customBitrateMbpsOverride: Int = 0
+
+        @Volatile
+        var rollingShutterDeshakeEnabled: Boolean = false
+
+        @Volatile
+        var audioClipAlertActive: Boolean = false
+
         @Volatile
         private var latestMetadata: VideoCaptureMetadata = VideoCaptureMetadata()
 
@@ -592,7 +602,8 @@ class VideoRecorder(
         if (videoEncoder != null && inputSurface != null) return
         val width = requestedSize.width
         val height = requestedSize.height
-        val videoBitrate = (requestedBitrateMbps * 1_000_000).coerceIn(2_000_000, 300_000_000)
+        val effectiveBitrateMbps = customBitrateMbpsOverride.takeIf { it > 0 } ?: requestedBitrateMbps
+        val videoBitrate = (effectiveBitrateMbps * 1_000_000).coerceIn(2_000_000, 300_000_000)
 
         videoEncoder = MediaCodec.createEncoderByType(requestedCodecMime).apply {
             val capabilities = codecInfo.getCapabilitiesForType(requestedCodecMime)

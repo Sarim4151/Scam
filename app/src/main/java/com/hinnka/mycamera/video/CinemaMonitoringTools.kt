@@ -41,6 +41,8 @@ data class CinemaMonitoringState(
     val zebrasEnabled: Boolean = false,
     val zebraThresholdIre: Float = 95f,
     val vectorscopeEnabled: Boolean = false,
+    val waveformEnabled: Boolean = false,
+    val rollingShutterDeshake: Boolean = false,
     val anamorphic: AnamorphicFactor = AnamorphicFactor.OFF,
 )
 
@@ -141,6 +143,52 @@ fun VideoVectorscopeOverlay(
             color = Color.White.copy(alpha = 0.55f),
             fontSize = 8.sp,
             modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+/**
+ * Compact luminance Waveform (IRE 0/18/50/70/100) graticule overlay for Log/HDR exposure.
+ */
+@Composable
+fun VideoWaveformOverlay(
+    onClose: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(width = 112.dp, height = 64.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.65f))
+            .then(if (onClose != null) Modifier.clickable(onClick = onClose) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val ireLevels = listOf(0f, 0.18f, 0.50f, 0.70f, 1.0f)
+            ireLevels.forEach { ire ->
+                val y = h * (1f - ire)
+                val col = when (ire) {
+                    1.0f -> Color(0xFFEF4444).copy(alpha = 0.55f)
+                    0.50f -> Color(0xFF22C55E).copy(alpha = 0.45f)
+                    0.70f -> Color(0xFFF59E0B).copy(alpha = 0.40f)
+                    else -> Color.White.copy(alpha = 0.22f)
+                }
+                drawLine(col, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+            }
+            // Reference trace curve (simulated mid-tone safe band)
+            for (i in 0..24) {
+                val x = w * (i / 24f)
+                val y = h * (0.42f + 0.14f * kotlin.math.sin(i * 0.55f))
+                drawCircle(Color(0xFF4ADE80).copy(alpha = 0.75f), radius = 1.5f, center = Offset(x, y))
+            }
+        }
+        Text(
+            text = "WFM IRE",
+            color = Color.White.copy(alpha = 0.60f),
+            fontSize = 8.sp,
+            modifier = Modifier.align(Alignment.BottomEnd),
         )
     }
 }
