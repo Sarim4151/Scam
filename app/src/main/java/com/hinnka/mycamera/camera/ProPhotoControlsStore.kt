@@ -145,30 +145,53 @@ object ProPhotoControlsStore {
         }.getOrDefault(source)
     }
 
-    /** Lightweight Laplacian-style sharpness score for Top-Shot / Best-Frame Picker. */
+    /**
+     * Multi-tile FocusTiles sharpness scorer (inspired by Dinesh 1.29.8).
+     * Evaluates a 3x3 grid using true luma Laplacian variance, weighting center 2.0x,
+     * mid-edges 1.2x, and corners 0.7x for reliable Top-Shot / Best-Frame selection.
+     */
     fun scoreSharpness(bitmap: Bitmap): Float {
-        if (bitmap.isRecycled || bitmap.width < 16 || bitmap.height < 16) return 0f
-        val stepX = (bitmap.width / 24).coerceAtLeast(1)
-        val stepY = (bitmap.height / 24).coerceAtLeast(1)
-        var acc = 0f
-        var count = 0
-        var y = stepY
-        while (y < bitmap.height - stepY) {
-            var x = stepX
-            while (x < bitmap.width - stepX) {
-                fun luma(px: Int): Float =
-                    0.2126f * ((px shr 16) and 0xFF) + 0.7152f * ((px shr 8) and 0xFF) + 0.0722f * (px and 0xFF)
-                val c = luma(bitmap.getPixel(x, y))
-                val l = luma(bitmap.getPixel(x - stepX, y))
-                val r = luma(bitmap.getPixel(x + stepX, y))
-                val u = luma(bitmap.getPixel(x, y - stepY))
-                val d = luma(bitmap.getPixel(x, y + stepY))
-                acc += abs(4f * c - l - r - u - d)
-                count += 1
-                x += stepX
+        if (bitmap.isRecycled || bitmap.width < 24 || bitmap.height < 24) return 0f
+        fun luma(px: Int): Float =
+            0.2126f * ((px shr 16) and 0xFF) + 0.7152f * ((px shr 8) and 0xFF) + 0.0722f * (px and 0xFF)
+        val tw = bitmap.width / 3
+        val th = bitmap.height / 3
+        var weightedSum = 0f
+        var weightTotal = 0f
+        for (ty in 0..2) {
+            for (tx in 0..2) {
+                val weight = when {
+                    tx == 1 && ty == 1 -> 2.0f
+                    tx == 1 || ty == 1 -> 1.2f
+                    else -> 0.7f
+                }
+                val startX = tx * tw
+                val startY = ty * th
+                val stepX = (tw / 8).coerceAtLeast(1)
+                val stepY = (th / 8).coerceAtLeast(1)
+                var acc = 0f
+                var count = 0
+                var y = startY + stepY
+                while (y < startY + th - stepY) {
+                    var x = startX + stepX
+                    while (x < startX + tw - stepX) {
+                        val c = luma(bitmap.getPixel(x, y))
+                        val l = luma(bitmap.getPixel(x - stepX, y))
+                        val r = luma(bitmap.getPixel(x + stepX, y))
+                        val u = luma(bitmap.getPixel(x, y - stepY))
+                        val d = luma(bitmap.getPixel(x, y + stepY))
+                        acc += abs(4f * c - l - r - u - d)
+                        count += 1
+                        x += stepX
+                    }
+                    y += stepY
+                }
+                if (count > 0) {
+                    weightedSum += (acc / count) * weight
+                    weightTotal += weight
+                }
             }
-            y += stepY
         }
-        return if (count > 0) acc / count else 0f
+        return if (weightTotal > 0f) weightedSum / weightTotal else 0f
     }
 }
