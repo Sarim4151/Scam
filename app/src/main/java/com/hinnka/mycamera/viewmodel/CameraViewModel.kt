@@ -1755,10 +1755,30 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (captured.size >= 2) {
                     val midIdx = captured.size / 2
-                    val withAnchor = captured.mapIndexed { idx, fr -> fr.copy(isAnchor = idx == midIdx) }
+                    val scored = if (config.autoSkipBlurryFrames) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            captured.map { it to com.hinnka.mycamera.camera.FocusFusionEngine.scoreFrameSharpness(it.file) }
+                        }
+                    } else {
+                        captured.map { it to 1f }
+                    }
+                    val maxScore = scored.maxOfOrNull { it.second } ?: 1f
+                    val minKeepScore = maxScore * 0.35f
+                    val prepared = scored.mapIndexed { idx, (fr, sc) ->
+                        val keep = !config.autoSkipBlurryFrames || sc >= minKeepScore || idx == midIdx
+                        fr.copy(included = keep, isAnchor = idx == midIdx)
+                    }
+                    val autoSkipped = prepared.count { !it.included }
+                    if (autoSkipped > 0) {
+                        android.widget.Toast.makeText(
+                            app,
+                            "Auto-skipped $autoSkipped soft/shaken frame(s)",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                     _focusFusionState.value = _focusFusionState.value.copy(
                         phase = com.hinnka.mycamera.camera.FocusFusionPhase.REVIEW,
-                        frames = withAnchor,
+                        frames = prepared,
                     )
                 } else {
                     _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
@@ -1822,9 +1842,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             )
             if (result.uri != null) {
                 val sec = String.format(java.util.Locale.US, "%.1fs", result.elapsedMs / 1000f)
+                val pairSuffix = if (result.heroUri != null) " + Hero Pair" else ""
                 android.widget.Toast.makeText(
                     app,
-                    "Focus Fusion saved (${result.mergedCount} frames, $sec) → DCIM/Scam_FocusFusion",
+                    "Focus Fusion saved (${result.mergedCount} frames, $sec$pairSuffix) → DCIM/Scam_FocusFusion",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
@@ -1853,6 +1874,84 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             phase = com.hinnka.mycamera.camera.FocusFusionPhase.IDLE,
             config = _focusFusionState.value.config,
         )
+    }
+
+    fun saveFocusFusionSinglePlane(frame: com.hinnka.mycamera.camera.FocusFusionFrame) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val saved = com.hinnka.mycamera.camera.FocusFusionEngine.saveSinglePlane(app, frame)
+            android.widget.Toast.makeText(
+                app,
+                if (saved != null) "Saved ${frame.distanceLabel} plane → DCIM/Scam_FocusFusion"
+                else "Could not save single plane",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    private var directorPlanJob: kotlinx.coroutines.Job? = null
+
+    fun runDirectorPlan() {
+        directorPlanJob?.cancel()
+        val app = getApplication<Application>()
+        val plan = com.hinnka.mycamera.camera.CreativeModesStore.state.value.directorPlan
+        if (plan.isEmpty()) return
+        directorPlanJob = viewModelScope.launch {
+            com.hinnka.mycamera.camera.CreativeModesStore.update {
+                it.copy(directorRunning = true, directorStepIndex = 0)
+            }
+            try {
+                for ((idx, step) in plan.withIndex()) {
+                    com.hinnka.mycamera.camera.CreativeModesStore.update { it.copy(directorStepIndex = idx) }
+                    setZoomRatio(step.zoomRatio)
+                    android.widget.Toast.makeText(
+                        app,
+                        "Director ${idx + 1}/${plan.size}: ${step.label} (${step.zoomRatio}×)",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                    kotlinx.coroutines.delay(step.durationSec * 1_000L)
+                }
+            } finally {
+                com.hinnka.mycamera.camera.CreativeModesStore.update { it.copy(directorRunning = false) }
+            }
+        }
+    }
+
+    fun runCloneBestShotBurst() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val savedFiles = mutableListOf<java.io.File>()
+            android.widget.Toast.makeText(app, "Capturing 3-frame Best Shot burst…", android.widget.Toast.LENGTH_SHORT).show()
+            for (i in 0 until 3) {
+                val savedDeferred = async {
+                    kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                        imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                    }
+                }
+                kotlinx.coroutines.delay(40L)
+                submitPhotoCapture()
+                val id = savedDeferred.await()
+                if (!id.isNullOrBlank()) {
+                    val f = GalleryManager.getPhotoFile(app, id)
+                    if (f.isFile) savedFiles.add(f)
+                }
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                    state.firstOrNull { !it.isCapturing }
+                }
+            }
+            if (savedFiles.isNotEmpty()) {
+                val best = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    savedFiles.withIndex().maxByOrNull {
+                        com.hinnka.mycamera.camera.FocusFusionEngine.scoreFrameSharpness(it.value)
+                    }
+                }
+                android.widget.Toast.makeText(
+                    app,
+                    "Best Shot complete — sharpest frame: #${(best?.index ?: 0) + 1} of ${savedFiles.size}",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
 
     fun startIntervalCapture(intervalSec: Int, totalSlots: Int) {

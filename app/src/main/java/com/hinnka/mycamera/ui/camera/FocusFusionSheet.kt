@@ -156,6 +156,20 @@ fun FocusFusionSheet(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
+                    "Auto Steps",
+                    fontSize = 11.sp,
+                    color = accentColor,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .clickable {
+                            val rec = FocusFusionEngine.recommendStepCount(limit, cfg.farFraction, cfg.nearFraction)
+                            update { it.copy(frameCount = rec) }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                Text(
                     "Close-up",
                     fontSize = 11.sp,
                     color = Color.White,
@@ -246,6 +260,27 @@ fun FocusFusionSheet(
                 checked = cfg.autoCropBorders,
                 accentColor = accentColor,
                 onCheckedChange = { v -> update { it.copy(autoCropBorders = v) } },
+            )
+            FusionToggleRow(
+                title = "Focus breathing scale align",
+                subtitle = "Compensates tiny zoom shift across macro focus steps",
+                checked = cfg.compensateFocusBreathing,
+                accentColor = accentColor,
+                onCheckedChange = { v -> update { it.copy(compensateFocusBreathing = v) } },
+            )
+            FusionToggleRow(
+                title = "Auto-skip blurry / shaken frames",
+                subtitle = "Automatically unchecks soft outlier frames in Review",
+                checked = cfg.autoSkipBlurryFrames,
+                accentColor = accentColor,
+                onCheckedChange = { v -> update { it.copy(autoSkipBlurryFrames = v) } },
+            )
+            FusionToggleRow(
+                title = "Export All-Sharp + Hero Pair",
+                subtitle = "Also saves the single-plane Anchor bokeh photo",
+                checked = cfg.exportHeroPair,
+                accentColor = accentColor,
+                onCheckedChange = { v -> update { it.copy(exportHeroPair = v) } },
             )
             FusionToggleRow(
                 title = "AI depth overlay",

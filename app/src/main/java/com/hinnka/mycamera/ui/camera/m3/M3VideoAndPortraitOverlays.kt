@@ -640,9 +640,80 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 onToggleFrame = viewModel::toggleFocusFusionFrame,
                 onSetAnchor = viewModel::setFocusFusionAnchor,
                 onSelectAll = viewModel::selectAllFocusFusionFrames,
+                onSavePlane = viewModel::saveFocusFusionSinglePlane,
                 onBlend = viewModel::blendFocusFusion,
                 onDiscard = viewModel::discardFocusFusion,
             )
+        }
+    }
+
+    val creativeModesState by com.hinnka.mycamera.camera.CreativeModesStore.state.collectAsState()
+    if (creativeModesState.smartFraming != com.hinnka.mycamera.camera.SmartFramingGuide.OFF) {
+        val guideColor = adaptiveAccent.copy(alpha = 0.55f)
+        Canvas(modifier = Modifier.fillMaxSize().zIndex(8f)) {
+            val w = size.width
+            val h = size.height
+            when (creativeModesState.smartFraming) {
+                com.hinnka.mycamera.camera.SmartFramingGuide.RULE_OF_THIRDS -> {
+                    drawLine(guideColor, Offset(w / 3f, 0f), Offset(w / 3f, h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(0f, h * 2f / 3f), Offset(w, h * 2f / 3f), strokeWidth = 1.5f)
+                }
+                com.hinnka.mycamera.camera.SmartFramingGuide.GOLDEN_SPIRAL -> {
+                    val phi = 0.382f
+                    drawLine(guideColor, Offset(w * phi, 0f), Offset(w * phi, h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(w * (1f - phi), 0f), Offset(w * (1f - phi), h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(0f, h * phi), Offset(w, h * phi), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(0f, h * (1f - phi)), Offset(w, h * (1f - phi)), strokeWidth = 1.5f)
+                }
+                com.hinnka.mycamera.camera.SmartFramingGuide.CENTER_PORTRAIT -> {
+                    drawLine(guideColor, Offset(w / 2f, 0f), Offset(w / 2f, h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(0f, h * 0.36f), Offset(w, h * 0.36f), strokeWidth = 1.5f)
+                }
+                com.hinnka.mycamera.camera.SmartFramingGuide.LEADING_LINES -> {
+                    drawLine(guideColor, Offset(0f, 0f), Offset(w, h), strokeWidth = 1.5f)
+                    drawLine(guideColor, Offset(w, 0f), Offset(0f, h), strokeWidth = 1.5f)
+                }
+                com.hinnka.mycamera.camera.SmartFramingGuide.OFF -> Unit
+            }
+        }
+    }
+
+    if (creativeModesState.directorRunning) {
+        val step = creativeModesState.directorPlan.getOrNull(creativeModesState.directorStepIndex)
+        if (step != null) {
+            Text(
+                text = "DIRECTOR ${creativeModesState.directorStepIndex + 1}/${creativeModesState.directorPlan.size} • ${step.label}",
+                color = Color.Black,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(30f)
+                    .padding(top = 86.dp)
+                    .background(adaptiveAccent, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+
+    if (creativeModesState.hubOpen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(36f)
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable { com.hinnka.mycamera.camera.CreativeModesStore.setHubOpen(false) },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Box(modifier = Modifier.clickable(enabled = false) {}) {
+                com.hinnka.mycamera.ui.camera.CreativeModesHubSheet(
+                    viewModel = viewModel,
+                    accentColor = adaptiveAccent,
+                    onDismiss = { com.hinnka.mycamera.camera.CreativeModesStore.setHubOpen(false) },
+                )
+            }
         }
     }
 }

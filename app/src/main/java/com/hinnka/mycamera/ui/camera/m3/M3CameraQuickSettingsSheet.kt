@@ -1007,6 +1007,41 @@ private fun M3QuickSettingsSheetContent(
                         .background(colorScheme.surfaceContainerHighest)
                         .clickable(role = Role.Button) {
                             actions.onDismiss()
+                            com.hinnka.mycamera.camera.CreativeModesStore.setHubOpen(true)
+                        }
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Creative Modes & Focus Fusion",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                        )
+                        Icon(
+                            imageVector = AppIcons.AutoAwesome,
+                            contentDescription = null,
+                            tint = colorScheme.expressiveVividAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button) {
+                            actions.onDismiss()
                             com.hinnka.mycamera.camera.ProPhotoControlsStore.setSheetOpen(true)
                         }
                         .padding(horizontal = 16.dp)

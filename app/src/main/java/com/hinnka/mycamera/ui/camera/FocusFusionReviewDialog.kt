@@ -71,6 +71,7 @@ fun FocusFusionReviewDialog(
     onToggleFrame: (Int) -> Unit,
     onSetAnchor: (Int) -> Unit,
     onSelectAll: () -> Unit,
+    onSavePlane: ((FocusFusionFrame) -> Unit)? = null,
     onBlend: () -> Unit,
     onDiscard: () -> Unit,
 ) {
@@ -253,7 +254,15 @@ fun FocusFusionReviewDialog(
                     enabled = !isMerging,
                     onClick = onSelectAll,
                 ) {
-                    Text("Select all", color = Color.White, fontSize = 12.sp)
+                    Text("All", color = Color.White, fontSize = 12.sp)
+                }
+                if (onSavePlane != null && activeFrame != null) {
+                    TextButton(
+                        enabled = !isMerging,
+                        onClick = { onSavePlane(activeFrame) },
+                    ) {
+                        Text("Save Plane", color = accentColor, fontSize = 11.sp)
+                    }
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(

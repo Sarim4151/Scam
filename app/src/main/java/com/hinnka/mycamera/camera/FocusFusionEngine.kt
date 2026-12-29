@@ -56,6 +56,9 @@ data class FocusFusionConfig(
     val alignFrames: Boolean = true,
     val autoCropBorders: Boolean = true,
     val aiDepthOverlay: Boolean = false,
+    val compensateFocusBreathing: Boolean = true,
+    val exportHeroPair: Boolean = false,
+    val autoSkipBlurryFrames: Boolean = true,
 ) {
     fun withModeDefaults(newMode: FocusFusionPresetMode): FocusFusionConfig = when (newMode) {
         FocusFusionPresetMode.SMART_AUTO -> copy(
@@ -138,6 +141,69 @@ object FocusFusionEngine {
         }
     }
 
+    /**
+     * Smart DoF / hyperfocal step calculator: estimates the minimum frames needed
+     * for smooth overlapping sharpness across the requested diopter travel.
+     */
+    fun recommendStepCount(
+        minFocusDiopter: Float,
+        farFraction: Float,
+        nearFraction: Float,
+        apertureFStop: Float = 1.8f,
+    ): Int {
+        val limit = minFocusDiopter.takeIf { it.isFinite() && it > 0.1f } ?: 10f
+        val spanDiopters = ((nearFraction - farFraction).coerceIn(0.05f, 1f)) * limit
+        // Typical mobile sensor (~1/1.95"–1/1.5", CoC ≈ 0.005mm, f≈5mm) gives ~0.65–1.3D DoF per step
+        val stepDoF = (0.75f * (apertureFStop / 1.8f)).coerceIn(0.55f, 1.8f)
+        val raw = (spanDiopters / stepDoF).roundToInt() + 1
+        return raw.coerceIn(5, 15)
+    }
+
+    /** Fast sharpness score used to auto-uncheck shaken/blurry frames in Review. */
+    fun scoreFrameSharpness(file: File): Float = runCatching {
+        val bmp = decodeOriented(file, 384) ?: return@runCatching 0f
+        try {
+            val w = bmp.width
+            val h = bmp.height
+            val px = IntArray(w * h)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            var sum = 0.0
+            var count = 0
+            for (y in 2 until h - 2 step 2) {
+                val row = y * w
+                for (x in 2 until w - 2 step 2) {
+                    val idx = row + x
+                    val c = px[idx]
+                    val l = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+                    val cx = px[idx + 1]
+                    val lx = 0.299f * ((cx shr 16) and 0xFF) + 0.587f * ((cx shr 8) and 0xFF) + 0.114f * (cx and 0xFF)
+                    val cy = px[idx + w]
+                    val ly = 0.299f * ((cy shr 16) and 0xFF) + 0.587f * ((cy shr 8) and 0xFF) + 0.114f * (cy and 0xFF)
+                    val g = abs(l - lx) + abs(l - ly)
+                    sum += g * g
+                    count++
+                }
+            }
+            if (count > 0) (sum / count).toFloat() else 0f
+        } finally {
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+    }.getOrDefault(0f)
+
+    /** One-tap standalone export of a single focus plane from the Review screen. */
+    suspend fun saveSinglePlane(
+        context: Context,
+        frame: FocusFusionFrame,
+        jpegQuality: Int = 96,
+    ): Uri? = withContext(Dispatchers.IO) {
+        val bmp = decodeOriented(frame.file, MAX_LONG_EDGE) ?: return@withContext null
+        try {
+            saveWithExif(context, bmp, frame.file, jpegQuality, prefix = "SCAM_PLANE")
+        } finally {
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+    }
+
     fun buildFocusSteps(minFocusDiopter: Float, config: FocusFusionConfig): List<Float> {
         val limit = minFocusDiopter.takeIf { it.isFinite() && it > 0.1f } ?: 10f
         val count = config.frameCount.coerceIn(3, 15)
@@ -162,6 +228,7 @@ object FocusFusionEngine {
 
     data class BlendResult(
         val uri: Uri?,
+        val heroUri: Uri? = null,
         val elapsedMs: Long,
         val mergedCount: Int,
         val error: String? = null,
@@ -230,15 +297,58 @@ object FocusFusionEngine {
 
                     var shiftX = 0
                     var shiftY = 0
+                    var bestScale = 1f
                     if (config.alignFrames && !isAnchorFrame && anchorThumb != null) {
-                        val thumb = buildLumaThumb(bmp, anchorThumbW, anchorThumbH)
-                        val (dxThumb, dyThumb) = estimateTranslation(anchorThumb, thumb, anchorThumbW, anchorThumbH)
-                        shiftX = (dxThumb.toFloat() * w / anchorThumbW.toFloat()).roundToInt()
+                        val candidateScales = if (config.compensateFocusBreathing) {
+                            floatArrayOf(0.985f, 1.0f, 1.015f)
+                        } else {
+                            floatArrayOf(1.0f)
+                        }
+                        var bestErr = Float.MAX_VALUE
+                        var bestDx = 0
+                        var bestDy = 0
+                        for (sc in candidateScales) {
+                            val testBmp = if (sc == 1f) bmp else {
+                                val sw = (w * sc).roundToInt().coerceAtLeast(32)
+                                val sh = (h * sc).roundToInt().coerceAtLeast(32)
+                                Bitmap.createScaledBitmap(bmp, sw, sh, true)
+                            }
+                            val thumb = try {
+                                buildLumaThumb(testBmp, anchorThumbW, anchorThumbH)
+                            } finally {
+                                if (testBmp !== bmp && !testBmp.isRecycled) testBmp.recycle()
+                            }
+                            val (dxThumb, dyThumb, err) = estimateTranslationWithError(
+                                anchorThumb, thumb, anchorThumbW, anchorThumbH
+                            )
+                            if (err < bestErr) {
+                                bestErr = err
+                                bestDx = dxThumb
+                                bestDy = dyThumb
+                                bestScale = sc
+                            }
+                        }
+                        shiftX = (bestDx.toFloat() * w / anchorThumbW.toFloat()).roundToInt()
                             .coerceIn(-w / 14, w / 14)
-                        shiftY = (dyThumb.toFloat() * h / anchorThumbH.toFloat()).roundToInt()
+                        shiftY = (bestDy.toFloat() * h / anchorThumbH.toFloat()).roundToInt()
                             .coerceIn(-h / 14, h / 14)
                         if (abs(shiftX) > maxAbsShiftX) maxAbsShiftX = abs(shiftX)
                         if (abs(shiftY) > maxAbsShiftY) maxAbsShiftY = abs(shiftY)
+                    }
+                    // If focus breathing scale differs, center-resample once into pxBuf
+                    if (bestScale != 1f) {
+                        val sw = (w * bestScale).roundToInt().coerceAtLeast(32)
+                        val sh = (h * bestScale).roundToInt().coerceAtLeast(32)
+                        val tmpScaled = Bitmap.createScaledBitmap(bmp, sw, sh, true)
+                        try {
+                            val cx = ((sw - w) / 2).coerceAtLeast(0)
+                            val cy = ((sh - h) / 2).coerceAtLeast(0)
+                            if (sw >= w && sh >= h) {
+                                tmpScaled.getPixels(pxBuf, 0, w, cx, cy, w, h)
+                            }
+                        } finally {
+                            if (tmpScaled !== bmp && !tmpScaled.isRecycled) tmpScaled.recycle()
+                        }
                     }
 
                     // Fill luminance array
@@ -333,10 +443,13 @@ object FocusFusionEngine {
                 fullBmp
             }
 
-            val uri = saveWithExif(context, outBmp, anchor.file, jpegQuality)
+            val uri = saveWithExif(context, outBmp, anchor.file, jpegQuality, prefix = "SCAM_FUSION")
+            val heroUri = if (config.exportHeroPair && anchorBmp != null) {
+                saveWithExif(context, anchorBmp, anchor.file, jpegQuality, prefix = "SCAM_HERO")
+            } else null
             val elapsed = SystemClock.elapsedRealtime() - t0
-            PLog.i(TAG, "Focus Fusion saved ($usedCount frames, ${outBmp.width}x${outBmp.height}) in ${elapsed}ms -> $uri")
-            BlendResult(uri, elapsed, usedCount, if (uri == null) "Failed to write output photo" else null)
+            PLog.i(TAG, "Focus Fusion saved ($usedCount frames, ${outBmp.width}x${outBmp.height}) in ${elapsed}ms -> $uri (hero=$heroUri)")
+            BlendResult(uri, heroUri, elapsed, usedCount, if (uri == null) "Failed to write output photo" else null)
         } catch (e: Throwable) {
             PLog.e(TAG, "Focus Fusion failed", e)
             BlendResult(null, SystemClock.elapsedRealtime() - t0, 0, e.message ?: "Blend failed")
@@ -408,12 +521,17 @@ object FocusFusionEngine {
         }
     }
 
-    private fun estimateTranslation(ref: FloatArray, cur: FloatArray, w: Int, h: Int): Pair<Int, Int> {
+    private fun estimateTranslationWithError(
+        ref: FloatArray,
+        cur: FloatArray,
+        w: Int,
+        h: Int,
+    ): Triple<Int, Int, Float> {
         var bestDx = 0
         var bestDy = 0
         var bestErr = Float.MAX_VALUE
         val margin = ALIGN_SEARCH_PX + 2
-        if (w <= margin * 2 || h <= margin * 2) return 0 to 0
+        if (w <= margin * 2 || h <= margin * 2) return Triple(0, 0, Float.MAX_VALUE)
 
         for (dy in -ALIGN_SEARCH_PX..ALIGN_SEARCH_PX) {
             for (dx in -ALIGN_SEARCH_PX..ALIGN_SEARCH_PX) {
@@ -439,10 +557,16 @@ object FocusFusionEngine {
                 }
             }
         }
-        return bestDx to bestDy
+        return Triple(bestDx, bestDy, bestErr)
     }
 
-    private fun saveWithExif(context: Context, bmp: Bitmap, anchorFile: File, jpegQuality: Int): Uri? {
+    private fun saveWithExif(
+        context: Context,
+        bmp: Bitmap,
+        anchorFile: File,
+        jpegQuality: Int,
+        prefix: String = "SCAM_FUSION",
+    ): Uri? {
         val tmpFile = File(context.cacheDir, "focus_fusion_out_${System.currentTimeMillis()}.jpg")
         try {
             FileOutputStream(tmpFile).use { out ->
@@ -477,7 +601,7 @@ object FocusFusionEngine {
 
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "SCAM_FUSION_${stamp}.jpg")
+                put(MediaStore.Images.Media.DISPLAY_NAME, "${prefix}_${stamp}.jpg")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
                 put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
