@@ -186,6 +186,14 @@ data class EngineIspProfile(
                 highlightClipThreshold = 0.96f,
             )
 
+            // vivo X500 Natural (neutral balanced ZEISS Natural everyday profile)
+            RawRenderingEngine.VivoX500Natural -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.90f,
+                chromaDenoiseMultiplier = 1.05f,
+                sharpeningMultiplier = 0.90f,
+                highlightClipThreshold = 0.98f,
+            )
+
             // Sony Inspired Natural (true-to-life optical texture, gentle chroma cleanup)
             RawRenderingEngine.SonyInspiredNatural -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.86f,

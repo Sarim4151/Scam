@@ -312,6 +312,7 @@ internal class RawEnginePreviewGl {
                 engine == RawRenderingEngine.Kodak2383 ||
                 engine == RawRenderingEngine.RedIpp2 ||
                 engine == RawRenderingEngine.VivoX500ProMax ||
+                engine == RawRenderingEngine.VivoX500Natural ||
                 engine == RawRenderingEngine.NeutralTone ||
                 engine == RawRenderingEngine.SoftPortrait ||
                 engine == RawRenderingEngine.SilverMonochrome ||

@@ -537,3 +537,39 @@ internal object VivoX500ProMaxToneShader {
 }
 internal class VivoX500ProMaxToneAlgorithm(quad: RawFullscreenQuad) :
     RawRenderingEngineToneAlgorithm(quad, VivoX500ProMaxToneShader.DEFINITION)
+
+// 13. vivo X500 Natural (ZEISS Natural — neutral, balanced, softer everyday & portrait rendition)
+internal object VivoX500NaturalToneShader {
+    val DEFINITION = RawEngineToneShaderDefinition(
+        engineUniforms = "uniform mat3 uOutputTransform;",
+        engineFunctions = """
+            vec3 applyVivoX500Natural(vec3 linearSrgb) {
+                const mat3 M = mat3(
+                     1.022, -0.008, -0.012,
+                    -0.014,  1.016,  0.022,
+                    -0.008, -0.008,  0.990
+                );
+                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
+                float y = dot(rgb, LUMA709);
+                if (y > 1e-5) {
+                    float d = pow(max(y, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.45) * 1.04 + 0.45, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
+                    float toe = smoothstep(0.0, 0.006, y);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe;
+                    rgb *= clamp(linOut / max(y, 1e-5), 0.0, 4.5);
+                }
+                float y2 = dot(rgb, LUMA709);
+                float skin = cmSkinMask(rgb, y2);
+                rgb = cmSplitTone(rgb, vec3(-0.002, 0.001, 0.003) * (1.0 - 0.7 * skin), vec3(0.003, 0.001, -0.002), 0.12, 0.78);
+                float y3 = dot(rgb, LUMA709);
+                rgb = max(mix(vec3(y3), rgb, mix(1.01, 1.00, skin)), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.18, vec3(1.002, 1.000, 0.996));
+                return clamp(rgb, vec3(0.0), vec3(1.0));
+            }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500Natural(color); }
+        """.trimIndent(),
+    )
+}
+internal class VivoX500NaturalToneAlgorithm(quad: RawFullscreenQuad) :
+    RawRenderingEngineToneAlgorithm(quad, VivoX500NaturalToneShader.DEFINITION)

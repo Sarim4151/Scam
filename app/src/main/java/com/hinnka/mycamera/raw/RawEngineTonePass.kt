@@ -110,6 +110,7 @@ internal class RawEngineTonePass(
     private val kodak2383Algorithm = Kodak2383ToneAlgorithm(quad)
     private val redIpp2Algorithm = RedIpp2ToneAlgorithm(quad)
     private val vivoX500ProMaxAlgorithm = VivoX500ProMaxToneAlgorithm(quad)
+    private val vivoX500NaturalAlgorithm = VivoX500NaturalToneAlgorithm(quad)
     private val aces2Algorithm = Aces2ToneAlgorithm(quad)
     private val jp2499Algorithm = Jp2499ToneAlgorithm(quad)
     private val hncsAlgorithm = HncsToneAlgorithm(quad)
@@ -267,6 +268,7 @@ internal class RawEngineTonePass(
             RawRenderingEngine.Kodak2383 -> kodak2383Algorithm
             RawRenderingEngine.RedIpp2 -> redIpp2Algorithm
             RawRenderingEngine.VivoX500ProMax -> vivoX500ProMaxAlgorithm
+            RawRenderingEngine.VivoX500Natural -> vivoX500NaturalAlgorithm
             RawRenderingEngine.Aces2 -> aces2Algorithm
             RawRenderingEngine.Jp2499 -> jp2499Algorithm
             RawRenderingEngine.Hncs -> hncsAlgorithm
@@ -646,6 +648,7 @@ internal class RawEngineTonePass(
                 RawRenderingEngine.Kodak2383 -> Kodak2383ToneShader.DEFINITION
                 RawRenderingEngine.RedIpp2 -> RedIpp2ToneShader.DEFINITION
                 RawRenderingEngine.VivoX500ProMax -> VivoX500ProMaxToneShader.DEFINITION
+                RawRenderingEngine.VivoX500Natural -> VivoX500NaturalToneShader.DEFINITION
                 RawRenderingEngine.Aces2 -> Aces2ToneShader.DEFINITION
                 RawRenderingEngine.Jp2499 -> Jp2499ToneShader.DEFINITION
                 RawRenderingEngine.Hncs -> HncsToneShader.DEFINITION

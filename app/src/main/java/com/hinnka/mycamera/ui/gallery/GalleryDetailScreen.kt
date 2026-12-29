@@ -614,7 +614,19 @@ fun GalleryDetailScreen(
             )
         },
         bottomBar = {
-            GalleryBottomActionBar(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val showNamedVersionsUi by rememberPreference(UserPreferences::galleryNamedVersionsUiEnabled)
+                val showOneTapAiRestore by rememberPreference(UserPreferences::galleryOneTapAiRestoreEnabled)
+                val selectedZoomSrModelId by rememberPreference(UserPreferences::selectedZoomSrModelId)
+                currentPhoto?.takeIf { it.isImage && !isCurrentPhotoProcessing }?.let { photo ->
+                    GalleryVersionsAndRestoreBar(
+                        photoId = photo.id,
+                        showVersions = showNamedVersionsUi,
+                        showOneTapRestore = showOneTapAiRestore,
+                        selectedSrModelId = selectedZoomSrModelId,
+                    )
+                }
+                GalleryBottomActionBar(
                 leadingAction = {
                     GalleryCircleActionButton(
                         icon = Icons.Default.Share,
@@ -814,6 +826,7 @@ fun GalleryDetailScreen(
                     )
                 }
             )
+            }
         },
         containerColor = if (isM3) colorScheme.surface else Color.Black,
         modifier = modifier

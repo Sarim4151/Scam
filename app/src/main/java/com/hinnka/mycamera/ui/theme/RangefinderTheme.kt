@@ -62,6 +62,7 @@ object RangefinderColors {
         RawRenderingEngine.ArriReveal -> Color(0xFF0EA5E9)          // ARRI Broadcast Blue
         RawRenderingEngine.RedIpp2 -> Color(0xFFF43F5E)             // RED Scarlet
         RawRenderingEngine.VivoX500ProMax -> Color(0xFF00A8D6)      // vivo X500 Jewel Cyan-Teal
+        RawRenderingEngine.VivoX500Natural -> Color(0xFF38BDF8)     // ZEISS Natural Sky Blue
         RawRenderingEngine.Aces2 -> Color(0xFF22D3EE)               // ACES Cyan
         RawRenderingEngine.OpenDRT -> Color(0xFFA78BFA)             // OpenDRT Violet
         RawRenderingEngine.AgX -> Color(0xFF818CF8)                 // AgX Indigo
