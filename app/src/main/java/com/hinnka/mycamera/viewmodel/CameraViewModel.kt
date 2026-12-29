@@ -10096,8 +10096,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         tileSize = 256,
                                         scale = 1,
                                         sigma = isoSigma,
+                                    ) ?: com.hinnka.mycamera.ml.DnCnnDenoiser.denoise(
+                                        context = context,
+                                        source = bmp,
+                                        blendStrength = (settings.state.iso / 6400f).coerceIn(0.35f, 0.80f),
                                     )
-                                    if (denoised != null && denoised !== bmp) {
+                                    if (denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = denoised
                                         modified = true
