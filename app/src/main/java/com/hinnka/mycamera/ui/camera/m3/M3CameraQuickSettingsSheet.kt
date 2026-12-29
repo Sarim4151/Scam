@@ -154,6 +154,7 @@ internal data class M3QuickSettingsUiState(
     val cinemaState: com.hinnka.mycamera.video.CinemaMonitoringState = com.hinnka.mycamera.video.CinemaMonitoringState(),
     val audioConsoleOpen: Boolean = false,
     val teleprompterVisible: Boolean = false,
+    val isProfessionalMode: Boolean = false,
 )
 
 @Immutable
@@ -884,6 +885,7 @@ private fun M3QuickSettingsSheetContent(
             val modeDepthKey = when {
                 !isPhoto -> "VIDEO"
                 uiState.macroModeEnabled -> "MACRO"
+                uiState.isProfessionalMode -> "PRO"
                 else -> "PHOTO"
             }
             val modeDepthOn = modeDepthKey in proLabDepthState.depthEnabledModes

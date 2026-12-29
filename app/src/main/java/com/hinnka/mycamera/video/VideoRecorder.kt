@@ -168,9 +168,6 @@ class VideoRecorder(
         var rollingShutterDeshakeEnabled: Boolean = false
 
         @Volatile
-        var audioClipAlertActive: Boolean = false
-
-        @Volatile
         var audioSafetyPadEnabled: Boolean = false
 
         @Volatile

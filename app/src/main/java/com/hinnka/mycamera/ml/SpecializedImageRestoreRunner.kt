@@ -110,10 +110,15 @@ object SpecializedImageRestoreRunner {
         val scale = if (srcLong > maxLong) maxLong.toFloat() / srcLong else 1f
         val workW = max(tileW, (source.width * scale).toInt())
         val workH = max(tileH, (source.height * scale).toInt())
-        val workBmp = if (workW == source.width && workH == source.height) {
-            source
+        val safeSource = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: return source
         } else {
-            Bitmap.createScaledBitmap(source, workW, workH, true)
+            source
+        }
+        val workBmp = if (workW == safeSource.width && workH == safeSource.height) {
+            safeSource
+        } else {
+            Bitmap.createScaledBitmap(safeSource, workW, workH, true)
         }
         try {
             val workPx = IntArray(workW * workH)
@@ -369,7 +374,12 @@ object SpecializedImageRestoreRunner {
     fun inpaint(context: Context, source: Bitmap, mask: Bitmap): Bitmap? {
         if (source.isRecycled || mask.isRecycled) return null
         val loaded = ensureLoaded(context, ID_MIGAN_INPAINT) ?: return null
+        val hwCopy = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+        } else null
+        val workSrc = hwCopy ?: source
         return synchronized(loaded.lock) {
+            try {
             runCatching {
                 val interp = loaded.interpreter
                 val inTensor0 = interp.getInputTensor(0)
@@ -428,7 +438,7 @@ object SpecializedImageRestoreRunner {
                 val cw = right - left
                 val ch = bottom - top
 
-                val cropSrc = Bitmap.createBitmap(source, left, top, cw, ch)
+                val cropSrc = Bitmap.createBitmap(workSrc, left, top, cw, ch)
                 val cropMask = Bitmap.createBitmap(fullMask, left, top, cw, ch)
                 if (fullMask !== mask && !fullMask.isRecycled) fullMask.recycle()
 
@@ -523,6 +533,9 @@ object SpecializedImageRestoreRunner {
             }.onFailure { err ->
                 PLog.w(TAG, "inpaint failed: ${err.message}")
             }.getOrNull()
+            } finally {
+                hwCopy?.let { if (!it.isRecycled) it.recycle() }
+            }
         }
     }
 

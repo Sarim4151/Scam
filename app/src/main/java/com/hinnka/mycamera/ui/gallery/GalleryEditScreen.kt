@@ -2108,9 +2108,12 @@ fun GalleryEditScreen(
                                                     val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                                         val sig = com.hinnka.mycamera.gallery.FilmStockLutCloner.extractSignature(srcBmp)
                                                         val tmp = java.io.File(context.cacheDir, "scam_cloned_${System.currentTimeMillis()}.cube")
-                                                        com.hinnka.mycamera.gallery.FilmStockLutCloner.exportCubeLut(sig, tmp)
-                                                        val text = tmp.readText(Charsets.UTF_8)
-                                                        tmp.delete()
+                                                        val text = try {
+                                                            com.hinnka.mycamera.gallery.FilmStockLutCloner.exportCubeLut(sig, tmp)
+                                                            tmp.readText(Charsets.UTF_8)
+                                                        } finally {
+                                                            tmp.delete()
+                                                        }
                                                         com.hinnka.mycamera.utils.PublicExportHelper.saveTextToDownloads(
                                                             context = context,
                                                             subDir = "Scam_LUTs",
