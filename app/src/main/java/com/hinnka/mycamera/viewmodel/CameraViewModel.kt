@@ -969,7 +969,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val zslRingBuffer = com.hinnka.mycamera.camera.ZslRingBuffer<ByteArray>(
         estimatedFrameBytes = { 16L * 1024L * 1024L },
     )
-    private val zslTrimListener: (Int) -> Unit = { level -> zslRingBuffer.onTrimMemory(level) }
+    val hardwareBufferBurstStaging = com.hinnka.mycamera.camera.HardwareBufferBurstStaging(maxFrames = 6)
+    private val zslTrimListener: (Int) -> Unit = { level ->
+        zslRingBuffer.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            hardwareBufferBurstStaging.clear()
+        }
+    }
 
     private val _quickShotState = MutableStateFlow(com.hinnka.mycamera.camera.QuickShotState())
     val quickShotState = _quickShotState.asStateFlow()
@@ -11265,6 +11271,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        hardwareBufferBurstStaging.clear()
         com.hinnka.mycamera.video.BackgroundRecordingService.stop(getApplication())
         syncCinemaHorizonSensor(false)
         cinemaPullJob?.cancel()
