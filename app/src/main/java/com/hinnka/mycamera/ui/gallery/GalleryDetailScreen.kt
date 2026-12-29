@@ -624,6 +624,10 @@ fun GalleryDetailScreen(
                         showVersions = showNamedVersionsUi,
                         showOneTapRestore = showOneTapAiRestore,
                         selectedSrModelId = selectedZoomSrModelId,
+                        onPhotoUpdated = {
+                            viewModel.invalidatePreviewCache(photo.id)
+                            scope.launch { viewModel.loadPhotos(reset = false) }
+                        },
                     )
                 }
                 GalleryBottomActionBar(

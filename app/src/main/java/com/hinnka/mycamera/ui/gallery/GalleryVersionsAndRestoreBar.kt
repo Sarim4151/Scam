@@ -65,15 +65,36 @@ fun GalleryVersionsAndRestoreBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         versions.forEach { v ->
+            val canRestore = NamedEditVersionStore.hasBackup(context, photoId, v.id)
             Text(
                 text = v.name,
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color.White.copy(alpha = if (canRestore) 0.95f else 0.70f),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(Color(0xB810141A))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                    .border(
+                        1.dp,
+                        if (canRestore) accentColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f),
+                        RoundedCornerShape(999.dp),
+                    )
+                    .clickable(enabled = canRestore && busyLabel == null) {
+                        busyLabel = "restore_${v.id}"
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                val file = GalleryManager.getPhotoFile(context, photoId)
+                                NamedEditVersionStore.restoreBackup(context, photoId, v.id, file)
+                            }
+                            busyLabel = null
+                            Toast.makeText(
+                                context,
+                                if (ok) "Restored ${v.name}" else "No backup saved for ${v.name}",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            if (ok) onPhotoUpdated()
+                        }
+                    }
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
@@ -94,6 +115,14 @@ fun GalleryVersionsAndRestoreBar(
                                 runCatching {
                                     val file = GalleryManager.getPhotoFile(context, photoId)
                                     if (!file.exists()) return@runCatching false
+                                    if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
+                                        NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
+                                        NamedEditVersionStore.save(
+                                            context,
+                                            photoId,
+                                            NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
+                                        )
+                                    }
                                     val srcExif = runCatching { androidx.exifinterface.media.ExifInterface(file.absolutePath) }.getOrNull()
                                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                                     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -139,6 +168,7 @@ fun GalleryVersionsAndRestoreBar(
                                         }
                                         val saved = tmp.renameTo(file)
                                         if (saved) {
+                                            NamedEditVersionStore.saveBackup(context, photoId, "dncnn", file)
                                             NamedEditVersionStore.save(
                                                 context,
                                                 photoId,
@@ -181,8 +211,17 @@ fun GalleryVersionsAndRestoreBar(
                                     val runner = TiledRestorationModelRunner(context.applicationContext)
                                     try {
                                         if (!runner.ensureLoaded(modelFile)) return@runCatching false
+                                        if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
+                                            NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
+                                            NamedEditVersionStore.save(
+                                                context,
+                                                photoId,
+                                                NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
+                                            )
+                                        }
                                         val enhanced = runner.enhancePhotoFileInPlace(file, jpegQuality = 95)
                                         if (enhanced) {
+                                            NamedEditVersionStore.saveBackup(context, photoId, "sr4x", file)
                                             NamedEditVersionStore.save(
                                                 context,
                                                 photoId,
