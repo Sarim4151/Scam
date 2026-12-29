@@ -276,7 +276,11 @@ fun CustomEngineCalibrationSheet(
                                     mimeType = "text/plain",
                                 )
                             }
-                            Toast.makeText(context, "Exported .cube: ${saved ?: "Downloads/Scam_LUTs"}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (saved != null) "Exported .cube: $saved" else "Export failed — check storage permission",
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                 ) {

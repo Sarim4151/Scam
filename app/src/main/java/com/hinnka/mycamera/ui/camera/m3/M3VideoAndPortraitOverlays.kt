@@ -78,7 +78,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(12f)
-                .padding(top = 252.dp, end = 14.dp),
+                .padding(top = 252.dp, end = 66.dp),
         )
     }
 
@@ -116,7 +116,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(12f)
-                .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 356.dp else 252.dp, end = 14.dp),
+                .padding(top = if (cinemaMonitorState.vectorscopeEnabled) 356.dp else 252.dp, end = 66.dp),
         )
     }
 
@@ -299,7 +299,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(12f)
-                .padding(top = 148.dp, end = 14.dp)
+                .padding(top = 148.dp, end = if (state.isProfessionalMode || state.captureMode == CaptureMode.VIDEO) 66.dp else 14.dp)
                 .background(
                     if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
                     RoundedCornerShape(8.dp),
@@ -561,7 +561,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .zIndex(12f)
-                    .padding(top = 222.dp, end = 14.dp)
+                    .padding(top = 222.dp, end = if (state.isProfessionalMode || state.captureMode == CaptureMode.VIDEO) 66.dp else 14.dp)
                     .background(Color(0xD9EF4444), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -580,6 +580,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     val focusFusionState by viewModel.focusFusionState.collectAsState()
     val focusFusionSheetOpen by viewModel.focusFusionSheetOpen.collectAsState()
     if (focusFusionSheetOpen) {
+        androidx.activity.compose.BackHandler { viewModel.focusFusionSheetOpen.value = false }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -691,7 +692,9 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .zIndex(14f)
-                    .padding(top = 148.dp)
+                    .padding(
+                        top = if (focusFusionState.phase == com.hinnka.mycamera.camera.FocusFusionPhase.CAPTURING) 190.dp else 148.dp
+                    )
                     .background(adaptiveAccent, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -729,6 +732,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     }
 
     if (creativeModesState.hubOpen) {
+        androidx.activity.compose.BackHandler { com.hinnka.mycamera.camera.CreativeModesStore.setHubOpen(false) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -755,10 +759,13 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             accentColor = adaptiveAccent,
             onUpdate = { next ->
                 viewModel.updateMacroModeState(next)
-                if (next.aiModelEnabled && next.aiModelMode == "DEPTH_BOKEH") {
-                    com.hinnka.mycamera.camera.ProLabStore.update { cur ->
-                        cur.copy(depthEnabledModes = cur.depthEnabledModes + "MACRO")
+                com.hinnka.mycamera.camera.ProLabStore.update { cur ->
+                    val updatedSet = if (next.enabled && next.aiModelEnabled && next.aiModelMode == "DEPTH_BOKEH") {
+                        cur.depthEnabledModes + "MACRO"
+                    } else {
+                        cur.depthEnabledModes - "MACRO"
                     }
+                    cur.copy(depthEnabledModes = updatedSet)
                 }
             },
             onOpenFocusFusion = { viewModel.focusFusionSheetOpen.value = true },

@@ -459,6 +459,7 @@ object FocusFusionEngine {
         var anchorThumbW = 0
         var anchorThumbH = 0
         var outBmp: Bitmap? = null
+        var scratchRef: ScratchBuffers? = null
         try {
             anchorBmp = decodeOriented(anchor.file, maxEdge)
                 ?: return@withContext BlendResult(null, 0L, 0, "Could not decode anchor frame")
@@ -466,7 +467,7 @@ object FocusFusionEngine {
             val h = anchorBmp.height
             val n = w * h
 
-            val scratch = acquireScratch(n)
+            val scratch = acquireScratch(n).also { scratchRef = it }
             val accR = scratch.accR
             val accG = scratch.accG
             val accB = scratch.accB
@@ -661,6 +662,7 @@ object FocusFusionEngine {
         } finally {
             outBmp?.let { if (!it.isRecycled) it.recycle() }
             anchorBmp?.let { if (!it.isRecycled && it !== outBmp) it.recycle() }
+            scratchRef?.let { releaseScratch(it) }
         }
     }
 

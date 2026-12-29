@@ -1505,6 +1505,11 @@ internal fun M3CameraLayout(
                     if (nextTab != GlassCameraTab.MACRO && viewModel.macroModeState.value.enabled) {
                         viewModel.updateMacroModeState(viewModel.macroModeState.value.copy(enabled = false))
                     }
+                    // Cleanly disable Night-only Photon HDR / JPG Max overrides when leaving NIGHT tab
+                    if (nextTab != GlassCameraTab.NIGHT && rawToneMappingParameters.usePhotonHdr && activeGlassTab == GlassCameraTab.NIGHT) {
+                        onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
+                        viewModel.setUseJpgMax(false)
+                    }
                     when (nextTab) {
                         GlassCameraTab.MACRO -> {
                             onCaptureModeSelected(CameraShootingMode.PHOTO)

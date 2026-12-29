@@ -157,8 +157,8 @@ object OnnxEnhancementRunner {
             val baseSrc = if (source.config == Bitmap.Config.HARDWARE) {
                 source.copy(Bitmap.Config.ARGB_8888, false)?.also { swSrc = it } ?: return null
             } else source
-            // Cap input long edge for 4x SR so accumulator arrays stay safely within mobile RAM.
-            val maxInEdge = if (scale >= 4) 512 else 1280
+            // Cap input long edge relative to scale so accumulator arrays stay safely within mobile RAM.
+            val maxInEdge = (1280 / scale.coerceAtLeast(1)).coerceAtLeast(tileSize)
             val longEdge = maxOf(baseSrc.width, baseSrc.height)
             val working = if (longEdge > maxInEdge) {
                 val ratio = maxInEdge.toFloat() / longEdge.toFloat()

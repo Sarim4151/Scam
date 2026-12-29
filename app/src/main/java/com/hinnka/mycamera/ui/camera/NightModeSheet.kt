@@ -61,13 +61,6 @@ fun NightModeSheet(
             viewModel.nightSightPipeline.startGyroMonitoring()
         }
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            if (!UniversalNightModePlanner.config.value.enabled) {
-                viewModel.nightSightPipeline.stopGyroMonitoring()
-            }
-        }
-    }
 
     val cfg by UniversalNightModePlanner.config.collectAsState()
     val motion by viewModel.nightSightPipeline.motionState.collectAsState()

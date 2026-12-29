@@ -335,7 +335,7 @@ object SpecializedImageRestoreRunner {
             val restored = try {
                 processWholeFrame(interp, inTensor, outTensor, crop, inW, inH, outW, outH, inNchw, outNchw)
             } finally {
-                if (!crop.isRecycled) crop.recycle()
+                if (crop !== source && !crop.isRecycled) crop.recycle()
             }
             try {
                 val basePx = IntArray(cw * ch)
@@ -526,8 +526,8 @@ object SpecializedImageRestoreRunner {
                     result.setPixels(basePx, 0, cw, left, top, cw, ch)
                     result
                 } finally {
-                    if (!cropSrc.isRecycled) cropSrc.recycle()
-                    if (!cropMask.isRecycled) cropMask.recycle()
+                    if (cropSrc !== workSrc && cropSrc !== source && !cropSrc.isRecycled) cropSrc.recycle()
+                    if (cropMask !== mask && !cropMask.isRecycled) cropMask.recycle()
                     if (!patch.isRecycled) patch.recycle()
                 }
             }.onFailure { err ->

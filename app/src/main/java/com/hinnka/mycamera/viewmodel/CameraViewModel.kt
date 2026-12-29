@@ -4855,7 +4855,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun resolveActiveRenderingEngine(): RawRenderingEngine {
-        if (!state.value.isProfessionalMode) return RawRenderingEngine.Standard
         return userPreferencesRepository.current.rawRenderingEngine
     }
 
@@ -5837,7 +5836,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }.distinctUntilChanged(),
             ) { prefs, dcps, (lens, isLinearRawCapture, isProfessionalMode) ->
                 val (lensId, sensorSizeGroup) = lens
-                val settings = if (prefs.phantomMode || !isProfessionalMode) null else {
+                val settings = if (prefs.phantomMode) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
                     val engine = resolveCaptureRawRenderingEngine(prefs)
                     val tone = resolveCaptureRawToneMappingParameters(prefs, lensId, sensorSizeGroup)
@@ -6582,9 +6581,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
-        // The rendering engine is a Pro-mode feature; never let a late resolver result or
-        // a stale state restore re-enable it in regular photo/video modes.
-        val effectivePlan = plan?.takeIf { state.value.isProfessionalMode }
+        val effectivePlan = plan
         val previousPlan = yuvEnginePreviewPlan
         if (previousPlan === effectivePlan) return
         yuvEnginePreviewPlan = effectivePlan
@@ -6603,8 +6600,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             var lastFailure: String? = null
             suspend fun resolve(source: RawEnginePreviewSource?) {
                 val result = withContext(Dispatchers.Default) { runCatching { resolver.resolve(source) } }
-                if (!state.value.isProfessionalMode ||
-                    cameraController.yuvEnginePreviewSession.value !== session ||
+                if (cameraController.yuvEnginePreviewSession.value !== session ||
                     state.value.currentCameraId != session.lensId ||
                     (resolver.needsCameraMetadata && source?.cameraId != session.source.value?.cameraId)
                 ) return
@@ -7236,9 +7232,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         com.hinnka.mycamera.camera.ShutterHapticPack.ensureLoaded(getApplication())
         com.hinnka.mycamera.camera.ShutterHapticPack.performShutterHaptic(getApplication())
         if (macroCfg.enabled && macroCfg.focusStackEnabled) {
+            val minFocus = state.value.minimumFocusDistance.takeIf { it.isFinite() && it > 0.1f } ?: 10f
             startFocusBracket(
-                near = 0.08f,
-                far = 0.85f,
+                near = minFocus * 0.85f,
+                far = minFocus * 0.08f,
                 count = macroCfg.focusStackFrames.coerceIn(5, 9),
                 autoMerge = true,
             )
@@ -9794,9 +9791,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             if (isRawCapture && GalleryManager.getPhotoFile(context, photoId).length() == 0L) return
-            // In Pro mode non-RAW JPEG saves apply the active RawRenderingEngine preview atlas;
-            // outside Pro the engine must have no capture-time effect at all.
-            val applyPreviewEngine = !isRawCapture && settings.state.isProfessionalMode
+            // Non-RAW JPEG saves apply the active RawRenderingEngine preview atlas across all photo modes
+            // so saved photos match the live viewfinder identically.
+            val applyPreviewEngine = !isRawCapture && !settings.preferences.phantomMode
             val activeEnginePlan = if (applyPreviewEngine) {
                 yuvEnginePreviewPlan ?: currentEnginePreviewSettings.value?.let { previewSettings ->
                     withContext(Dispatchers.Default) {

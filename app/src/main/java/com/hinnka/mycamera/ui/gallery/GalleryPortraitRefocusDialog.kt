@@ -132,7 +132,7 @@ fun GalleryPortraitRefocusDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(enabled = !isApplying, onClick = onDismiss) { Text("Cancel") }
         },
     )
 }

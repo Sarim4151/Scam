@@ -184,7 +184,7 @@ class VideoRecorder(
 
         /** Downsamples a model disparity map into a compact 64x48 R8 mask for fast GL upload. */
         fun updateDepthMask(srcWidth: Int, srcHeight: Int, values: FloatArray) {
-            if (srcWidth <= 0 || srcHeight <= 0 || values.isEmpty()) return
+            if (srcWidth <= 0 || srcHeight <= 0 || values.size.toLong() < srcWidth.toLong() * srcHeight.toLong()) return
             val dstW = 64
             val dstH = 48
             var minV = Float.POSITIVE_INFINITY

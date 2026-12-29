@@ -259,7 +259,7 @@ class DepthEstimator(context: Context, private val model: DepthModel.Estimator =
         val width = contract.inputWidth
         val height = contract.inputHeight
         val swInput = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && inputBitmap.config == Bitmap.Config.HARDWARE) {
-            inputBitmap.copy(Bitmap.Config.ARGB_8888, false) ?: inputBitmap
+            inputBitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return IntArray(0)
         } else {
             inputBitmap
         }
