@@ -445,3 +445,131 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+/// Step 4: Tiled CLAHE (Contrast Limited Adaptive Histogram Equalization) on luminance
+/// with bilinear CDF interpolation between tile centers (zero block seams, hue-preserving).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeClaheLuminance(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    grid_size: jint,
+    clip_limit: jfloat,
+    blend_strength: jfloat,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 16 || h < 16 || blend_strength <= 0.01 {
+        return 0;
+    }
+    let len = w.saturating_mul(h);
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+
+    let gx = grid_size.clamp(2, 16) as usize;
+    let gy = gx;
+    let tile_w = (w as f32) / (gx as f32);
+    let tile_h = (h as f32) / (gy as f32);
+
+    // Parallel luminance extraction
+    let lum: Vec<f32> = px.par_iter().map(|&c| argb_luma(c)).collect();
+
+    // Build clipped & redistributed CDF LUT per tile (256 bins)
+    let mut cdfs = vec![0.0f32; gx * gy * 256];
+    let clip_factor = clip_limit.clamp(1.0, 6.0);
+    cdfs.par_chunks_mut(256).enumerate().for_each(|(tid, lut)| {
+        let tx = tid % gx;
+        let ty = tid / gx;
+        let x0 = ((tx as f32) * tile_w).floor() as usize;
+        let x1 = (((tx + 1) as f32) * tile_w).ceil().min(w as f32) as usize;
+        let y0 = ((ty as f32) * tile_h).floor() as usize;
+        let y1 = (((ty + 1) as f32) * tile_h).ceil().min(h as f32) as usize;
+
+        let mut hist = [0u32; 256];
+        let mut total = 0u32;
+        for y in y0..y1 {
+            let row = y * w;
+            for x in x0..x1 {
+                let b = lum[row + x].round().clamp(0.0, 255.0) as usize;
+                hist[b] += 1;
+                total += 1;
+            }
+        }
+        if total == 0 {
+            for i in 0..256 {
+                lut[i] = i as f32;
+            }
+            return;
+        }
+        let max_bin = ((total as f32 / 256.0) * clip_factor).max(1.0) as u32;
+        let mut excess = 0u32;
+        for b in hist.iter_mut() {
+            if *b > max_bin {
+                excess += *b - max_bin;
+                *b = max_bin;
+            }
+        }
+        let inc = excess / 256;
+        let rem = (excess % 256) as usize;
+        for (i, b) in hist.iter_mut().enumerate() {
+            *b += inc + if i < rem { 1 } else { 0 };
+        }
+        let inv_total = 255.0 / (total as f32);
+        let mut cum = 0u32;
+        for i in 0..256 {
+            cum += hist[i];
+            lut[i] = (cum as f32) * inv_total;
+        }
+    });
+
+    // Parallel bilinear CDF mapping + hue-preserving RGB scaling
+    let alpha = blend_strength.clamp(0.0, 1.0);
+    let mut out = vec![0i32; len];
+    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let fy = ((y as f32) + 0.5) / tile_h - 0.5;
+        let ty0 = fy.floor().clamp(0.0, (gy - 1) as f32) as usize;
+        let ty1 = (ty0 + 1).min(gy - 1);
+        let wy = (fy - (ty0 as f32)).clamp(0.0, 1.0);
+        let wy0 = 1.0 - wy;
+        let base = y * w;
+
+        for x in 0..w {
+            let fx = ((x as f32) + 0.5) / tile_w - 0.5;
+            let tx0 = fx.floor().clamp(0.0, (gx - 1) as f32) as usize;
+            let tx1 = (tx0 + 1).min(gx - 1);
+            let wx = (fx - (tx0 as f32)).clamp(0.0, 1.0);
+            let wx0 = 1.0 - wx;
+
+            let i = base + x;
+            let old_l = lum[i];
+            let bin = old_l.round().clamp(0.0, 255.0) as usize;
+            let c00 = cdfs[(ty0 * gx + tx0) * 256 + bin];
+            let c10 = cdfs[(ty0 * gx + tx1) * 256 + bin];
+            let c01 = cdfs[(ty1 * gx + tx0) * 256 + bin];
+            let c11 = cdfs[(ty1 * gx + tx1) * 256 + bin];
+            let eq_l = wy0 * (wx0 * c00 + wx * c10) + wy * (wx0 * c01 + wx * c11);
+            let new_l = old_l + (eq_l - old_l) * alpha;
+            let scale = if old_l > 1.0 {
+                (new_l / old_l).clamp(0.4, 2.5)
+            } else {
+                1.0
+            };
+            let c = px[i];
+            let a = (c >> 24) & 0xFF;
+            let r = (((c >> 16) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            let g = (((c >> 8) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            let b = ((c & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+            row[x] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &out).is_ok() {
+        1
+    } else {
+        0
+    }
+}

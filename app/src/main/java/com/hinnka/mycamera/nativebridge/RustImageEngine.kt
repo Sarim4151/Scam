@@ -146,4 +146,32 @@ object RustImageEngine {
             nativeRobustBurstMerge(refPixels, candPixels, width, height, shiftX, shiftY, huberDelta, accR, accG, accB, accW) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeClaheLuminance(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        gridSize: Int,
+        clipLimit: Float,
+        blendStrength: Float,
+    ): Int
+
+    /**
+     * Step 4: Parallel tiled CLAHE luminance local-contrast rescue (`rayon`) with bilinear CDF
+     * interpolation (zero block seams, hue-preserving). Mutates [pixels] in-place.
+     */
+    fun claheLuminanceInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        gridSize: Int = 8,
+        clipLimit: Float = 2.0f,
+        blendStrength: Float = 0.35f,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 16 || height < 16) return false
+        return runCatching {
+            nativeClaheLuminance(pixels, width, height, gridSize, clipLimit, blendStrength) == 1
+        }.getOrDefault(false)
+    }
 }
