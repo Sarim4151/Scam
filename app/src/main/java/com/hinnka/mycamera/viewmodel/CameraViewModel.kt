@@ -5297,10 +5297,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val sensorSizeGroup = camera.getCurrentCameraInfo()?.sensorSizeGroup
                 view.setPreviewRawChannel(cameraController.previewRawChannel)
                 view.setEnginePreview(
-                    currentEnginePreviewSettings.value.takeIf { camera.isProfessionalMode }
+                    currentEnginePreviewSettings.value
                 )
                 view.setYuvEnginePreview(
-                    yuvEnginePreviewPlan.takeIf { camera.isProfessionalMode }
+                    yuvEnginePreviewPlan
                 )
                 view.setAdaptivePreviewSettings(
                     prefs.resolveRawAdaptivePreviewSettings(camera.currentCameraId, sensorSizeGroup),
@@ -6639,10 +6639,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         glSurfaceView?.let { view ->
             val isProfessionalMode = state.value.isProfessionalMode
             view.setEnginePreview(
-                currentEnginePreviewSettings.value.takeIf { isProfessionalMode }
+                currentEnginePreviewSettings.value
             )
             view.setYuvEnginePreview(
-                yuvEnginePreviewPlan.takeIf { isProfessionalMode }
+                yuvEnginePreviewPlan
             )
             view.setCameraPreviewLooks(
                 currentBaselineLutConfig, currentBaselineRecipeParams.value, look.config, look.recipe,

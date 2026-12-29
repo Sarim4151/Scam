@@ -298,8 +298,8 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .zIndex(21f)
-                .padding(top = 50.dp, end = 14.dp)
+                .zIndex(12f)
+                .padding(top = 152.dp, end = 14.dp)
                 .background(
                     if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
                     RoundedCornerShape(8.dp),
