@@ -66,6 +66,7 @@ object ZoomProSuite {
             }
             val px = IntArray(w * h)
             work.getPixels(px, 0, w, 0, 0, w, h)
+            com.hinnka.mycamera.nativebridge.RustImageEngine.laplacianSharpness(px, w, h)?.let { return it }
             val luma = FloatArray(w * h)
             for (i in px.indices) {
                 val p = px[i]
@@ -126,8 +127,13 @@ object ZoomProSuite {
         return try {
             val px = IntArray(n)
             source.getPixels(px, 0, w, 0, 0, w, h)
-            val out = px.copyOf()
             val gain = strength.coerceIn(0f, 0.8f)
+            if (com.hinnka.mycamera.nativebridge.RustImageEngine.adaptiveTextContrastRescueInPlace(px, w, h, gain)) {
+                return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                    setPixels(px, 0, w, 0, 0, w, h)
+                }
+            }
+            val out = px.copyOf()
 
             for (y in 1 until h - 1) {
                 val row = y * w

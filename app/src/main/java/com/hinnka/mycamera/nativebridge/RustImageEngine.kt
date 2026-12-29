@@ -1,0 +1,48 @@
+package com.hinnka.mycamera.nativebridge
+
+import com.hinnka.mycamera.utils.PLog
+
+/**
+ * JNI bridge for the native Rust imaging core (`libscam_core_rs.so`, arm64-v8a).
+ * Gracefully reports [isAvailable] = false if the native library is absent so callers
+ * can fall back to the pure-Kotlin implementation with zero crash risk.
+ */
+object RustImageEngine {
+    private const val TAG = "RustImageEngine"
+
+    val isAvailable: Boolean = runCatching {
+        System.loadLibrary("scam_core_rs")
+        true
+    }.onFailure {
+        PLog.w(TAG, "libscam_core_rs.so unavailable, using Kotlin fallback: ${it.message}")
+    }.getOrDefault(false)
+
+    @JvmStatic
+    private external fun nativeLaplacianSharpness(pixels: IntArray, width: Int, height: Int): Float
+
+    @JvmStatic
+    private external fun nativeAdaptiveTextContrastRescue(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strength: Float,
+    ): Int
+
+    fun laplacianSharpness(pixels: IntArray, width: Int, height: Int): Float? {
+        if (!isAvailable || pixels.isEmpty() || width < 3 || height < 3) return null
+        return runCatching { nativeLaplacianSharpness(pixels, width, height) }.getOrNull()
+    }
+
+    /** Mutates [pixels] in-place with dual-scale f32 edge-gated text-contrast rescue. */
+    fun adaptiveTextContrastRescueInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strength: Float,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 5 || height < 5) return false
+        return runCatching {
+            nativeAdaptiveTextContrastRescue(pixels, width, height, strength) == 1
+        }.getOrDefault(false)
+    }
+}
