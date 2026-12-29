@@ -599,6 +599,7 @@ private fun engineColorDna(engine: RawRenderingEngine): List<Color> = when (engi
     RawRenderingEngine.ArriReveal -> listOf(Color(0xFF14181E), Color(0xFF4E5C6B), Color(0xFFD6AD94), Color(0xFFF4F1EC))
     RawRenderingEngine.Kodak2383 -> listOf(Color(0xFF0B1C20), Color(0xFF2D5D63), Color(0xFFE0A46B), Color(0xFFFAF0DC))
     RawRenderingEngine.RedIpp2 -> listOf(Color(0xFF121216), Color(0xFF495264), Color(0xFFC95A52), Color(0xFFF3F1EF))
+    RawRenderingEngine.VivoX500ProMax -> listOf(Color(0xFF0D2024), Color(0xFF1E6E78), Color(0xFFFF7A18), Color(0xFFF4EFE8))
     RawRenderingEngine.Aces2 -> listOf(Color(0xFF111318), Color(0xFF47627E), Color(0xFFD9A386), Color(0xFFF8F7F4))
     RawRenderingEngine.Jp2499 -> listOf(Color(0xFF161312), Color(0xFF6B5349), Color(0xFFE0A485), Color(0xFFF7F2EA))
     RawRenderingEngine.ApplePhotonic -> listOf(Color(0xFF181615), Color(0xFF6C635C), Color(0xFFE2AE8F), Color(0xFFFAF6F0))
@@ -640,6 +641,7 @@ private fun engineShortLabel(engine: RawRenderingEngine): String = when (engine)
     RawRenderingEngine.ArriReveal -> "ARRI"
     RawRenderingEngine.Kodak2383 -> "2383"
     RawRenderingEngine.RedIpp2 -> "RED"
+    RawRenderingEngine.VivoX500ProMax -> "VIVO X500"
     RawRenderingEngine.Aces2 -> "ACES2"
     RawRenderingEngine.Jp2499 -> "JP2499"
 }

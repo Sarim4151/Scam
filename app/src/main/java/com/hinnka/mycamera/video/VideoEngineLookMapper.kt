@@ -22,6 +22,7 @@ object VideoEngineLookMapper {
         RawRenderingEngine.ArriReveal -> ColorRecipeParams(contrast = 0.96f, saturation = 0.92f, fade = 0.04f, highlights = -0.32f, shadows = 0.14f, temperature = 0.02f)
         RawRenderingEngine.Kodak2383 -> ColorRecipeParams(contrast = 1.28f, saturation = 1.06f, highlights = -0.16f, shadows = -0.18f, temperature = 0.10f, tint = -0.02f)
         RawRenderingEngine.RedIpp2 -> ColorRecipeParams(contrast = 1.18f, saturation = 1.06f, highlights = -0.24f, shadows = -0.06f, clarity = 0.10f)
+        RawRenderingEngine.VivoX500ProMax -> ColorRecipeParams(exposure = -0.10f, contrast = 1.16f, saturation = 1.12f, highlights = -0.22f, shadows = -0.10f, temperature = 0.06f, tint = -0.02f, clarity = 0.22f, vignette = -0.22f)
         RawRenderingEngine.ApplePhotonic -> ColorRecipeParams(contrast = 1.04f, saturation = 0.97f, highlights = -0.20f, shadows = 0.12f, temperature = 0.03f)
         RawRenderingEngine.GalaxyS26 -> ColorRecipeParams(contrast = 1.08f, saturation = 1.05f, highlights = -0.14f, shadows = 0.08f)
         RawRenderingEngine.SamsungIvory -> ColorRecipeParams(contrast = 0.94f, saturation = 0.92f, fade = 0.06f, highlights = -0.22f, shadows = 0.10f, temperature = 0.08f)

@@ -61,6 +61,7 @@ object RangefinderColors {
         RawRenderingEngine.Kodak2383 -> Color(0xFFFACC15)           // Kodak Cinema Gold
         RawRenderingEngine.ArriReveal -> Color(0xFF0EA5E9)          // ARRI Broadcast Blue
         RawRenderingEngine.RedIpp2 -> Color(0xFFF43F5E)             // RED Scarlet
+        RawRenderingEngine.VivoX500ProMax -> Color(0xFF00A8D6)      // vivo X500 Jewel Cyan-Teal
         RawRenderingEngine.Aces2 -> Color(0xFF22D3EE)               // ACES Cyan
         RawRenderingEngine.OpenDRT -> Color(0xFFA78BFA)             // OpenDRT Violet
         RawRenderingEngine.AgX -> Color(0xFF818CF8)                 // AgX Indigo

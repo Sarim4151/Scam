@@ -1509,6 +1509,7 @@ private fun rawRenderingEngineName(engine: RawRenderingEngine): String {
         RawRenderingEngine.ArriReveal -> "ARRI LogC3 Reveal"
         RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print"
         RawRenderingEngine.RedIpp2 -> "RED IPP2"
+        RawRenderingEngine.VivoX500ProMax -> "vivo X500 Pro Max"
         RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
         RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
     }
@@ -1548,6 +1549,7 @@ private fun rawColorEngineDescription(engine: RawRenderingEngine): String {
         RawRenderingEngine.ArriReveal -> "ARRI LogC3 / Reveal Display (Alexa Mini LF): wide tonal latitude, smooth rolled-off highlights, and natural skin rendition."
         RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print Film: deep teal-slate blacks, warm golden highlights, and subtractive theatrical print saturation."
         RawRenderingEngine.RedIpp2 -> "RED IPP2 (Log3G10 Medium / Soft): punchy modern cinema contrast, rich reds/blues, and graceful extended highlight roll-off."
+        RawRenderingEngine.VivoX500ProMax -> "vivo X500 Pro Max (MIUI Reference): dense -0.10 EV midtones, cool teal/emerald shadows, luminous amber-orange highlights, soft filmic roll-off, and crisp halo-free acutance."
         RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2_description)
         RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499_description)
     }

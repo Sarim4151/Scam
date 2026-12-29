@@ -178,6 +178,14 @@ data class EngineIspProfile(
                 highlightClipThreshold = 0.99f,
             )
 
+            // vivo X500 Pro Max (clean bokeh, crisp high-acutance subject detail, soft highlight knee)
+            RawRenderingEngine.VivoX500ProMax -> EngineIspProfile(
+                lumaDenoiseMultiplier = 0.80f,
+                chromaDenoiseMultiplier = 1.08f,
+                sharpeningMultiplier = 1.08f,
+                highlightClipThreshold = 0.96f,
+            )
+
             // Sony Inspired Natural (true-to-life optical texture, gentle chroma cleanup)
             RawRenderingEngine.SonyInspiredNatural -> EngineIspProfile(
                 lumaDenoiseMultiplier = 0.86f,

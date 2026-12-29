@@ -219,6 +219,12 @@ enum class RawRenderingEngine(
         defaultExposureCompensationEv = 0f,
         exposureCompensationDomain = RawExposureCompensationDomain.Linear
     ),
+    VivoX500ProMax(
+        shaderId = 35,
+        workingColorSpace = ColorSpace.SRGB,
+        defaultExposureCompensationEv = -0.10f,
+        exposureCompensationDomain = RawExposureCompensationDomain.Linear
+    ),
     ;
 
     val isFotufilm: Boolean

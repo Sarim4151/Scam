@@ -3536,7 +3536,8 @@ class RawDemosaicProcessor {
                 RawRenderingEngine.RicohPositiveFilm,
                 RawRenderingEngine.ArriReveal,
                 RawRenderingEngine.Kodak2383,
-                RawRenderingEngine.RedIpp2 -> true
+                RawRenderingEngine.RedIpp2,
+                RawRenderingEngine.VivoX500ProMax -> true
             }
             val outputTargetSpace = resolveTargetColorSpace(useP3ColorSpace)
             android.util.Log.d(

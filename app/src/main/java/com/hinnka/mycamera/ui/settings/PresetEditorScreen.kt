@@ -492,6 +492,7 @@ fun PresetEditorScreen(
                             RawRenderingEngine.ArriReveal -> "ARRI LogC3 Reveal"
                             RawRenderingEngine.Kodak2383 -> "Kodak 2383 Print"
                             RawRenderingEngine.RedIpp2 -> "RED IPP2"
+                            RawRenderingEngine.VivoX500ProMax -> "vivo X500 Pro Max"
                             RawRenderingEngine.Aces2 -> stringResource(R.string.settings_raw_color_engine_aces2)
                             RawRenderingEngine.Jp2499 -> stringResource(R.string.settings_raw_color_engine_jp2499)
                         }

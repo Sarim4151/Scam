@@ -1925,6 +1925,7 @@ private fun glassEngineShortName(engine: RawRenderingEngine): String = when (eng
     RawRenderingEngine.ArriReveal -> "ARRI"
     RawRenderingEngine.Kodak2383 -> "2383"
     RawRenderingEngine.RedIpp2 -> "RED"
+    RawRenderingEngine.VivoX500ProMax -> "VIVO X500"
     RawRenderingEngine.Aces2 -> "ACES2"
     RawRenderingEngine.Jp2499 -> "JP2499"
 }

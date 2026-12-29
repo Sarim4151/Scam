@@ -476,3 +476,59 @@ internal object RedIpp2ToneShader {
 }
 internal class RedIpp2ToneAlgorithm(quad: RawFullscreenQuad) :
     RawRenderingEngineToneAlgorithm(quad, RedIpp2ToneShader.DEFINITION)
+
+// 12. vivo X500 Pro Max (Reference-matched Telephoto Wildlife / Cyan-Teal vs. Amber-Orange)
+internal object VivoX500ProMaxToneShader {
+    val DEFINITION = RawEngineToneShaderDefinition(
+        engineUniforms = "uniform mat3 uOutputTransform;",
+        engineFunctions = """
+            vec3 applyVivoX500ProMax(vec3 linearSrgb) {
+                // Reference-matched column-major RGB matrix:
+                // pushes amber/orange warmth, jewel cyan-teal blues, and deep emerald greens.
+                const mat3 M = mat3(
+                     1.08, -0.02, -0.04,
+                    -0.05,  1.05,  0.08,
+                    -0.03, -0.03,  0.96
+                );
+                // -0.10 EV dense exposure bias
+                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.933;
+                float y = dot(rgb, LUMA709);
+                if (y > 1e-5) {
+                    // Punchy S-curve around 0.44 display pivot with tight grounded black toe
+                    float d = pow(max(y, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.44) * 1.16 + 0.44, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.38);
+                    float toe = smoothstep(0.0, 0.015, y);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe;
+                    // Subtle warm-neutral highlight roll-off protecting bright plumage/white patches
+                    float gain = clamp(linOut / max(y, 1e-5), 0.0, 5.0);
+                    rgb *= gain;
+                }
+                float y2 = dot(rgb, LUMA709);
+                float skin = cmSkinMask(rgb, y2);
+                // Cool teal/slate-green shadow split-tint & subtle warm highlight tint
+                rgb = cmSplitTone(
+                    rgb,
+                    vec3(-0.012, 0.004, 0.016) * (1.0 - 0.6 * skin),
+                    vec3(0.012, 0.004, -0.008),
+                    0.18,
+                    0.70
+                );
+                // Selective vibrance + saturation for jewel cyan-teal / amber-orange separation
+                float y3 = dot(rgb, LUMA709);
+                float maxC = max(rgb.r, max(rgb.g, rgb.b));
+                float minC = min(rgb.r, min(rgb.g, rgb.b));
+                float chroma = clamp(maxC - minC, 0.0, 1.0);
+                float vibBoost = 1.0 + 0.24 * (1.0 - chroma);
+                float sat = mix(1.10 * vibBoost, 1.04, skin);
+                rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
+                // Soft filmic highlight shoulder starting at 0.70
+                rgb = cmShoulder(rgb, 0.70, 1.0, 0.18, vec3(1.01, 1.00, 0.985));
+                return clamp(rgb, vec3(0.0), vec3(1.0));
+            }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500ProMax(color); }
+        """.trimIndent(),
+    )
+}
+internal class VivoX500ProMaxToneAlgorithm(quad: RawFullscreenQuad) :
+    RawRenderingEngineToneAlgorithm(quad, VivoX500ProMaxToneShader.DEFINITION)
