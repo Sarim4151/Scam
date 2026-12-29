@@ -1,6 +1,9 @@
 package com.hinnka.mycamera.camera
 
 import androidx.compose.ui.graphics.Color
+import com.hinnka.mycamera.data.UserPreferences
+import com.hinnka.mycamera.video.AudioConsoleController
+import com.hinnka.mycamera.video.MicIsolationMode
 
 /**
  * Zero-latency in-memory mirror of every toggle in `ModeUpgradesSettingsSection`
@@ -37,6 +40,38 @@ object ModeUpgradeRuntimeState {
     @Volatile var galleryNamedVersionsUiEnabled: Boolean = true
     @Volatile var galleryBatchExportEnabled: Boolean = true
     @Volatile var galleryOneTapAiRestoreEnabled: Boolean = true
+
+    fun hydrateFrom(prefs: UserPreferences) {
+        hdrHighlightProtectEnabled = prefs.hdrHighlightProtectEnabled
+        smartActionFreezeEnabled = prefs.smartActionFreezeEnabled
+        autoInSensorCrop50MpEnabled = prefs.autoInSensorCrop50MpEnabled
+        zebraThresholdPercent = prefs.zebraThresholdPercent
+        focusPeakingColorName = prefs.focusPeakingColorName
+        splitClippingBlinkiesEnabled = prefs.splitClippingBlinkiesEnabled
+        macroAutoPeakingBoostEnabled = prefs.macroAutoPeakingBoostEnabled
+        macroFlashDiffuserEnabled = prefs.macroFlashDiffuserEnabled
+        macroGyroStillShutterEnabled = prefs.macroGyroStillShutterEnabled
+        nightBundledModelChoice = prefs.nightBundledModelChoice
+        nightSkyForegroundSplitEnabled = prefs.nightSkyForegroundSplitEnabled
+        nightTripodAutoLongEnabled = prefs.nightTripodAutoLongEnabled
+        portraitFacePriorityAeEnabled = prefs.portraitFacePriorityAeEnabled
+        portraitEdgeRefineEnabled = prefs.portraitEdgeRefineEnabled
+        portraitApertureRampEnabled = prefs.portraitApertureRampEnabled
+        hybridCoarseDepthEnabled = prefs.hybridCoarseDepthEnabled
+        videoBackgroundRecordingEnabled = prefs.videoBackgroundRecordingEnabled
+        videoAudioFilterMode = prefs.videoAudioFilterMode
+        videoThermalAutoStepDownEnabled = prefs.videoThermalAutoStepDownEnabled
+        galleryNamedVersionsUiEnabled = prefs.galleryNamedVersionsUiEnabled
+        galleryBatchExportEnabled = prefs.galleryBatchExportEnabled
+        galleryOneTapAiRestoreEnabled = prefs.galleryOneTapAiRestoreEnabled
+        AudioConsoleController.applyIsolationMode(
+            when (prefs.videoAudioFilterMode) {
+                "WIND_CUT" -> MicIsolationMode.WIND_CUT
+                "VOICE_FOCUS" -> MicIsolationMode.VOICE_FOCUS
+                else -> MicIsolationMode.OFF
+            }
+        )
+    }
 
     fun peakingColor(): Color = when (focusPeakingColorName.uppercase()) {
         "RED" -> Color(0xFFFF4D36)

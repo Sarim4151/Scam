@@ -1080,6 +1080,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val keepManualEngineOnModeSwitch = _keepManualEngineOnModeSwitch.asStateFlow()
 
     init {
+        com.hinnka.mycamera.camera.ModeUpgradeRuntimeState.hydrateFrom(userPreferencesRepository.current)
+        zslRingBuffer.setEnabled(userPreferencesRepository.current.zslEnabled)
         if (userPreferencesRepository.current.subjectDetailBoostPref) {
             com.hinnka.mycamera.utils.UniversalEngineFxStore.update { it.copy(subjectDetailBoost = true) }
         }

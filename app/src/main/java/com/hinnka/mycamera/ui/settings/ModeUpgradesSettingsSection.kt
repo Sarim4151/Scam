@@ -66,6 +66,18 @@ fun ModeUpgradesSettingsSection(
         )
     }
     var da3Downloading by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(da3Downloading) {
+        if (!da3Downloading) return@LaunchedEffect
+        repeat(120) {
+            kotlinx.coroutines.delay(1_500L)
+            if (DepthModelManager.installedModelFileOrNull(context, DepthModel.DEPTH_ANYTHING_V3) != null) {
+                da3Installed = true
+                da3Downloading = false
+                return@LaunchedEffect
+            }
+        }
+        da3Downloading = false
+    }
     // Video
     var videoBgRec by rememberPreference(UserPreferences::videoBackgroundRecordingEnabled)
     var videoAudioFilter by rememberPreference(UserPreferences::videoAudioFilterMode)
