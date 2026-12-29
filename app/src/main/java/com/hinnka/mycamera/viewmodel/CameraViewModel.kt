@@ -2890,6 +2890,23 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     val lab = com.hinnka.mycamera.camera.ProLabStore.state.value
                     val ext = com.hinnka.mycamera.camera.Lab23Store.state.value
                     val cPro = com.hinnka.mycamera.video.CinemaProKit.state.value
+                    if (state.value.videoRecordingState.isRecording) {
+                        val st = state.value
+                        val ns = st.shutterSpeed
+                        val shutterTxt = if (ns > 0L) {
+                            val inv = (1_000_000_000.0 / ns.toDouble()).toInt()
+                            if (inv >= 1) "1/${inv}s" else String.format(java.util.Locale.US, "%.1fs", ns / 1_000_000_000.0)
+                        } else ""
+                        com.hinnka.mycamera.video.VideoRecorder.updateLiveMetadata(
+                            com.hinnka.mycamera.video.VideoCaptureMetadata(
+                                zoomRatio = st.zoomRatio,
+                                focalLengthMm = st.getCurrentCameraInfo()?.focalLength35mmEquivalent ?: 0f,
+                                iso = st.iso,
+                                shutterSpeedText = shutterTxt,
+                                whiteBalanceKelvin = st.actualAwbTemperature ?: st.awbTemperature,
+                            )
+                        )
+                    }
                     if (cPro.timecodeEnabled || cPro.telemetryBarEnabled) {
                         com.hinnka.mycamera.video.CinemaProKit.update { it.copy(elapsedMs = it.elapsedMs + 500L) }
                         if (cPro.telemetryBarEnabled && (cPro.elapsedMs % 4000L == 0L)) {

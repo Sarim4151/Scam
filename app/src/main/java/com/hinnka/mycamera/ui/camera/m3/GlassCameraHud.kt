@@ -280,11 +280,13 @@ internal fun GlassTopToolbar(
                     val totalSec = (state.videoRecordingState.elapsedMs / 1000L).coerceAtLeast(0L)
                     val mm = totalSec / 60L
                     val ss = totalSec % 60L
+                    val videoTelemetry by com.hinnka.mycamera.video.VideoRecorder.liveTelemetry.collectAsState()
+                    val bitLabel = if (videoTelemetry.bitDepth >= 10) "10-BIT" else "8-BIT"
                     Row(
                         modifier = Modifier
                             .height(34.dp)
                             .frostedGlassSurface(RoundedCornerShape(11.dp), deep = true)
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -297,12 +299,37 @@ internal fun GlassTopToolbar(
                         Text(
                             text = String.format("%02d:%02d", mm, ss),
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = XProMono,
                         )
+                        Text(
+                            text = bitLabel,
+                            color = if (videoTelemetry.bitDepth >= 10) GlassAmber else Color(0xFFD4D4D8),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = XProMono,
+                        )
+                        Text(
+                            text = "DROP ${videoTelemetry.droppedFrames}",
+                            color = if (videoTelemetry.droppedFrames > 0L) Color(0xFFF59E0B) else Color(0xFF9CA3AF),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = XProMono,
+                        )
+                        if (videoTelemetry.thermalWarning) {
+                            Text(
+                                text = "HOT",
+                                color = Color(0xFFEF4444),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = XProMono,
+                            )
+                        }
                     }
                 } else {
+                    val videoTelemetry by com.hinnka.mycamera.video.VideoRecorder.liveTelemetry.collectAsState()
+                    val bitLabel = if (state.videoConfig.logProfile.isEnabled || videoTelemetry.bitDepth >= 10) "10-BIT" else "8-BIT"
                     Row(
                         modifier = Modifier
                             .height(34.dp)
@@ -310,6 +337,7 @@ internal fun GlassTopToolbar(
                             .clickable(onClick = onVideoResFpsClick)
                             .padding(horizontal = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
                             text = "${state.videoConfig.resolution.displayName} · ${state.videoConfig.fps.fps}FPS",
@@ -318,6 +346,13 @@ internal fun GlassTopToolbar(
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = XProMono,
                             letterSpacing = 0.5.sp,
+                        )
+                        Text(
+                            text = bitLabel,
+                            color = if (bitLabel == "10-BIT") GlassAmber else Color(0xFFA1A1AA),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = XProMono,
                         )
                     }
                 }

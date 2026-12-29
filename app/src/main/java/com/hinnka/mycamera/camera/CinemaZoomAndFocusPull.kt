@@ -21,9 +21,10 @@ enum class CinemaFramingGuide(val label: String, val ratio: Float?) {
 }
 
 enum class ZoomRampDuration(val seconds: Float, val label: String) {
-    FAST_2S(2f, "2s"),
-    MEDIUM_4S(4f, "4s"),
-    SLOW_6S(6f, "6s"),
+    FAST_0_5S(0.5f, "0.5s"),
+    MEDIUM_1_5S(1.5f, "1.5s"),
+    CINEMA_3S(3.0f, "3.0s"),
+    SLOW_5S(5.0f, "5.0s"),
     ;
 
     fun next(): ZoomRampDuration {
@@ -48,7 +49,7 @@ data class ZoomRampState(
     val enabled: Boolean = false,
     val isRunning: Boolean = false,
     val targetZoom: Float = 2f,
-    val duration: ZoomRampDuration = ZoomRampDuration.MEDIUM_4S,
+    val duration: ZoomRampDuration = ZoomRampDuration.CINEMA_3S,
 )
 
 data class RackFocusState(

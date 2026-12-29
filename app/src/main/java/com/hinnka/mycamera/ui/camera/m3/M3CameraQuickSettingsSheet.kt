@@ -621,7 +621,42 @@ private fun M3QuickSettingsSheetContent(
                         onCheckedChange = actions.onTeleprompterToggle,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    var preRecSec by remember { mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.preRecordBufferSeconds) }
+                    M3ExpressiveToggleCard(
+                        title = if (preRecSec > 0) "Pre-Rec: ${preRecSec}s" else "Pre-Rec: OFF",
+                        checked = preRecSec > 0,
+                        onCheckedChange = {
+                            preRecSec = when (preRecSec) {
+                                0 -> 3
+                                3 -> 5
+                                else -> 0
+                            }
+                            com.hinnka.mycamera.video.VideoRecorder.preRecordBufferSeconds = preRecSec
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                M3QuickTileRow {
+                    var srtEnabled by remember { mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.sidecarTelemetryEnabled) }
+                    M3ExpressiveToggleCard(
+                        title = "SRT Telemetry",
+                        checked = srtEnabled,
+                        onCheckedChange = {
+                            srtEnabled = it
+                            com.hinnka.mycamera.video.VideoRecorder.sidecarTelemetryEnabled = it
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    var asyncEnc by remember { mutableStateOf(com.hinnka.mycamera.video.VideoRecorder.asyncEncoderEnabled) }
+                    M3ExpressiveToggleCard(
+                        title = "Async Encoder",
+                        checked = asyncEnc,
+                        onCheckedChange = {
+                            asyncEnc = it
+                            com.hinnka.mycamera.video.VideoRecorder.asyncEncoderEnabled = it
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 M3ExpressiveDropdownRow(
                     left = M3DropdownSpec(

@@ -2,6 +2,7 @@ package com.hinnka.mycamera.video
 
 import com.hinnka.mycamera.lut.SharedEisRgbFrameChannel
 import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -17,7 +18,14 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.util.Size
 import android.view.Surface
 import androidx.core.app.ActivityCompat
@@ -38,13 +46,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.ByteBuffer
+import java.text.SimpleDateFormat
 import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -52,6 +68,26 @@ internal data class VideoFrameSnapshot(
     val bitmap: Bitmap,
     val orientationDegrees: Int,
     val isMirrored: Boolean,
+)
+
+data class LiveVideoTelemetry(
+    val isRecording: Boolean = false,
+    val bitDepth: Int = 8,
+    val droppedFrames: Long = 0L,
+    val encoderSizeLabel: String = "",
+    val thermalWarning: Boolean = false,
+    val thermalHeadroom: Float = 0f,
+    val preRecordSeconds: Int = 0,
+    val sidecarEnabled: Boolean = true,
+    val asyncEncoderActive: Boolean = false,
+)
+
+data class VideoCaptureMetadata(
+    val zoomRatio: Float = 1f,
+    val focalLengthMm: Float = 0f,
+    val iso: Int = 0,
+    val shutterSpeedText: String = "",
+    val whiteBalanceKelvin: Int = 0,
 )
 
 class VideoRecorder(
@@ -81,6 +117,41 @@ class VideoRecorder(
         private const val AUDIO_EOS_RETRY_DELAY_MS = 5L
         private const val AUDIO_STOP_JOIN_TIMEOUT_MS = 300L
         private const val AUDIO_DRAIN_JOIN_TIMEOUT_MS = 2_000L
+        private const val THERMAL_POLL_INTERVAL_MS = 5_000L
+        private const val THERMAL_STEPDOWN_THRESHOLD = 0.90f
+        private const val PRE_RECORD_MAX_BYTES = 48 * 1024 * 1024L
+
+        private val _liveTelemetry = MutableStateFlow(LiveVideoTelemetry())
+        val liveTelemetry: StateFlow<LiveVideoTelemetry> = _liveTelemetry.asStateFlow()
+
+        @Volatile
+        var preRecordBufferSeconds: Int = 0
+            set(value) {
+                val clamped = when {
+                    value <= 0 -> 0
+                    value <= 3 -> 3
+                    else -> 5
+                }
+                field = clamped
+                _liveTelemetry.update { it.copy(preRecordSeconds = clamped) }
+            }
+
+        @Volatile
+        var sidecarTelemetryEnabled: Boolean = true
+            set(value) {
+                field = value
+                _liveTelemetry.update { it.copy(sidecarEnabled = value) }
+            }
+
+        @Volatile
+        var asyncEncoderEnabled: Boolean = true
+
+        @Volatile
+        private var latestMetadata: VideoCaptureMetadata = VideoCaptureMetadata()
+
+        fun updateLiveMetadata(metadata: VideoCaptureMetadata) {
+            latestMetadata = metadata
+        }
     }
 
     private data class AudioCaptureConfig(
@@ -207,6 +278,26 @@ class VideoRecorder(
     private var statsRenderedFrames: Int = 0
     private var statsRenderTimeTotalMs: Long = 0L
     private var statsRenderTimeMaxMs: Long = 0L
+    private var totalDroppedFrames: Long = 0L
+    private var currentEncoderBitrateBps: Int = 0
+    private var thermalBitrateSteppedDown: Boolean = false
+    private var lastThermalPollMs: Long = 0L
+    private val powerManager by lazy { context.getSystemService(PowerManager::class.java) }
+    private var asyncCodecThread: HandlerThread? = null
+    private var asyncCodecHandler: Handler? = null
+    @Volatile
+    private var usingAsyncVideoEncoder: Boolean = false
+    @Volatile
+    private var asyncVideoEosSeen: Boolean = false
+    private val asyncVideoSampleQueue = ConcurrentLinkedQueue<EncodedSample>()
+    @Volatile
+    private var pendingAsyncVideoFormat: MediaFormat? = null
+    private var preRecordVideoBuffer = ArrayDeque<EncodedSample>()
+    private var preRecordAudioBuffer = ArrayDeque<EncodedSample>()
+    private var preRecordBufferedBytes: Long = 0L
+    private val sidecarBuilder = StringBuilder()
+    private var sidecarIndex = 0
+    private var lastSidecarSecond = -1L
 
     private var videoDrainJob: Job? = null
     private var audioDrainJob: Job? = null
@@ -288,6 +379,15 @@ class VideoRecorder(
         statsRenderedFrames = 0
         statsRenderTimeTotalMs = 0L
         statsRenderTimeMaxMs = 0L
+        totalDroppedFrames = 0L
+        thermalBitrateSteppedDown = false
+        lastThermalPollMs = 0L
+        asyncVideoEosSeen = false
+        asyncVideoSampleQueue.clear()
+        pendingAsyncVideoFormat = null
+        sidecarBuilder.clear()
+        sidecarIndex = 0
+        lastSidecarSecond = -1L
         stopRequested = false
         cameraInputStarted = false
         try {
@@ -305,6 +405,17 @@ class VideoRecorder(
             return false
         }
         isRecording = true
+        _liveTelemetry.update {
+            it.copy(
+                isRecording = true,
+                droppedFrames = 0L,
+                thermalWarning = false,
+                thermalHeadroom = 0f,
+                asyncEncoderActive = usingAsyncVideoEncoder,
+                preRecordSeconds = preRecordBufferSeconds,
+                sidecarEnabled = sidecarTelemetryEnabled,
+            )
+        }
         PLog.d(
             TAG,
             "Video recording prepared: encoder=${requestedSize.width}x${requestedSize.height}, " +
@@ -528,14 +639,82 @@ class VideoRecorder(
                 setInteger(MediaFormat.KEY_OPERATING_RATE, requestedFps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL)
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    setInteger(MediaFormat.KEY_LATENCY, 0)
+                }
                 setInteger(MediaFormat.KEY_BITRATE_MODE, bitrateMode)
                 setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
                 resolvedColorConfig.applyTo(this)
             }
-            try {
-                configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            currentEncoderBitrateBps = resolvedBitrate
+            usingAsyncVideoEncoder = false
+            fun tryConfigureAndStart(fmt: MediaFormat, useAsync: Boolean) {
+                if (useAsync) {
+                    val thread = HandlerThread("VideoEncoderAsync").apply { start() }
+                    val handler = Handler(thread.looper)
+                    asyncCodecThread = thread
+                    asyncCodecHandler = handler
+                    setCallback(object : MediaCodec.Callback() {
+                        override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
+                            // Surface input mode does not use input buffers.
+                        }
+
+                        override fun onOutputBufferAvailable(
+                            codec: MediaCodec,
+                            index: Int,
+                            info: MediaCodec.BufferInfo,
+                        ) {
+                            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                                val buf = try { codec.getOutputBuffer(index) } catch (_: IllegalStateException) { null }
+                                if (buf != null) {
+                                    asyncVideoSampleQueue.add(copyEncodedSample(buf, info))
+                                }
+                            }
+                            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                                asyncVideoEosSeen = true
+                            }
+                            try {
+                                codec.releaseOutputBuffer(index, false)
+                            } catch (_: IllegalStateException) {
+                            }
+                        }
+
+                        override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
+                            PLog.e(TAG, "Async video encoder error: isTransient=${e.isTransient}, errorCode=${e.errorCode}", e)
+                        }
+
+                        override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
+                            pendingAsyncVideoFormat = format
+                        }
+                    }, handler)
+                    usingAsyncVideoEncoder = true
+                } else {
+                    usingAsyncVideoEncoder = false
+                    asyncCodecThread?.quitSafely()
+                    asyncCodecThread = null
+                    asyncCodecHandler = null
+                }
+                configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 inputSurface = createInputSurface()
                 start()
+            }
+            try {
+                if (asyncEncoderEnabled) {
+                    try {
+                        tryConfigureAndStart(format, useAsync = true)
+                    } catch (asyncEx: Exception) {
+                        PLog.w(TAG, "Async encoder mode unavailable, falling back to sync: ${asyncEx.message}")
+                        inputSurface?.release()
+                        inputSurface = null
+                        asyncCodecThread?.quitSafely()
+                        asyncCodecThread = null
+                        asyncCodecHandler = null
+                        reset()
+                        tryConfigureAndStart(format, useAsync = false)
+                    }
+                } else {
+                    tryConfigureAndStart(format, useAsync = false)
+                }
             } catch (e: Exception) {
                 PLog.e(TAG, "Failed to start video encoder with primary config: ${e.message}")
                 inputSurface?.release()
@@ -543,23 +722,29 @@ class VideoRecorder(
                 format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                 reset()
                 try {
-                    configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    inputSurface = createInputSurface()
-                    start()
+                    tryConfigureAndStart(format, useAsync = false)
                 } catch (e2: Exception) {
                     PLog.w(TAG, "Retrying encoder without KEY_OPERATING_RATE/CAPTURE_RATE: ${e2.message}")
                     inputSurface?.release()
                     inputSurface = null
                     runCatching { format.setInteger(MediaFormat.KEY_OPERATING_RATE, 0) }
                     reset()
-                    configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    inputSurface = createInputSurface()
-                    start()
+                    tryConfigureAndStart(format, useAsync = false)
                 }
+            }
+            val negotiatedBitDepth = if (resolvedColorConfig.codecProfile != null && requestedColorConfig.logProfile.isEnabled) 10 else 8
+            _liveTelemetry.update {
+                it.copy(
+                    bitDepth = negotiatedBitDepth,
+                    encoderSizeLabel = "${encW}x${encH}",
+                    asyncEncoderActive = usingAsyncVideoEncoder,
+                )
             }
             PLog.i(
                 TAG,
-                "Prepared video encoder: mime=$requestedCodecMime, bitrateMode=${if (bitrateMode == 2) "CBR" else "VBR"}, " +
+                "Prepared video encoder: mime=$requestedCodecMime, size=${encW}x${encH}, " +
+                    "bitDepth=${negotiatedBitDepth}bit, async=$usingAsyncVideoEncoder, " +
+                    "bitrateMode=${if (bitrateMode == 2) "CBR" else "VBR"}, " +
                     "colorPipeline=${resolvedColorConfig.pipeline}, colorStandard=${resolvedColorConfig.colorStandard}, " +
                     "colorTransfer=${resolvedColorConfig.colorTransfer}, colorRange=${resolvedColorConfig.colorRange}, " +
                     "codecProfile=${resolvedColorConfig.codecProfile}, prefer10BitSurface=${resolvedColorConfig.prefer10BitInputSurface}, " +
@@ -845,10 +1030,12 @@ class VideoRecorder(
                     bufferStartTimeUs = bufferStartTimeUs,
                     frameCount = frameCount,
                 )
-                // Apply live Audio Console / Concert Mode gain, high-pass isolation & soft safety limiter in-place
+                // Apply live Audio Console / Concert Mode gain, high-pass isolation, wind-cut ducking & soft safety limiter in-place
                 val audioCfg = com.hinnka.mycamera.video.AudioConsoleController.liveGainSnapshot()
+                val isWindCut = audioCfg.isolationMode == com.hinnka.mycamera.video.MicIsolationMode.WIND_CUT
                 val hpAlpha = when (audioCfg.isolationMode) {
                     com.hinnka.mycamera.video.MicIsolationMode.LOW_CUT -> 0.9845f
+                    com.hinnka.mycamera.video.MicIsolationMode.WIND_CUT -> 0.9793f // ~160 Hz @ 48 kHz
                     com.hinnka.mycamera.video.MicIsolationMode.VOICE_FOCUS -> 0.9740f
                     com.hinnka.mycamera.video.MicIsolationMode.OFF -> 0f
                 }
@@ -856,21 +1043,46 @@ class VideoRecorder(
                     val endByte = frameAlignedRead - 1
                     var idx = 0
                     var ch = 0
+                    var windDuckGain = 1f
+                    var hpStage2InL = 0f
+                    var hpStage2OutL = 0f
+                    var hpStage2InR = 0f
+                    var hpStage2OutR = 0f
                     while (idx < endByte) {
                         val lo = buffer[idx].toInt() and 0xFF
                         val hi = buffer[idx + 1].toInt()
                         var sample = ((hi shl 8) or lo).toShort().toFloat() / 32768f
                         if (hpAlpha > 0f) {
                             if (ch == 0) {
-                                val y = hpAlpha * (hpPrevOutL + sample - hpPrevInL)
+                                var y = hpAlpha * (hpPrevOutL + sample - hpPrevInL)
                                 hpPrevInL = sample
                                 hpPrevOutL = y
+                                if (isWindCut) {
+                                    // Cascaded 2nd-order HPF (12 dB/oct rumble cut) + gust transient ducking
+                                    val y2 = hpAlpha * (hpStage2OutL + y - hpStage2InL)
+                                    hpStage2InL = y
+                                    hpStage2OutL = y2
+                                    y = y2
+                                }
                                 sample = y
                             } else {
-                                val y = hpAlpha * (hpPrevOutR + sample - hpPrevInR)
+                                var y = hpAlpha * (hpPrevOutR + sample - hpPrevInR)
                                 hpPrevInR = sample
                                 hpPrevOutR = y
+                                if (isWindCut) {
+                                    val y2 = hpAlpha * (hpStage2OutR + y - hpStage2InR)
+                                    hpStage2InR = y
+                                    hpStage2OutR = y2
+                                    y = y2
+                                }
                                 sample = y
+                            }
+                            if (isWindCut) {
+                                val peak = kotlin.math.abs(sample)
+                                val targetDuck = if (peak > 0.72f) (0.72f / peak).coerceAtLeast(0.45f) else 1f
+                                val coeff = if (targetDuck < windDuckGain) 0.12f else 0.002f
+                                windDuckGain += (targetDuck - windDuckGain) * coeff
+                                sample *= windDuckGain
                             }
                             if (activeAudioConfig.channelCount > 1) ch = ch xor 1
                         }
@@ -1378,12 +1590,69 @@ class VideoRecorder(
         } else {
             0f
         }
+        val windowDropped = (statsIncomingFrames - statsRenderedFrames).coerceAtLeast(0).toLong()
+        totalDroppedFrames += windowDropped
+
+        // Live Thermal Headroom Guard (API 30+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && nowMs - lastThermalPollMs >= THERMAL_POLL_INTERVAL_MS) {
+            lastThermalPollMs = nowMs
+            val headroom = runCatching { powerManager?.getThermalHeadroom(10) ?: 0f }.getOrDefault(0f)
+            val validHeadroom = if (headroom.isNaN() || headroom.isInfinite()) 0f else headroom.coerceAtLeast(0f)
+            val warn = validHeadroom >= THERMAL_STEPDOWN_THRESHOLD
+            if (warn && !thermalBitrateSteppedDown && currentEncoderBitrateBps > 8_000_000) {
+                thermalBitrateSteppedDown = true
+                val steppedBps = (currentEncoderBitrateBps * 3 / 4).coerceAtLeast(8_000_000)
+                currentEncoderBitrateBps = steppedBps
+                runCatching {
+                    val params = Bundle().apply {
+                        putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, steppedBps)
+                    }
+                    synchronized(videoCodecLock) {
+                        videoEncoder?.setParameters(params)
+                    }
+                }
+                PLog.w(TAG, "Thermal headroom ${"%.2f".format(Locale.US, validHeadroom)} >= $THERMAL_STEPDOWN_THRESHOLD: stepped video bitrate down to ${steppedBps / 1_000_000} Mbps")
+            }
+            _liveTelemetry.update {
+                it.copy(
+                    droppedFrames = totalDroppedFrames,
+                    thermalWarning = warn,
+                    thermalHeadroom = validHeadroom,
+                )
+            }
+        } else {
+            _liveTelemetry.update { it.copy(droppedFrames = totalDroppedFrames) }
+        }
+
+        // Metadata Sidecar (.srt) 1-second entry
+        if (sidecarTelemetryEnabled && isRecording && !isPaused) {
+            val recSec = ((nowMs - outputDateTakenMs).coerceAtLeast(0L) / 1000L)
+            if (recSec > lastSidecarSecond) {
+                lastSidecarSecond = recSec
+                sidecarIndex += 1
+                val m = latestMetadata
+                val startTs = formatSrtTime(recSec * 1000L)
+                val endTs = formatSrtTime((recSec + 1L) * 1000L)
+                val line = buildString {
+                    append(String.format(Locale.US, "%.1fx", m.zoomRatio))
+                    if (m.focalLengthMm > 0f) append(String.format(Locale.US, " | %.1fmm", m.focalLengthMm))
+                    if (m.iso > 0) append(" | ISO ${m.iso}")
+                    if (m.shutterSpeedText.isNotBlank()) append(" | ${m.shutterSpeedText}")
+                    if (m.whiteBalanceKelvin > 0) append(" | ${m.whiteBalanceKelvin}K")
+                    append(" | ${requestedFps}fps")
+                }
+                sidecarBuilder.append(sidecarIndex).append('\n')
+                    .append(startTs).append(" --> ").append(endTs).append('\n')
+                    .append(line).append("\n\n")
+            }
+        }
+
         PLog.i(
             TAG,
             "Video encoder stats: requested=${requestedFps}, incomingFps=${"%.1f".format(incomingFps)}, " +
                 "acceptedFps=${"%.1f".format(acceptedFps)}, renderedFps=${"%.1f".format(renderedFps)}, " +
-                "pendingFrames=$pendingRealtimeFrameCount, avgRenderMs=${"%.1f".format(avgRenderMs)}, " +
-                "maxRenderMs=$statsRenderTimeMaxMs"
+                "droppedTotal=$totalDroppedFrames, pendingFrames=$pendingRealtimeFrameCount, " +
+                "avgRenderMs=${"%.1f".format(avgRenderMs)}, maxRenderMs=$statsRenderTimeMaxMs"
         )
 
         statsWindowStartMs = nowMs
@@ -1396,10 +1665,39 @@ class VideoRecorder(
 
     private fun startVideoDrain() {
         videoDrainJob = scope.launch {
-            val bufferInfo = MediaCodec.BufferInfo()
-            while (isActive) {
-                if (!drainVideoEncoderOnce(bufferInfo)) {
-                    break
+            if (usingAsyncVideoEncoder) {
+                while (isActive) {
+                    val fmt = pendingAsyncVideoFormat
+                    if (fmt != null) {
+                        pendingAsyncVideoFormat = null
+                        synchronized(muxerLock) {
+                            videoFormat = fmt
+                            maybeStartMuxerLocked()
+                        }
+                    }
+                    var drainedAny = false
+                    while (true) {
+                        val sample = asyncVideoSampleQueue.poll() ?: break
+                        drainedAny = true
+                        writeSample(
+                            isVideo = true,
+                            buffer = ByteBuffer.wrap(sample.data),
+                            info = sample.info,
+                        )
+                    }
+                    if (asyncVideoEosSeen && asyncVideoSampleQueue.isEmpty()) {
+                        break
+                    }
+                    if (!drainedAny) {
+                        delay(4L)
+                    }
+                }
+            } else {
+                val bufferInfo = MediaCodec.BufferInfo()
+                while (isActive) {
+                    if (!drainVideoEncoderOnce(bufferInfo)) {
+                        break
+                    }
                 }
             }
         }
@@ -1555,8 +1853,17 @@ class VideoRecorder(
                 timelineOriginUs != UNSET_TIMESTAMP
             }
             if (!muxerStarted || !timelineReady) {
-                val pending = if (isVideo) pendingVideoSamples else pendingAudioSamples
-                pending += copyEncodedSample(buffer = buffer, info = info)
+                val preSec = preRecordBufferSeconds
+                if (preSec > 0 && !muxerStarted) {
+                    val copied = copyEncodedSample(buffer = buffer, info = info)
+                    val targetRing = if (isVideo) preRecordVideoBuffer else preRecordAudioBuffer
+                    targetRing.addLast(copied)
+                    preRecordBufferedBytes += copied.data.size.toLong()
+                    prunePreRecordBufferLocked(preSec * MICROS_PER_SECOND)
+                } else {
+                    val pending = if (isVideo) pendingVideoSamples else pendingAudioSamples
+                    pending += copyEncodedSample(buffer = buffer, info = info)
+                }
                 return
             }
 
@@ -1666,6 +1973,29 @@ class VideoRecorder(
         }
     }
 
+    private fun prunePreRecordBufferLocked(maxDurationUs: Long) {
+        val newestUs = preRecordVideoBuffer.lastOrNull()?.info?.presentationTimeUs ?: return
+        val cutoffUs = newestUs - maxDurationUs
+        while (preRecordVideoBuffer.size > 1 &&
+            (preRecordVideoBuffer.first().info.presentationTimeUs < cutoffUs || preRecordBufferedBytes > PRE_RECORD_MAX_BYTES)
+        ) {
+            val removed = preRecordVideoBuffer.removeFirst()
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+        }
+        // Keep ring aligned on a keyframe boundary for clean MP4 playback.
+        while (preRecordVideoBuffer.size > 1 &&
+            preRecordVideoBuffer.first().info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME == 0
+        ) {
+            val removed = preRecordVideoBuffer.removeFirst()
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+        }
+        val firstVideoUs = preRecordVideoBuffer.firstOrNull()?.info?.presentationTimeUs ?: return
+        while (preRecordAudioBuffer.isNotEmpty() && preRecordAudioBuffer.first().info.presentationTimeUs < firstVideoUs) {
+            val removed = preRecordAudioBuffer.removeFirst()
+            preRecordBufferedBytes = (preRecordBufferedBytes - removed.data.size.toLong()).coerceAtLeast(0L)
+        }
+    }
+
     private fun flushPendingSamplesLocked() {
         if (!muxerStarted) return
         val timelineReady = synchronized(timelineLock) {
@@ -1673,6 +2003,14 @@ class VideoRecorder(
         }
         if (!timelineReady) return
 
+        while (preRecordVideoBuffer.isNotEmpty()) {
+            val sample = preRecordVideoBuffer.removeFirst()
+            writeEncodedSampleLocked(
+                isVideo = true,
+                buffer = ByteBuffer.wrap(sample.data),
+                info = sample.info,
+            )
+        }
         pendingVideoSamples.forEach { sample ->
             writeEncodedSampleLocked(
                 isVideo = true,
@@ -1682,6 +2020,14 @@ class VideoRecorder(
         }
         pendingVideoSamples.clear()
 
+        while (preRecordAudioBuffer.isNotEmpty()) {
+            val sample = preRecordAudioBuffer.removeFirst()
+            writeEncodedSampleLocked(
+                isVideo = false,
+                buffer = ByteBuffer.wrap(sample.data),
+                info = sample.info,
+            )
+        }
         pendingAudioSamples.forEach { sample ->
             writeEncodedSampleLocked(
                 isVideo = false,
@@ -1690,6 +2036,7 @@ class VideoRecorder(
             )
         }
         pendingAudioSamples.clear()
+        preRecordBufferedBytes = 0L
     }
 
     private fun writeColorMetadata(localMuxer: MediaMuxer) {
@@ -1781,9 +2128,42 @@ class VideoRecorder(
         val uri = VideoMediaStoreWriter.publishPendingVideo(context, output)
         if (uri == null) {
             VideoMediaStoreWriter.discardPendingVideo(context, output)
+        } else if (sidecarTelemetryEnabled && sidecarBuilder.isNotEmpty()) {
+            writeSidecarSrt()
         }
         pendingVideoOutput = null
         return uri
+    }
+
+    private fun writeSidecarSrt() {
+        runCatching {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(outputDateTakenMs))
+            val fileName = "SCAM_${stamp}.srt"
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/x-subrip")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Scam_Video_Metadata")
+                }
+            }
+            val resolver = context.contentResolver
+            val srtUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+            resolver.openOutputStream(srtUri)?.use { out ->
+                out.write(sidecarBuilder.toString().toByteArray(Charsets.UTF_8))
+            }
+            PLog.i(TAG, "Saved video telemetry sidecar: $fileName")
+        }.onFailure {
+            PLog.w(TAG, "Failed to save video telemetry sidecar: ${it.message}")
+        }
+    }
+
+    private fun formatSrtTime(ms: Long): String {
+        val total = ms.coerceAtLeast(0L)
+        val hours = total / 3_600_000L
+        val minutes = (total % 3_600_000L) / 60_000L
+        val seconds = (total % 60_000L) / 1_000L
+        val millis = total % 1_000L
+        return String.format(Locale.US, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
     }
 
     private suspend fun releaseCaptureResources() {
@@ -1823,6 +2203,10 @@ class VideoRecorder(
                 }
                 videoEncoder = null
             }
+            asyncCodecThread?.quitSafely()
+            asyncCodecThread = null
+            asyncCodecHandler = null
+            usingAsyncVideoEncoder = false
         }
 
         try {
@@ -1863,12 +2247,25 @@ class VideoRecorder(
         pendingVideoOutput = null
         isRecording = false
         stopRequested = false
+        _liveTelemetry.update {
+            it.copy(
+                isRecording = false,
+                thermalWarning = false,
+                asyncEncoderActive = false,
+            )
+        }
     }
 
     private fun resetMuxerState() {
         synchronized(muxerLock) {
             pendingVideoSamples = mutableListOf()
             pendingAudioSamples = mutableListOf()
+            preRecordVideoBuffer.clear()
+            preRecordAudioBuffer.clear()
+            preRecordBufferedBytes = 0L
+            asyncVideoSampleQueue.clear()
+            pendingAsyncVideoFormat = null
+            asyncVideoEosSeen = false
             videoTrackIndex = -1
             audioTrackIndex = -1
             colorMetadataTrackIndex = -1

@@ -51,6 +51,7 @@ import kotlin.math.tanh
 enum class MicIsolationMode(val label: String) {
     OFF("Off"),
     LOW_CUT("Low-Cut Wind"),
+    WIND_CUT("Wind Cut 160Hz"),
     VOICE_FOCUS("Voice Focus"),
 }
 
