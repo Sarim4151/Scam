@@ -725,11 +725,11 @@ fun GalleryDetailScreen(
                         if (showTrimDialog) {
                             val targetUri = currentPhoto.uri
                             var maxDurationSec by remember(targetUri) {
-                                mutableStateOf((currentPhoto.durationMs / 1000f).coerceAtLeast(2f))
+                                mutableStateOf(((currentPhoto.durationMs ?: 0L) / 1000f).coerceAtLeast(2f))
                             }
                             var startSec by remember(targetUri) { mutableStateOf(0f) }
                             var endSec by remember(targetUri) {
-                                mutableStateOf((currentPhoto.durationMs / 1000f).coerceAtLeast(2f))
+                                mutableStateOf(((currentPhoto.durationMs ?: 0L) / 1000f).coerceAtLeast(2f))
                             }
                             LaunchedEffect(targetUri) {
                                 val resolvedSec = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

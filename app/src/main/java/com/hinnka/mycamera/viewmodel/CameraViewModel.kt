@@ -891,7 +891,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun runAebBurst() {
-        if (aebCaptureController.state.value.inProgress) return
+        if (aebCaptureController.state.value.isRunning) return
         val mode = aebCaptureController.state.value.mode
         if (mode == com.hinnka.mycamera.camera.AebMode.OFF) {
             capture()
@@ -6814,7 +6814,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (aebCaptureController.state.value.mode != com.hinnka.mycamera.camera.AebMode.OFF &&
-            !aebCaptureController.state.value.inProgress
+            !aebCaptureController.state.value.isRunning
         ) {
             runAebBurst()
             return

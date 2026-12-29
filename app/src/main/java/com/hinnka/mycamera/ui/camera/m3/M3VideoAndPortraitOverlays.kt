@@ -70,6 +70,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     val cinemaMonitorState by viewModel.cinemaMonitoringState.collectAsState()
     val teleprompterState by viewModel.teleprompterState.collectAsState()
     val audioState by viewModel.audioConsoleController.state.collectAsState()
+    val videoTelemetry by VideoRecorder.liveTelemetry.collectAsState()
 
     if (cinemaMonitorState.vectorscopeEnabled) {
         VideoVectorscopeOverlay(
@@ -82,7 +83,6 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     }
 
     if (cinemaMonitorState.waveformEnabled) {
-        val videoTel by VideoRecorder.liveTelemetry.collectAsState()
         LaunchedEffect(cinemaMonitorState.waveformEnabled, viewModel.previewThumbnail) {
             val bmp = viewModel.previewThumbnail
             if (bmp != null && !bmp.isRecycled && bmp.width >= 24 && bmp.height >= 4) {
@@ -111,7 +111,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             }
         }
         VideoWaveformOverlay(
-            columns = videoTel.waveformColumns,
+            columns = videoTelemetry.waveformColumns,
             onClose = { viewModel.updateCinemaMonitoring { it.copy(waveformEnabled = false) } },
             modifier = Modifier
                 .align(Alignment.TopEnd)
