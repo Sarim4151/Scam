@@ -195,6 +195,7 @@ internal fun GlassTopToolbar(
     onEnginePillClick: () -> Unit,
     onTimerClick: () -> Unit,
     onVideoResFpsClick: () -> Unit,
+    onVideoFpsClick: () -> Unit = onVideoResFpsClick,
     onMoreClick: () -> Unit,
     onQuickSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -395,18 +396,32 @@ internal fun GlassTopToolbar(
                         modifier = Modifier
                             .height(34.dp)
                             .frostedGlassSurface(RoundedCornerShape(11.dp))
-                            .clickable(onClick = onVideoResFpsClick)
-                            .padding(horizontal = 11.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "${state.videoConfig.resolution.displayName} · ${state.videoConfig.fps.fps}FPS",
+                            text = state.videoConfig.resolution.displayName,
                             color = Color(0xFFF4F4F5),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = XProMono,
                             letterSpacing = 0.5.sp,
+                            modifier = Modifier.clickable(onClick = onVideoResFpsClick),
+                        )
+                        Text(
+                            text = "·",
+                            color = Color(0xFF71717A),
+                            fontSize = 10.sp,
+                        )
+                        Text(
+                            text = "${state.videoConfig.fps.fps}FPS",
+                            color = Color(0xFFF4F4F5),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = XProMono,
+                            letterSpacing = 0.5.sp,
+                            modifier = Modifier.clickable(onClick = onVideoFpsClick),
                         )
                         Text(
                             text = bitLabel,

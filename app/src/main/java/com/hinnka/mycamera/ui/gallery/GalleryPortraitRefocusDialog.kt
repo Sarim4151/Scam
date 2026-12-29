@@ -105,7 +105,15 @@ fun GalleryPortraitRefocusDialog(
                             }
                             PortraitOpticsStore.update { it.copy(apertureFStop = aperture, backgroundStyle = bgStyle) }
                             val updated = withContext(Dispatchers.Default) {
-                                PortraitOpticsPostProcessor.applyIfNeeded(sourceBitmap, depth, context)
+                                // #5 Apply real depth-guided bokeh blur keyed to virtual aperture before optics post-process
+                                val bokehBmp = if (depth != null && aperture < 7.2f) {
+                                    applyDepthApertureBlur(sourceBitmap, depth, aperture)
+                                } else sourceBitmap
+                                try {
+                                    PortraitOpticsPostProcessor.applyIfNeeded(bokehBmp, depth, context)
+                                } finally {
+                                    if (bokehBmp !== sourceBitmap && !bokehBmp.isRecycled) bokehBmp.recycle()
+                                }
                             }
                             onApply(updated)
                             onDismiss()
@@ -123,4 +131,111 @@ fun GalleryPortraitRefocusDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
+}
+
+/**
+ * Fast, lightweight depth-guided bokeh blur keyed to [apertureFStop] (f/1.2 = strong, f/8.0 = sharp).
+ */
+private fun applyDepthApertureBlur(
+    source: Bitmap,
+    depth: com.hinnka.mycamera.ml.RelativeDepthMap,
+    apertureFStop: Float,
+): Bitmap {
+    val safeSrc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+        source.config == Bitmap.Config.HARDWARE
+    ) {
+        source.copy(Bitmap.Config.ARGB_8888, false) ?: return source
+    } else source
+    val w = safeSrc.width
+    val h = safeSrc.height
+    if (w < 8 || h < 8 || depth.width <= 0 || depth.height <= 0 || depth.values.isEmpty()) return source
+
+    val strength = ((7.5f - apertureFStop) / 6.3f).coerceIn(0f, 1f)
+    val radius = (1 + (strength * 5f).toInt()).coerceIn(1, 6)
+    val downScale = (maxOf(w, h) / 480f).coerceAtLeast(1f)
+    val bw = (w / downScale).toInt().coerceAtLeast(16)
+    val bh = (h / downScale).toInt().coerceAtLeast(16)
+    val small = Bitmap.createScaledBitmap(safeSrc, bw, bh, true)
+    val sPx = IntArray(bw * bh)
+    small.getPixels(sPx, 0, bw, 0, 0, bw, bh)
+    if (small !== safeSrc && !small.isRecycled) small.recycle()
+
+    // Fast separable box blur at working resolution
+    val tmp = IntArray(bw * bh)
+    val blurred = IntArray(bw * bh)
+    for (y in 0 until bh) {
+        val row = y * bw
+        for (x in 0 until bw) {
+            var r = 0; var g = 0; var b = 0; var c = 0
+            for (dx in -radius..radius) {
+                val sx = (x + dx).coerceIn(0, bw - 1)
+                val p = sPx[row + sx]
+                r += (p shr 16) and 0xFF
+                g += (p shr 8) and 0xFF
+                b += p and 0xFF
+                c++
+            }
+            tmp[row + x] = (0xFF shl 24) or ((r / c) shl 16) or ((g / c) shl 8) or (b / c)
+        }
+    }
+    for (y in 0 until bh) {
+        val row = y * bw
+        for (x in 0 until bw) {
+            var r = 0; var g = 0; var b = 0; var c = 0
+            for (dy in -radius..radius) {
+                val sy = (y + dy).coerceIn(0, bh - 1)
+                val p = tmp[sy * bw + x]
+                r += (p shr 16) and 0xFF
+                g += (p shr 8) and 0xFF
+                b += p and 0xFF
+                c++
+            }
+            blurred[row + x] = (0xFF shl 24) or ((r / c) shl 16) or ((g / c) shl 8) or (b / c)
+        }
+    }
+    val blurFull = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).apply {
+        setPixels(blurred, 0, bw, 0, 0, bw, bh)
+    }
+    val blurUp = Bitmap.createScaledBitmap(blurFull, w, h, true)
+    if (blurUp !== blurFull && !blurFull.isRecycled) blurFull.recycle()
+
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val rowSharp = IntArray(w)
+    val rowBlur = IntArray(w)
+    val dw = depth.width
+    val dh = depth.height
+    val dv = depth.values
+    var minD = Float.POSITIVE_INFINITY
+    var maxD = Float.NEGATIVE_INFINITY
+    for (i in dv.indices step 4) {
+        val v = dv[i]
+        if (v < minD) minD = v
+        if (v > maxD) maxD = v
+    }
+    val span = (maxD - minD).takeIf { it > 1e-4f } ?: 1f
+    try {
+        for (y in 0 until h) {
+            safeSrc.getPixels(rowSharp, 0, w, 0, y, w, 1)
+            blurUp.getPixels(rowBlur, 0, w, 0, y, w, 1)
+            val dy = (y * dh / h).coerceIn(0, dh - 1) * dw
+            for (x in 0 until w) {
+                val dx = (x * dw / w).coerceIn(0, dw - 1)
+                val nearness = ((dv[dy + dx] - minD) / span).coerceIn(0f, 1f)
+                val farMask = ((1f - nearness - 0.35f) / 0.45f).coerceIn(0f, 1f) * strength
+                if (farMask <= 0.02f) continue
+                val s = rowSharp[x]
+                val bl = rowBlur[x]
+                val inv = 1f - farMask
+                val rr = (((s shr 16) and 0xFF) * inv + ((bl shr 16) and 0xFF) * farMask).toInt().coerceIn(0, 255)
+                val gg = (((s shr 8) and 0xFF) * inv + ((bl shr 8) and 0xFF) * farMask).toInt().coerceIn(0, 255)
+                val bb = ((s and 0xFF) * inv + (bl and 0xFF) * farMask).toInt().coerceIn(0, 255)
+                rowSharp[x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+            }
+            out.setPixels(rowSharp, 0, w, 0, y, w, 1)
+        }
+        return out
+    } finally {
+        if (!blurUp.isRecycled) blurUp.recycle()
+        if (safeSrc !== source && !safeSrc.isRecycled) safeSrc.recycle()
+    }
 }

@@ -718,6 +718,9 @@ internal fun M3CameraLayout(
                 onVideoResFpsClick = {
                     cycleVideoResolution(state)?.let(viewModel::setVideoResolution)
                 },
+                onVideoFpsClick = {
+                    cycleVideoFps(state)?.let(viewModel::setVideoFps)
+                },
                 onMoreClick = {
                     engineFilmStripOpen = false
                     viewModel.setVirtualLightingStudioOpen(false)

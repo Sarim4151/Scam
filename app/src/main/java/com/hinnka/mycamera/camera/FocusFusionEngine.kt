@@ -132,6 +132,39 @@ object FocusFusionEngine {
     private const val ALIGN_SIZE = 128
     private const val ALIGN_SEARCH_PX = 8 // in 128px space (~6% frame shift allowance)
 
+    /** Lightweight scratch buffer pool reused across Focus Fusion / Silk Water bursts to cut GC pauses. */
+    private class ScratchBuffers(val n: Int) {
+        val accR = FloatArray(n)
+        val accG = FloatArray(n)
+        val accB = FloatArray(n)
+        val accW = FloatArray(n)
+        val pxBuf = IntArray(n)
+        val lumBuf = FloatArray(n)
+        val energyBuf = FloatArray(n)
+        val smoothBuf = FloatArray(n)
+
+        fun clearAccumulators() {
+            accR.fill(0f)
+            accG.fill(0f)
+            accB.fill(0f)
+            accW.fill(0f)
+        }
+    }
+
+    @Volatile
+    private var cachedScratch: ScratchBuffers? = null
+
+    @Synchronized
+    private fun acquireScratch(n: Int): ScratchBuffers {
+        val cur = cachedScratch
+        return if (cur != null && cur.n == n) {
+            cur.clearAccumulators()
+            cur
+        } else {
+            ScratchBuffers(n).also { cachedScratch = it }
+        }
+    }
+
     fun formatDiopterDistance(diopter: Float): String {
         if (!diopter.isFinite() || diopter <= 0.08f) return "∞"
         val cm = 100f / diopter
@@ -421,15 +454,16 @@ object FocusFusionEngine {
             val h = anchorBmp.height
             val n = w * h
 
-            val accR = FloatArray(n)
-            val accG = FloatArray(n)
-            val accB = FloatArray(n)
-            val accW = FloatArray(n)
+            val scratch = acquireScratch(n)
+            val accR = scratch.accR
+            val accG = scratch.accG
+            val accB = scratch.accB
+            val accW = scratch.accW
 
-            val pxBuf = IntArray(n)
-            val lumBuf = FloatArray(n)
-            val energyBuf = FloatArray(n)
-            val smoothBuf = FloatArray(n)
+            val pxBuf = scratch.pxBuf
+            val lumBuf = scratch.lumBuf
+            val energyBuf = scratch.energyBuf
+            val smoothBuf = scratch.smoothBuf
 
             if (config.alignFrames) {
                 val scale = ALIGN_SIZE.toFloat() / maxOf(w, h).toFloat()

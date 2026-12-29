@@ -698,6 +698,28 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         }
     }
 
+    if (creativeModesState.activeMode != null && !creativeModesState.directorRunning) {
+        val activeCreative = creativeModesState.activeMode!!
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .zIndex(21f)
+                .padding(top = 114.dp, start = 14.dp)
+                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(14.dp))
+                .border(1.dp, adaptiveAccent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .clickable {
+                    com.hinnka.mycamera.camera.CreativeModesStore.update { it.copy(activeMode = null) }
+                    viewModel.setAutoFocus(true)
+                }
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(activeCreative.badge, color = adaptiveAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("×", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
     if (creativeModesState.hubOpen) {
         Box(
             modifier = Modifier

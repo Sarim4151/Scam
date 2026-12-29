@@ -8633,6 +8633,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 down[i] = sum / (end - start).coerceAtLeast(1)
             }
             _liveHistogramBins.value = down
+            // #2 Keep Video IRE Waveform updated in real time from live histogram bins
+            if (_cinemaMonitoringState.value.waveformEnabled && state.value.captureMode == CaptureMode.VIDEO) {
+                val maxV = down.maxOrNull()?.takeIf { it > 0f } ?: 1f
+                val cols = List(24) { col ->
+                    val idx = (col * down.size / 24).coerceIn(0, down.lastIndex)
+                    (down[idx] / maxV).coerceIn(0f, 1f)
+                }
+                com.hinnka.mycamera.video.VideoRecorder.updateWaveformColumns(cols)
+            }
         }
     }
 
@@ -9940,11 +9949,64 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     }
                                 }
                                 if (modified) {
+                                    // #4 Preserve full-res 12-50MP sharpness when AI runner processed a 1280px working frame
+                                    val origFileBmp = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
+                                    val finalBmp = if (origFileBmp != null &&
+                                        (origFileBmp.width > bmp.width || origFileBmp.height > bmp.height)
+                                    ) {
+                                        try {
+                                            val origSmall = android.graphics.Bitmap.createScaledBitmap(
+                                                origFileBmp, bmp.width, bmp.height, true
+                                            )
+                                            val outFull = origFileBmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                            val wS = bmp.width
+                                            val hS = bmp.height
+                                            val oPx = IntArray(wS * hS)
+                                            val ePx = IntArray(wS * hS)
+                                            origSmall.getPixels(oPx, 0, wS, 0, 0, wS, hS)
+                                            bmp.getPixels(ePx, 0, wS, 0, 0, wS, hS)
+                                            if (origSmall !== origFileBmp && !origSmall.isRecycled) origSmall.recycle()
+                                            val deltaW = wS
+                                            val deltaH = hS
+                                            val wF = outFull.width
+                                            val hF = outFull.height
+                                            val rowBuf = IntArray(wF)
+                                            for (y in 0 until hF) {
+                                                val sy = (y.toLong() * deltaH / hF).toInt().coerceIn(0, deltaH - 1)
+                                                val sRow = sy * deltaW
+                                                outFull.getPixels(rowBuf, 0, wF, 0, y, wF, 1)
+                                                for (x in 0 until wF) {
+                                                    val sx = (x.toLong() * deltaW / wF).toInt().coerceIn(0, deltaW - 1)
+                                                    val si = sRow + sx
+                                                    val oc = oPx[si]
+                                                    val ec = ePx[si]
+                                                    val dr = ((ec shr 16) and 0xFF) - ((oc shr 16) and 0xFF)
+                                                    val dg = ((ec shr 8) and 0xFF) - ((oc shr 8) and 0xFF)
+                                                    val db = (ec and 0xFF) - (oc and 0xFF)
+                                                    val fc = rowBuf[x]
+                                                    val rr = (((fc shr 16) and 0xFF) + dr).coerceIn(0, 255)
+                                                    val gg = (((fc shr 8) and 0xFF) + dg).coerceIn(0, 255)
+                                                    val bb = ((fc and 0xFF) + db).coerceIn(0, 255)
+                                                    rowBuf[x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                                                }
+                                                outFull.setPixels(rowBuf, 0, wF, 0, y, wF, 1)
+                                            }
+                                            if (!origFileBmp.isRecycled) origFileBmp.recycle()
+                                            outFull
+                                        } catch (_: Throwable) {
+                                            if (!origFileBmp.isRecycled) origFileBmp.recycle()
+                                            bmp
+                                        }
+                                    } else {
+                                        origFileBmp?.let { if (!it.isRecycled) it.recycle() }
+                                        bmp
+                                    }
                                     val tmpFile = java.io.File(photoFile.parentFile, "${photoFile.name}.ai_tmp")
                                     tmpFile.outputStream().use { out ->
-                                        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, out)
+                                        finalBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, photoQualityValue, out)
                                         out.flush()
                                     }
+                                    if (finalBmp !== bmp && !finalBmp.isRecycled) finalBmp.recycle()
                                     if (srcExif != null) {
                                         runCatching {
                                             val dstExif = androidx.exifinterface.media.ExifInterface(tmpFile.absolutePath)

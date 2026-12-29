@@ -224,6 +224,30 @@ fun CustomEngineCalibrationSheet(
             // Export / Copy / Reset actions
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
+                    modifier = Modifier.weight(1.1f),
+                    onClick = {
+                        val safeName = active.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
+                        val cube = active.buildCubeLutString(17)
+                        val tmp = java.io.File(context.cacheDir, "${safeName}_apply.cube")
+                        runCatching { tmp.writeText(cube) }
+                        val importedId = runCatching {
+                            com.hinnka.mycamera.data.CustomImportManager(context).importLut(
+                                uri = android.net.Uri.fromFile(tmp),
+                                displayName = active.name.ifBlank { "Custom Engine" },
+                                category = "Custom",
+                            )
+                        }.getOrNull()
+                        runCatching { if (tmp.exists()) tmp.delete() }
+                        Toast.makeText(
+                            context,
+                            if (importedId != null) "Imported '${active.name}' into LUT library!" else "Could not apply LUT",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                ) {
+                    Text("Apply LUT", fontSize = 11.sp)
+                }
+                OutlinedButton(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         val safeName = active.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_engine" }
@@ -238,7 +262,7 @@ fun CustomEngineCalibrationSheet(
                         Toast.makeText(context, "Exported .cube: ${saved ?: "Downloads/Scam_LUTs"}", Toast.LENGTH_SHORT).show()
                     },
                 ) {
-                    Text("Export .cube", fontSize = 12.sp)
+                    Text("Export", fontSize = 11.sp)
                 }
                 OutlinedButton(
                     onClick = {

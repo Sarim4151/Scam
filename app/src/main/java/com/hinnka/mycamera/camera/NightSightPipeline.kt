@@ -329,11 +329,69 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 } else frame
             }
 
+            // #3 Wire PyramidMotionAligner & StarFieldDriftAligner when enabled
+            val aligned = if (prepared.size >= 2 && (config.starFieldAlign || config.motionRejectAlign)) {
+                val ref = prepared[0]
+                val refLuma = FloatArray(width * height) { i ->
+                    val p = i * 3
+                    0.2126f * ref[p] + 0.7152f * ref[p + 1] + 0.0722f * ref[p + 2]
+                }
+                val refStars = if (config.starFieldAlign) {
+                    StarFieldDriftAligner.detectStars(refLuma, width, height)
+                } else emptyList()
+                prepared.mapIndexed { idx, cand ->
+                    if (idx == 0) {
+                        cand
+                    } else {
+                        val candLuma = FloatArray(width * height) { i ->
+                            val p = i * 3
+                            0.2126f * cand[p] + 0.7152f * cand[p + 1] + 0.0722f * cand[p + 2]
+                        }
+                        val (dx, dy) = if (config.starFieldAlign && refStars.size >= 3) {
+                            val candStars = StarFieldDriftAligner.detectStars(candLuma, width, height)
+                            val drift = StarFieldDriftAligner.estimateDrift(refStars, candStars)
+                            kotlin.math.round(drift.dx).toInt() to kotlin.math.round(drift.dy).toInt()
+                        } else if (config.motionRejectAlign) {
+                            val tile = PyramidMotionAligner.alignTile(
+                                refLuma = refLuma,
+                                candLuma = candLuma,
+                                width = width,
+                                height = height,
+                                tileX = (width / 2 - 8).coerceAtLeast(0),
+                                tileY = (height / 2 - 8).coerceAtLeast(0),
+                            )
+                            if (tile.confidence >= 0.25f) tile.dx to tile.dy else 0 to 0
+                        } else {
+                            0 to 0
+                        }
+                        if (dx == 0 && dy == 0) {
+                            cand
+                        } else {
+                            val shifted = FloatArray(size)
+                            for (y in 0 until height) {
+                                val sy = (y + dy).coerceIn(0, height - 1)
+                                for (x in 0 until width) {
+                                    val sx = (x + dx).coerceIn(0, width - 1)
+                                    val dst = (y * width + x) * 3
+                                    val src = (sy * width + sx) * 3
+                                    shifted[dst] = cand[src]
+                                    shifted[dst + 1] = cand[src + 1]
+                                    shifted[dst + 2] = cand[src + 2]
+                                }
+                            }
+                            shifted
+                        }
+                    }
+                }
+            } else {
+                prepared
+            }
+
             // Lighten-Max composite for Star-Trail / Light Painting mode
-            val merged = if (config.lightTrailComposite && prepared.size >= 2) {
-                val out = prepared[0].copyOf()
-                for (i in 1 until prepared.size) {
-                    val f = prepared[i]
+            val merged = if (config.lightTrailComposite && aligned.size >= 2) {
+                val out = aligned[0].copyOf()
+                for (i in 1 until aligned.size) {
+                    val f = aligned[i]
                     for (p in 0 until size) {
                         if (f[p] > out[p]) out[p] = f[p]
                     }
@@ -341,7 +399,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 out
             } else {
                 mergeNightOrAstroStack(
-                    frames = prepared,
+                    frames = aligned,
                     width = width,
                     height = height,
                     darkFrame = darkFrame,
