@@ -204,6 +204,165 @@ object FocusFusionEngine {
         }
     }
 
+    /**
+     * Handheld Long-Exposure Silk Water ND Stack: aligns & averages multiple fast frames
+     * into one smooth motion-blurred exposure without needing a tripod.
+     */
+    suspend fun averageStackAndSave(
+        context: Context,
+        files: List<File>,
+        jpegQuality: Int = 96,
+    ): Uri? = withContext(Dispatchers.IO) {
+        val valid = files.filter { it.isFile && it.length() > 0L }
+        if (valid.size < 2) return@withContext null
+        val maxEdge = DeviceCapabilityProfile.recommendedProcessingEdge(context, valid.size).coerceIn(1280, 2560)
+        val anchorFile = valid[0]
+        var anchorBmp: Bitmap? = null
+        var outBmp: Bitmap? = null
+        try {
+            anchorBmp = decodeOriented(anchorFile, maxEdge) ?: return@withContext null
+            val w = anchorBmp.width
+            val h = anchorBmp.height
+            val n = w * h
+            val accR = FloatArray(n)
+            val accG = FloatArray(n)
+            val accB = FloatArray(n)
+            val pxBuf = IntArray(n)
+            val thumbW = (w * (ALIGN_SIZE.toFloat() / maxOf(w, h))).roundToInt().coerceAtLeast(16)
+            val thumbH = (h * (ALIGN_SIZE.toFloat() / maxOf(w, h))).roundToInt().coerceAtLeast(16)
+            val anchorThumb = buildLumaThumb(anchorBmp, thumbW, thumbH)
+            var count = 0
+            for (f in valid) {
+                val decoded = if (f === anchorFile) anchorBmp else decodeOriented(f, maxEdge) ?: continue
+                var scaled: Bitmap? = null
+                try {
+                    val bmp = if (decoded.width != w || decoded.height != h) {
+                        Bitmap.createScaledBitmap(decoded, w, h, true).also { scaled = it }
+                    } else decoded
+                    bmp.getPixels(pxBuf, 0, w, 0, 0, w, h)
+                    var dx = 0
+                    var dy = 0
+                    if (f !== anchorFile) {
+                        val thumb = buildLumaThumb(bmp, thumbW, thumbH)
+                        val res = estimateTranslationWithError(anchorThumb, thumb, thumbW, thumbH)
+                        dx = (res.first.toFloat() * w / thumbW).roundToInt().coerceIn(-w / 14, w / 14)
+                        dy = (res.second.toFloat() * h / thumbH).roundToInt().coerceIn(-h / 14, h / 14)
+                    }
+                    for (y in 0 until h) {
+                        val sy = (y - dy).coerceIn(0, h - 1)
+                        val dstRow = y * w
+                        val srcRow = sy * w
+                        for (x in 0 until w) {
+                            val sx = (x - dx).coerceIn(0, w - 1)
+                            val c = pxBuf[srcRow + sx]
+                            val di = dstRow + x
+                            accR[di] += (c shr 16) and 0xFF
+                            accG[di] += (c shr 8) and 0xFF
+                            accB[di] += c and 0xFF
+                        }
+                    }
+                    count++
+                } finally {
+                    scaled?.let { if (!it.isRecycled) it.recycle() }
+                    if (f !== anchorFile && !decoded.isRecycled) decoded.recycle()
+                }
+            }
+            if (count < 2) return@withContext null
+            val inv = 1f / count.toFloat()
+            val outPx = IntArray(n) { i ->
+                Color.argb(
+                    255,
+                    (accR[i] * inv + 0.5f).toInt().coerceIn(0, 255),
+                    (accG[i] * inv + 0.5f).toInt().coerceIn(0, 255),
+                    (accB[i] * inv + 0.5f).toInt().coerceIn(0, 255),
+                )
+            }
+            outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(outPx, 0, w, 0, 0, w, h) }
+            saveWithExif(context, outBmp, anchorFile, jpegQuality, prefix = "SCAM_SILKWATER")
+        } catch (e: Throwable) {
+            PLog.e(TAG, "Silk Water stack failed", e)
+            null
+        } finally {
+            outBmp?.let { if (!it.isRecycled) it.recycle() }
+            anchorBmp?.let { if (!it.isRecycled && it !== outBmp) it.recycle() }
+        }
+    }
+
+    /**
+     * Reflect-Cut Window / Aquarium Glare Suppression Stack: aligns micro-shifted frames
+     * and blends toward lower-glare pixels (suppressing bright moving specular reflections).
+     */
+    suspend fun glareSuppressStackAndSave(
+        context: Context,
+        files: List<File>,
+        jpegQuality: Int = 96,
+    ): Uri? = withContext(Dispatchers.IO) {
+        val valid = files.filter { it.isFile && it.length() > 0L }
+        if (valid.size < 2) return@withContext null
+        val maxEdge = DeviceCapabilityProfile.recommendedProcessingEdge(context, valid.size).coerceIn(1280, 2560)
+        val anchorFile = valid[0]
+        var anchorBmp: Bitmap? = null
+        var outBmp: Bitmap? = null
+        try {
+            anchorBmp = decodeOriented(anchorFile, maxEdge) ?: return@withContext null
+            val w = anchorBmp.width
+            val h = anchorBmp.height
+            val n = w * h
+            val bestPx = IntArray(n)
+            val bestLum = FloatArray(n) { Float.MAX_VALUE }
+            val pxBuf = IntArray(n)
+            val thumbW = (w * (ALIGN_SIZE.toFloat() / maxOf(w, h))).roundToInt().coerceAtLeast(16)
+            val thumbH = (h * (ALIGN_SIZE.toFloat() / maxOf(w, h))).roundToInt().coerceAtLeast(16)
+            val anchorThumb = buildLumaThumb(anchorBmp, thumbW, thumbH)
+            for (f in valid) {
+                val decoded = if (f === anchorFile) anchorBmp else decodeOriented(f, maxEdge) ?: continue
+                var scaled: Bitmap? = null
+                try {
+                    val bmp = if (decoded.width != w || decoded.height != h) {
+                        Bitmap.createScaledBitmap(decoded, w, h, true).also { scaled = it }
+                    } else decoded
+                    bmp.getPixels(pxBuf, 0, w, 0, 0, w, h)
+                    var dx = 0
+                    var dy = 0
+                    if (f !== anchorFile) {
+                        val thumb = buildLumaThumb(bmp, thumbW, thumbH)
+                        val res = estimateTranslationWithError(anchorThumb, thumb, thumbW, thumbH)
+                        dx = (res.first.toFloat() * w / thumbW).roundToInt().coerceIn(-w / 14, w / 14)
+                        dy = (res.second.toFloat() * h / thumbH).roundToInt().coerceIn(-h / 14, h / 14)
+                    }
+                    for (y in 0 until h) {
+                        val sy = (y - dy).coerceIn(0, h - 1)
+                        val dstRow = y * w
+                        val srcRow = sy * w
+                        for (x in 0 until w) {
+                            val sx = (x - dx).coerceIn(0, w - 1)
+                            val c = pxBuf[srcRow + sx]
+                            val lum = 0.2126f * ((c shr 16) and 0xFF) +
+                                0.7152f * ((c shr 8) and 0xFF) +
+                                0.0722f * (c and 0xFF)
+                            val di = dstRow + x
+                            if (lum < bestLum[di]) {
+                                bestLum[di] = lum
+                                bestPx[di] = c
+                            }
+                        }
+                    }
+                } finally {
+                    scaled?.let { if (!it.isRecycled) it.recycle() }
+                    if (f !== anchorFile && !decoded.isRecycled) decoded.recycle()
+                }
+            }
+            outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(bestPx, 0, w, 0, 0, w, h) }
+            saveWithExif(context, outBmp, anchorFile, jpegQuality, prefix = "SCAM_REFLECTCUT")
+        } catch (e: Throwable) {
+            PLog.e(TAG, "Reflect-Cut stack failed", e)
+            null
+        } finally {
+            outBmp?.let { if (!it.isRecycled) it.recycle() }
+            anchorBmp?.let { if (!it.isRecycled && it !== outBmp) it.recycle() }
+        }
+    }
+
     fun buildFocusSteps(minFocusDiopter: Float, config: FocusFusionConfig): List<Float> {
         val limit = minFocusDiopter.takeIf { it.isFinite() && it > 0.1f } ?: 10f
         val count = config.frameCount.coerceIn(3, 15)
@@ -228,10 +387,10 @@ object FocusFusionEngine {
 
     data class BlendResult(
         val uri: Uri?,
-        val heroUri: Uri? = null,
         val elapsedMs: Long,
         val mergedCount: Int,
         val error: String? = null,
+        val heroUri: Uri? = null,
     )
 
     suspend fun blendAndSave(
@@ -449,7 +608,7 @@ object FocusFusionEngine {
             } else null
             val elapsed = SystemClock.elapsedRealtime() - t0
             PLog.i(TAG, "Focus Fusion saved ($usedCount frames, ${outBmp.width}x${outBmp.height}) in ${elapsed}ms -> $uri (hero=$heroUri)")
-            BlendResult(uri, heroUri, elapsed, usedCount, if (uri == null) "Failed to write output photo" else null)
+            BlendResult(uri, elapsed, usedCount, if (uri == null) "Failed to write output photo" else null, heroUri)
         } catch (e: Throwable) {
             PLog.e(TAG, "Focus Fusion failed", e)
             BlendResult(null, SystemClock.elapsedRealtime() - t0, 0, e.message ?: "Blend failed")

@@ -86,6 +86,42 @@ enum class CreativeModeId(
         CreativeModeCategory.LOW_LIGHT,
         "ASTRO",
     ),
+    ZERO_BLOWOUT_ETTR(
+        "Zero-Blowout Street",
+        "Auto-ETTR highlight guard protects neon & skies from clipping",
+        CreativeModeCategory.PHOTO,
+        "ETTR",
+    ),
+    MOTION_PANNING(
+        "Motion-Panning Lock",
+        "1/40s shutter preset for sharp moving subjects & panned blur",
+        CreativeModeCategory.PHOTO,
+        "PAN",
+    ),
+    SILK_WATER_ND(
+        "Silk Water ND Stack",
+        "6-frame aligned handheld average turns water & clouds silky smooth",
+        CreativeModeCategory.TOOLS,
+        "ND",
+    ),
+    REFLECT_CUT_GLASS(
+        "Reflect-Cut Glass",
+        "3-frame micro-shift glare suppressor cuts window/aquarium reflections",
+        CreativeModeCategory.TOOLS,
+        "CPL",
+    ),
+    SHOT_CONTINUITY_LOCK(
+        "Shot Continuity Lock",
+        "Locks AE, AWB, 180° shutter & engine across clips for matched edits",
+        CreativeModeCategory.VIDEO,
+        "SYNC",
+    ),
+    CONCERT_STAGE_RESCUE(
+        "Concert Stage Rescue",
+        "-1.3 EV spotlight guard + Wind/Bass Cut + -12 dB audio safety pad",
+        CreativeModeCategory.LOW_LIGHT,
+        "LIVE",
+    ),
 }
 
 data class DirectorShotStep(

@@ -1954,6 +1954,126 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** #1 Zero-Blowout Street Auto-ETTR: drops EV slightly when live histogram highlights approach clipping. */
+    fun applyZeroBlowoutEttr(): Int {
+        val bins = _liveHistogramBins.value
+        val evSteps = if (bins != null && bins.size >= 8) {
+            val topBins = (bins.size / 12).coerceAtLeast(2)
+            var topSum = 0f
+            var total = 0f
+            for (i in bins.indices) {
+                val v = bins[i].coerceAtLeast(0f)
+                total += v
+                if (i >= bins.size - topBins) topSum += v
+            }
+            val clipFrac = if (total > 0f) topSum / total else 0f
+            when {
+                clipFrac > 0.08f -> -4 // -1.3 EV
+                clipFrac > 0.04f -> -3 // -1.0 EV
+                clipFrac > 0.015f -> -2 // -0.7 EV
+                else -> -1 // -0.3 EV
+            }
+        } else {
+            -2
+        }
+        val evRange = state.value.getExposureCompensationRange()
+        val target = evSteps.coerceIn(evRange.lower, evRange.upper)
+        setExposureCompensation(target)
+        return target
+    }
+
+    /** #3 Long-Exposure Silk Water (6-frame aligned handheld ND average stack). */
+    fun runSilkWaterNdStack() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val files = mutableListOf<java.io.File>()
+            android.widget.Toast.makeText(app, "Silk Water ND: hold steady (6 frames)…", android.widget.Toast.LENGTH_SHORT).show()
+            for (i in 0 until 6) {
+                val d = async {
+                    kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                        imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                    }
+                }
+                kotlinx.coroutines.delay(40L)
+                submitPhotoCapture()
+                val id = d.await()
+                if (!id.isNullOrBlank()) {
+                    val f = GalleryManager.getPhotoFile(app, id)
+                    if (f.isFile) files.add(f)
+                }
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                    state.firstOrNull { !it.isCapturing }
+                }
+            }
+            val uri = com.hinnka.mycamera.camera.FocusFusionEngine.averageStackAndSave(app, files)
+            android.widget.Toast.makeText(
+                app,
+                if (uri != null) "Silk Water ND saved (${files.size} frames) → DCIM/Scam_FocusFusion"
+                else "Silk Water ND needs at least 2 frames",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    /** #4 Reflect-Cut Window / Aquarium (3-frame micro-shift glare suppression stack). */
+    fun runReflectCutGlassStack() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val files = mutableListOf<java.io.File>()
+            android.widget.Toast.makeText(app, "Reflect-Cut: shift slightly (3 frames)…", android.widget.Toast.LENGTH_SHORT).show()
+            for (i in 0 until 3) {
+                val d = async {
+                    kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                        imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                    }
+                }
+                kotlinx.coroutines.delay(40L)
+                submitPhotoCapture()
+                val id = d.await()
+                if (!id.isNullOrBlank()) {
+                    val f = GalleryManager.getPhotoFile(app, id)
+                    if (f.isFile) files.add(f)
+                }
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                    state.firstOrNull { !it.isCapturing }
+                }
+            }
+            val uri = com.hinnka.mycamera.camera.FocusFusionEngine.glareSuppressStackAndSave(app, files)
+            android.widget.Toast.makeText(
+                app,
+                if (uri != null) "Reflect-Cut saved (${files.size} frames) → DCIM/Scam_FocusFusion"
+                else "Reflect-Cut needs at least 2 frames",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private var shotContinuityLocked = false
+
+    /** #5 Cinema Shot Continuity Lock: freezes AE/AWB/180° shutter & keeps active engine across clips. */
+    fun toggleShotContinuityLock(): Boolean {
+        shotContinuityLocked = !shotContinuityLocked
+        if (shotContinuityLocked) {
+            setCaptureMode(CaptureMode.VIDEO)
+            updateCinemaMonitoring { it.copy(shutter180Lock = true) }
+            setKeepManualEngineOnModeSwitch(true)
+            state.value.actualAwbTemperature?.let { setAwbTemperature(it) }
+        } else {
+            updateCinemaMonitoring { it.copy(shutter180Lock = false) }
+        }
+        return shotContinuityLocked
+    }
+
+    /** #6 Concert / Stage Rescue: -1.3 EV spotlight guard + Wind/Bass Cut + -12 dB R-ch safety pad. */
+    fun applyConcertStageRescue() {
+        val evRange = state.value.getExposureCompensationRange()
+        setExposureCompensation((-4).coerceIn(evRange.lower, evRange.upper))
+        setAwbTemperature(4300)
+        audioConsoleController.setSafetyLimiter(true)
+        audioConsoleController.setIsolationMode(com.hinnka.mycamera.video.MicIsolationMode.WIND_CUT)
+        com.hinnka.mycamera.video.VideoRecorder.audioSafetyPadEnabled = true
+    }
+
     fun startIntervalCapture(intervalSec: Int, totalSlots: Int) {
         intervalCaptureJob?.cancel()
         com.hinnka.mycamera.camera.ProLabStore.resetHolyGrail()

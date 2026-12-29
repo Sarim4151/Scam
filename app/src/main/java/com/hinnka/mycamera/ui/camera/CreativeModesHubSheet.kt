@@ -260,6 +260,55 @@ fun CreativeModesHubSheet(
                                     Toast.makeText(context, "Night Sky Pro armed (∞ Lock · Anti-Orange · Trails)", Toast.LENGTH_SHORT).show()
                                     onDismiss()
                                 }
+                                CreativeModeId.ZERO_BLOWOUT_ETTR -> {
+                                    CreativeModesStore.update { it.copy(activeMode = mode) }
+                                    viewModel.setCaptureMode(CaptureMode.PHOTO)
+                                    val evDelta = viewModel.applyZeroBlowoutEttr()
+                                    Toast.makeText(
+                                        context,
+                                        "Zero-Blowout ETTR armed (EV ${evDelta / 3f} stop guard)",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                CreativeModeId.MOTION_PANNING -> {
+                                    CreativeModesStore.update { it.copy(activeMode = mode) }
+                                    viewModel.setCaptureMode(CaptureMode.PHOTO)
+                                    viewModel.setShutterSpeed(1_000_000_000L / 40L)
+                                    viewModel.setAutoFocus(true)
+                                    Toast.makeText(context, "Motion-Panning Lock armed (1/40s whip-pan)", Toast.LENGTH_SHORT).show()
+                                }
+                                CreativeModeId.SILK_WATER_ND -> {
+                                    CreativeModesStore.update { it.copy(activeMode = mode) }
+                                    viewModel.setCaptureMode(CaptureMode.PHOTO)
+                                    viewModel.runSilkWaterNdStack()
+                                    onDismiss()
+                                }
+                                CreativeModeId.REFLECT_CUT_GLASS -> {
+                                    CreativeModesStore.update { it.copy(activeMode = mode) }
+                                    viewModel.setCaptureMode(CaptureMode.PHOTO)
+                                    viewModel.runReflectCutGlassStack()
+                                    onDismiss()
+                                }
+                                CreativeModeId.SHOT_CONTINUITY_LOCK -> {
+                                    val engaged = viewModel.toggleShotContinuityLock()
+                                    CreativeModesStore.update {
+                                        it.copy(activeMode = if (engaged) mode else null)
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        if (engaged) "Shot Continuity LOCKED (180° · WB · Engine)" else "Shot Continuity unlocked",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                CreativeModeId.CONCERT_STAGE_RESCUE -> {
+                                    CreativeModesStore.update { it.copy(activeMode = mode) }
+                                    viewModel.applyConcertStageRescue()
+                                    Toast.makeText(
+                                        context,
+                                        "Concert Stage Rescue ON (-1.3 EV · Wind/Bass Cut · -12 dB pad)",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
                             }
                         }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
