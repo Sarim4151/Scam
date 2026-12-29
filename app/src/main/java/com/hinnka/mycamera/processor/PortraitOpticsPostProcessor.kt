@@ -1,26 +1,78 @@
 package com.hinnka.mycamera.processor
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
+import android.os.PowerManager
+import com.hinnka.mycamera.camera.DeviceCapabilityProfile
 import com.hinnka.mycamera.camera.PortraitBackgroundStyle
+import com.hinnka.mycamera.camera.PortraitBokehShape
 import com.hinnka.mycamera.camera.PortraitOpticsStore
+import com.hinnka.mycamera.camera.PortraitVintageBokeh
 import com.hinnka.mycamera.ml.RelativeDepthMap
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
 import kotlin.math.exp
 import kotlin.math.hypot
-import kotlin.math.sqrt
 
 /**
- * Lightweight in-memory sidecar caching the latest Portrait depth map for post-capture
- * aperture/refocus re-editing in Gallery.
+ * Persists compact normalized U8 `.depth` sidecars alongside in-memory LRU caching so
+ * Portrait photos can be refocused or re-edited with different apertures even after restart.
  */
 object PortraitDepthSidecarStore {
+    private const val DIR_NAME = "portrait_depth_sidecars"
+    private const val MAX_FILES = 60
+
     @Volatile var lastDepthMap: RelativeDepthMap? = null
         private set
 
-    fun save(depth: RelativeDepthMap?) {
+    fun save(depth: RelativeDepthMap?, context: Context? = null, key: String = "latest") {
         if (depth == null || depth.width <= 0 || depth.height <= 0) return
         lastDepthMap = depth
+        if (context != null) {
+            runCatching {
+                val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+                val file = File(dir, "${key.replace(Regex("[^A-Za-z0-9_-]"), "_")}.depth")
+                val vals = depth.values
+                var minV = Float.POSITIVE_INFINITY
+                var maxV = Float.NEGATIVE_INFINITY
+                for (i in vals.indices step 4) {
+                    val v = vals[i]
+                    if (v < minV) minV = v
+                    if (v > maxV) maxV = v
+                }
+                val span = (maxV - minV).takeIf { it > 1e-4f } ?: 1f
+                DataOutputStream(file.outputStream().buffered()).use { out ->
+                    out.writeInt(depth.width)
+                    out.writeInt(depth.height)
+                    for (v in vals) {
+                        out.writeByte((((v - minV) / span).coerceIn(0f, 1f) * 255f).toInt())
+                    }
+                }
+                val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return@runCatching
+                if (files.size > MAX_FILES) {
+                    files.drop(MAX_FILES).forEach { runCatching { it.delete() } }
+                }
+            }
+        }
     }
+
+    fun loadFromDisk(context: Context, key: String): RelativeDepthMap? = runCatching {
+        val file = File(File(context.filesDir, DIR_NAME), "${key.replace(Regex("[^A-Za-z0-9_-]"), "_")}.depth")
+        if (!file.exists() || file.length() < 12L) return null
+        DataInputStream(file.inputStream().buffered()).use { inp ->
+            val w = inp.readInt()
+            val h = inp.readInt()
+            if (w <= 0 || h <= 0 || w.toLong() * h.toLong() > 16_000_000L) return null
+            val total = w * h
+            val bytes = ByteArray(total)
+            inp.readFully(bytes)
+            val floats = FloatArray(total) { i -> (bytes[i].toInt() and 0xFF) / 255f }
+            RelativeDepthMap(w, h, floats)
+        }
+    }.getOrNull()
 
     fun clear() {
         lastDepthMap = null
@@ -37,7 +89,34 @@ object PortraitDepthSidecarStore {
  *  - Subject Eye Catchlight & micro-pop clarity
  */
 object PortraitOpticsPostProcessor {
-    fun applyIfNeeded(bitmap: Bitmap, depthMap: RelativeDepthMap?): Bitmap {
+    /** Maps PortraitOpticsStudio aperture blade shape & vintage lens choice onto OglBokehProcessor's BokehStyle. */
+    fun resolveBokehStyle(requested: BokehStyle): BokehStyle {
+        val opts = PortraitOpticsStore.state.value
+        return when {
+            opts.vintageBokeh == PortraitVintageBokeh.HELIOS_44 ||
+                opts.vintageBokeh == PortraitVintageBokeh.PETZVAL ||
+                opts.bokehShape == PortraitBokehShape.HEART -> BokehStyle.BUBBLE
+            opts.vintageBokeh == PortraitVintageBokeh.NOCTILUX ||
+                opts.bokehShape == PortraitBokehShape.ANAMORPHIC_OVAL ||
+                opts.bokehShape == PortraitBokehShape.HEX_6 ||
+                opts.bokehShape == PortraitBokehShape.OCTA_8 -> BokehStyle.NATURAL
+            else -> requested
+        }
+    }
+
+    /** Memory & Thermal Auto-Guard: returns false under low RAM or high thermal pressure. */
+    fun canRunFullQuality(context: Context?): Boolean {
+        val res = DeviceCapabilityProfile.current()?.resources
+        if (res != null && (res.lowMemory || res.backoffScale < 0.5f)) return false
+        if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val pm = context.getSystemService(PowerManager::class.java)
+            val headroom = runCatching { pm?.getThermalHeadroom(10) ?: 0f }.getOrDefault(0f)
+            if (!headroom.isNaN() && headroom >= 0.92f) return false
+        }
+        return true
+    }
+
+    fun applyIfNeeded(bitmap: Bitmap, depthMap: RelativeDepthMap?, context: Context? = null): Bitmap {
         val opts = PortraitOpticsStore.state.value
         val hasEffect = opts.backgroundStyle != PortraitBackgroundStyle.NORMAL ||
             opts.keyLightEnabled ||
@@ -46,6 +125,8 @@ object PortraitOpticsPostProcessor {
             opts.eyeCatchlight > 0.02f ||
             opts.specularBoost > 0.05f
         if (!hasEffect || bitmap.isRecycled || depthMap == null) return bitmap
+        // Skip heavy per-pixel pass under critical memory/thermal pressure so capture never OOMs or stalls.
+        if (!canRunFullQuality(context)) return bitmap
 
         val mutable = if (bitmap.isMutable && bitmap.config == Bitmap.Config.ARGB_8888) {
             bitmap

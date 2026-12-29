@@ -130,19 +130,20 @@ class DepthBokehProcessor(context: Context) {
         val renderStartedAt = SystemClock.elapsedRealtime()
         ensureGrainMatchLoaded(appContext)
         val grainSigma = if (_grainMatchScale.value <= 0f) 0f else (estimateFilmGrainSigma(guideImage) * _grainMatchScale.value).coerceAtMost(0.08f)
+        val resolvedStyle = PortraitOpticsPostProcessor.resolveBokehStyle(bokehStyle)
         val result = processor.applyBokeh(
             originalImage,
             baseDepth,
             focusX,
             focusY,
             aperture,
-            bokehStyle,
+            resolvedStyle,
             automaticSubject = detection.focusRange,
             portrait = portrait,
             restoreGrainSigma = grainSigma,
         )
-        PortraitDepthSidecarStore.save(baseDepth)
-        val processed = result?.let { PortraitOpticsPostProcessor.applyIfNeeded(it, baseDepth) }
+        PortraitDepthSidecarStore.save(baseDepth, appContext)
+        val processed = result?.let { PortraitOpticsPostProcessor.applyIfNeeded(it, baseDepth, appContext) }
         val finishedAt = SystemClock.elapsedRealtime()
         PLog.d(TAG, "Lens blur pipeline: model=$depthModel depthCache=$depthFromCache " +
             "depth=${depthReadyAt - startedAt}ms subjectAndMatte=${renderStartedAt - depthReadyAt}ms " +

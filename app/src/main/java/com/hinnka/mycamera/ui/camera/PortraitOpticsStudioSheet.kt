@@ -373,6 +373,17 @@ fun PortraitOpticsStudioSheet(
                     onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(smileShutterEnabled = on) } },
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Night Portrait HDR Fusion", color = Color.White, fontSize = 12.sp)
+                Switch(
+                    checked = opts.portraitHdrFusionEnabled,
+                    onCheckedChange = { on -> PortraitOpticsStore.update { it.copy(portraitHdrFusionEnabled = on) } },
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
         }
     }

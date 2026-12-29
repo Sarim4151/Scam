@@ -1881,8 +1881,32 @@ internal fun M3CameraLayout(
                     .background(Color(0x38FF0000)),
             )
         }
-        // Portrait Optics Studio: Selfie Ring Fill Light & Headroom Oval Guide overlays
+        // Portrait Optics Studio: Selfie Ring Fill Light, Live Preview Style Parity & Headroom Oval Guide overlays
         val portraitOptsState by com.hinnka.mycamera.camera.PortraitOpticsStore.state.collectAsState()
+        if (state.captureMode == CaptureMode.PHOTO && portraitOptsState.backgroundStyle == com.hinnka.mycamera.camera.PortraitBackgroundStyle.STUDIO_DARK) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(5f)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)),
+                        ),
+                    ),
+            )
+        }
+        if (portraitOptsState.keyLightEnabled && state.captureMode == CaptureMode.PHOTO) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(5f)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            colors = listOf(Color(0x28FFF3DC), Color.Transparent),
+                        ),
+                    ),
+            )
+        }
         if (portraitOptsState.frontFillRingEnabled && state.captureMode == CaptureMode.PHOTO) {
             Box(
                 modifier = Modifier

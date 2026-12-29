@@ -84,6 +84,7 @@ data class PortraitOpticsState(
     val faceEyeAfEnabled: Boolean = true,
     val smileShutterEnabled: Boolean = false,
     val headroomGuideEnabled: Boolean = false,
+    val portraitHdrFusionEnabled: Boolean = false,
 )
 
 object PortraitOpticsStore {
