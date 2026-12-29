@@ -254,13 +254,6 @@ fun FeaturesHubAndProAssistLayer(
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
-        if (nightCfg.enabled && nightCfg.redNightUi) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0x28FF1A1A)),
-            )
-        }
         if (macroState.enabled && macroState.diffuseFillLight) {
             Box(
                 modifier = Modifier
@@ -422,12 +415,13 @@ private fun LiveBridgeOverlayBadges(accentColor: Color) {
         if (telemetry.sniperArmed) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 200.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xCC121216))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
             ) {
-                Text("Waiting stillness...", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text("Waiting stillness…", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

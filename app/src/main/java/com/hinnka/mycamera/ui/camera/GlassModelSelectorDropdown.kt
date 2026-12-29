@@ -517,18 +517,6 @@ fun BoxScope.ViewfinderQuickOverlays(
         visible = s25Config.docCornerHighlightEnabled,
         modifier = Modifier.zIndex(7.5f),
     )
-    ZoomLockBadge(
-        visible = s25Config.highZoomStabilizerEnabled,
-        locked = s25Config.zoomLockEngaged,
-        zoomRatio = viewModel.zoomRatioByMain,
-        onToggleLock = {
-            com.hinnka.mycamera.camera.S25UltraStore.update { it.copy(zoomLockEngaged = !it.zoomLockEngaged) }
-        },
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .padding(top = 186.dp, end = 14.dp)
-            .zIndex(11f),
-    )
     FloatingShutterButton(
         visible = s25Config.floatingShutterEnabled,
         normX = s25Config.floatingShutterX,

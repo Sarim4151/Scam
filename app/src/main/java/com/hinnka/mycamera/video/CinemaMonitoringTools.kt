@@ -219,16 +219,13 @@ fun VideoWaveformOverlay(
                     drawLine(traceColor.copy(alpha = 0.28f), Offset(x, h), Offset(x, y), strokeWidth = 1.2f)
                 }
             } else {
-                // Reference mid-tone safe band until live frame readback arrives
-                for (i in 0..24) {
-                    val x = w * (i / 24f)
-                    val y = h * (0.42f + 0.14f * kotlin.math.sin(i * 0.55f))
-                    drawCircle(Color(0xFF4ADE80).copy(alpha = 0.75f), radius = 1.5f, center = Offset(x, y))
-                }
+                // Blank dashed 50% mid-grey reference line until real frame samples arrive (no fake trace)
+                val midY = h * 0.5f
+                drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, midY), Offset(w, midY), strokeWidth = 1f)
             }
         }
         Text(
-            text = "WFM IRE",
+            text = if (columns.isEmpty()) "WAIT" else "WFM IRE",
             color = Color.White.copy(alpha = 0.60f),
             fontSize = 8.sp,
             modifier = Modifier.align(Alignment.BottomEnd),

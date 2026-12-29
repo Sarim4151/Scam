@@ -1969,7 +1969,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun runCloneBestShotBurst() {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val savedFiles = mutableListOf<java.io.File>()
+            val savedEntries = mutableListOf<Pair<String, java.io.File>>()
             android.widget.Toast.makeText(app, "Capturing 3-frame Best Shot burst…", android.widget.Toast.LENGTH_SHORT).show()
             for (i in 0 until 3) {
                 val savedDeferred = async {
@@ -1982,21 +1982,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 val id = savedDeferred.await()
                 if (!id.isNullOrBlank()) {
                     val f = GalleryManager.getPhotoFile(app, id)
-                    if (f.isFile) savedFiles.add(f)
+                    if (f.isFile) savedEntries.add(id to f)
                 }
                 kotlinx.coroutines.withTimeoutOrNull(2_000L) {
                     state.firstOrNull { !it.isCapturing }
                 }
             }
-            if (savedFiles.isNotEmpty()) {
-                val best = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    savedFiles.withIndex().maxByOrNull {
-                        com.hinnka.mycamera.camera.FocusFusionEngine.scoreFrameSharpness(it.value)
+            if (savedEntries.isNotEmpty()) {
+                val bestIdx = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    savedEntries.withIndex().maxByOrNull {
+                        com.hinnka.mycamera.camera.FocusFusionEngine.scoreFrameSharpness(it.value.second)
+                    }?.index ?: 0
+                }
+                // Keep only the sharpest winner — delete weaker duplicates so Gallery stays clean!
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    savedEntries.forEachIndexed { idx, (photoId, _) ->
+                        if (idx != bestIdx) {
+                            runCatching { GalleryManager.deletePhoto(app, photoId) }
+                        }
                     }
                 }
                 android.widget.Toast.makeText(
                     app,
-                    "Best Shot complete — sharpest frame: #${(best?.index ?: 0) + 1} of ${savedFiles.size}",
+                    "Best Shot kept sharpest frame (#${bestIdx + 1} of ${savedEntries.size}) — duplicates cleaned",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
             }
