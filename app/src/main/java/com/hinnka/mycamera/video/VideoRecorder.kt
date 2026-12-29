@@ -97,6 +97,13 @@ data class VideoCaptureMetadata(
     val whiteBalanceKelvin: Int = 0,
 )
 
+data class VideoDepthMask(
+    val width: Int,
+    val height: Int,
+    val maskBytes: ByteArray,
+    val version: Long,
+)
+
 class VideoRecorder(
     private val context: Context,
     private val stabilizationCoordinator: RealtimeStabilizationCoordinator? = null,
@@ -171,6 +178,37 @@ class VideoRecorder(
 
         @Volatile
         var backgroundBlurStyle: VideoBackgroundBlurStyle = VideoBackgroundBlurStyle.OFF
+
+        @Volatile
+        var latestDepthMask: VideoDepthMask? = null
+
+        private val depthMaskVersion = java.util.concurrent.atomic.AtomicLong(0L)
+
+        /** Downsamples a model disparity map into a compact 64x48 R8 mask for fast GL upload. */
+        fun updateDepthMask(srcWidth: Int, srcHeight: Int, values: FloatArray) {
+            if (srcWidth <= 0 || srcHeight <= 0 || values.isEmpty()) return
+            val dstW = 64
+            val dstH = 48
+            var minV = Float.POSITIVE_INFINITY
+            var maxV = Float.NEGATIVE_INFINITY
+            for (i in values.indices step 4) {
+                val v = values[i]
+                if (v < minV) minV = v
+                if (v > maxV) maxV = v
+            }
+            val span = (maxV - minV).takeIf { it > 1e-4f } ?: 1f
+            val out = ByteArray(dstW * dstH)
+            for (y in 0 until dstH) {
+                val sy = (y * srcHeight / dstH).coerceIn(0, srcHeight - 1)
+                val rowOff = sy * srcWidth
+                for (x in 0 until dstW) {
+                    val sx = (x * srcWidth / dstW).coerceIn(0, srcWidth - 1)
+                    val norm = ((values[rowOff + sx] - minV) / span).coerceIn(0f, 1f)
+                    out[y * dstW + x] = (norm * 255f).toInt().toByte()
+                }
+            }
+            latestDepthMask = VideoDepthMask(dstW, dstH, out, depthMaskVersion.incrementAndGet())
+        }
 
         private const val LOW_STORAGE_WARN_BYTES = 2L * 1024L * 1024L * 1024L
         private const val LOW_STORAGE_STOP_BYTES = 250L * 1024L * 1024L

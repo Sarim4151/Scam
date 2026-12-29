@@ -36,6 +36,12 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
     private var strengthUniform = -1
     private var radiusUniform = -1
     private var modeUniform = -1
+    private var depthMaskUniform = -1
+    private var hasDepthMaskUniform = -1
+    private var depthTexId = 0
+    private var lastDepthVersion = -1L
+    private var depthAllocW = 0
+    private var depthAllocH = 0
     private var fboId = 0
     private var texId = 0
     private var allocW = 0
@@ -61,12 +67,19 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
         uniform float uStrength;
         uniform float uFocusRadius;
         uniform int uMode;
+        uniform sampler2D uDepthMask;
+        uniform float uHasDepthMask;
         out vec4 fragColor;
 
         void main() {
             vec2 c = vTexCoord - vec2(0.5);
             float mask;
-            if (uMode == 4) {
+            if (uHasDepthMask > 0.5) {
+                // Depth disparity: 1.0 = near subject (sharp), 0.0 = far background (blurred)
+                float nearness = texture(uDepthMask, vTexCoord).r;
+                float farDist = 1.0 - nearness;
+                mask = smoothstep(uFocusRadius * 0.65, uFocusRadius * 0.65 + 0.38, farDist);
+            } else if (uMode == 4) {
                 // Tilt-Shift horizontal focus band
                 mask = smoothstep(uFocusRadius, uFocusRadius + 0.30, abs(c.y));
             } else if (uMode == 2) {
@@ -97,9 +110,9 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
             acc += texture(uTexture, clamp(vTexCoord + vec2(-stepUv.x, stepUv.y) * 0.72, 0.0, 1.0)).rgb * 0.08;
 
             if (uMode == 3) {
-                // Dreamy: subtle highlight lift on soft background
+                // Dreamy: neutral highlight bloom lift so active engine colors match identically on subject & background
                 float lum = dot(acc, vec3(0.2126, 0.7152, 0.0722));
-                acc += max(lum - 0.65, 0.0) * vec3(0.18, 0.16, 0.14) * mask;
+                acc += max(lum - 0.65, 0.0) * vec3(0.14) * mask;
             }
             fragColor = vec4(mix(sharp, acc, mask), 1.0);
         }
@@ -125,6 +138,18 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
         GLES30.glUniform1f(strengthUniform, style.strength)
         GLES30.glUniform1f(radiusUniform, style.focusRadius)
         GLES30.glUniform1i(modeUniform, style.modeIndex)
+
+        val liveMask = VideoRecorder.latestDepthMask
+        if (liveMask != null && liveMask.width > 0 && liveMask.height > 0) {
+            uploadDepthMaskIfNeeded(liveMask)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexId)
+            GLES30.glUniform1i(depthMaskUniform, 1)
+            GLES30.glUniform1f(hasDepthMaskUniform, 1f)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        } else {
+            GLES30.glUniform1f(hasDepthMaskUniform, 0f)
+        }
         drawQuad(programId)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         return Output(texId, fboId)
@@ -158,7 +183,37 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
         strengthUniform = GLES30.glGetUniformLocation(prog, "uStrength")
         radiusUniform = GLES30.glGetUniformLocation(prog, "uFocusRadius")
         modeUniform = GLES30.glGetUniformLocation(prog, "uMode")
+        depthMaskUniform = GLES30.glGetUniformLocation(prog, "uDepthMask")
+        hasDepthMaskUniform = GLES30.glGetUniformLocation(prog, "uHasDepthMask")
         return true
+    }
+
+    private fun uploadDepthMaskIfNeeded(mask: VideoDepthMask) {
+        if (depthTexId == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            depthTexId = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexId)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        if (mask.version == lastDepthVersion && depthAllocW == mask.width && depthAllocH == mask.height) return
+        val buf = java.nio.ByteBuffer.allocateDirect(mask.maskBytes.size).apply {
+            put(mask.maskBytes)
+            rewind()
+        }
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexId)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        if (depthAllocW != mask.width || depthAllocH != mask.height) {
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, mask.width, mask.height, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf)
+            depthAllocW = mask.width
+            depthAllocH = mask.height
+        } else {
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, mask.width, mask.height, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf)
+        }
+        lastDepthVersion = mask.version
     }
 
     private fun ensureFbo(width: Int, height: Int): Boolean {
@@ -218,6 +273,13 @@ internal class VideoBackgroundBlurGl(private val tag: String) {
 
     fun release() {
         releaseFbo()
+        if (depthTexId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(depthTexId), 0)
+            depthTexId = 0
+            depthAllocW = 0
+            depthAllocH = 0
+            lastDepthVersion = -1L
+        }
         if (programId != 0) {
             GLES30.glDeleteProgram(programId)
             programId = 0
