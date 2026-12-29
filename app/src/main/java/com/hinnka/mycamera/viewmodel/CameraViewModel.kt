@@ -6565,6 +6565,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val videoAutoStopSeconds = MutableStateFlow(0) // 0=OFF, 15, 30, 60, 300
     val videoOrientationLock = MutableStateFlow("AUTO") // AUTO, PORTRAIT, LANDSCAPE
     val videoCountdownSeconds = MutableStateFlow(0) // 0=OFF, 3, 5
+    val quickModelMenuOpen = MutableStateFlow(false)
+    val portraitStudioOpen = MutableStateFlow(false)
 
     fun cycleVideoAutoStop() {
         videoAutoStopSeconds.value = when (videoAutoStopSeconds.value) {

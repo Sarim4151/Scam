@@ -1144,7 +1144,8 @@ internal fun M3CameraLayout(
         var showFocusBracketDialog by remember { mutableStateOf(false) }
         var showIntervalDialog by remember { mutableStateOf(false) }
         var showAiModelCatalog by remember { mutableStateOf(false) }
-        var showPortraitStudioSheet by remember { mutableStateOf(false) }
+        val showPortraitStudioSheet by viewModel.portraitStudioOpen.collectAsState()
+        val quickModelMenuRequested by viewModel.quickModelMenuOpen.collectAsState()
         val activeSoulProfileId by viewModel.activeSoulProfileId.collectAsState()
         val keepManualEngineOnModeSwitch by viewModel.keepManualEngineOnModeSwitch.collectAsState()
         var depthImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -1662,7 +1663,7 @@ internal fun M3CameraLayout(
         }
         // #9 Video Orientation Lock
         val orientLock by viewModel.videoOrientationLock.collectAsState()
-        val hostActivity = LocalContext.current as? android.app.Activity
+        val hostActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
         LaunchedEffect(state.captureMode, orientLock) {
             if (hostActivity != null) {
                 hostActivity.requestedOrientation = if (state.captureMode == CaptureMode.VIDEO) {
@@ -1812,7 +1813,7 @@ internal fun M3CameraLayout(
         }
         // #7 Hold-to-Compare RAW/Standard vs Active Engine pill
         var heldOriginalEngine by remember { mutableStateOf<RawRenderingEngine?>(null) }
-        val latestEngine by rememberUpdatedState(rawRenderingEngine)
+        val latestEngine by androidx.compose.runtime.rememberUpdatedState(rawRenderingEngine)
         if (rawRenderingEngine != RawRenderingEngine.Standard && !stealthPureGlass || heldOriginalEngine != null) {
             Text(
                 text = if (heldOriginalEngine != null) "ORIG" else "CMP",
@@ -2960,12 +2961,18 @@ internal fun M3CameraLayout(
                 onDismiss = { showAiModelCatalog = false },
             )
         }
+        LaunchedEffect(quickModelMenuRequested) {
+            if (quickModelMenuRequested) {
+                showQuickModelMenu = true
+                viewModel.quickModelMenuOpen.value = false
+            }
+        }
         if (showPortraitStudioSheet) {
             com.hinnka.mycamera.ui.camera.PortraitOpticsStudioSheet(
                 accentColor = adaptiveAccent,
                 onSelectFocalZoom = { zoom -> viewModel.setZoomRatio(zoom) },
                 onTogglePortraitDepth = { viewModel.toggleDepthForMode("PORTRAIT") },
-                onDismiss = { showPortraitStudioSheet = false },
+                onDismiss = { viewModel.portraitStudioOpen.value = false },
             )
         }
         if (showFocusBracketDialog) {
@@ -3198,7 +3205,7 @@ internal fun M3CameraLayout(
                 viewModel.setFocusPeakingEnabled(enabled, Color(0xFFFF4D36))
             },
             onOpenModelSelector = {
-                showQuickModelMenu = true
+                viewModel.quickModelMenuOpen.value = true
             },
             onToggleModeDepth = {
                 viewModel.toggleDepthForMode()
@@ -3210,7 +3217,7 @@ internal fun M3CameraLayout(
                 viewModel.cycleVideoAutoStop()
                 val s = viewModel.videoAutoStopSeconds.value
                 android.widget.Toast.makeText(
-                    contextForToast,
+                    viewModel.getApplication<android.app.Application>(),
                     if (s == 0) "Auto-Stop: OFF" else "Auto-Stop: ${s}s",
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
@@ -3218,7 +3225,7 @@ internal fun M3CameraLayout(
             onOrientationLockCycle = {
                 viewModel.cycleVideoOrientationLock()
                 android.widget.Toast.makeText(
-                    contextForToast,
+                    viewModel.getApplication<android.app.Application>(),
                     "Orientation Lock: ${viewModel.videoOrientationLock.value}",
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
@@ -3227,13 +3234,13 @@ internal fun M3CameraLayout(
                 viewModel.cycleVideoCountdown()
                 val d = viewModel.videoCountdownSeconds.value
                 android.widget.Toast.makeText(
-                    contextForToast,
+                    viewModel.getApplication<android.app.Application>(),
                     if (d == 0) "Rec Delay: OFF" else "Rec Delay: ${d}s",
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
             },
             onOpenPortraitStudio = {
-                showPortraitStudioSheet = true
+                viewModel.portraitStudioOpen.value = true
             },
             onCinemaShutter180Toggle = { enabled ->
                 viewModel.updateCinemaMonitoring { it.copy(shutter180Lock = enabled) }
