@@ -154,7 +154,6 @@ internal data class M3QuickSettingsUiState(
     val cinemaState: com.hinnka.mycamera.video.CinemaMonitoringState = com.hinnka.mycamera.video.CinemaMonitoringState(),
     val audioConsoleOpen: Boolean = false,
     val teleprompterVisible: Boolean = false,
-    val isProfessionalMode: Boolean = false,
 )
 
 @Immutable

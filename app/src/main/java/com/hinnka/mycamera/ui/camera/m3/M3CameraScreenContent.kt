@@ -2829,7 +2829,6 @@ internal fun M3CameraLayout(
         cinemaState = cinemaState,
         audioConsoleOpen = audioState.isMonitoring,
         teleprompterVisible = teleprompterState.visible,
-        isProfessionalMode = state.isProfessionalMode,
     )
     val quickSettingsRawState = M3QuickSettingsRawState(
         rawDcpId = rawDcpId,
