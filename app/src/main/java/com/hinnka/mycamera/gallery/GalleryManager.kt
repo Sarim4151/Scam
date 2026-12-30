@@ -2446,37 +2446,12 @@ object GalleryManager {
                 }
 
                 uri?.let {
-                    // Replace prior exported duplicate(s) of the exact same photo only AFTER the new export succeeds.
-                    val newUriStr = uri.toString()
-                    val shouldReplacePrior = suffix.isNullOrBlank() && !bitmapIsBurstFrame && !isLivePhoto
-                    val priorUrisToDelete = if (shouldReplacePrior) {
-                        val existing = loadMetadata(context, id)?.exportedUris.orEmpty()
-                        existing.filter { old -> old.isNotBlank() && old != newUriStr }
-                    } else {
-                        emptyList()
-                    }
-                    if (priorUrisToDelete.isNotEmpty()) {
-                        priorUrisToDelete.forEach { oldUriStr ->
-                            runCatching {
-                                val parsed = android.net.Uri.parse(oldUriStr)
-                                if (parsed.scheme == "content") {
-                                    context.contentResolver.delete(parsed, null, null)
-                                }
-                            }
-                        }
-                    }
-                    // Save exported URI to metadata
-                    updateMetadata(context, id) { current ->
-                        current.copy(
-                            exportedUris = if (shouldReplacePrior) {
-                                listOf(newUriStr)
-                            } else {
-                                (current.exportedUris + newUriStr).distinct()
-                            }
-                        )
-                    }
-                    PLog.d(TAG, "Exported URI saved: $uri for photo $id (replaced=${priorUrisToDelete.size})")
-
+                    recordExportedUriReplacingPrior(
+                        context = context,
+                        id = id,
+                        uri = it,
+                        shouldReplacePrior = suffix.isNullOrBlank() && !bitmapIsBurstFrame && !isLivePhoto,
+                    )
                     if (outputBitmap !== processedBitmap && !outputBitmap.isRecycled) {
                         outputBitmap.recycle()
                     }
@@ -2502,6 +2477,39 @@ object GalleryManager {
 
             false
         }
+    }
+
+    private suspend fun recordExportedUriReplacingPrior(
+        context: Context,
+        id: String,
+        uri: Uri,
+        shouldReplacePrior: Boolean,
+    ) {
+        val newUriStr = uri.toString()
+        val priorUrisToDelete = if (shouldReplacePrior) {
+            loadMetadata(context, id)?.exportedUris.orEmpty()
+                .filter { old -> old.isNotBlank() && old != newUriStr }
+        } else {
+            emptyList()
+        }
+        priorUrisToDelete.forEach { oldUriStr ->
+            runCatching {
+                val parsed = Uri.parse(oldUriStr)
+                if (parsed.scheme == "content") {
+                    context.contentResolver.delete(parsed, null, null)
+                }
+            }
+        }
+        updateMetadata(context, id) { current ->
+            current.copy(
+                exportedUris = if (shouldReplacePrior) {
+                    listOf(newUriStr)
+                } else {
+                    (current.exportedUris + newUriStr).distinct()
+                }
+            )
+        }
+        PLog.d(TAG, "Exported URI saved: $uri for photo $id (replaced=${priorUrisToDelete.size})")
     }
 
     private suspend fun exportBitmapToMediaStore(
@@ -2542,11 +2550,12 @@ object GalleryManager {
                 dateTaken = date,
             ) ?: return false
 
-            updateMetadata(context, id) { current ->
-                current.copy(
-                    exportedUris = current.exportedUris + uri.toString()
-                )
-            }
+            recordExportedUriReplacingPrior(
+                context = context,
+                id = id,
+                uri = uri,
+                shouldReplacePrior = suffix.isNullOrBlank(),
+            )
             PLog.d(TAG, "Exported embedded-gainmap URI saved: $uri for photo $id")
             return true
         } finally {
@@ -2601,11 +2610,12 @@ object GalleryManager {
                 dateTaken = dateTaken,
             ) ?: return false
 
-            updateMetadata(context, id) { current ->
-                current.copy(
-                    exportedUris = current.exportedUris + uri.toString()
-                )
-            }
+            recordExportedUriReplacingPrior(
+                context = context,
+                id = id,
+                uri = uri,
+                shouldReplacePrior = true,
+            )
             PLog.d(TAG, "Exported $mimeType URI saved: $uri for photo $id")
             return true
         } catch (e: Exception) {
