@@ -2446,13 +2446,36 @@ object GalleryManager {
                 }
 
                 uri?.let {
+                    // Replace prior exported duplicate(s) of the exact same photo only AFTER the new export succeeds.
+                    val newUriStr = uri.toString()
+                    val shouldReplacePrior = suffix.isNullOrBlank() && !bitmapIsBurstFrame && !isLivePhoto
+                    val priorUrisToDelete = if (shouldReplacePrior) {
+                        val existing = loadMetadata(context, id)?.exportedUris.orEmpty()
+                        existing.filter { old -> old.isNotBlank() && old != newUriStr }
+                    } else {
+                        emptyList()
+                    }
+                    if (priorUrisToDelete.isNotEmpty()) {
+                        priorUrisToDelete.forEach { oldUriStr ->
+                            runCatching {
+                                val parsed = android.net.Uri.parse(oldUriStr)
+                                if (parsed.scheme == "content") {
+                                    context.contentResolver.delete(parsed, null, null)
+                                }
+                            }
+                        }
+                    }
                     // Save exported URI to metadata
                     updateMetadata(context, id) { current ->
                         current.copy(
-                            exportedUris = current.exportedUris + uri.toString()
+                            exportedUris = if (shouldReplacePrior) {
+                                listOf(newUriStr)
+                            } else {
+                                (current.exportedUris + newUriStr).distinct()
+                            }
                         )
                     }
-                    PLog.d(TAG, "Exported URI saved: $uri for photo $id")
+                    PLog.d(TAG, "Exported URI saved: $uri for photo $id (replaced=${priorUrisToDelete.size})")
 
                     if (outputBitmap !== processedBitmap && !outputBitmap.isRecycled) {
                         outputBitmap.recycle()
