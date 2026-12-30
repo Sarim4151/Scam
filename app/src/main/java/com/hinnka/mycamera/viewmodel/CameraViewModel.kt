@@ -1793,42 +1793,49 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 errorMessage = null,
             )
             try {
+                // Lock manual focus once up front so continuous AF never fights setFocusDistance()
+                setAutoFocus(false)
                 for ((i, diopter) in steps.withIndex()) {
                     setFocusDistance(diopter)
-                    kotlinx.coroutines.delay(180L)
+                    kotlinx.coroutines.delay(120L)
+                    val prevSavedId = imageSavedEvent.replayCache.lastOrNull()
                     val savedIdDeferred = async {
-                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() }
+                        kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                            imageSavedEvent.firstOrNull { !it.isNullOrBlank() && it != prevSavedId }
                         }
                     }
-                    kotlinx.coroutines.delay(40L)
+                    kotlinx.coroutines.delay(20L)
                     submitPhotoCapture()
                     val savedId = savedIdDeferred.await()
                     if (!savedId.isNullOrBlank()) {
-                        val src = GalleryManager.getPhotoFile(app, savedId)
-                        if (src.isFile && src.length() > 0L) {
-                            // Copy to temp session cache & remove intermediate pic from Gallery
-                            val tempFile = java.io.File(sessionDir, "ff_${i}_${System.currentTimeMillis()}.jpg")
-                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                runCatching {
-                                    src.copyTo(tempFile, overwrite = true)
-                                    tempFile.isFile && tempFile.length() > 0L
-                                }.getOrDefault(false)
-                            }
-                            if (copied) {
-                                captured.add(
-                                    com.hinnka.mycamera.camera.FocusFusionFrame(
-                                        index = i,
-                                        focusDiopter = diopter,
-                                        distanceLabel = com.hinnka.mycamera.camera.FocusFusionEngine.formatDiopterDistance(diopter),
-                                        file = tempFile,
-                                        included = true,
-                                        isAnchor = false,
-                                    )
-                                )
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    runCatching { GalleryManager.deletePhoto(app, savedId) }
+                        try {
+                            val src = GalleryManager.getOriginalImageFile(app, savedId)
+                            if (src != null && src.isFile && src.length() > 0L) {
+                                val ext = src.extension.ifBlank { "jpg" }
+                                val tempFile = java.io.File(sessionDir, "ff_${i}_${System.currentTimeMillis()}.$ext")
+                                val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching {
+                                        src.copyTo(tempFile, overwrite = true)
+                                        tempFile.isFile && tempFile.length() > 0L
+                                    }.getOrDefault(false)
                                 }
+                                if (copied) {
+                                    captured.add(
+                                        com.hinnka.mycamera.camera.FocusFusionFrame(
+                                            index = i,
+                                            focusDiopter = diopter,
+                                            distanceLabel = com.hinnka.mycamera.camera.FocusFusionEngine.formatDiopterDistance(diopter),
+                                            file = tempFile,
+                                            included = true,
+                                            isAnchor = false,
+                                        )
+                                    )
+                                }
+                            }
+                        } finally {
+                            // Always delete intermediate bracket photos so ONLY the final merged photo is kept!
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { GalleryManager.deletePhoto(app, savedId) }
                             }
                         }
                     }
