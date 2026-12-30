@@ -1214,11 +1214,11 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
             let mut g = lut[orig_g as usize].clamp(0, 255);
             let mut b = lut[orig_b as usize].clamp(0, 255);
             let orig_max = orig_r.max(orig_g).max(orig_b);
-            if orig_max < 18 {
+            if orig_max < 28 {
                 let y = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as i32;
-                r = (r * 45 + y * 55) / 100;
-                g = (g * 45 + y * 55) / 100;
-                b = (b * 45 + y * 55) / 100;
+                r = (r * 25 + y * 75) / 100;
+                g = (g * 25 + y * 75) / 100;
+                b = (b * 25 + y * 75) / 100;
             }
             let a = (c >> 24) & 0xFF;
             *p = (a << 24) | (r << 16) | (g << 8) | b;

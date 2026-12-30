@@ -79,18 +79,19 @@ object GcamNightSightEnhancer {
             val safeHlGuard = highlightGuardStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f
             val profile = NightDeviceProfileRegistry.resolveProfile(SensorSpecificTuningState.enabled.value)
             val effectiveShadowLift = minOf(safeShadows, profile.maxShadowLift)
-            val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
-            val liftScale = (0.55f + 0.90f * effectiveShadowLift)
-            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.18f, 0.44f)
+            val safeMean = meanLuma.coerceIn(0.015f, DARK_LUMA_THRESHOLD)
+            val liftScale = (0.65f + 0.60f * effectiveShadowLift)
+            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.16f, 0.36f)
+            // Keep gamma floor >= 0.58 so near-zero sensor read noise is NOT stretched into purple static.
             val gamma = (ln(targetMid.toDouble()) / ln(safeMean.toDouble()))
                 .toFloat()
-                .coerceIn(0.36f, 0.90f)
+                .coerceIn(0.58f, 0.92f)
             val linearGain = (when {
-                meanLuma < 0.03f -> 2.6f
-                meanLuma < 0.08f -> 1.85f
-                meanLuma < 0.14f -> 1.40f
-                else -> 1.15f
-            }) * (0.80f + 0.40f * effectiveShadowLift)
+                meanLuma < 0.03f -> 1.35f
+                meanLuma < 0.08f -> 1.28f
+                meanLuma < 0.14f -> 1.20f
+                else -> 1.08f
+            }) * (0.85f + 0.30f * effectiveShadowLift)
 
             val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.08f + 0.42f * safeHlGuard)
             val lut = IntArray(256) { i ->
@@ -121,11 +122,11 @@ object GcamNightSightEnhancer {
                     var g = lut[(c shr 8) and 0xFF]
                     var b = lut[c and 0xFF]
                     val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
-                    if (origMax < 18) {
+                    if (origMax < 28) {
                         val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
-                        r = (r * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                        g = (g * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                        b = (b * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        r = (r * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                        g = (g * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                        b = (b * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
                     }
                     px[i] = Color.argb(255, r, g, b)
                 }
@@ -253,11 +254,11 @@ object GcamNightSightEnhancer {
                     var b = lut[c and 0xFF]
                     // Suppress faint dark reddish-brown sensor noise floor in near-black pixels
                     val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
-                    if (origMax < 18) {
+                    if (origMax < 28) {
                         val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
-                        r = (r * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                        g = (g * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
-                        b = (b * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        r = (r * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                        g = (g * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                        b = (b * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
                     }
                     px[i] = Color.argb(255, r, g, b)
                 }
