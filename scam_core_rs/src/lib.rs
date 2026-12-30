@@ -288,7 +288,9 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
             for x in 0..w {
                 let sx = (x as isize - sx_off).clamp(0, max_x) as usize;
                 let si = src_row + sx;
-                let wt = smooth[si].max(0.01);
+                let e = smooth[si].max(0.01);
+                // Squared winner-take-all energy weighting suppresses blurry background halos on sharp edges
+                let wt = (e * e).max(0.001);
                 let c = px[si];
                 r_row[x] += (((c >> 16) & 0xFF) as f32) * wt;
                 g_row[x] += (((c >> 8) & 0xFF) as f32) * wt;

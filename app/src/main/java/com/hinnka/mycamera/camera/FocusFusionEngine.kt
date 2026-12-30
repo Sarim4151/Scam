@@ -646,7 +646,9 @@ object FocusFusionEngine {
                             val sx = (x - shiftX).coerceIn(0, w - 1)
                             val dstIdx = dstRow + x
                             val srcIdx = srcRow + sx
-                            val wt = smoothBuf[srcIdx].takeIf { it > 0f } ?: 0.01f
+                            val e = smoothBuf[srcIdx].takeIf { it > 0f } ?: 0.01f
+                            // Squared winner-take-all energy weighting suppresses blurry background halos on sharp edges
+                            val wt = (e * e).coerceAtLeast(0.001f)
                             val c = pxBuf[srcIdx]
                             accR[dstIdx] += ((c shr 16) and 0xFF) * wt
                             accG[dstIdx] += ((c shr 8) and 0xFF) * wt

@@ -1145,6 +1145,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val focusFusionSheetOpen = MutableStateFlow(false)
     val focusFusionArmed = MutableStateFlow(false)
     private var focusFusionJob: kotlinx.coroutines.Job? = null
+    @Volatile
+    private var suppressAutoSaveForStack: Boolean = false
 
     fun armFocusFusion(config: com.hinnka.mycamera.camera.FocusFusionConfig) {
         _focusFusionState.value = _focusFusionState.value.copy(config = config)
@@ -1793,6 +1795,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 errorMessage = null,
             )
             try {
+                // Prevent intermediate focus slices from ever exporting to the device gallery (MediaStore)!
+                suppressAutoSaveForStack = true
                 // Lock manual focus once up front so continuous AF never fights setFocusDistance()
                 setAutoFocus(false)
                 for ((i, diopter) in steps.withIndex()) {
@@ -1888,6 +1892,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     config = config,
                 )
             } finally {
+                suppressAutoSaveForStack = false
                 setAutoFocus(wasAutoFocus)
             }
         }
@@ -7101,7 +7106,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     multipleExposureState = multipleExposureState.copy(isProcessing = false)
                     return@withContext
                 }
-                val shouldAutoSave = userPreferencesRepository.latest().autoSaveAfterCapture
+                val shouldAutoSave = userPreferencesRepository.latest().autoSaveAfterCapture && !suppressAutoSaveForStack
                 val photoQualityValue = userPreferencesRepository.latest().photoQuality
                 val sharpeningValue = 0f
                 val noiseReductionValue = 0f
@@ -9817,7 +9822,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val lutIdToSave = settings.lutId
             val aspectRatio = settings.state.aspectRatio
             val frameIdToSave = settings.frameId
-            val shouldAutoSave = settings.preferences.autoSaveAfterCapture
+            val shouldAutoSave = settings.preferences.autoSaveAfterCapture && !suppressAutoSaveForStack
             val userPrefs: UserPreferences? = settings.preferences
             val isRawCapture = isRawCaptureFormat(image.format)
             val tuningEngine = if (settings.state.isProfessionalMode) {
@@ -10453,7 +10458,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         try {
             val context = getApplication<Application>()
-            val shouldAutoSave = userPreferencesRepository.latest().autoSaveAfterCapture
+            val shouldAutoSave = userPreferencesRepository.latest().autoSaveAfterCapture && !suppressAutoSaveForStack
             val sharpeningValue = 0f
             val noiseReductionValue = 0f
             val chromaNoiseReductionValue = 0f
@@ -10653,7 +10658,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val lutIdToSave = settings.lutId
             val aspectRatio = settings.state.aspectRatio
             val frameIdToSave = settings.frameId
-            val shouldAutoSave = settings.preferences.autoSaveAfterCapture
+            val shouldAutoSave = settings.preferences.autoSaveAfterCapture && !suppressAutoSaveForStack
             val isRawStack = images.firstOrNull()?.format?.let(::isRawCaptureFormat) == true
             val userPrefs: UserPreferences? = settings.preferences
             val tuningEngine = if (settings.state.isProfessionalMode) {
@@ -10959,7 +10964,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         try {
             if (orderedImages.size != expectedFrameCount) return
             val context = getApplication<Application>()
-            val shouldAutoSave = settings.preferences.autoSaveAfterCapture
+            val shouldAutoSave = settings.preferences.autoSaveAfterCapture && !suppressAutoSaveForStack
             val sharpeningValue = 0f
             val noiseReductionValue = 0f
             val chromaNoiseReductionValue = 0f
