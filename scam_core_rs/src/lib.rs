@@ -114,7 +114,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// boosts fine 1px & 2px letter strokes cleanly while suppressing halos and flat-area noise.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeAdaptiveTextContrastRescue(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -188,7 +188,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// aligned weighted RGB accumulation into `accR/accG/accB/accW`.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeFocusFusionAccumulate(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -426,7 +426,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Averages static detail cleanly while suppressing moving objects and residual handshake ghosts.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeRobustBurstMerge(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     ref_pixels: JIntArray,
     cand_pixels: JIntArray,
@@ -514,7 +514,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// with bilinear CDF interpolation between tile centers (zero block seams, hue-preserving).
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeClaheLuminance(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -648,7 +648,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Returns packed `(prevX.to_bits() as u64) << 32 | (prevY.to_bits() as u64)` as `jlong`.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeHighPassFilterI16(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     samples: JShortArray,
     sample_rate: jint,
@@ -695,7 +695,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Preserves true stars/edges while removing single-pixel high-ISO spikes and color blotches.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeRemoveHotPixelsAndCleanChroma(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -776,7 +776,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Handles local motion (leaves, people, camera roll) per tile with zero ghosting and clean SNR lift.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeTiledL1AlignMerge(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     ref_pixels: JIntArray,
     cand_pixels: JIntArray,
@@ -917,7 +917,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// pixels back into `out_pixels` (`w * h` ints).
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeTemporalMedianMerge(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     frames_flat: JIntArray,
     frame_count: jint,
@@ -1012,7 +1012,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Tightens mild handheld micro-shake in Night shots without inflating shadow noise or ringing lamps.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeMotionDeblur(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -1082,7 +1082,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// local contrast, and saturation weights — zero RAW required.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeExposureFusionHdr(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     frames_flat: JIntArray,
     frame_count: jint,
@@ -1174,7 +1174,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Eliminates Kotlin GC churn on 12 MP dark frames by running the 256-entry LUT across all CPU cores.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeNightToneLift(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,
@@ -1235,7 +1235,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 /// Makes live slider dragging in Gallery Detail instant even at high resolution.
 #[no_mangle]
 pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeSnapHdrEdit(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     pixels: JIntArray,
     width: jint,

@@ -7548,11 +7548,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     savedDeferred.await()
                 } finally {
                     withContext(kotlinx.coroutines.NonCancellable) {
-                        if (state.value.captureMode != CaptureMode.VIDEO &&
-                            state.value.flashMode != android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF
-                        ) {
+                        if (state.value.flashMode != android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF) {
                             // Always turn flash OFF after capture completes so the LED/icon never stay stuck on
-                            // and MediaTek Dimensity preview returns cleanly to normal AE.
+                            // (even if user switched to Video mid-hold) and preview returns cleanly to normal AE.
                             cameraController.setFlashMode(android.hardware.camera2.CameraMetadata.FLASH_MODE_OFF)
                         }
                         flashHoldActive.set(false)

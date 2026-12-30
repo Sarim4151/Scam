@@ -112,16 +112,27 @@ class TiledRestorationModelRunner(private val context: Context) {
         }
         val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
         val cpuOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
-        val interp = Interpreter(mapped, cpuOpts).also { it.allocateTensors() }
+        val interp = Interpreter(mapped, cpuOpts)
+        try {
+            interp.allocateTensors()
+        } catch (t: Throwable) {
+            runCatching { interp.close() }
+            throw t
+        }
         interpreter = interp
         activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
 
-        // Wire REAL LiteRT GPU FP16 acceleration for single-I/O FLOAT32 SR models (Mali/Adreno).
+        // Wire REAL LiteRT GPU FP16 acceleration for single-I/O NHWC FLOAT32 SR models (Mali/Adreno).
         runCatching {
             val inTensor = interp.getInputTensor(0)
             val outTensor = interp.getOutputTensor(0)
-            if (inTensor.dataType() == DataType.FLOAT32 && outTensor.dataType() == DataType.FLOAT32 &&
-                inTensor.shape().all { it > 0 } && outTensor.shape().all { it > 0 }
+            val inSh = inTensor.shape()
+            val outSh = outTensor.shape()
+            val isNhwcRgb = inSh.size == 4 && outSh.size == 4 &&
+                inSh[0] == 1 && outSh[0] == 1 &&
+                inSh[3] == 3 && outSh[3] == 3
+            if (isNhwcRgb && inTensor.dataType() == DataType.FLOAT32 && outTensor.dataType() == DataType.FLOAT32 &&
+                inSh.all { it > 0 } && outSh.all { it > 0 }
             ) {
                 val inElems = inTensor.numElements()
                 val outElems = outTensor.numElements()
@@ -161,14 +172,14 @@ class TiledRestorationModelRunner(private val context: Context) {
             val outTensor = interp.getOutputTensor(0)
             val inShape = inTensor.shape()
             val outShape = outTensor.shape()
-            if (inShape.size != 4 || outShape.size != 4) return@synchronized bitmap
+            if (inShape.size != 4 || outShape.size != 4 || inShape[0] != 1 || outShape[0] != 1) return@synchronized bitmap
 
             val inChannelsFirst = inShape[1] == 3 && inShape[3] != 3
             val outChannelsFirst = outShape[1] == 3 && outShape[3] != 3
             val tileH = (if (inChannelsFirst) inShape[2] else inShape[1]).takeIf { it in 32..512 } ?: return@synchronized bitmap
             val tileW = (if (inChannelsFirst) inShape[3] else inShape[2]).takeIf { it in 32..512 } ?: return@synchronized bitmap
-            val rawOutH = (if (outChannelsFirst) outShape[2] else outShape[1]).takeIf { it in 32..2048 } ?: return@synchronized bitmap
-            val rawOutW = (if (outChannelsFirst) outShape[3] else outShape[2]).takeIf { it in 32..2048 } ?: return@synchronized bitmap
+            val rawOutH = (if (outChannelsFirst) outShape[2] else outShape[1]).takeIf { it in tileH..2048 } ?: return@synchronized bitmap
+            val rawOutW = (if (outChannelsFirst) outShape[3] else outShape[2]).takeIf { it in tileW..2048 } ?: return@synchronized bitmap
             val scaleY = (rawOutH.toFloat() / tileH).coerceIn(1f, 4f)
             val scaleX = (rawOutW.toFloat() / tileW).coerceIn(1f, 4f)
 
@@ -559,7 +570,7 @@ class TiledRestorationModelRunner(private val context: Context) {
                 val modelDir = File(context.filesDir, "ml_restoration_models").apply { mkdirs() }
                 val dest = File(modelDir, BUNDLED_SR_ASSET)
                 if (dest.isFile && dest.length() > 1024L) return@runCatching dest
-                val tmp = File(modelDir, "$BUNDLED_SR_ASSET.tmp")
+                val tmp = File.createTempFile(BUNDLED_SR_ASSET, ".tmp", modelDir)
                 context.assets.open(BUNDLED_SR_ASSET).use { input ->
                     FileOutputStream(tmp).use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
                 }

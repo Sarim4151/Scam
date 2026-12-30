@@ -491,8 +491,9 @@ internal fun M3CameraLayout(
                 }
             )
         }
+        val nightPlannerOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState().value.enabled
         val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
-        val allowEngineSelector = state.isProfessionalMode || isMacroEngineActive
+        val allowEngineSelector = !nightPlannerOn && (state.isProfessionalMode || isMacroEngineActive)
         val showEngineFilmStrip = allowEngineSelector && engineFilmStripOpen
         LaunchedEffect(state.captureMode, state.isProfessionalMode) {
             when {
@@ -503,7 +504,6 @@ internal fun M3CameraLayout(
                     activeGlassTab = GlassCameraTab.PHOTO
             }
         }
-        val nightPlannerOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState().value.enabled
         var wasMacroOn by remember { mutableStateOf(activeMacroOn) }
         LaunchedEffect(activeMacroOn) {
             if (activeMacroOn && !wasMacroOn && activeGlassTab != GlassCameraTab.MACRO) {
@@ -513,11 +513,12 @@ internal fun M3CameraLayout(
             }
             wasMacroOn = activeMacroOn
         }
+        val latestRawToneParams by rememberUpdatedState(rawToneMappingParameters)
         var wasNightOn by remember { mutableStateOf(nightPlannerOn) }
         LaunchedEffect(nightPlannerOn) {
             if (!nightPlannerOn && wasNightOn && activeGlassTab == GlassCameraTab.NIGHT) {
                 activeGlassTab = if (state.isProfessionalMode) GlassCameraTab.PRO else GlassCameraTab.PHOTO
-                onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
+                onRawToneMappingParametersChange(latestRawToneParams.copy(usePhotonHdr = false))
                 viewModel.setUseJpgMax(false)
                 viewModel.nightSightPipeline.stopGyroMonitoring()
             }
@@ -812,23 +813,21 @@ internal fun M3CameraLayout(
             )
             val ufxPillState by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
             val pinnedTools = buildList {
-                add(
-                    com.hinnka.mycamera.ui.camera.PinnedToolPill(
-                        id = "subject_boost",
-                        label = "Subject+",
-                        valueText = if (ufxPillState.subjectDetailBoost) "ON" else "OFF",
-                        onCycle = {
-                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
-                                it.copy(subjectDetailBoost = !it.subjectDetailBoost)
-                            }
-                        },
-                        onDismiss = {
-                            com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
-                                it.copy(subjectDetailBoost = false)
-                            }
-                        },
+                if (!isVideoMode && ufxPillState.subjectDetailBoost) {
+                    add(
+                        com.hinnka.mycamera.ui.camera.PinnedToolPill(
+                            id = "subject_boost",
+                            label = "Subject+",
+                            valueText = "ON",
+                            onCycle = {
+                                viewModel.setSubjectDetailBoost(!ufxPillState.subjectDetailBoost)
+                            },
+                            onDismiss = {
+                                viewModel.setSubjectDetailBoost(false)
+                            },
+                        )
                     )
-                )
+                }
                 if (vLightConfig.enabled) {
                     add(
                         com.hinnka.mycamera.ui.camera.PinnedToolPill(

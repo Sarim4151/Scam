@@ -43,13 +43,27 @@ object DnCnnDenoiser {
             }
             val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = true)
             val built = runCatching {
-                Interpreter(mapped, opt.options).also { it.allocateTensors() }
+                val created = Interpreter(mapped, opt.options)
+                try {
+                    created.allocateTensors()
+                    created
+                } catch (t: Throwable) {
+                    runCatching { created.close() }
+                    throw t
+                }
             }
             val interp = built.getOrElse {
                 mapped.rewind()
                 val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
                 val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
-                Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
+                val fallback = Interpreter(mapped, fallbackOpts)
+                try {
+                    fallback.allocateTensors()
+                    fallback
+                } catch (t: Throwable) {
+                    runCatching { fallback.close() }
+                    throw t
+                }
             }
             interp.also {
                 interpreter = it

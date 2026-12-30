@@ -1072,6 +1072,45 @@ private fun M3QuickSettingsSheetContent(
             }
 
             // All Features Hub & Custom Engine Studio (moved from standalone viewfinder pills into Quick Settings)
+            val ufxQuickState by com.hinnka.mycamera.utils.UniversalEngineFxStore.state.collectAsState()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (ufxQuickState.subjectDetailBoost) colorScheme.expressiveVividAccent.copy(alpha = 0.22f)
+                        else colorScheme.surfaceContainerHighest
+                    )
+                    .clickable(role = Role.Button) {
+                        com.hinnka.mycamera.utils.UniversalEngineFxStore.update {
+                            it.copy(subjectDetailBoost = !it.subjectDetailBoost)
+                        }
+                    }
+                    .padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Subject+ Detail Boost",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 6.dp)
+                    )
+                    Text(
+                        text = if (ufxQuickState.subjectDetailBoost) "ON" else "OFF",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (ufxQuickState.subjectDetailBoost) colorScheme.expressiveVividAccent else colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -32,9 +32,9 @@ internal class LiteRtGpuModel private constructor(
                     "actual inputs=${inputs.size} outputs=${outputs.size}"
             }
         } catch (error: Throwable) {
-            inputs.forEach(TensorBuffer::close)
-            outputs.forEach(TensorBuffer::close)
-            model.close()
+            inputs.forEach { runCatching { it.close() } }
+            outputs.forEach { runCatching { it.close() } }
+            runCatching { model.close() }
             throw error
         }
         inputBuffers = inputs
@@ -55,9 +55,9 @@ internal class LiteRtGpuModel private constructor(
     }
 
     override fun close() {
-        inputBuffers.forEach(TensorBuffer::close)
-        outputBuffers.forEach(TensorBuffer::close)
-        model.close()
+        inputBuffers.forEach { runCatching { it.close() } }
+        outputBuffers.forEach { runCatching { it.close() } }
+        runCatching { model.close() }
     }
 
     companion object {
