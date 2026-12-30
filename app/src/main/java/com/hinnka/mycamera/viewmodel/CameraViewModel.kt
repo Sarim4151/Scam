@@ -7529,7 +7529,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             return@launch
                         }
                     }
-                    val prevSavedId = imageSavedEvent.value
+                    val prevSavedId = imageSavedEvent.replayCache.lastOrNull()
                     val savedDeferred = async {
                         withTimeoutOrNull(12_000L) {
                             imageSavedEvent.firstOrNull { !it.isNullOrBlank() && it != prevSavedId }
