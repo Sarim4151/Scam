@@ -129,8 +129,12 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let Some(len) = w.checked_mul(h) else {
         return 0;
     };
+    if env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        let _ = env.exception_clear();
         return 0;
     }
 
@@ -527,8 +531,12 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let Some(len) = w.checked_mul(h) else {
         return 0;
     };
+    if env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        let _ = env.exception_clear();
         return 0;
     }
 
@@ -702,8 +710,12 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let Some(len) = w.checked_mul(h) else {
         return 0;
     };
+    if env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        let _ = env.exception_clear();
         return 0;
     }
 
@@ -1015,8 +1027,12 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     let Some(len) = w.checked_mul(h) else {
         return 0;
     };
+    if env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
     let mut px = vec![0i32; len];
     if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        let _ = env.exception_clear();
         return 0;
     }
     let lum = extract_luma_fast(&px);
@@ -1174,7 +1190,7 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         return 0;
     };
     let lut_len = env.get_array_length(&lut_arr).unwrap_or(0) as usize;
-    if lut_len < 256 {
+    if lut_len < 256 || env.get_array_length(&pixels).unwrap_or(0) < len as jint {
         return 0;
     }
     let mut lut = [0i32; 256];

@@ -34,8 +34,11 @@ class TiledRestorationModelRunner(private val context: Context) {
     @Volatile
     private var interpreter: Interpreter? = null
     private var gpuModel: CompiledModel? = null
+    @Volatile
     private var activeBackend: NpuDelegateHelper.Backend = NpuDelegateHelper.Backend.XNNPACK_CPU
+    @Volatile
     private var activeModelName: String? = null
+    @Volatile
     private var activeModelStamp: Long = 0L
 
     val isReady: Boolean get() = interpreter != null
@@ -147,10 +150,10 @@ class TiledRestorationModelRunner(private val context: Context) {
 
             val inChannelsFirst = inShape[1] == 3 && inShape[3] != 3
             val outChannelsFirst = outShape[1] == 3 && outShape[3] != 3
-            val tileH = (if (inChannelsFirst) inShape[2] else inShape[1]).takeIf { it in 32..512 } ?: 256
-            val tileW = (if (inChannelsFirst) inShape[3] else inShape[2]).takeIf { it in 32..512 } ?: 256
-            val rawOutH = (if (outChannelsFirst) outShape[2] else outShape[1]).takeIf { it > 0 } ?: tileH
-            val rawOutW = (if (outChannelsFirst) outShape[3] else outShape[2]).takeIf { it > 0 } ?: tileW
+            val tileH = (if (inChannelsFirst) inShape[2] else inShape[1]).takeIf { it in 32..512 } ?: return@synchronized bitmap
+            val tileW = (if (inChannelsFirst) inShape[3] else inShape[2]).takeIf { it in 32..512 } ?: return@synchronized bitmap
+            val rawOutH = (if (outChannelsFirst) outShape[2] else outShape[1]).takeIf { it in 32..2048 } ?: return@synchronized bitmap
+            val rawOutW = (if (outChannelsFirst) outShape[3] else outShape[2]).takeIf { it in 32..2048 } ?: return@synchronized bitmap
             val scaleY = (rawOutH.toFloat() / tileH).coerceIn(1f, 4f)
             val scaleX = (rawOutW.toFloat() / tileW).coerceIn(1f, 4f)
 

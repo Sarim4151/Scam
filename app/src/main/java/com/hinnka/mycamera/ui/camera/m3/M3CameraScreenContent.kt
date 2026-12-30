@@ -519,6 +519,7 @@ internal fun M3CameraLayout(
                 activeGlassTab = if (state.isProfessionalMode) GlassCameraTab.PRO else GlassCameraTab.PHOTO
                 onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
                 viewModel.setUseJpgMax(false)
+                viewModel.nightSightPipeline.stopGyroMonitoring()
             }
             wasNightOn = nightPlannerOn
         }
@@ -1522,7 +1523,6 @@ internal fun M3CameraLayout(
                     onCloseParameterRuler()
                     val prevTab = activeGlassTab
                     activeGlassTab = nextTab
-                    viewModel.applyModeAutoPreset(nextTab.name)
                     // Cleanly disable macro mode & restore previous lens when switching off MACRO tab
                     if (nextTab != GlassCameraTab.MACRO && viewModel.macroModeState.value.enabled) {
                         viewModel.updateMacroModeState(viewModel.macroModeState.value.copy(enabled = false))

@@ -308,7 +308,7 @@ object RustImageEngine {
         if (!isAvailable || frames.size < 2 || width < 2 || height < 2) return null
         val fc = frames.size.coerceAtMost(16)
         val nLong = width.toLong() * height.toLong()
-        if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
+        if (nLong <= 0L || nLong > (16_000_000L * 4L) / fc) return null
         val n = nLong.toInt()
         if (frames.take(fc).any { it.size < n }) return null
         return runCatching {
@@ -359,7 +359,7 @@ object RustImageEngine {
         if (!isAvailable || frames.size < 2 || width < 3 || height < 3) return null
         val fc = frames.size.coerceAtMost(5)
         val nLong = width.toLong() * height.toLong()
-        if (nLong <= 0L || nLong * fc > 16_000_000L * 4L) return null
+        if (nLong <= 0L || nLong > (16_000_000L * 4L) / fc) return null
         val n = nLong.toInt()
         if (frames.take(fc).any { it.size < n }) return null
         return runCatching {

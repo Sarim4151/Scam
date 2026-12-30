@@ -10127,8 +10127,7 @@ class Camera2Controller(private val context: Context) {
     private fun shouldUseMultiFrameTorch(state: CameraState): Boolean {
         return state.requiresMultiFrameCaptureSequence &&
                 isFlashSupported &&
-                (state.flashMode == CameraMetadata.FLASH_MODE_SINGLE ||
-                    state.flashMode == CameraMetadata.FLASH_MODE_TORCH)
+                state.flashMode == CameraMetadata.FLASH_MODE_SINGLE
     }
 
     private fun shouldUseContinuousBurstTorch(state: CameraState): Boolean {

@@ -55,6 +55,9 @@ object DnCnnDenoiser {
                 interpreter = it
                 PLog.i(TAG, "Loaded bundled $ASSET_PATH successfully (backend=${if (built.isSuccess) opt.backend.label else "XNNPACK_CPU"})")
             }
+        } catch (oom: OutOfMemoryError) {
+            PLog.w(TAG, "OOM loading $ASSET_PATH (will retry later): ${oom.message}")
+            null
         } catch (e: Throwable) {
             PLog.w(TAG, "Failed to load $ASSET_PATH: ${e.message}")
             initFailed = true
@@ -79,5 +82,6 @@ object DnCnnDenoiser {
     fun close() {
         runCatching { interpreter?.close() }
         interpreter = null
+        initFailed = false
     }
 }

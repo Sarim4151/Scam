@@ -102,6 +102,8 @@ object GcamNightSightEnhancer {
                 (shoulder * 255f).roundToInt().coerceIn(0, 255)
             }
 
+            val n = bitmap.width.toLong() * bitmap.height.toLong()
+            if (n <= 0L || n > 16_800_000L) return bitmap
             val workBmp = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
                 bitmap
             } else {
@@ -109,8 +111,6 @@ object GcamNightSightEnhancer {
             }
             val w = workBmp.width
             val h = workBmp.height
-            val n = w.toLong() * h.toLong()
-            if (n <= 0L || n > 16_800_000L) return bitmap
             val px = IntArray(n.toInt())
             workBmp.getPixels(px, 0, w, 0, 0, w, h)
 
