@@ -147,7 +147,10 @@ object UniversalNightModePlanner {
             val toneName = prefs.getString("tone_style", NightToneStyle.BALANCED.name)
             val tone = NightToneStyle.entries.firstOrNull { it.name == toneName } ?: NightToneStyle.BALANCED
             _config.value = NightModeConfig(
-                enabled = prefs.getBoolean("enabled", false),
+                // Always start a fresh app launch outside Night Mode so Night settings/badges never leak
+                // into Photo/Pro/Video/Macro tabs after closing the app while on the Night tab.
+                // All user Night preferences (scene mode, sliders, AI boost, etc.) remain persisted.
+                enabled = false,
                 sceneMode = mode,
                 shadowCleanStrength = prefs.getFloat("shadow_clean", 0.72f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.72f,
                 highlightGuard = prefs.getBoolean("highlight_guard", true),

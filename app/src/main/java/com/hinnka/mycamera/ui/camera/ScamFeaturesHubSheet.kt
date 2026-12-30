@@ -317,7 +317,7 @@ fun FeaturesHubAndProAssistLayer(
                         )
                     }
                 }
-                if (nightCfg.enabled) {
+                if (nightCfg.enabled && !isVideoMode) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
