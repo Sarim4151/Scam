@@ -597,7 +597,7 @@ internal class RawEngineTonePass(
 
         private fun hdrNeutralResponseGlsl(isHncs: Boolean): String {
             val engineOutputToLinearSrgb = if (isHncs) {
-                "uHdrEngineToLinearSrgb * pow(max(engineOutput, vec3(0.0)), vec3(2.2))"
+                "uHdrEngineToLinearSrgb * pow(max(engineOutput, vec3(1e-6)), vec3(2.2))"
             } else {
                 "engineOutput"
             }
@@ -723,7 +723,7 @@ internal class RawEngineTonePass(
         vec3 linearToSrgb(vec3 color) {
             vec3 clampedColor = max(color, vec3(0.0));
             vec3 low = clampedColor * 12.92;
-            vec3 high = 1.055 * pow(clampedColor, vec3(1.0 / 2.4)) - 0.055;
+            vec3 high = 1.055 * pow(max(clampedColor, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055;
             bvec3 useHigh = greaterThan(clampedColor, vec3(0.0031308));
             return vec3(
                 useHigh.r ? high.r : low.r,

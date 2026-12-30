@@ -287,10 +287,10 @@ internal class RawGoogleLtmShadowGl(private val timing: VideoRenderTiming? = nul
                     float encoded = pow(maskTarget, 0.35);
                     float triangle = min((1.0 - abs(encoded + encoded - 1.0)) * 1.25, 1.0);
                     float smoothMask = triangle * triangle * (3.0 - triangle - triangle);
-                    float weight = clamp(pow(smoothMask, 2.85700011), 0.0, 1.0);
-                    shortTerms = vec3(pow(target, 0.454545438), maskTarget, weight);
+                    float weight = smoothMask > 0.0 ? clamp(pow(smoothMask, 2.85700011), 0.0, 1.0) : 0.0;
+                    shortTerms = vec3(target > 0.0 ? pow(target, 0.454545438) : 0.0, maskTarget, weight);
                 }
-                float gamma = pow(clamp(float(code) * 0.000244200259, 0.0, 1.0), 0.454545438);
+                float gamma = code > 0u ? pow(clamp(float(code) * 0.000244200259, 0.0, 1.0), 0.454545438) : 0.0;
                 terms[code] = vec4(shortTerms, gamma);
             }
         """).trimIndent()

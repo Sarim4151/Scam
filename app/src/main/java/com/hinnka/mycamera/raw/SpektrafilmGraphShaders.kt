@@ -125,7 +125,8 @@ internal object SpektrafilmGraphShaders {
         """ else ""}
 
         vec3 decode(vec3 code) {
-            return mix(code / 16.0, pow(code, vec3(1.8)), step(vec3(0.03125), code));
+            vec3 clamped = clamp(code, 0.0, 1.0);
+        return mix(clamped / 16.0, pow(max(clamped, vec3(1e-6)), vec3(1.8)), step(vec3(0.03125), clamped));
         }
 
         void main() {
@@ -162,8 +163,8 @@ internal object SpektrafilmGraphShaders {
         """.trimIndent(),
         engineFunctions = """
             vec3 applyEngineTone(vec3 color) {
-                vec3 linear = max(color / uSpectralInputScale, vec3(0.0));
-                vec3 code = mix(linear * 16.0, pow(linear, vec3(1.0 / 1.8)), step(vec3(0.001953125), linear));
+                vec3 linear = max(color / max(uSpectralInputScale, 1e-6), vec3(0.0));
+                vec3 code = mix(linear * 16.0, pow(max(linear, vec3(1e-6)), vec3(1.0 / 1.8)), step(vec3(0.001953125), linear));
                 vec3 p = (clamp(code, 0.0, 1.0) * (uSize - 1.0) + 0.5) / uSize;
                 return texture(uFilmExposure, p).rgb * uCameraExposureGain;
             }
