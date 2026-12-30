@@ -9604,7 +9604,12 @@ class Camera2Controller(private val context: Context) {
                         this,
                         CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE,
                     )
-                    set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                    val keepTorch = currentState.flashMode == CameraMetadata.FLASH_MODE_TORCH &&
+                        currentState.captureMode.isPhoto && isFlashSupported
+                    set(
+                        CaptureRequest.FLASH_MODE,
+                        if (keepTorch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF,
+                    )
                     if (currentState.awbMode != CameraMetadata.CONTROL_AWB_MODE_OFF) {
                         set(CaptureRequest.CONTROL_AWB_LOCK, true)
                     }
@@ -9796,9 +9801,13 @@ class Camera2Controller(private val context: Context) {
         if (!state.requiresMultiFrameCaptureSequence) return
 
         if (lockExposure) {
-            val useMultiFrameTorch = isMultiFrameTorchCaptureActive
+            val keepTorch = state.flashMode == CameraMetadata.FLASH_MODE_TORCH &&
+                state.captureMode.isPhoto && isFlashSupported
+            val useMultiFrameTorch = isMultiFrameTorchCaptureActive || keepTorch
             if (!useMultiFrameTorch) {
                 builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+            } else if (keepTorch) {
+                builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
             }
             val requestUsesManualExposure =
                 builder.get(CaptureRequest.CONTROL_AE_MODE) == CaptureRequest.CONTROL_AE_MODE_OFF
@@ -9882,7 +9891,12 @@ class Camera2Controller(private val context: Context) {
                 this,
                 CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE,
             )
-            set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+            val keepShortTorch = state.flashMode == CameraMetadata.FLASH_MODE_TORCH &&
+                state.captureMode.isPhoto && isFlashSupported
+            set(
+                CaptureRequest.FLASH_MODE,
+                if (keepShortTorch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF,
+            )
             copyStillFocusSettingsFromPreview(this)
             applyMultiFrameCaptureConsistency(
                 builder = this,
@@ -9988,7 +10002,12 @@ class Camera2Controller(private val context: Context) {
                 this,
                 CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE,
             )
-            set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+            val keepLongTorch = state.flashMode == CameraMetadata.FLASH_MODE_TORCH &&
+                state.captureMode.isPhoto && isFlashSupported
+            set(
+                CaptureRequest.FLASH_MODE,
+                if (keepLongTorch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF,
+            )
             copyStillFocusSettingsFromPreview(this)
             applyMultiFrameCaptureConsistency(
                 builder = this,
@@ -10104,7 +10123,8 @@ class Camera2Controller(private val context: Context) {
     private fun shouldUseMultiFrameTorch(state: CameraState): Boolean {
         return state.requiresMultiFrameCaptureSequence &&
                 isFlashSupported &&
-                state.flashMode == CameraMetadata.FLASH_MODE_SINGLE
+                (state.flashMode == CameraMetadata.FLASH_MODE_SINGLE ||
+                    state.flashMode == CameraMetadata.FLASH_MODE_TORCH)
     }
 
     private fun shouldUseContinuousBurstTorch(state: CameraState): Boolean {

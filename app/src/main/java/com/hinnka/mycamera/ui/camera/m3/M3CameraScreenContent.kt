@@ -701,7 +701,7 @@ internal fun M3CameraLayout(
             GlassTopToolbar(
                 activeTab = activeGlassTab,
                 state = state,
-                activeEngine = rawRenderingEngine,
+                activeEngine = if (allowEngineSelector) rawRenderingEngine else RawRenderingEngine.Standard,
                 engineStripOpen = showEngineFilmStrip,
                 ultraHdrEnabled = ultraHdrEnabled,
                 moreOpen = moreBentoOpen,

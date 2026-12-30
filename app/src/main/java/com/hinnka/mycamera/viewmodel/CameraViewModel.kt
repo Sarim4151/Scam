@@ -4099,8 +4099,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Automatically applies the optimal rendering engine, texture, bokeh, and low-light tuning for the mode. */
     fun applyModeAutoPreset(tabName: String) {
+        val upper = tabName.uppercase()
         val preset = com.hinnka.mycamera.camera.ModeAutoPreset.forTabName(tabName)
-        applySoulProfile(preset, preserveManualEngine = _keepManualEngineOnModeSwitch.value)
+        if (upper == "PHOTO" || upper == "NIGHT") {
+            // Normal Photo and Night mode MUST always use the Standard rendering engine.
+            applySoulProfile(preset, preserveManualEngine = true)
+            setRawColorEngine(RawRenderingEngine.Standard)
+            updateYuvEnginePreviewPlan(null)
+        } else {
+            applySoulProfile(preset, preserveManualEngine = _keepManualEngineOnModeSwitch.value)
+        }
         suggestBestModelIfMissing(tabName)
     }
 
@@ -10864,6 +10872,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     _ultraHighResolutionFailureEvent.emit(false)
                 }
                 return
+            }
+            // Also run GCam-style Night Sight enhancement on stacked YUV/HEIC captures (Night Mode + JPGmax)!
+            if (!isRawStack && !settings.preferences.phantomMode) {
+                val stackNightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+                val stackFile = GalleryManager.getOriginalImageFile(context, photoId)
+                if (stackFile != null && stackFile.exists() && stackFile.length() > 0L) {
+                    withContext(Dispatchers.IO) {
+                        val stackExifIso = runCatching {
+                            androidx.exifinterface.media.ExifInterface(stackFile.absolutePath)
+                                .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
+                        }.getOrDefault(0)
+                        val effectiveStackIso = maxOf(settings.state.iso, stackExifIso)
+                        com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
+                            photoFile = stackFile,
+                            isNightMode = stackNightCfg.enabled || settings.preferences.useJpgMax,
+                            exifIso = effectiveStackIso,
+                            jpegQuality = photoQualityValue.coerceAtLeast(95),
+                            toneMapStrength = stackNightCfg.toneMapStrength,
+                            shadowsLift = stackNightCfg.shadowsLift,
+                            highlightGuardStrength = if (stackNightCfg.highlightGuard) stackNightCfg.highlightGuardStrength else 0f,
+                            gyroMotionRadPerSec = nightSightPipeline.motionState.value.smoothedRadPerSec,
+                            skinSafeFaceRestore = stackNightCfg.saliencyFaceAeEnabled,
+                        )
+                    }
+                }
             }
             val universalStackCfg = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value
             if (universalStackCfg.hasAnyActive(settings.state.zoomRatio)) {
