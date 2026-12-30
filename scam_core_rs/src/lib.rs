@@ -1213,3 +1213,96 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+
+/// Parallel Rust (`rayon`) Snap-style HDR editor tone pass: Shadows, Highlights, Warmth, Vignette.
+/// Makes live slider dragging in Gallery Detail instant even at high resolution.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeSnapHdrEdit(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    shadows: jfloat,
+    highlights: jfloat,
+    warmth: jfloat,
+    vignette: jfloat,
+) -> jint {
+    if width < 2 || height < 2 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let arr_len = env.get_array_length(&pixels).unwrap_or(0) as usize;
+    if arr_len < len {
+        return 0;
+    }
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+    let s = if shadows.is_finite() { shadows.clamp(-1.0, 1.0) } else { 0.0 };
+    let hl = if highlights.is_finite() { highlights.clamp(-1.0, 1.0) } else { 0.0 };
+    let wm = if warmth.is_finite() { warmth.clamp(-1.0, 1.0) } else { 0.0 };
+    let vg = if vignette.is_finite() { vignette.clamp(0.0, 1.0) } else { 0.0 };
+
+    let sh_gamma = (1.0 - s * 0.42).clamp(0.55, 1.55);
+    let hl_factor = 1.0 + hl * 0.35;
+    let warm_r = (1.0 + wm * 0.14).clamp(0.84, 1.18);
+    let warm_b = (1.0 - wm * 0.14).clamp(0.84, 1.18);
+    let half_w = (w as f32) * 0.5;
+    let half_h = (h as f32) * 0.5;
+    let inv_cx = 1.0 / half_w.max(1.0);
+    let inv_cy = 1.0 / half_h.max(1.0);
+
+    px.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let ny = (y as f32 - half_h) * inv_cy;
+        let ny2 = ny * ny;
+        for (x, p) in row.iter_mut().enumerate() {
+            let c = *p;
+            let a = (c >> 24) & 0xFF;
+            let mut r = ((c >> 16) & 0xFF) as f32 / 255.0;
+            let mut g = ((c >> 8) & 0xFF) as f32 / 255.0;
+            let mut b = (c & 0xFF) as f32 / 255.0;
+            if s != 0.0 {
+                r = r.powf(sh_gamma);
+                g = g.powf(sh_gamma);
+                b = b.powf(sh_gamma);
+            }
+            if hl != 0.0 {
+                let l = 0.299 * r + 0.587 * g + 0.114 * b;
+                let hw = ((l - 0.55) / 0.45).clamp(0.0, 1.0);
+                let mul = 1.0 + (hl_factor - 1.0) * hw;
+                r *= mul;
+                g *= mul;
+                b *= mul;
+            }
+            if wm != 0.0 {
+                r *= warm_r;
+                b *= warm_b;
+            }
+            if vg > 0.01 {
+                let nx = (x as f32 - half_w) * inv_cx;
+                let d2 = (nx * nx + ny2).clamp(0.0, 1.4);
+                let vm = (1.0 - vg * 0.55 * d2).clamp(0.25, 1.0);
+                r *= vm;
+                g *= vm;
+                b *= vm;
+            }
+            let ri = (r * 255.0).round().clamp(0.0, 255.0) as i32;
+            let gi = (g * 255.0).round().clamp(0.0, 255.0) as i32;
+            let bi = (b * 255.0).round().clamp(0.0, 255.0) as i32;
+            *p = (a << 24) | (ri << 16) | (gi << 8) | bi;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &px).is_ok() {
+        1
+    } else {
+        0
+    }
+}

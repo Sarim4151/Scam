@@ -390,8 +390,37 @@ object RustImageEngine {
         lut: IntArray,
     ): Boolean {
         if (!isAvailable || pixels.isEmpty() || width < 2 || height < 2 || lut.size < 256) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
         return runCatching {
             nativeNightToneLift(pixels, width, height, lut) == 1
+        }.getOrDefault(false)
+    }
+
+    @JvmStatic
+    private external fun nativeSnapHdrEdit(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        shadows: Float,
+        highlights: Float,
+        warmth: Float,
+        vignette: Float,
+    ): Int
+
+    /** Parallel Rust (`rayon`) Snap-style HDR editor tone pass: Shadows, Highlights, Warmth, Vignette. */
+    fun snapHdrEditInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        shadows: Float,
+        highlights: Float,
+        warmth: Float,
+        vignette: Float,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 2 || height < 2) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
+        return runCatching {
+            nativeSnapHdrEdit(pixels, width, height, shadows, highlights, warmth, vignette) == 1
         }.getOrDefault(false)
     }
 }

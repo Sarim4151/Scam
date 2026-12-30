@@ -384,43 +384,46 @@ private fun applySnapHdrEdits(
     denoise: Float,
     sharpness: Float,
 ) {
-    val shGamma = (1f - shadows * 0.42f).coerceIn(0.55f, 1.55f)
-    val hlFactor = 1f + highlights * 0.35f
-    val warmR = (1f + warmth * 0.14f).coerceIn(0.84f, 1.18f)
-    val warmB = (1f - warmth * 0.14f).coerceIn(0.84f, 1.18f)
-    val invCx = 1f / (w * 0.5f).coerceAtLeast(1f)
-    val invCy = 1f / (h * 0.5f).coerceAtLeast(1f)
+    val usedRustTone = RustImageEngine.snapHdrEditInPlace(px, w, h, shadows, highlights, warmth, vignette)
+    if (!usedRustTone) {
+        val shGamma = (1f - shadows * 0.42f).coerceIn(0.55f, 1.55f)
+        val hlFactor = 1f + highlights * 0.35f
+        val warmR = (1f + warmth * 0.14f).coerceIn(0.84f, 1.18f)
+        val warmB = (1f - warmth * 0.14f).coerceIn(0.84f, 1.18f)
+        val invCx = 1f / (w * 0.5f).coerceAtLeast(1f)
+        val invCy = 1f / (h * 0.5f).coerceAtLeast(1f)
 
-    for (y in 0 until h) {
-        val ny = (y - h * 0.5f) * invCy
-        val row = y * w
-        for (x in 0 until w) {
-            val c = px[row + x]
-            var r = ((c shr 16) and 0xFF) / 255f
-            var g = ((c shr 8) and 0xFF) / 255f
-            var b = (c and 0xFF) / 255f
-            if (shadows != 0f) {
-                r = r.pow(shGamma); g = g.pow(shGamma); b = b.pow(shGamma)
+        for (y in 0 until h) {
+            val ny = (y - h * 0.5f) * invCy
+            val row = y * w
+            for (x in 0 until w) {
+                val c = px[row + x]
+                var r = ((c shr 16) and 0xFF) / 255f
+                var g = ((c shr 8) and 0xFF) / 255f
+                var b = (c and 0xFF) / 255f
+                if (shadows != 0f) {
+                    r = r.pow(shGamma); g = g.pow(shGamma); b = b.pow(shGamma)
+                }
+                if (highlights != 0f) {
+                    val l = 0.299f * r + 0.587f * g + 0.114f * b
+                    val hw = ((l - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                    val mul = 1f + (hlFactor - 1f) * hw
+                    r *= mul; g *= mul; b *= mul
+                }
+                if (warmth != 0f) {
+                    r *= warmR; b *= warmB
+                }
+                if (vignette > 0.01f) {
+                    val nx = (x - w * 0.5f) * invCx
+                    val d = sqrt(nx * nx + ny * ny)
+                    val vm = (1f - vignette * 0.55f * (d * d).coerceIn(0f, 1.4f)).coerceIn(0.25f, 1f)
+                    r *= vm; g *= vm; b *= vm
+                }
+                px[row + x] = (0xFF shl 24) or
+                    ((r * 255f).roundToInt().coerceIn(0, 255) shl 16) or
+                    ((g * 255f).roundToInt().coerceIn(0, 255) shl 8) or
+                    (b * 255f).roundToInt().coerceIn(0, 255)
             }
-            if (highlights != 0f) {
-                val l = 0.299f * r + 0.587f * g + 0.114f * b
-                val hw = ((l - 0.55f) / 0.45f).coerceIn(0f, 1f)
-                val mul = 1f + (hlFactor - 1f) * hw
-                r *= mul; g *= mul; b *= mul
-            }
-            if (warmth != 0f) {
-                r *= warmR; b *= warmB
-            }
-            if (vignette > 0.01f) {
-                val nx = (x - w * 0.5f) * invCx
-                val d = sqrt(nx * nx + ny * ny)
-                val vm = (1f - vignette * 0.55f * (d * d).coerceIn(0f, 1.4f)).coerceIn(0.25f, 1f)
-                r *= vm; g *= vm; b *= vm
-            }
-            px[row + x] = (0xFF shl 24) or
-                ((r * 255f).roundToInt().coerceIn(0, 255) shl 16) or
-                ((g * 255f).roundToInt().coerceIn(0, 255) shl 8) or
-                (b * 255f).roundToInt().coerceIn(0, 255)
         }
     }
     if (denoise > 0.02f) {

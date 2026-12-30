@@ -41,10 +41,19 @@ object DnCnnDenoiser {
                     fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
                 }
             }
-            val opts = Interpreter.Options().setNumThreads(4)
-            Interpreter(mapped, opts).also {
+            val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = true)
+            val built = runCatching {
+                Interpreter(mapped, opt.options).also { it.allocateTensors() }
+            }
+            val interp = built.getOrElse {
+                mapped.rewind()
+                val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
+                val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
+                Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
+            }
+            interp.also {
                 interpreter = it
-                PLog.i(TAG, "Loaded bundled $ASSET_PATH successfully")
+                PLog.i(TAG, "Loaded bundled $ASSET_PATH successfully (backend=${if (built.isSuccess) opt.backend.label else "XNNPACK_CPU"})")
             }
         } catch (e: Throwable) {
             PLog.w(TAG, "Failed to load $ASSET_PATH: ${e.message}")

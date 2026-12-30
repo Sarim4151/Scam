@@ -55,6 +55,19 @@ fun GalleryVersionsAndRestoreBar(
     val versions = remember(photoId, versionTick, showVersions) {
         if (showVersions) NamedEditVersionStore.list(context, photoId) else emptyList()
     }
+    // Pre-warm the cached SR runner in the background so the first AI 4x SR tap is instant.
+    LaunchedEffect(showOneTapRestore, selectedSrModelId) {
+        if (showOneTapRestore) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val modelFile = TiledRestorationModelRunner.findBestInstalledModelFile(context, selectedSrModelId)
+                    if (modelFile != null) {
+                        TiledRestorationModelRunner.getShared(context.applicationContext).ensureLoaded(modelFile)
+                    }
+                }
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showHdrEditor) {
