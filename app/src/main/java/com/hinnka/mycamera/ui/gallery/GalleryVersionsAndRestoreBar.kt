@@ -107,7 +107,7 @@ fun GalleryVersionsAndRestoreBar(
                         busyLabel = "restore_${v.id}"
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
-                                val file = GalleryManager.getPhotoFile(context, photoId)
+                                val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@withContext false
                                 NamedEditVersionStore.restoreBackup(context, photoId, v.id, file)
                             }
                             busyLabel = null
@@ -137,7 +137,7 @@ fun GalleryVersionsAndRestoreBar(
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val file = GalleryManager.getPhotoFile(context, photoId)
+                                    val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@runCatching false
                                     if (!file.exists()) return@runCatching false
                                     if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
                                         NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
@@ -229,7 +229,7 @@ fun GalleryVersionsAndRestoreBar(
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val file = GalleryManager.getPhotoFile(context, photoId)
+                                    val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@runCatching false
                                     val modelFile = TiledRestorationModelRunner.findBestInstalledModelFile(context, selectedSrModelId)
                                         ?: return@runCatching false
                                     val runner = TiledRestorationModelRunner(context.applicationContext)

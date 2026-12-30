@@ -10118,9 +10118,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val nightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
-            val nightPhotoFile = GalleryManager.getPhotoFile(context, photoId)
+            val nightPhotoFile = GalleryManager.getOriginalImageFile(context, photoId)
             val actualExifIso = runCatching {
-                if (nightPhotoFile.exists()) {
+                if (nightPhotoFile != null && nightPhotoFile.exists()) {
                     androidx.exifinterface.media.ExifInterface(nightPhotoFile.absolutePath)
                         .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
                 } else 0
@@ -10128,7 +10128,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val effectiveIso = maxOf(settings.state.iso, actualExifIso)
             // Always run GCam-style Night Sight lift + shadow chroma cleanup on dark non-RAW frames
             // (fixes pitch-black ISO 8960 captures when auto exposure sets state.iso=100)
-            if (!isRawCapture && !settings.preferences.phantomMode && nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
+            if (!isRawCapture && !settings.preferences.phantomMode && nightPhotoFile != null && nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
                 withContext(Dispatchers.IO) {
                     com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
                         photoFile = nightPhotoFile,
@@ -11038,6 +11038,27 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         chromaNoiseReductionValue,
                         photoQualityValue
                     )
+                    if (!settings.preferences.phantomMode) {
+                        val hdrNightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+                        val hdrFile = GalleryManager.getOriginalImageFile(context, photoId)
+                        if (hdrFile != null && hdrFile.exists() && hdrFile.length() > 0L) {
+                            val hdrExifIso = runCatching {
+                                androidx.exifinterface.media.ExifInterface(hdrFile.absolutePath)
+                                    .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
+                            }.getOrDefault(0)
+                            com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
+                                photoFile = hdrFile,
+                                isNightMode = hdrNightCfg.enabled || settings.preferences.useJpgMax,
+                                exifIso = maxOf(settings.state.iso, hdrExifIso),
+                                jpegQuality = photoQualityValue.coerceAtLeast(95),
+                                toneMapStrength = hdrNightCfg.toneMapStrength,
+                                shadowsLift = hdrNightCfg.shadowsLift,
+                                highlightGuardStrength = if (hdrNightCfg.highlightGuard) hdrNightCfg.highlightGuardStrength else 0f,
+                                gyroMotionRadPerSec = nightSightPipeline.motionState.value.smoothedRadPerSec,
+                                skinSafeFaceRestore = hdrNightCfg.saliencyFaceAeEnabled,
+                            )
+                        }
+                    }
                     PLog.d(TAG, "HDR bracket image saved: $photoId, characteristics=${characteristics != null}, result=${captureResult != null}")
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e

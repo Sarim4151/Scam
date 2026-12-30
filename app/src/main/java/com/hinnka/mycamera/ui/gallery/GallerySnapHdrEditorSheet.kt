@@ -78,7 +78,7 @@ fun GallerySnapHdrEditorSheet(
     LaunchedEffect(photoId) {
         baseThumb = withContext(Dispatchers.IO) {
             runCatching {
-                val file = GalleryManager.getPhotoFile(context, photoId)
+                val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@runCatching null
                 if (!file.exists()) return@runCatching null
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -236,7 +236,7 @@ fun GallerySnapHdrEditorSheet(
                                 var out: Bitmap? = null
                                 var tmp: File? = null
                                 try {
-                                    val file = GalleryManager.getPhotoFile(context, photoId)
+                                    val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@withContext false
                                     if (!file.exists()) return@withContext false
                                     val srcExif = runCatching { ExifInterface(file.absolutePath) }.getOrNull()
                                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
