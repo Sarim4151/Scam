@@ -6015,8 +6015,12 @@ class Camera2Controller(private val context: Context) {
                 state.focusDistance > 4f &&
                 ModeUpgradeRuntimeState.macroFlashDiffuserEnabled
             ) ModeUpgradesSuite.macroFlashDiffuserBiasEv(true) else 0
+            val nightEvBoost = if (isCapture && state.captureMode.isPhoto &&
+                state.flashMode == CameraMetadata.FLASH_MODE_OFF &&
+                UniversalNightModePlanner.config.value.enabled
+            ) 3 else 0
             val evRange = state.getExposureCompensationRange()
-            val targetEv = (state.exposureCompensation + macroFlashBias).coerceIn(evRange.lower, evRange.upper)
+            val targetEv = (state.exposureCompensation + macroFlashBias + nightEvBoost).coerceIn(evRange.lower, evRange.upper)
             builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, targetEv)
             if (isCapture && state.captureMode.isPhoto &&
                 ModeUpgradeRuntimeState.smartActionFreezeEnabled &&

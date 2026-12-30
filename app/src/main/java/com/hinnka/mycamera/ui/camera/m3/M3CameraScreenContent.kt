@@ -1527,10 +1527,19 @@ internal fun M3CameraLayout(
                     if (nextTab != GlassCameraTab.MACRO && viewModel.macroModeState.value.enabled) {
                         viewModel.updateMacroModeState(viewModel.macroModeState.value.copy(enabled = false))
                     }
-                    // Cleanly disable Night-only Photon HDR / JPG Max overrides when leaving NIGHT tab
-                    if (nextTab != GlassCameraTab.NIGHT && rawToneMappingParameters.usePhotonHdr && prevTab == GlassCameraTab.NIGHT) {
+                    // Cleanly disable Night-only overrides when leaving NIGHT tab
+                    if (nextTab != GlassCameraTab.NIGHT && prevTab == GlassCameraTab.NIGHT) {
                         onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = false))
                         viewModel.setUseJpgMax(false)
+                        com.hinnka.mycamera.camera.UniversalNightModePlanner.update(contextForToast) {
+                            it.copy(enabled = false)
+                        }
+                        com.hinnka.mycamera.camera.ScamFeaturesHub.setEnabled(
+                            contextForToast,
+                            com.hinnka.mycamera.camera.ScamFeaturesHub.ID_NIGHT_MODE,
+                            false,
+                        )
+                        viewModel.nightSightPipeline.stopGyroMonitoring()
                     }
                     when (nextTab) {
                         GlassCameraTab.MACRO -> {
@@ -1543,6 +1552,15 @@ internal fun M3CameraLayout(
                             onCaptureModeSelected(CameraShootingMode.PHOTO)
                             onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = true))
                             viewModel.setUseJpgMax(true)
+                            com.hinnka.mycamera.camera.UniversalNightModePlanner.update(contextForToast) {
+                                it.copy(enabled = true)
+                            }
+                            com.hinnka.mycamera.camera.ScamFeaturesHub.setEnabled(
+                                contextForToast,
+                                com.hinnka.mycamera.camera.ScamFeaturesHub.ID_NIGHT_MODE,
+                                true,
+                            )
+                            viewModel.nightSightPipeline.startGyroMonitoring()
                         }
                         GlassCameraTab.VIDEO -> {
                             onCaptureModeSelected(CameraShootingMode.VIDEO)

@@ -4198,7 +4198,24 @@ object GalleryManager {
                 if (result !== unmirrored && !unmirrored.isRecycled) unmirrored.recycle()
             }
 
-            val previewBitmap = result
+            var previewBitmap = result
+            // Run GCam-style Night Sight lift IN-MEMORY *before* HEIC encoding & MediaStore export,
+            // so internal original.heic, in-app preview, and System Gallery all receive the bright image!
+            val nightCfg = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value
+            val lifted = com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceBitmapIfDark(
+                bitmap = previewBitmap,
+                isNightMode = nightCfg.enabled,
+                exifIso = metadata.iso ?: 0,
+                toneMapStrength = nightCfg.toneMapStrength,
+                shadowsLift = nightCfg.shadowsLift,
+                highlightGuardStrength = if (nightCfg.highlightGuard) nightCfg.highlightGuardStrength else 0f,
+                skinSafeFaceRestore = nightCfg.saliencyFaceAeEnabled,
+            )
+            if (lifted !== previewBitmap) {
+                if (!previewBitmap.isRecycled) previewBitmap.recycle()
+                previewBitmap = lifted
+                result = lifted
+            }
             try {
                 val originalFile = writeInternalOriginalPhoto(photoDir, previewBitmap, photoQuality) ?: return@withContext
                 PLog.d(TAG, "saveYuvStackedPhoto internal original saved=${originalFile.name}")

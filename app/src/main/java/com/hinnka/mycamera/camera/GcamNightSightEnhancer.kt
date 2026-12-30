@@ -50,6 +50,119 @@ object GcamNightSightEnhancer {
     }
 
     /**
+     * In-memory Night Sight lift & cleanup executed *before* HEIC/JPEG encoding and MediaStore export.
+     * Mutates [bitmap] in-place when mutable (otherwise returns a lifted copy).
+     * Returns the resulting bitmap (same instance if untouched or mutated in-place).
+     */
+    fun enhanceBitmapIfDark(
+        bitmap: Bitmap,
+        isNightMode: Boolean,
+        exifIso: Int,
+        toneMapStrength: Float = 0.28f,
+        shadowsLift: Float = 0.65f,
+        highlightGuardStrength: Float = 0.70f,
+        gyroMotionRadPerSec: Float = 0f,
+        skinSafeFaceRestore: Boolean = true,
+    ): Bitmap {
+        if (bitmap.isRecycled || bitmap.width < 8 || bitmap.height < 8) return bitmap
+        val res = DeviceCapabilityProfile.current()?.resources
+        if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) return bitmap
+        return try {
+            val meanLuma = computeMeanLuma(bitmap)
+            val shouldLift = (isNightMode && meanLuma < DARK_LUMA_THRESHOLD) ||
+                (exifIso >= 3200 && meanLuma < 0.14f) ||
+                meanLuma < 0.08f
+            if (!shouldLift) return bitmap
+
+            val safeShadows = shadowsLift.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f
+            val safeToneMap = toneMapStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.28f
+            val safeHlGuard = highlightGuardStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f
+            val profile = NightDeviceProfileRegistry.resolveProfile(SensorSpecificTuningState.enabled.value)
+            val effectiveShadowLift = minOf(safeShadows, profile.maxShadowLift)
+            val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
+            val liftScale = (0.55f + 0.90f * effectiveShadowLift)
+            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.18f, 0.44f)
+            val gamma = (ln(targetMid.toDouble()) / ln(safeMean.toDouble()))
+                .toFloat()
+                .coerceIn(0.36f, 0.90f)
+            val linearGain = (when {
+                meanLuma < 0.03f -> 2.6f
+                meanLuma < 0.08f -> 1.85f
+                meanLuma < 0.14f -> 1.40f
+                else -> 1.15f
+            }) * (0.80f + 0.40f * effectiveShadowLift)
+
+            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.08f + 0.42f * safeHlGuard)
+            val lut = IntArray(256) { i ->
+                val x = i / 255f
+                val lifted = (x * linearGain).coerceAtMost(1.45f).pow(gamma)
+                val skyWeight = ((lifted - 0.02f) / 0.07f).coerceIn(0f, 1f)
+                val anchored = lifted * (0.68f + 0.32f * skyWeight)
+                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f)))
+                (shoulder * 255f).roundToInt().coerceIn(0, 255)
+            }
+
+            val workBmp = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                bitmap
+            } else {
+                bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return bitmap
+            }
+            val w = workBmp.width
+            val h = workBmp.height
+            val n = w.toLong() * h.toLong()
+            if (n <= 0L || n > 16_800_000L) return bitmap
+            val px = IntArray(n.toInt())
+            workBmp.getPixels(px, 0, w, 0, 0, w, h)
+
+            if (!RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
+                for (i in px.indices) {
+                    val c = px[i]
+                    var r = lut[(c shr 16) and 0xFF]
+                    var g = lut[(c shr 8) and 0xFF]
+                    var b = lut[c and 0xFF]
+                    val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
+                    if (origMax < 18) {
+                        val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
+                        r = (r * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        g = (g * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                        b = (b * 0.45f + y * 0.55f).roundToInt().coerceIn(0, 255)
+                    }
+                    px[i] = Color.argb(255, r, g, b)
+                }
+            }
+            RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
+            if (skinSafeFaceRestore) {
+                applySkinSafeNightRestore(px, w, h)
+            }
+            if (gyroMotionRadPerSec in 0.025f..0.35f) {
+                val deblurStrength = ((gyroMotionRadPerSec - 0.02f) / 0.25f).coerceIn(0.20f, 0.65f)
+                RustImageEngine.motionDeblurInPlace(px, w, h, strength = deblurStrength)
+            }
+            val claheBlend = safeToneMap.coerceIn(0f, 0.85f)
+            if (claheBlend > 0.02f) {
+                RustImageEngine.claheLuminanceInPlace(
+                    pixels = px,
+                    width = w,
+                    height = h,
+                    gridSize = 8,
+                    clipLimit = 1.6f + 1.4f * claheBlend,
+                    blendStrength = claheBlend,
+                )
+            }
+            workBmp.setPixels(px, 0, w, 0, 0, w, h)
+            PLog.i(
+                TAG,
+                "In-memory Night Sight lifted bitmap ${w}x$h: meanLuma=${String.format("%.3f", meanLuma)} " +
+                    "gamma=${String.format("%.2f", gamma)} gain=${String.format("%.2f", linearGain)} iso=$exifIso",
+            )
+            workBmp
+        } catch (t: Throwable) {
+            PLog.w(TAG, "In-memory Night Sight skipped: ${t.message}")
+            bitmap
+        }
+    }
+
+    /**
      * Enhances [photoFile] in-place when captured dark (mean luma < [DARK_LUMA_THRESHOLD]).
      * Safe against OOM on large images and preserves EXIF metadata atomically.
      */
