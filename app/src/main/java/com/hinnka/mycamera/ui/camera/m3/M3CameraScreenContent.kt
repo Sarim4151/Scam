@@ -513,7 +513,7 @@ internal fun M3CameraLayout(
             }
             wasMacroOn = activeMacroOn
         }
-        val latestRawToneParams by rememberUpdatedState(rawToneMappingParameters)
+        val latestRawToneParams by androidx.compose.runtime.rememberUpdatedState(rawToneMappingParameters)
         var wasNightOn by remember { mutableStateOf(nightPlannerOn) }
         LaunchedEffect(nightPlannerOn) {
             if (!nightPlannerOn && wasNightOn && activeGlassTab == GlassCameraTab.NIGHT) {
