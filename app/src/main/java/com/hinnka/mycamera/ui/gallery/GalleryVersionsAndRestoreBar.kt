@@ -232,30 +232,26 @@ fun GalleryVersionsAndRestoreBar(
                                     val file = GalleryManager.getOriginalImageFile(context, photoId) ?: return@runCatching false
                                     val modelFile = TiledRestorationModelRunner.findBestInstalledModelFile(context, selectedSrModelId)
                                         ?: return@runCatching false
-                                    val runner = TiledRestorationModelRunner(context.applicationContext)
-                                    try {
-                                        if (!runner.ensureLoaded(modelFile)) return@runCatching false
-                                        if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
-                                            NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
-                                            NamedEditVersionStore.save(
-                                                context,
-                                                photoId,
-                                                NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
-                                            )
-                                        }
-                                        val enhanced = runner.enhancePhotoFileInPlace(file, jpegQuality = 95)
-                                        if (enhanced) {
-                                            NamedEditVersionStore.saveBackup(context, photoId, "sr4x", file)
-                                            NamedEditVersionStore.save(
-                                                context,
-                                                photoId,
-                                                NamedEditVersionStore.VersionSnapshot("sr4x", "AI 4× SR", System.currentTimeMillis(), null, "{}"),
-                                            )
-                                        }
-                                        enhanced
-                                    } finally {
-                                        runner.close()
+                                    val runner = TiledRestorationModelRunner.getShared(context.applicationContext)
+                                    if (!runner.ensureLoaded(modelFile)) return@runCatching false
+                                    if (!NamedEditVersionStore.hasBackup(context, photoId, "orig")) {
+                                        NamedEditVersionStore.saveBackup(context, photoId, "orig", file)
+                                        NamedEditVersionStore.save(
+                                            context,
+                                            photoId,
+                                            NamedEditVersionStore.VersionSnapshot("orig", "Original", System.currentTimeMillis() - 1L, null, "{}"),
+                                        )
                                     }
+                                    val enhanced = runner.enhancePhotoFileInPlace(file, jpegQuality = 95)
+                                    if (enhanced) {
+                                        NamedEditVersionStore.saveBackup(context, photoId, "sr4x", file)
+                                        NamedEditVersionStore.save(
+                                            context,
+                                            photoId,
+                                            NamedEditVersionStore.VersionSnapshot("sr4x", "AI 4× SR", System.currentTimeMillis(), null, "{}"),
+                                        )
+                                    }
+                                    enhanced
                                 }.getOrDefault(false)
                             }
                             busyLabel = null

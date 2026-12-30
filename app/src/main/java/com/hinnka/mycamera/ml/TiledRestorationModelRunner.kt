@@ -107,8 +107,8 @@ class TiledRestorationModelRunner(private val context: Context) {
         val mapped = FileInputStream(file).channel.use { ch ->
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
         }
-        val isQuantized = name.contains("w8a8", ignoreCase = true) || name.contains("int8", ignoreCase = true)
-        val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = isQuantized)
+        // Prefer GPU/NPU acceleration for ALL SR models (falls back cleanly to XNNPACK CPU if unsupported).
+        val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = true)
         val built = runCatching {
             Interpreter(mapped, opt.options).also { it.allocateTensors() }
         }
@@ -198,6 +198,11 @@ class TiledRestorationModelRunner(private val context: Context) {
             val rPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
             val gPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
             val bPlane = if (outChannelsFirst) IntArray(outTilePixels) else IntArray(0)
+            val inFloatArray = if (inType == DataType.FLOAT32 && !inChannelsFirst) FloatArray(inTilePixels * 3) else FloatArray(0)
+            val outFloatArray = if (outType == DataType.FLOAT32 && !outChannelsFirst) FloatArray(outTilePixels * 3) else FloatArray(0)
+            val inFloatBuf = if (inFloatArray.isNotEmpty()) inBuf.asFloatBuffer() else null
+            val outFloatBuf = if (outFloatArray.isNotEmpty()) outBuf.asFloatBuffer() else null
+            val inv255 = 1f / 255f
 
             fun putChannel(ch: Int) {
                 when (inType) {
@@ -248,8 +253,18 @@ class TiledRestorationModelRunner(private val context: Context) {
                         }
                     }
 
-                    inBuf.rewind()
-                    if (inChannelsFirst) {
+                    if (inFloatBuf != null) {
+                        var fi = 0
+                        for (i in 0 until inTilePixels) {
+                            val p = pixels[i]
+                            inFloatArray[fi++] = ((p ushr 16) and 0xFF) * inv255
+                            inFloatArray[fi++] = ((p ushr 8) and 0xFF) * inv255
+                            inFloatArray[fi++] = (p and 0xFF) * inv255
+                        }
+                        inFloatBuf.rewind()
+                        inFloatBuf.put(inFloatArray)
+                    } else if (inChannelsFirst) {
+                        inBuf.rewind()
                         for (c in 0 until 3) {
                             val shift = (2 - c) * 8
                             for (i in 0 until inTilePixels) {
@@ -257,6 +272,7 @@ class TiledRestorationModelRunner(private val context: Context) {
                             }
                         }
                     } else {
+                        inBuf.rewind()
                         for (i in 0 until inTilePixels) {
                             val px = pixels[i]
                             putChannel((px ushr 16) and 0xFF)
@@ -269,7 +285,17 @@ class TiledRestorationModelRunner(private val context: Context) {
                     interp.run(inBuf, outBuf)
                     outBuf.rewind()
 
-                    if (outChannelsFirst) {
+                    if (outFloatBuf != null) {
+                        outFloatBuf.rewind()
+                        outFloatBuf.get(outFloatArray)
+                        var fi = 0
+                        for (i in 0 until outTilePixels) {
+                            val r = (outFloatArray[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val g = (outFloatArray[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val b = (outFloatArray[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            outPixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        }
+                    } else if (outChannelsFirst) {
                         for (i in 0 until outTilePixels) rPlane[i] = readChannel()
                         for (i in 0 until outTilePixels) gPlane[i] = readChannel()
                         for (i in 0 until outTilePixels) bPlane[i] = readChannel()
@@ -470,6 +496,17 @@ class TiledRestorationModelRunner(private val context: Context) {
         }
 
         private const val BUNDLED_SR_ASSET = "real_esrgan_general_x4v3.tflite"
+
+        @Volatile
+        private var sharedInstance: TiledRestorationModelRunner? = null
+
+        fun getShared(context: Context): TiledRestorationModelRunner {
+            return sharedInstance ?: synchronized(this) {
+                sharedInstance ?: TiledRestorationModelRunner(context.applicationContext).also {
+                    sharedInstance = it
+                }
+            }
+        }
 
         private fun ensureBundledRealEsrganStaged(context: Context): File? {
             return runCatching {
