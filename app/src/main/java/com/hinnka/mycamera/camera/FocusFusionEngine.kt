@@ -485,9 +485,16 @@ object FocusFusionEngine {
                 anchorThumb = buildLumaThumb(anchorBmp, anchorThumbW, anchorThumbH)
             }
 
+            var pyramidSession: PyramidFocusStacker.Session? =
+                if (w >= 16 && h >= 16 && n.toLong() <= 16_800_000L) {
+                    PyramidFocusStacker.Session(w, h)
+                } else null
+            var pyramidFailed = false
+
             var maxAbsShiftX = 0
             var maxAbsShiftY = 0
             var usedCount = 0
+            var fallbackCount = 0
 
             for (frame in selected) {
                 val isAnchorFrame = frame === anchor
@@ -584,7 +591,20 @@ object FocusFusionEngine {
                         }
                     }
 
-                    val rustFused = com.hinnka.mycamera.nativebridge.RustImageEngine.focusFusionAccumulate(
+                    val pyramidOk = if (!pyramidFailed && pyramidSession != null) {
+                        runCatching {
+                            pyramidSession!!.addFrame(pxBuf, shiftX, shiftY)
+                            true
+                        }.onFailure {
+                            pyramidFailed = true
+                            pyramidSession = null
+                            PLog.w(TAG, "PyramidFocusStacker addFrame failed; falling back to accumulator", it)
+                        }.getOrDefault(false)
+                    } else false
+
+                    val rustFused = if (pyramidOk) {
+                        true
+                    } else com.hinnka.mycamera.nativebridge.RustImageEngine.focusFusionAccumulate(
                         pixels = pxBuf,
                         width = w,
                         height = h,
@@ -657,6 +677,7 @@ object FocusFusionEngine {
                         }
                     }
                     }
+                    if (!pyramidOk) fallbackCount++
                     usedCount++
                 } finally {
                     scaled?.let { if (!it.isRecycled) it.recycle() }
@@ -668,17 +689,30 @@ object FocusFusionEngine {
                 return@withContext BlendResult(null, 0L, usedCount, "Could not decode enough frames")
             }
 
-            val outPx = IntArray(n)
-            for (i in 0 until n) {
-                val inv = if (accW[i] > 0f) 1f / accW[i] else 0f
-                val r = (accR[i] * inv + 0.5f).toInt().coerceIn(0, 255)
-                val g = (accG[i] * inv + 0.5f).toInt().coerceIn(0, 255)
-                val b = (accB[i] * inv + 0.5f).toInt().coerceIn(0, 255)
-                outPx[i] = Color.argb(255, r, g, b)
-            }
+            val pyramidBmp = if (!pyramidFailed && pyramidSession != null && pyramidSession!!.count == usedCount) {
+                runCatching { pyramidSession!!.finish() }
+                    .onFailure { PLog.w(TAG, "PyramidFocusStacker finish failed; falling back", it) }
+                    .getOrNull()
+            } else null
 
-            val fullBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            fullBmp.setPixels(outPx, 0, w, 0, 0, w, h)
+            val fullBmp = if (pyramidBmp != null) {
+                PLog.i(TAG, "Merged $usedCount frames via 4-level Laplacian Pyramid PMax stacker")
+                pyramidBmp
+            } else if (fallbackCount >= 2) {
+                val outPx = IntArray(n)
+                for (i in 0 until n) {
+                    val inv = if (accW[i] > 0f) 1f / accW[i] else 0f
+                    val r = (accR[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                    val g = (accG[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                    val b = (accB[i] * inv + 0.5f).toInt().coerceIn(0, 255)
+                    outPx[i] = Color.argb(255, r, g, b)
+                }
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                    setPixels(outPx, 0, w, 0, 0, w, h)
+                }
+            } else {
+                return@withContext BlendResult(null, SystemClock.elapsedRealtime() - t0, usedCount, "Focus stacker ran out of memory")
+            }
             outBmp = if (config.autoCropBorders && (maxAbsShiftX > 0 || maxAbsShiftY > 0)) {
                 val cropX = maxAbsShiftX.coerceAtMost(w / 12)
                 val cropY = maxAbsShiftY.coerceAtMost(h / 12)

@@ -1941,11 +1941,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 config = cur.config,
             )
             if (result.uri != null) {
+                // Register the single final merged Focus Fusion photo inside the app's own Gallery too!
+                val importedId = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        GalleryManager.importPhoto(
+                            context = app,
+                            uri = result.uri,
+                            lutId = null,
+                        )
+                    }.getOrNull()
+                }
+                if (!importedId.isNullOrBlank()) {
+                    _imageSavedEvent.emit(importedId)
+                }
                 val sec = String.format(java.util.Locale.US, "%.1fs", result.elapsedMs / 1000f)
                 val pairSuffix = if (result.heroUri != null) " + Hero Pair" else ""
                 android.widget.Toast.makeText(
                     app,
-                    "Focus Fusion saved (${result.mergedCount} frames, $sec$pairSuffix) → DCIM/Scam_FocusFusion",
+                    "Focus Fusion saved (${result.mergedCount} frames, $sec$pairSuffix) → Gallery & DCIM",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 _focusFusionState.value = com.hinnka.mycamera.camera.FocusFusionState(
