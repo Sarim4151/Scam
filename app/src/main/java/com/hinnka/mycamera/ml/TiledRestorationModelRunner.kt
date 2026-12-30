@@ -33,7 +33,7 @@ class TiledRestorationModelRunner(private val context: Context) {
     private val lock = Any()
     @Volatile
     private var interpreter: Interpreter? = null
-    private var gpuModel: CompiledModel? = null
+    private var liteRtGpuModel: LiteRtGpuModel? = null
     @Volatile
     private var activeBackend: NpuDelegateHelper.Backend = NpuDelegateHelper.Backend.XNNPACK_CPU
     @Volatile
@@ -110,22 +110,37 @@ class TiledRestorationModelRunner(private val context: Context) {
         val mapped = FileInputStream(file).channel.use { ch ->
             ch.map(FileChannel.MapMode.READ_ONLY, 0L, file.length())
         }
-        // Prefer GPU/NPU acceleration for ALL SR models (falls back cleanly to XNNPACK CPU if unsupported).
-        val opt = NpuDelegateHelper.buildOptimizedOptions(preferNpu = true)
-        val built = runCatching {
-            Interpreter(mapped, opt.options).also { it.allocateTensors() }
+        val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
+        val cpuOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
+        val interp = Interpreter(mapped, cpuOpts).also { it.allocateTensors() }
+        interpreter = interp
+        activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
+
+        // Wire REAL LiteRT GPU FP16 acceleration for single-I/O FLOAT32 SR models (Mali/Adreno).
+        runCatching {
+            val inTensor = interp.getInputTensor(0)
+            val outTensor = interp.getOutputTensor(0)
+            if (inTensor.dataType() == DataType.FLOAT32 && outTensor.dataType() == DataType.FLOAT32 &&
+                inTensor.shape().all { it > 0 } && outTensor.shape().all { it > 0 }
+            ) {
+                val inElems = inTensor.numElements()
+                val outElems = outTensor.numElements()
+                if (inElems > 0 && outElems > 0) {
+                    liteRtGpuModel = LiteRtGpuModel.fromFile(
+                        file = file,
+                        cache = null,
+                        precision = CompiledModel.GpuOptions.Precision.FP16,
+                        inputElementCount = inElems,
+                        outputElementCount = outElems,
+                    )
+                    activeBackend = NpuDelegateHelper.Backend.LITERT_GPU
+                }
+            }
+        }.onFailure { err ->
+            PLog.w(TAG, "LiteRT GPU FP16 unavailable for $name, staying on XNNPACK CPU: ${err.message}")
+            liteRtGpuModel = null
         }
-        if (built.isSuccess) {
-            interpreter = built.getOrNull()
-            activeBackend = opt.backend
-        } else {
-            PLog.w(TAG, "Preferred backend ${opt.backend.label} failed for $name, falling back to XNNPACK CPU: ${built.exceptionOrNull()?.message}")
-            mapped.rewind()
-            val perfThreads = com.hinnka.mycamera.camera.ProcessorAcceleratorProfile.current().performanceThreads
-            val fallbackOpts = Interpreter.Options().setUseXNNPACK(true).setNumThreads(perfThreads)
-            interpreter = Interpreter(mapped, fallbackOpts).also { it.allocateTensors() }
-            activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
-        }
+
         activeModelName = name
         activeModelStamp = file.lastModified() xor (file.length() shl 12)
         PLog.d(TAG, "Loaded tiled restoration model=$name backend=${activeBackend.label}")
@@ -256,7 +271,9 @@ class TiledRestorationModelRunner(private val context: Context) {
                         }
                     }
 
-                    if (inFloatBuf != null) {
+                    var gpuOut: FloatArray? = null
+                    val activeGpu = liteRtGpuModel
+                    if (activeGpu != null && inFloatBuf != null) {
                         var fi = 0
                         for (i in 0 until inTilePixels) {
                             val p = pixels[i]
@@ -264,31 +281,57 @@ class TiledRestorationModelRunner(private val context: Context) {
                             inFloatArray[fi++] = ((p ushr 8) and 0xFF) * inv255
                             inFloatArray[fi++] = (p and 0xFF) * inv255
                         }
-                        inFloatBuf.rewind()
-                        inFloatBuf.put(inFloatArray)
-                    } else if (inChannelsFirst) {
-                        inBuf.rewind()
-                        for (c in 0 until 3) {
-                            val shift = (2 - c) * 8
+                        gpuOut = runCatching { activeGpu.run(inFloatArray) }.onFailure { err ->
+                            PLog.w(TAG, "LiteRT GPU run failed, falling back to CPU: ${err.message}")
+                            runCatching { activeGpu.close() }
+                            liteRtGpuModel = null
+                            activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
+                        }.getOrNull()
+                    }
+                    if (gpuOut == null) {
+                        if (inFloatBuf != null) {
+                            var fi = 0
                             for (i in 0 until inTilePixels) {
-                                putChannel((pixels[i] ushr shift) and 0xFF)
+                                val p = pixels[i]
+                                inFloatArray[fi++] = ((p ushr 16) and 0xFF) * inv255
+                                inFloatArray[fi++] = ((p ushr 8) and 0xFF) * inv255
+                                inFloatArray[fi++] = (p and 0xFF) * inv255
+                            }
+                            inFloatBuf.rewind()
+                            inFloatBuf.put(inFloatArray)
+                        } else if (inChannelsFirst) {
+                            inBuf.rewind()
+                            for (c in 0 until 3) {
+                                val shift = (2 - c) * 8
+                                for (i in 0 until inTilePixels) {
+                                    putChannel((pixels[i] ushr shift) and 0xFF)
+                                }
+                            }
+                        } else {
+                            inBuf.rewind()
+                            for (i in 0 until inTilePixels) {
+                                val px = pixels[i]
+                                putChannel((px ushr 16) and 0xFF)
+                                putChannel((px ushr 8) and 0xFF)
+                                putChannel(px and 0xFF)
                             }
                         }
-                    } else {
                         inBuf.rewind()
-                        for (i in 0 until inTilePixels) {
-                            val px = pixels[i]
-                            putChannel((px ushr 16) and 0xFF)
-                            putChannel((px ushr 8) and 0xFF)
-                            putChannel(px and 0xFF)
-                        }
+                        outBuf.rewind()
+                        interp.run(inBuf, outBuf)
+                        outBuf.rewind()
                     }
-                    inBuf.rewind()
-                    outBuf.rewind()
-                    interp.run(inBuf, outBuf)
-                    outBuf.rewind()
 
-                    if (outFloatBuf != null) {
+                    val finalOutFloats = gpuOut
+                    if (finalOutFloats != null) {
+                        var fi = 0
+                        for (i in 0 until outTilePixels) {
+                            val r = (finalOutFloats[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val g = (finalOutFloats[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            val b = (finalOutFloats[fi++].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                            outPixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        }
+                    } else if (outFloatBuf != null) {
                         outFloatBuf.rewind()
                         outFloatBuf.get(outFloatArray)
                         var fi = 0
@@ -406,8 +449,8 @@ class TiledRestorationModelRunner(private val context: Context) {
     fun close() = synchronized(lock) { closeLocked() }
 
     private fun closeLocked() {
-        runCatching { gpuModel?.close() }
-        gpuModel = null
+        runCatching { liteRtGpuModel?.close() }
+        liteRtGpuModel = null
         runCatching { interpreter?.close() }
         interpreter = null
         activeModelStamp = 0L
