@@ -694,9 +694,12 @@ internal class RawHdrNetExposureGl(
                     portraitGain = clamp(ideal.z * (longTet / max(ideal.y, 1e-6)), minimum, maximum) / current;
             #endif
                 }
+                // Compare short/long before dividing so GPU reciprocal rounding (e.g. x * rcp(x) < 1.0)
+                // never drops a valid equal-exposure ratio below 1.0.
+                float hdrRatio = longTet <= shortTet ? 1.0 : max(longTet / shortTet, 1.0);
                 // Keep sensor TET constraints in metering space and convert the solution back to RAW.
                 imageStore(uResult, ivec2(0), vec4(shortTet / current * uSourceBaselineGain,
-                    longTet / shortTet, longTet / current * uSourceBaselineGain,
+                    hdrRatio, longTet / current * uSourceBaselineGain,
                     portraitGain * uSourceBaselineGain));
             }
         """.trimIndent().trimStart()
