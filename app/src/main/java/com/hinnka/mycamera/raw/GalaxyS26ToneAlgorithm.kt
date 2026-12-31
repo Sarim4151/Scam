@@ -30,11 +30,14 @@ internal object GalaxyS26ToneShader {
             uniform mat3 uOutputTransform;
             uniform mat3 uGalaxyS26DcpMatrix;
             uniform float uGalaxyS26Vivid;
+            ${DcpLookTableGlsl.UNIFORMS}
         """.trimIndent(),
         engineFunctions = """
             ${RawDisplayGamut.GLSL}
+            ${DcpLookTableGlsl.FUNCTIONS}
             vec3 applyGalaxyS26(vec3 linearSrgb) {
                 vec3 rgb = max(uGalaxyS26DcpMatrix * linearSrgb, vec3(0.0));
+                rgb = applyEngineDcpLookTable(rgb, 0.75);
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 
                 // True Samsung S-curve anchored at 0.18 (rich deep blacks, punchy crisp midtones)
@@ -80,10 +83,17 @@ internal object GalaxyS26ToneShader {
     )
 }
 
-internal class GalaxyS26ToneAlgorithm(quad: RawFullscreenQuad) :
-    RawRenderingEngineToneAlgorithm(quad, GalaxyS26ToneShader.DEFINITION) {
+internal class GalaxyS26ToneAlgorithm(
+    quad: RawFullscreenQuad,
+    private val dcpTextures: DcpTextureResources,
+) : RawRenderingEngineToneAlgorithm(quad, GalaxyS26ToneShader.DEFINITION) {
     override fun bindEngineResources(program: Int, input: RawEngineColorResources) {
         super.bindEngineResources(program, input)
+        DcpLookTableGlsl.bind(
+            program,
+            dcpTextures,
+            EngineDcpLoader.getCachedLookTable(GalaxyS26ToneShader.DCP_ASSET_PATH),
+        )
         val matrix = input.galaxyS26DcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
             com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uGalaxyS26DcpMatrix"),

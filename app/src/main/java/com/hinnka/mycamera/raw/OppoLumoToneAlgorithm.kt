@@ -52,11 +52,14 @@ internal object OppoLumoToneShader {
         engineUniforms = """
             uniform mat3 uOutputTransform;
             uniform mat3 uOppoLumoDcpMatrix;
+            ${DcpLookTableGlsl.UNIFORMS}
         """.trimIndent(),
         engineFunctions = """
             ${RawDisplayGamut.GLSL}
+            ${DcpLookTableGlsl.FUNCTIONS}
             vec3 applyOppoLumoHasselblad(vec3 linearP3) {
                 vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
+                rgb = applyEngineDcpLookTable(rgb, 0.75);
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
                 // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.11 contrast around 0.18
@@ -95,10 +98,15 @@ internal object OppoLumoToneShader {
     )
 }
 
-internal class OppoLumoToneAlgorithm(quad: RawFullscreenQuad) :
-    RawRenderingEngineToneAlgorithm(quad, OppoLumoToneShader.DEFINITION) {
+internal class OppoLumoToneAlgorithm(
+    quad: RawFullscreenQuad,
+    private val dcpTextures: DcpTextureResources,
+) : RawRenderingEngineToneAlgorithm(quad, OppoLumoToneShader.DEFINITION) {
     override fun bindEngineResources(program: Int, input: RawEngineColorResources) {
         super.bindEngineResources(program, input)
+        val lookTable = EngineDcpLoader.getCachedLookTable(OppoLumoToneShader.HASSELBLAD_DCP_ASSET_PATH)
+            ?: EngineDcpLoader.getCachedLookTable(OppoLumoToneShader.OPPO_DCP_ASSET_PATH)
+        DcpLookTableGlsl.bind(program, dcpTextures, lookTable)
         val matrix = input.oppoLumoDcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
             com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uOppoLumoDcpMatrix"),

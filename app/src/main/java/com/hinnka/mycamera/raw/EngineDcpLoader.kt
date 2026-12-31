@@ -20,6 +20,9 @@ internal object EngineDcpLoader {
 
     private val cache = ConcurrentHashMap<String, LoadedDcp>()
 
+    fun getCachedLookTable(assetPath: String): DcpHueSatMap? =
+        cache[assetPath]?.profile?.lookTable?.takeIf { it.isValid }
+
     fun load(
         context: Context,
         assetPath: String,

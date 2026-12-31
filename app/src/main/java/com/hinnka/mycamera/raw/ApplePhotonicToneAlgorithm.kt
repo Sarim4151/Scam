@@ -42,11 +42,14 @@ internal object ApplePhotonicToneShader {
             uniform mat3 uOutputTransform;
             uniform mat3 uAppleDcpMatrix;
             uniform vec3 uApplePhotographicStyle;
+            ${DcpLookTableGlsl.UNIFORMS}
         """.trimIndent(),
         engineFunctions = """
             ${RawDisplayGamut.GLSL}
+            ${DcpLookTableGlsl.FUNCTIONS}
             vec3 applyApplePhotonic(vec3 linearSrgb) {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
+                rgb = applyEngineDcpLookTable(rgb, 0.75);
 
                 // True Apple Photonic Engine contrast anchored at 0.18 (rich deep blacks, zero milky lift)
                 float y0 = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
@@ -98,10 +101,17 @@ internal object ApplePhotonicToneShader {
     )
 }
 
-internal class ApplePhotonicToneAlgorithm(quad: RawFullscreenQuad) :
-    RawRenderingEngineToneAlgorithm(quad, ApplePhotonicToneShader.DEFINITION) {
+internal class ApplePhotonicToneAlgorithm(
+    quad: RawFullscreenQuad,
+    private val dcpTextures: DcpTextureResources,
+) : RawRenderingEngineToneAlgorithm(quad, ApplePhotonicToneShader.DEFINITION) {
     override fun bindEngineResources(program: Int, input: RawEngineColorResources) {
         super.bindEngineResources(program, input)
+        DcpLookTableGlsl.bind(
+            program,
+            dcpTextures,
+            EngineDcpLoader.getCachedLookTable(ApplePhotonicToneShader.DCP_ASSET_PATH),
+        )
         val matrix = input.appleDcpMatrix ?: RawToneMappingGl.identityMatrix3x3()
         GLES30.glUniformMatrix3fv(
             com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uAppleDcpMatrix"),
