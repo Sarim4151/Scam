@@ -80,7 +80,7 @@ internal object GooglePixelHdrToneShader {
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.004, 0.0, 0.006) * (1.0 - 0.65 * skin), vec3(0.0), 0.20, 0.75);
                 float y3 = dot(rgb, LUMA709);
-                float sat = mix(1.08, 1.03, skin) * mix(0.88, 1.0, smoothstep(0.0, 0.03, y3));
+                float sat = mix(1.16, 1.04, skin) * mix(0.88, 1.0, smoothstep(0.0, 0.03, y3));
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.76, 1.0, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
@@ -106,15 +106,15 @@ internal object NikonRichPortraitToneShader {
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
-                if (y > 1e-5) rgb *= (cmScurve(y, 1.12) * 1.028) / y;
+                if (y > 1e-5) rgb *= (cmScurve(y, 1.14) * 1.028) / y;
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
                 float green = cmGreenMask(rgb, y2);
                 // Warm-neutral skin separation & subtle Nikon yellow-green foliage warmth
-                rgb = max(rgb * (vec3(1.0) + vec3(0.022, 0.004, -0.016) * skin + vec3(0.012, 0.016, -0.018) * green), vec3(0.0));
+                rgb = max(rgb * (vec3(1.0) + vec3(0.024, 0.004, -0.018) * skin + vec3(0.012, 0.016, -0.018) * green), vec3(0.0));
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, 1.09 + 0.02 * skin + 0.04 * green), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.72, 1.0, 0.18, vec3(1.0, 0.995, 0.985));
+                rgb = max(mix(vec3(y3), rgb, 1.16 + 0.02 * skin + 0.04 * green), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.74, 1.0, 0.16, vec3(1.0, 0.995, 0.985));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyNikonRichPortrait(color); }
@@ -136,8 +136,8 @@ internal object XiaomiLeicaAuthToneShader {
                     -0.030,  1.015, -0.020,
                     -0.020,  0.005,  1.030
                 );
-                // -0.25 EV authentic documentary weighting
-                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.84;
+                // -0.22 EV authentic documentary weighting
+                vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0)) * 0.86;
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
                     float shaped = cmScurve(y, 1.24) * (1.0 - 0.03 * exp(-y * 12.0));
@@ -149,7 +149,7 @@ internal object XiaomiLeicaAuthToneShader {
                 float redMask = smoothstep(0.08, 0.40, (rgb.r - max(rgb.g, rgb.b)) / max(y2, 1e-4));
                 rgb = max(rgb * (vec3(1.0) + vec3(0.018, 0.005, -0.012) * skin - vec3(0.03) * redMask * 0.5), vec3(0.0));
                 float y3 = dot(rgb, LUMA709);
-                float sat = 1.04 - 0.05 * green + 0.08 * redMask;
+                float sat = 1.12 - 0.08 * green + 0.10 * redMask;
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.74, 1.0, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
@@ -184,8 +184,8 @@ internal object SonySCinetoneToneShader {
                 // Pull excess magenta slightly toward I-line peach in skin tones
                 rgb = max(rgb * (vec3(1.0) + vec3(0.012, 0.006, -0.018) * skin), vec3(0.0));
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.68, 0.99, 0.20, vec3(1.0));
+                rgb = max(mix(vec3(y3), rgb, mix(1.14, 1.03, skin)), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.70, 0.99, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applySonySCinetone(color); }
@@ -217,7 +217,7 @@ internal object FujifilmClassicChromeToneShader {
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.006, 0.002, 0.006) * (1.0 - 0.6 * skin), vec3(0.0), 0.30, 0.72);
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, 0.94), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, 0.98), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.68, 0.98, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
@@ -257,7 +257,7 @@ internal object FujifilmClassicNegToneShader {
                     0.56
                 );
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, 1.07 - 0.08 * cmGreenMask(rgb, y3)), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, 1.14 - 0.08 * cmGreenMask(rgb, y3)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.68, 0.99, 0.22, vec3(1.0, 0.985, 0.965));
                 return fitDisplaySrgb(rgb);
             }
@@ -283,11 +283,11 @@ internal object FujifilmEternaToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    float shaped = cmScurve(y, 0.90) + 0.006 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.24, y));
+                    float shaped = cmScurve(y, 0.94) + 0.006 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.24, y));
                     rgb *= shaped / y;
                 }
                 float y2 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y2), rgb, 0.88), vec3(0.0));
+                rgb = max(mix(vec3(y2), rgb, 0.92), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.72, 0.99, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
@@ -320,7 +320,7 @@ internal object RicohPositiveFilmToneShader {
                 float green = cmGreenMask(rgb, y2);
                 rgb = max(rgb + vec3(-0.008, 0.005, 0.004) * green * smoothstep(0.0, 0.05, y2), vec3(0.0));
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, 1.16), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, 1.22), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.78, 1.0, 0.14, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
@@ -373,7 +373,7 @@ internal object ArriRevealToneShader {
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.004, -0.001, 0.005) * (1.0 - 0.6 * skin), vec3(0.0), 0.16, 0.72);
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, mix(1.02, 1.00, skin)), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
@@ -415,7 +415,7 @@ internal object Kodak2383ToneShader {
                 // Subtractive dye density: rich saturated colors darken naturally instead of glowing
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, 1.10), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, 1.16), vec3(0.0));
                 if (chroma > 1e-5) {
                     rgb *= 1.0 - 0.10 * pow(clamp(chroma, 1e-5, 1.0), 1.35);
                 }
@@ -467,7 +467,7 @@ internal object RedIpp2ToneShader {
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.002, 0.0, 0.003) * (1.0 - 0.6 * skin), vec3(0.0), 0.10, 0.80);
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, mix(1.14, 1.04, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }

@@ -51,7 +51,7 @@ internal object ApplePhotonicToneShader {
                 // True Apple Photonic Engine contrast anchored at 0.18 (rich deep blacks, zero milky lift)
                 float y0 = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
                 if (y0 > 1e-5) {
-                    float shaped = 0.18 * pow(y0 / 0.18, 1.10);
+                    float shaped = 0.18 * pow(y0 / 0.18, 1.12);
                     rgb *= shaped / y0;
                 }
 
@@ -81,7 +81,7 @@ internal object ApplePhotonicToneShader {
 
                 // Vibrant yet true-to-life Apple saturation with natural skin protection
                 float newLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float baseSat = mix(1.08, 1.02, skin);
+                float baseSat = mix(1.15, 1.04, skin);
                 rgb = mix(vec3(newLuma), rgb, baseSat + uApplePhotographicStyle.z * 0.38 * protect);
                 float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
                 float w = uApplePhotographicStyle.y * protect * midGate;

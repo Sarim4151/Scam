@@ -53,8 +53,8 @@ internal object GalaxyS26ToneShader {
                     smoothstep(0.005, 0.03, yNorm);
 
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float satNatural = 1.06 - 0.06 * greenMask - 0.04 * skinMask;
-                float satVivid = 1.24 - 0.08 * greenMask - 0.10 * skinMask;
+                float satNatural = 1.13 - 0.06 * greenMask - 0.04 * skinMask;
+                float satVivid = 1.28 - 0.08 * greenMask - 0.10 * skinMask;
                 float sat = mix(satNatural, satVivid, clamp(uGalaxyS26Vivid, 0.0, 1.0));
                 rgb = max(mix(vec3(yPost), rgb, sat), vec3(0.0));
 

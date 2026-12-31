@@ -61,11 +61,11 @@ internal object OppoLumoToneShader {
 
                 // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.11 contrast around 0.18
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 1.11) * (1.0 - 0.015 * exp(-y * 9.0));
+                    float shaped = 0.18 * pow(y / 0.18, 1.12) * (1.0 - 0.015 * exp(-y * 9.0));
                     rgb *= shaped / y;
                 }
                 float ySat = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                rgb = max(mix(vec3(ySat), rgb, 1.07), vec3(0.0));
+                rgb = max(mix(vec3(ySat), rgb, 1.14), vec3(0.0));
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
                 float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));
