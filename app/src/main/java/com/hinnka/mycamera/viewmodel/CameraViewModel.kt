@@ -696,6 +696,11 @@ private fun CameraLutLook.photoColorRecipeEdits(): String? =
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CameraViewModel(application: Application) : AndroidViewModel(application) {
+    // Must stay above all init {} blocks so Main.immediate coroutines never synchronize on null.
+    private val yuvEnginePlanLock = Any()
+
+    @Volatile
+    private var lastResolvedYuvEnginePlan: RawEnginePreviewPlan? = null
 
     companion object {
         private const val TAG = "CameraViewModel"
@@ -6789,10 +6794,6 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         PLog.d(TAG, "Reset exposure compensation for camera restart")
         cameraController.setExposureCompensation(0)
     }
-
-    @Volatile
-    private var lastResolvedYuvEnginePlan: RawEnginePreviewPlan? = null
-    private val yuvEnginePlanLock = Any()
 
     private fun updateYuvEnginePreviewPlan(plan: RawEnginePreviewPlan?) {
         synchronized(yuvEnginePlanLock) {
