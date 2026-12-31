@@ -154,7 +154,29 @@ object PyramidFocusStacker {
         val h0 = valid[0].height
         if (valid.any { it.width != w0 || it.height != h0 }) return null
         if (valid.size == 1) return valid[0].copy(Bitmap.Config.ARGB_8888, false)
-        if (w0.toLong() * h0.toLong() > 16_800_000L) return null
+        val n0 = w0.toLong() * h0.toLong()
+        if (n0 > 16_800_000L) return null
+
+        // Fast path: parallel Rust/rayon 4-level Laplacian PMax stacker
+        if (valid.size in 2..15 && n0 * valid.size.toLong() <= 48_000_000L &&
+            com.hinnka.mycamera.nativebridge.RustImageEngine.isAvailable
+        ) {
+            val outPx = runCatching {
+                val n = n0.toInt()
+                val flat = IntArray(n * valid.size)
+                val tmp = IntArray(n)
+                valid.forEachIndexed { idx, bmp ->
+                    bmp.getPixels(tmp, 0, w0, 0, 0, w0, h0)
+                    System.arraycopy(tmp, 0, flat, idx * n, n)
+                }
+                com.hinnka.mycamera.nativebridge.RustImageEngine.pyramidFocusStack(flat, valid.size, w0, h0)
+            }.getOrNull()
+            if (outPx != null) {
+                return Bitmap.createBitmap(w0, h0, Bitmap.Config.ARGB_8888).apply {
+                    setPixels(outPx, 0, w0, 0, 0, w0, h0)
+                }
+            }
+        }
 
         val session = Session(w0, h0)
         val framePx = IntArray(w0 * h0)

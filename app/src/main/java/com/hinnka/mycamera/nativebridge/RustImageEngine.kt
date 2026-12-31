@@ -423,4 +423,34 @@ object RustImageEngine {
             nativeSnapHdrEdit(pixels, width, height, shadows, highlights, warmth, vignette) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativePyramidFocusStack(
+        flatFrames: IntArray,
+        frameCount: Int,
+        width: Int,
+        height: Int,
+        outPixels: IntArray,
+    ): Int
+
+    /**
+     * Parallel Rust (`rayon`) 4-level Laplacian Pyramid PMax focus stacker.
+     * Takes `frameCount` aligned ARGB frames concatenated in [flatFrames].
+     */
+    fun pyramidFocusStack(
+        flatFrames: IntArray,
+        frameCount: Int,
+        width: Int,
+        height: Int,
+    ): IntArray? {
+        if (!isAvailable || frameCount !in 2..15 || width < 16 || height < 16) return null
+        val nLong = width.toLong() * height.toLong()
+        if (nLong <= 0L || nLong > 16_800_000L) return null
+        val total = nLong * frameCount.toLong()
+        if (total > 64_000_000L || flatFrames.size.toLong() < total) return null
+        return runCatching {
+            val out = IntArray(nLong.toInt())
+            if (nativePyramidFocusStack(flatFrames, frameCount, width, height, out) == 1) out else null
+        }.getOrNull()
+    }
 }

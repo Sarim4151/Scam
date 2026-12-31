@@ -574,7 +574,7 @@ internal object VivoX500NaturalToneShader {
                 float skin = cmSkinMask(rgb, y2);
                 rgb = cmSplitTone(rgb, vec3(-0.004, 0.001, 0.006) * (1.0 - 0.7 * skin), vec3(0.004, 0.001, -0.003), 0.14, 0.76);
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, mix(1.07, 1.02, skin)), vec3(0.0));
+                rgb = max(mix(vec3(y3), rgb, mix(1.12, 1.03, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.76, 1.0, 0.16, vec3(1.000, 0.998, 0.994));
                 return fitDisplaySrgb(rgb);
             }

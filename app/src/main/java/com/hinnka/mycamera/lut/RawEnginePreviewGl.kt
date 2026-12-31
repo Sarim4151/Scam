@@ -296,9 +296,33 @@ internal class RawEnginePreviewGl {
                 // Same decoding as HncsOutputLinearPass. HNCS FilmCurve output is companded.
                 "color = uPreviewOutput * pow(max(color, vec3(0.0)), vec3(2.2));"
             } else ""
-            // All engines consume scene-linear RGB matching saved RAW captures so the live
-            // viewfinder never double-applies a display S-curve on top of the Camera2 ISP output.
+            // Custom display-linear engines expect sRGB-linearized ISP frames directly.
+            // Running inverseAcr3() on them washes out whites and midtones into flat grey.
+            val isDisplayLinearEngine = engine == RawRenderingEngine.ApplePhotonic ||
+                engine == RawRenderingEngine.OppoLumoHasselblad ||
+                engine == RawRenderingEngine.GalaxyS26 ||
+                engine == RawRenderingEngine.SamsungIvory ||
+                engine == RawRenderingEngine.GooglePixelHdr ||
+                engine == RawRenderingEngine.NikonRichPortrait ||
+                engine == RawRenderingEngine.XiaomiLeicaAuth ||
+                engine == RawRenderingEngine.SonySCinetone ||
+                engine == RawRenderingEngine.FujifilmClassicChrome ||
+                engine == RawRenderingEngine.FujifilmClassicNeg ||
+                engine == RawRenderingEngine.FujifilmEterna ||
+                engine == RawRenderingEngine.RicohPositiveFilm ||
+                engine == RawRenderingEngine.ArriReveal ||
+                engine == RawRenderingEngine.Kodak2383 ||
+                engine == RawRenderingEngine.RedIpp2 ||
+                engine == RawRenderingEngine.VivoX500ProMax ||
+                engine == RawRenderingEngine.VivoX500Natural ||
+                engine == RawRenderingEngine.NeutralTone ||
+                engine == RawRenderingEngine.SoftPortrait ||
+                engine == RawRenderingEngine.SilverMonochrome ||
+                engine == RawRenderingEngine.SonyInspiredNatural
             val prepareScene = when {
+                !sceneLinearInput && isDisplayLinearEngine -> """
+                    vec3 scene = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));
+                """.trimIndent()
                 !sceneLinearInput -> """
                     vec3 linear = srgbToLinear(clamp(sampled.rgb, 0.0, 1.0));
                     vec3 scene = vec3(inverseAcr3(linear.r), inverseAcr3(linear.g), inverseAcr3(linear.b));

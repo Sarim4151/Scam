@@ -1324,3 +1324,252 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+struct PyrPlane {
+    w: usize,
+    h: usize,
+    r: Vec<f32>,
+    g: Vec<f32>,
+    b: Vec<f32>,
+}
+
+fn pyr_downsample(src: &PyrPlane) -> PyrPlane {
+    let nw = (src.w / 2).max(2);
+    let nh = (src.h / 2).max(2);
+    let mut r = vec![0.0f32; nw * nh];
+    let mut g = vec![0.0f32; nw * nh];
+    let mut b = vec![0.0f32; nw * nh];
+    let sw = src.w;
+    let sh = src.h;
+    r.par_chunks_mut(nw)
+        .zip(g.par_chunks_mut(nw))
+        .zip(b.par_chunks_mut(nw))
+        .enumerate()
+        .for_each(|(y, ((rr, rg), rb))| {
+            let y0 = (y * 2).min(sh - 1);
+            let y1 = (y0 + 1).min(sh - 1);
+            let row0 = y0 * sw;
+            let row1 = y1 * sw;
+            for x in 0..nw {
+                let x0 = (x * 2).min(sw - 1);
+                let x1 = (x0 + 1).min(sw - 1);
+                let i00 = row0 + x0;
+                let i10 = row0 + x1;
+                let i01 = row1 + x0;
+                let i11 = row1 + x1;
+                rr[x] = 0.25 * (src.r[i00] + src.r[i10] + src.r[i01] + src.r[i11]);
+                rg[x] = 0.25 * (src.g[i00] + src.g[i10] + src.g[i01] + src.g[i11]);
+                rb[x] = 0.25 * (src.b[i00] + src.b[i10] + src.b[i01] + src.b[i11]);
+            }
+        });
+    PyrPlane { w: nw, h: nh, r, g, b }
+}
+
+fn pyr_upsample(src: &PyrPlane, tw: usize, th: usize) -> PyrPlane {
+    let mut r = vec![0.0f32; tw * th];
+    let mut g = vec![0.0f32; tw * th];
+    let mut b = vec![0.0f32; tw * th];
+    let sw = src.w;
+    let sh = src.h;
+    let sx_scale = (sw.saturating_sub(1)) as f32 / tw.saturating_sub(1).max(1) as f32;
+    let sy_scale = (sh.saturating_sub(1)) as f32 / th.saturating_sub(1).max(1) as f32;
+    r.par_chunks_mut(tw)
+        .zip(g.par_chunks_mut(tw))
+        .zip(b.par_chunks_mut(tw))
+        .enumerate()
+        .for_each(|(y, ((rr, rg), rb))| {
+            let fy = y as f32 * sy_scale;
+            let y0 = (fy as usize).min(sh - 1);
+            let y1 = (y0 + 1).min(sh - 1);
+            let wy = fy - y0 as f32;
+            let wy0 = 1.0 - wy;
+            let row0 = y0 * sw;
+            let row1 = y1 * sw;
+            for x in 0..tw {
+                let fx = x as f32 * sx_scale;
+                let x0 = (fx as usize).min(sw - 1);
+                let x1 = (x0 + 1).min(sw - 1);
+                let wx = fx - x0 as f32;
+                let wx0 = 1.0 - wx;
+                let i00 = row0 + x0;
+                let i10 = row0 + x1;
+                let i01 = row1 + x0;
+                let i11 = row1 + x1;
+                rr[x] = wy0 * (wx0 * src.r[i00] + wx * src.r[i10])
+                    + wy * (wx0 * src.r[i01] + wx * src.r[i11]);
+                rg[x] = wy0 * (wx0 * src.g[i00] + wx * src.g[i10])
+                    + wy * (wx0 * src.g[i01] + wx * src.g[i11]);
+                rb[x] = wy0 * (wx0 * src.b[i00] + wx * src.b[i10])
+                    + wy * (wx0 * src.b[i01] + wx * src.b[i11]);
+            }
+        });
+    PyrPlane { w: tw, h: th, r, g, b }
+}
+
+/// Dinesh 1.30.0 / Helicon PMax-inspired 4-level Laplacian Pyramid Focus Stacker (`rayon` parallel).
+/// `flat_frames`: `frame_count` aligned ARGB frames concatenated back-to-back (`frame_count * w * h`).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativePyramidFocusStack(
+    env: JNIEnv,
+    _class: JClass,
+    flat_frames: JIntArray,
+    frame_count: jint,
+    width: jint,
+    height: jint,
+    out_pixels: JIntArray,
+) -> jint {
+    if frame_count < 2 || frame_count > 15 || width < 16 || height < 16 {
+        return 0;
+    }
+    let fc = frame_count as usize;
+    let w0 = width as usize;
+    let h0 = height as usize;
+    let n0 = match w0.checked_mul(h0) {
+        Some(v) if v <= 16_800_000 => v,
+        _ => return 0,
+    };
+    let total = match n0.checked_mul(fc) {
+        Some(v) if v <= 64_000_000 => v,
+        _ => return 0,
+    };
+    let in_len = env.get_array_length(&flat_frames).unwrap_or(0) as usize;
+    let out_len = env.get_array_length(&out_pixels).unwrap_or(0) as usize;
+    if in_len < total || out_len < n0 {
+        return 0;
+    }
+
+    let mut flat = vec![0i32; total];
+    if env.get_int_array_region(&flat_frames, 0, &mut flat).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+
+    const LEVELS: usize = 4;
+    const DETAIL: usize = LEVELS - 1;
+    let mut best_l: Vec<Option<PyrPlane>> = (0..DETAIL).map(|_| None).collect();
+    let mut best_e: Vec<Option<Vec<f32>>> = (0..DETAIL).map(|_| None).collect();
+    let mut base_sum: Option<PyrPlane> = None;
+
+    for f in 0..fc {
+        let slice = &flat[f * n0..(f + 1) * n0];
+        let mut r0 = vec![0.0f32; n0];
+        let mut g0 = vec![0.0f32; n0];
+        let mut b0 = vec![0.0f32; n0];
+        r0.par_iter_mut()
+            .zip(g0.par_iter_mut())
+            .zip(b0.par_iter_mut())
+            .zip(slice.par_iter())
+            .for_each(|(((r, g), b), &c)| {
+                *r = ((c >> 16) & 0xFF) as f32;
+                *g = ((c >> 8) & 0xFF) as f32;
+                *b = (c & 0xFF) as f32;
+            });
+
+        let mut gauss: Vec<PyrPlane> = Vec::with_capacity(LEVELS);
+        gauss.push(PyrPlane { w: w0, h: h0, r: r0, g: g0, b: b0 });
+        for lvl in 1..LEVELS {
+            let next = pyr_downsample(&gauss[lvl - 1]);
+            gauss.push(next);
+        }
+
+        let top = &gauss[LEVELS - 1];
+        if let Some(ref mut acc) = base_sum {
+            acc.r
+                .par_iter_mut()
+                .zip(acc.g.par_iter_mut())
+                .zip(acc.b.par_iter_mut())
+                .zip(top.r.par_iter())
+                .zip(top.g.par_iter())
+                .zip(top.b.par_iter())
+                .for_each(|(((((ar, ag), ab), &tr), &tg), &tb)| {
+                    *ar += tr;
+                    *ag += tg;
+                    *ab += tb;
+                });
+        } else {
+            base_sum = Some(PyrPlane {
+                w: top.w,
+                h: top.h,
+                r: top.r.clone(),
+                g: top.g.clone(),
+                b: top.b.clone(),
+            });
+        }
+
+        for lvl in 0..DETAIL {
+            let cur = &gauss[lvl];
+            let up = pyr_upsample(&gauss[lvl + 1], cur.w, cur.h);
+            let n = cur.w * cur.h;
+            let bl = best_l[lvl].get_or_insert_with(|| PyrPlane {
+                w: cur.w,
+                h: cur.h,
+                r: vec![0.0f32; n],
+                g: vec![0.0f32; n],
+                b: vec![0.0f32; n],
+            });
+            let be = best_e[lvl].get_or_insert_with(|| vec![-1.0f32; n]);
+            bl.r.par_iter_mut()
+                .zip(bl.g.par_iter_mut())
+                .zip(bl.b.par_iter_mut())
+                .zip(be.par_iter_mut())
+                .enumerate()
+                .for_each(|(i, (((lr, lg), lb), e_best))| {
+                    let dr = cur.r[i] - up.r[i];
+                    let dg = cur.g[i] - up.g[i];
+                    let db = cur.b[i] - up.b[i];
+                    let energy = (0.299 * dr + 0.587 * dg + 0.114 * db).abs()
+                        + 0.15 * (dr.abs() + dg.abs() + db.abs());
+                    if energy > *e_best {
+                        *e_best = energy;
+                        *lr = dr;
+                        *lg = dg;
+                        *lb = db;
+                    }
+                });
+        }
+    }
+
+    let mut recon = match base_sum {
+        Some(p) => p,
+        None => return 0,
+    };
+    let inv_n = 1.0 / (fc as f32);
+    recon.r.par_iter_mut().for_each(|v| *v *= inv_n);
+    recon.g.par_iter_mut().for_each(|v| *v *= inv_n);
+    recon.b.par_iter_mut().for_each(|v| *v *= inv_n);
+
+    for lvl in (0..DETAIL).rev() {
+        let band = match best_l[lvl].as_ref() {
+            Some(b) => b,
+            None => return 0,
+        };
+        let mut up = pyr_upsample(&recon, band.w, band.h);
+        up.r.par_iter_mut()
+            .zip(up.g.par_iter_mut())
+            .zip(up.b.par_iter_mut())
+            .zip(band.r.par_iter())
+            .zip(band.g.par_iter())
+            .zip(band.b.par_iter())
+            .for_each(|(((((ur, ug), ub), &br), &bg), &bb)| {
+                *ur += br;
+                *ug += bg;
+                *ub += bb;
+            });
+        recon = up;
+    }
+
+    let mut out = vec![0i32; n0];
+    out.par_iter_mut().enumerate().for_each(|(i, px)| {
+        let r = recon.r[i].round().clamp(0.0, 255.0) as i32;
+        let g = recon.g[i].round().clamp(0.0, 255.0) as i32;
+        let b = recon.b[i].round().clamp(0.0, 255.0) as i32;
+        *px = (0xFF << 24) | (r << 16) | (g << 8) | b;
+    });
+
+    if env.set_int_array_region(&out_pixels, 0, &out).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}

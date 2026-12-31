@@ -317,41 +317,59 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         }
     }
 
+    val rustActive = remember { com.hinnka.mycamera.nativebridge.RustImageEngine.isAvailable }
     var heldOriginalEngine by remember { mutableStateOf<RawRenderingEngine?>(null) }
     val latestEngine by rememberUpdatedState(rawRenderingEngine)
     if (rawRenderingEngine != RawRenderingEngine.Standard && !stealthPureGlass || heldOriginalEngine != null) {
-        Text(
-            text = if (heldOriginalEngine != null) "ORIG" else "CMP",
-            color = if (heldOriginalEngine != null) Color.Black else Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(12f)
-                .padding(top = 148.dp, end = if (state.isProfessionalMode || state.captureMode == CaptureMode.VIDEO) 66.dp else 14.dp)
-                .background(
-                    if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
-                    RoundedCornerShape(8.dp),
+                .padding(top = 148.dp, end = if (state.isProfessionalMode || state.captureMode == CaptureMode.VIDEO) 66.dp else 14.dp),
+        ) {
+            if (rustActive) {
+                Text(
+                    text = "RS",
+                    color = adaptiveAccent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
                 )
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            val saved = latestEngine
-                            if (saved != RawRenderingEngine.Standard) {
-                                heldOriginalEngine = saved
-                                viewModel.setRawColorEngine(RawRenderingEngine.Standard)
-                            }
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                heldOriginalEngine?.let { viewModel.setRawColorEngine(it) }
-                                heldOriginalEngine = null
-                            }
-                        }
+            }
+            Text(
+                text = if (heldOriginalEngine != null) "ORIG" else "CMP",
+                color = if (heldOriginalEngine != null) Color.Black else Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(
+                        if (heldOriginalEngine != null) adaptiveAccent else Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(8.dp),
                     )
-                }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                val saved = latestEngine
+                                if (saved != RawRenderingEngine.Standard) {
+                                    heldOriginalEngine = saved
+                                    viewModel.setRawColorEngine(RawRenderingEngine.Standard)
+                                }
+                                try {
+                                    tryAwaitRelease()
+                                } finally {
+                                    heldOriginalEngine?.let { viewModel.setRawColorEngine(it) }
+                                    heldOriginalEngine = null
+                                }
+                            }
+                        )
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
     }
 
     val micClipNow = if (state.videoRecordingState.isRecording) {
