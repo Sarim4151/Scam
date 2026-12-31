@@ -67,8 +67,10 @@ internal object OppoLumoToneShader {
                     float shaped = 0.18 * pow(y / 0.18, 1.12) * (1.0 - 0.015 * exp(-y * 9.0));
                     rgb *= shaped / y;
                 }
-                float ySat = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                rgb = max(mix(vec3(ySat), rgb, 1.14), vec3(0.0));
+                vec3 gRgb = pow(max(clamp(rgb, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                float gY = dot(gRgb, vec3(0.2290, 0.6917, 0.0793));
+                vec3 gOut = max(mix(vec3(gY), gRgb, 1.24), vec3(0.0));
+                rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) + max(rgb - vec3(1.0), vec3(0.0))) * 1.05;
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
                 float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));

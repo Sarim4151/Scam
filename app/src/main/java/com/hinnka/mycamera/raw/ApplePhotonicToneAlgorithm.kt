@@ -82,14 +82,16 @@ internal object ApplePhotonicToneShader {
                     smoothstep(0.005, 0.03, y);
                 float protect = 1.0 - 0.65 * skin;
 
-                // Vibrant yet true-to-life Apple saturation with natural skin protection
-                float newLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                float baseSat = mix(1.15, 1.04, skin);
-                rgb = mix(vec3(newLuma), rgb, baseSat + uApplePhotographicStyle.z * 0.38 * protect);
+                // Perceptual gamma-space saturation so Apple colours pop cleanly while keeping skin true
+                vec3 gRgb = pow(max(clamp(rgb, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
+                float baseSat = mix(1.22, 1.06, skin);
+                vec3 gOut = max(mix(vec3(gY), gRgb, baseSat + uApplePhotographicStyle.z * 0.40 * protect), vec3(0.0));
+                rgb = pow(max(gOut, vec3(1e-6)), vec3(2.2)) + max(rgb - vec3(1.0), vec3(0.0));
                 float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
                 float w = uApplePhotographicStyle.y * protect * midGate;
                 rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.015, -0.10) * w), vec3(0.0));
-                rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
+                rgb *= (1.06 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
 
                 return fitDisplaySrgb(rgb);
             }

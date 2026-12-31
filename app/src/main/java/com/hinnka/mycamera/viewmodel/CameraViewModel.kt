@@ -9839,7 +9839,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val shouldAutoSave = settings.preferences.autoSaveAfterCapture && !suppressAutoSaveForStack
             val userPrefs: UserPreferences? = settings.preferences
             val isRawCapture = isRawCaptureFormat(image.format)
-            val tuningEngine = if (settings.state.isProfessionalMode) {
+            val tuningEngine = if (settings.state.isProfessionalMode || _macroModeState.value.enabled) {
                 resolveCaptureRawRenderingEngine(userPrefs)
             } else {
                 RawRenderingEngine.Standard
@@ -10675,7 +10675,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val shouldAutoSave = settings.preferences.autoSaveAfterCapture && !suppressAutoSaveForStack
             val isRawStack = images.firstOrNull()?.format?.let(::isRawCaptureFormat) == true
             val userPrefs: UserPreferences? = settings.preferences
-            val tuningEngine = if (settings.state.isProfessionalMode) {
+            val tuningEngine = if (settings.state.isProfessionalMode || _macroModeState.value.enabled) {
                 resolveCaptureRawRenderingEngine(userPrefs)
             } else {
                 RawRenderingEngine.Standard
@@ -11128,7 +11128,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val frameIdToSave = settings.frameId
         val userPrefs: UserPreferences? = settings.preferences
         val isRawCapture = isRawCaptureFormat(image.format)
-        val tuningEngine = if (settings.state.isProfessionalMode) {
+        val tuningEngine = if (settings.state.isProfessionalMode || _macroModeState.value.enabled) {
             resolveCaptureRawRenderingEngine(userPrefs)
         } else {
             RawRenderingEngine.Standard
