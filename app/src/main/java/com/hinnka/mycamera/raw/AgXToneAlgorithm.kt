@@ -65,7 +65,7 @@ internal object AgXToneShader {
 
             float luminanceRatio =
                 (yNew > yCompensateNegative && yNew > DT_AGX_EPSILON)
-                    ? yCompensateNegative / yNew
+                    ? max(yCompensateNegative, 0.0) / yNew
                     : 1.0;
             return luminanceRatio * rgbOffset;
         }

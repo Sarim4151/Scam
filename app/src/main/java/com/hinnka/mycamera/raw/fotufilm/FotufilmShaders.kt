@@ -675,7 +675,7 @@ float color_grade(int channel, float value) {
     bool encoded = cfg(CFG_GRADE_SPACE) != 0.0;
     float working = encoded ? srgb_encode(value) : value;
     float lifted = working * (gain - lift) + lift;
-    float graded = inverse_gamma == 1.0 ? lifted : pow(max(lifted, 0.0), inverse_gamma);
+    float graded = inverse_gamma == 1.0 ? lifted : (lifted > 0.0 ? pow(lifted, inverse_gamma) : 0.0);
     return encoded ? srgb_decode(graded) : graded;
 }
 
@@ -829,6 +829,7 @@ float silver_granularity_variance(float density) {
 
 // reversal_granularity_variance
 float reversal_granularity_variance(float density, float exponent, float shoulder) {
+    if (density <= 0.0) return 0.0;
     float power = pow(density / max(shoulder, 1.0e-4), 2.0 * exponent);
     return power / (1.0 + power);
 }
