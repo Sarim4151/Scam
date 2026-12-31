@@ -152,20 +152,20 @@ internal object XiaomiLeicaAuthToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyXiaomiLeicaAuth(vec3 linearSrgb) {
-                // Xiaomi 14/15 Ultra Leica Authentic: moody documentary contrast, inky deep shadows, rich crimson reds, cool subdued greens.
+                // Xiaomi 14/15 Ultra Leica Authentic: refined documentary contrast, clean deep crimson, cool understated greens.
                 const mat3 M = mat3(
-                     1.135, -0.045, -0.020,
-                    -0.090,  1.035, -0.030,
-                    -0.045,  0.010,  1.050
+                     1.070, -0.024, -0.012,
+                    -0.046,  1.022, -0.016,
+                    -0.024,  0.002,  1.028
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.38, 0.50, 0.46, 0.88, 1.12, 0.16, 0.60);
+                rgb = cmPerceptualGrade(rgb, 1.24, 0.36, 0.45, 0.94, 1.08, 0.12, 0.65);
                 float y2 = dot(rgb, LUMA709);
                 float green = cmGreenMask(rgb, y2);
-                float redMask = smoothstep(0.06, 0.35, (rgb.r - max(rgb.g, rgb.b)) / max(y2, 1e-4));
-                rgb = max(rgb * (vec3(1.0) + vec3(0.08, -0.04, -0.04) * redMask - vec3(0.05, 0.02, -0.02) * green), vec3(0.0));
-                rgb = cmSplitTone(rgb, vec3(-0.010, -0.004, 0.008), vec3(0.010, 0.004, -0.006), 0.24, 0.70);
-                rgb = cmShoulder(rgb, 0.76, 1.0, 0.16, vec3(1.0));
+                float redMask = smoothstep(0.08, 0.38, (rgb.r - max(rgb.g, rgb.b)) / max(y2, 1e-4));
+                rgb = max(rgb * (vec3(1.0) + vec3(0.04, -0.02, -0.02) * redMask - vec3(0.03, 0.01, -0.01) * green), vec3(0.0));
+                rgb = cmSplitTone(rgb, vec3(-0.005, -0.002, 0.005), vec3(0.005, 0.002, -0.004), 0.22, 0.72);
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.14, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyXiaomiLeicaAuth(color); }
@@ -182,20 +182,20 @@ internal object SonySCinetoneToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applySonySCinetone(vec3 linearSrgb) {
-                // Sony S-Cinetone (PP11 / VENICE): creamy golden-peach midtones, soft cinema shadow lift, smooth highlight rolloff.
+                // Sony S-Cinetone (PP11 / VENICE): creamy peach midtones, gentle shadow lift, neutral clean greys.
                 const mat3 M = mat3(
-                     1.060, -0.020, -0.025,
-                    -0.040,  1.070, -0.035,
-                    -0.020, -0.050,  1.060
+                     1.036, -0.012, -0.014,
+                    -0.024,  1.038, -0.018,
+                    -0.012, -0.026,  1.032
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.10, 0.30, 0.44, 1.05, 1.18, 0.20, 0.55);
+                rgb = cmPerceptualGrade(rgb, 1.10, 0.26, 0.44, 1.03, 1.10, 0.12, 0.60);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                rgb = max(rgb + vec3(0.006, 0.005, 0.006) * (1.0 - smoothstep(0.0, 0.18, y2)), vec3(0.0));
-                rgb = max(rgb * (vec3(1.0) + vec3(0.035, 0.018, -0.042) * skin), vec3(0.0));
-                rgb = cmSplitTone(rgb, vec3(-0.008, 0.002, 0.014) * (1.0 - 0.7 * skin), vec3(0.014, 0.006, -0.010), 0.28, 0.65);
-                rgb = cmShoulder(rgb, 0.70, 0.99, 0.18, vec3(1.0));
+                rgb = max(rgb + vec3(0.004, 0.003, 0.004) * (1.0 - smoothstep(0.0, 0.16, y2)), vec3(0.0));
+                rgb = max(rgb * (vec3(1.0) + vec3(0.020, 0.010, -0.022) * skin), vec3(0.0));
+                rgb = cmSplitTone(rgb, vec3(-0.004, 0.001, 0.007) * (1.0 - 0.7 * skin), vec3(0.007, 0.003, -0.005), 0.24, 0.68);
+                rgb = cmShoulder(rgb, 0.72, 0.99, 0.16, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applySonySCinetone(color); }
@@ -212,18 +212,18 @@ internal object FujifilmClassicChromeToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyFujiClassicChrome(vec3 linearSrgb) {
-                // Fujifilm Classic Chrome: unmistakable cool slate-teal matte print, muted sky & foliage, deep warm rust-reds.
+                // Fujifilm Classic Chrome: refined slate-teal documentary print, muted saturation, crisp warm reds.
                 const mat3 M = mat3(
-                     0.86,  0.03, -0.06,
-                     0.11,  0.94,  0.18,
-                     0.03,  0.03,  0.88
+                     0.91,  0.02, -0.03,
+                     0.07,  0.96,  0.10,
+                     0.02,  0.02,  0.93
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.14, 0.28, 0.45, 0.98, 0.80, 0.08, 0.50);
+                rgb = cmPerceptualGrade(rgb, 1.12, 0.26, 0.45, 1.00, 0.86, 0.08, 0.55);
                 float y2 = dot(rgb, LUMA709);
-                rgb = max(rgb + vec3(0.010, 0.014, 0.016) * (1.0 - smoothstep(0.0, 0.22, y2)), vec3(0.0));
-                rgb = cmSplitTone(rgb, vec3(-0.020, 0.004, 0.018), vec3(0.010, 0.002, -0.014), 0.34, 0.66);
-                rgb = cmShoulder(rgb, 0.68, 0.97, 0.20, vec3(1.0));
+                rgb = max(rgb + vec3(0.006, 0.008, 0.009) * (1.0 - smoothstep(0.0, 0.20, y2)), vec3(0.0));
+                rgb = cmSplitTone(rgb, vec3(-0.010, 0.002, 0.010), vec3(0.006, 0.001, -0.007), 0.30, 0.68);
+                rgb = cmShoulder(rgb, 0.72, 0.98, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicChrome(color); }
@@ -266,17 +266,17 @@ internal object FujifilmEternaToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyFujiEterna(vec3 linearSrgb) {
-                // Fujifilm Eterna Cinema: unmistakably soft pastel low-contrast motion-picture stock with lifted milky blacks.
+                // Fujifilm Eterna Cinema: soft pastel motion-picture stock with gentle shadow lift.
                 const mat3 M = mat3(
-                     0.85,  0.05,  0.03,
-                     0.11,  0.90,  0.09,
-                     0.04,  0.05,  0.88
+                     0.89,  0.04,  0.02,
+                     0.08,  0.92,  0.06,
+                     0.03,  0.04,  0.92
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 0.86, 0.15, 0.45, 1.04, 0.72, 0.06, 0.50);
+                rgb = cmPerceptualGrade(rgb, 0.90, 0.14, 0.45, 1.03, 0.78, 0.06, 0.55);
                 float y2 = dot(rgb, LUMA709);
-                rgb = max(rgb + vec3(0.018, 0.020, 0.022) * (1.0 - smoothstep(0.0, 0.26, y2)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.72, 0.96, 0.22, vec3(1.0));
+                rgb = max(rgb + vec3(0.012, 0.013, 0.014) * (1.0 - smoothstep(0.0, 0.24, y2)), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.74, 0.97, 0.18, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiEterna(color); }
@@ -293,17 +293,17 @@ internal object RicohPositiveFilmToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyRicohPositiveFilm(vec3 linearSrgb) {
-                // Ricoh GR Positive Film: high-impact punchy slide film, inky blacks, vivid emerald/crimson/cyan pop.
+                // Ricoh GR Positive Film: punchy street-photo slide contrast with rich, controlled saturation.
                 const mat3 M = mat3(
-                     1.16, -0.07, -0.06,
-                    -0.11,  1.12, -0.07,
-                    -0.05, -0.05,  1.13
+                     1.090, -0.035, -0.030,
+                    -0.060,  1.065, -0.035,
+                    -0.030, -0.030,  1.065
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.44, 0.52, 0.44, 1.02, 1.38, 0.24, 0.45);
+                rgb = cmPerceptualGrade(rgb, 1.30, 0.40, 0.44, 1.02, 1.20, 0.16, 0.55);
                 float y2 = dot(rgb, LUMA709);
-                rgb = max(rgb + vec3(-0.016, 0.012, 0.010) * cmGreenMask(rgb, y2) * smoothstep(0.0, 0.05, y2), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.78, 1.0, 0.10, vec3(1.0));
+                rgb = max(rgb + vec3(-0.008, 0.006, 0.005) * cmGreenMask(rgb, y2) * smoothstep(0.0, 0.05, y2), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.12, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRicohPositiveFilm(color); }

@@ -10191,6 +10191,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     // Route 3-channel RGB Bitmap post-denoise to ffdnet_color.onnx (matches [1,3,H,W] tensor).
                                     // pmrid_bayer.onnx stays staged for 4-channel Bayer RAW [1,4,384,384] denoising.
                                     // Gentle high-ISO sigma so fine fur, hair, whiskers & fabric textures never turn watercolor-smooth.
+                                    // Skip slow CPU DnCnn fallback on the capture hot path (kept for explicit Gallery Restore only).
                                     val isoSigma = (effectiveIso / 12800f).coerceIn(0.02f, 0.08f)
                                     val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
                                         context = context,
@@ -10199,11 +10200,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                         tileSize = 256,
                                         scale = 1,
                                         sigma = isoSigma,
-                                    ) ?: com.hinnka.mycamera.ml.DnCnnDenoiser.denoise(
-                                        context = context,
-                                        source = bmp,
-                                        blendStrength = (effectiveIso / 12800f).coerceIn(0.18f, 0.38f),
-                                    )
+                                    ) ?: bmp
                                     if (denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
                                         bmp = denoised
