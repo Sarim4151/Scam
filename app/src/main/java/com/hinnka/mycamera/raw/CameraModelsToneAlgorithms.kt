@@ -12,7 +12,7 @@ package com.hinnka.mycamera.raw
  * - Smooth photographic highlight shoulders (never glowing/clipped)
  */
 
-private const val COMMON_HELPERS_GLSL = """
+private val COMMON_HELPERS_GLSL = """
     ${RawDisplayGamut.GLSL}
     const vec3 LUMA709 = vec3(0.2126, 0.7152, 0.0722);
 
