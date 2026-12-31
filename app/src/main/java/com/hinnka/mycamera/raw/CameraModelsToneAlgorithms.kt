@@ -95,17 +95,17 @@ internal object GooglePixelHdrToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyGooglePixelHdr(vec3 linearSrgb) {
-                // Google Pixel HDR+ / Real Tone: crisp neutral whites, deep clean shadows, punchy true-to-life sky blue & balanced skin.
+                // Google Pixel HDR+ / Real Tone: crisp neutral whites, clean shadows, natural sky blue & accurate skin.
                 const mat3 M = mat3(
-                     1.080, -0.025, -0.020,
-                    -0.055,  1.055, -0.035,
-                    -0.025, -0.030,  1.055
+                     1.045, -0.015, -0.012,
+                    -0.030,  1.032, -0.018,
+                    -0.015, -0.017,  1.030
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.24, 0.35, 0.44, 1.06, 1.22, 0.24, 0.72);
+                rgb = cmPerceptualGrade(rgb, 1.16, 0.28, 0.44, 1.04, 1.10, 0.14, 0.72);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                rgb = cmSplitTone(rgb, vec3(-0.008, -0.001, 0.012) * (1.0 - 0.7 * skin), vec3(0.002, 0.002, 0.006), 0.22, 0.75);
+                rgb = cmSplitTone(rgb, vec3(-0.004, 0.0, 0.006) * (1.0 - 0.7 * skin), vec3(0.0), 0.20, 0.76);
                 rgb = cmShoulder(rgb, 0.80, 1.0, 0.14, vec3(1.0));
                 return fitDisplaySrgb(rgb);
             }
@@ -123,19 +123,19 @@ internal object NikonRichPortraitToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyNikonRichPortrait(vec3 linearSrgb) {
-                // Nikon Z8/Zf Rich Tone Portrait: luminous warm-golden skin, rich yellow-green foliage, creamy editorial highlights.
+                // Nikon Z8/Zf Rich Tone Portrait: natural warm-golden skin, grounded foliage, clean editorial highlights.
                 const mat3 M = mat3(
-                     1.120, -0.035, -0.030,
-                    -0.075,  1.085, -0.045,
-                    -0.045, -0.050,  1.075
+                     1.068, -0.020, -0.016,
+                    -0.044,  1.048, -0.024,
+                    -0.024, -0.028,  1.040
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.22, 0.38, 0.42, 1.12, 1.26, 0.26, 0.40);
+                rgb = cmPerceptualGrade(rgb, 1.16, 0.30, 0.43, 1.06, 1.12, 0.14, 0.50);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
                 float green = cmGreenMask(rgb, y2);
-                rgb = max(rgb * (vec3(1.0) + vec3(0.055, 0.014, -0.038) * skin + vec3(0.030, 0.032, -0.036) * green), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.76, 1.0, 0.15, vec3(1.008, 0.996, 0.978));
+                rgb = max(rgb * (vec3(1.0) + vec3(0.028, 0.006, -0.018) * skin + vec3(0.014, 0.016, -0.018) * green), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.14, vec3(1.004, 0.998, 0.988));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyNikonRichPortrait(color); }
@@ -240,16 +240,16 @@ internal object FujifilmClassicNegToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyFujiClassicNeg(vec3 linearSrgb) {
-                // Fujifilm Classic Negative (Superia): signature cyan-emerald shadows, punchy warm amber highlights, bold print contrast.
+                // Fujifilm Classic Negative (Superia): balanced cyan-slate shadows, warm cream highlights, rich print contrast.
                 const mat3 M = mat3(
-                     1.14, -0.05, -0.08,
-                    -0.09,  1.04,  0.22,
-                    -0.05,  0.01,  0.86
+                     1.075, -0.025, -0.038,
+                    -0.050,  1.025,  0.105,
+                    -0.025,  0.000,  0.933
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.38, 0.48, 0.44, 1.02, 1.24, 0.20, 0.45);
-                rgb = cmSplitTone(rgb, vec3(-0.026, 0.014, 0.018), vec3(0.036, -0.006, -0.028), 0.36, 0.52);
-                rgb = cmShoulder(rgb, 0.70, 0.99, 0.20, vec3(1.02, 0.98, 0.94));
+                rgb = cmPerceptualGrade(rgb, 1.26, 0.38, 0.44, 1.00, 1.10, 0.12, 0.55);
+                rgb = cmSplitTone(rgb, vec3(-0.012, 0.006, 0.008), vec3(0.018, -0.002, -0.014), 0.30, 0.56);
+                rgb = cmShoulder(rgb, 0.74, 0.99, 0.18, vec3(1.01, 0.99, 0.96));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicNeg(color); }
@@ -373,20 +373,20 @@ internal object Kodak2383ToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyKodak2383(vec3 linearSrgb) {
-                // Kodak 2383 Cinema Print: iconic Hollywood teal shadows + golden amber highlights + rich subtractive dye density.
+                // Kodak 2383 Cinema Print: refined teal shadows + golden amber highlights + rich subtractive dye density.
                 const mat3 M = mat3(
-                     1.08,  0.02, -0.04,
-                    -0.04,  0.96,  0.14,
-                    -0.04,  0.02,  0.90
+                     1.045,  0.010, -0.020,
+                    -0.025,  0.982,  0.070,
+                    -0.020,  0.008,  0.950
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.42, 0.52, 0.44, 1.00, 1.26, 0.18, 0.40);
-                rgb = cmSplitTone(rgb, vec3(-0.028, 0.008, 0.026), vec3(0.042, 0.016, -0.036), 0.34, 0.50);
+                rgb = cmPerceptualGrade(rgb, 1.28, 0.40, 0.44, 1.00, 1.12, 0.12, 0.50);
+                rgb = cmSplitTone(rgb, vec3(-0.014, 0.004, 0.012), vec3(0.020, 0.008, -0.018), 0.30, 0.54);
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 if (chroma > 1e-5) {
-                    rgb *= 1.0 - 0.12 * pow(clamp(chroma, 1e-5, 1.0), 1.35);
+                    rgb *= 1.0 - 0.10 * pow(clamp(chroma, 1e-5, 1.0), 1.35);
                 }
-                rgb = cmShoulder(rgb, 0.70, 0.99, 0.16, vec3(1.02, 0.98, 0.91));
+                rgb = cmShoulder(rgb, 0.72, 0.99, 0.16, vec3(1.01, 0.99, 0.95));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyKodak2383(color); }
@@ -453,22 +453,22 @@ internal object VivoX500ProMaxToneShader {
             $COMMON_HELPERS_GLSL
             vec3 applyVivoX500ProMax(vec3 linearSrgb) {
                 // vivo X500 Pro Max (ZEISS Vivid / TrueDynamic):
-                // Punchy glossy contrast, pure ruby reds, jewel cyan-blue skies, luminous crisp whites & clean deep blacks.
+                // Balanced punchy contrast, clean neutral greys (no teal wall cast), natural warm reds/oranges (no neon clipping).
                 const mat3 M = mat3(
-                     1.130, -0.030, -0.050,
-                    -0.080,  1.075,  0.110,
-                    -0.050, -0.045,  0.940
+                     1.065, -0.016, -0.024,
+                    -0.042,  1.038,  0.052,
+                    -0.023, -0.022,  0.972
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.30, 0.44, 0.42, 1.14, 1.34, 0.30, 0.55);
+                rgb = cmPerceptualGrade(rgb, 1.20, 0.34, 0.43, 1.06, 1.16, 0.16, 0.65);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                // Jewel cyan-teal shadows + warm luminous amber highlights
-                rgb = cmSplitTone(rgb, vec3(-0.022, 0.008, 0.028) * (1.0 - 0.65 * skin), vec3(0.024, 0.008, -0.016), 0.24, 0.66);
-                // Keep pure reds punchy ruby (never shifting orange)
-                float redLead = smoothstep(0.14, 0.48, rgb.r - max(rgb.g, rgb.b));
-                rgb.g = mix(rgb.g, rgb.g * 0.90, redLead * 0.60);
-                rgb = cmShoulder(rgb, 0.78, 1.0, 0.10, vec3(1.004, 0.998, 0.988));
+                // Subtle cool shadow depth + warm crisp highlights (neutral-safe)
+                rgb = cmSplitTone(rgb, vec3(-0.008, 0.002, 0.010) * (1.0 - 0.70 * skin), vec3(0.010, 0.003, -0.007), 0.20, 0.70);
+                // Prevent high-chroma reds/oranges from turning neon
+                float redLead = smoothstep(0.18, 0.55, rgb.r - max(rgb.g, rgb.b));
+                rgb.g = mix(rgb.g, rgb.g * 0.95, redLead * 0.45);
+                rgb = cmShoulder(rgb, 0.78, 1.0, 0.12, vec3(1.002, 0.998, 0.992));
                 return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500ProMax(color); }
@@ -485,17 +485,17 @@ internal object VivoX500NaturalToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyVivoX500Natural(vec3 linearSrgb) {
-                // vivo X500 Natural (ZEISS Natural): crisp clean white point, true-to-life natural colors, zero grey haze.
+                // vivo X500 Natural (ZEISS Natural): true-to-life natural colours, neutral greys, gentle clean contrast.
                 const mat3 M = mat3(
-                     1.065, -0.018, -0.028,
-                    -0.042,  1.040,  0.052,
-                    -0.023, -0.022,  0.976
+                     1.036, -0.010, -0.014,
+                    -0.022,  1.022,  0.028,
+                    -0.014, -0.012,  0.986
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
-                rgb = cmPerceptualGrade(rgb, 1.18, 0.32, 0.43, 1.10, 1.18, 0.18, 0.65);
+                rgb = cmPerceptualGrade(rgb, 1.12, 0.24, 0.44, 1.04, 1.08, 0.10, 0.70);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                rgb = cmSplitTone(rgb, vec3(-0.006, 0.002, 0.008) * (1.0 - 0.7 * skin), vec3(0.006, 0.002, -0.004), 0.18, 0.74);
+                rgb = cmSplitTone(rgb, vec3(-0.003, 0.001, 0.004) * (1.0 - 0.7 * skin), vec3(0.003, 0.001, -0.002), 0.16, 0.76);
                 rgb = cmShoulder(rgb, 0.80, 1.0, 0.12, vec3(1.000, 0.998, 0.994));
                 return fitDisplaySrgb(rgb);
             }

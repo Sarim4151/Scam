@@ -10171,7 +10171,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             val macroAiCfg = _macroModeState.value
             val shouldRunMacroDenoise = macroAiCfg.enabled && macroAiCfg.aiModelEnabled && macroAiCfg.aiModelMode == "DENOISE"
             val shouldRunHighIsoDenoise = (com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.autoHighIsoDenoise &&
-                effectiveIso >= 1600) || shouldRunMacroDenoise
+                effectiveIso >= 3200) || shouldRunMacroDenoise
             if (shouldRunNightAi || shouldRunHighIsoDenoise) {
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {
@@ -10190,7 +10190,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                 if (shouldRunHighIsoDenoise) {
                                     // Route 3-channel RGB Bitmap post-denoise to ffdnet_color.onnx (matches [1,3,H,W] tensor).
                                     // pmrid_bayer.onnx stays staged for 4-channel Bayer RAW [1,4,384,384] denoising.
-                                    val isoSigma = (effectiveIso / 6400f).coerceIn(0.03f, 0.22f)
+                                    // Gentle high-ISO sigma so fine fur, hair, whiskers & fabric textures never turn watercolor-smooth.
+                                    val isoSigma = (effectiveIso / 12800f).coerceIn(0.02f, 0.08f)
                                     val denoised = com.hinnka.mycamera.ml.OnnxEnhancementRunner.runTiledRgb(
                                         context = context,
                                         modelName = "ffdnet_color.onnx",
@@ -10201,7 +10202,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     ) ?: com.hinnka.mycamera.ml.DnCnnDenoiser.denoise(
                                         context = context,
                                         source = bmp,
-                                        blendStrength = (effectiveIso / 6400f).coerceIn(0.35f, 0.82f),
+                                        blendStrength = (effectiveIso / 12800f).coerceIn(0.18f, 0.38f),
                                     )
                                     if (denoised !== bmp) {
                                         if (!bmp.isRecycled) bmp.recycle()
