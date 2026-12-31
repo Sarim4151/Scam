@@ -137,13 +137,15 @@ class TiledRestorationModelRunner(private val context: Context) {
                 val inElems = inTensor.numElements()
                 val outElems = outTensor.numElements()
                 if (inElems > 0 && outElems > 0) {
-                    liteRtGpuModel = LiteRtGpuModel.fromFile(
-                        file = file,
-                        cache = null,
-                        precision = CompiledModel.GpuOptions.Precision.FP16,
-                        inputElementCount = inElems,
-                        outputElementCount = outElems,
-                    )
+                    liteRtGpuModel = runOnGpuThread {
+                        LiteRtGpuModel.fromFile(
+                            file = file,
+                            cache = null,
+                            precision = CompiledModel.GpuOptions.Precision.FP16,
+                            inputElementCount = inElems,
+                            outputElementCount = outElems,
+                        )
+                    }
                     activeBackend = NpuDelegateHelper.Backend.LITERT_GPU
                 }
             }
@@ -292,15 +294,15 @@ class TiledRestorationModelRunner(private val context: Context) {
                             inFloatArray[fi++] = ((p ushr 8) and 0xFF) * inv255
                             inFloatArray[fi++] = (p and 0xFF) * inv255
                         }
-                        gpuOut = runCatching { activeGpu.run(inFloatArray) }.onFailure { err ->
+                        gpuOut = runCatching { runOnGpuThread { activeGpu.run(inFloatArray) } }.onFailure { err ->
                             PLog.w(TAG, "LiteRT GPU run failed, falling back to CPU: ${err.message}")
-                            runCatching { activeGpu.close() }
+                            runCatching { runOnGpuThread { activeGpu.close() } }
                             liteRtGpuModel = null
                             activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
                         }.getOrNull()
                         if (gpuOut != null && gpuOut.any { !it.isFinite() }) {
                             PLog.w(TAG, "LiteRT GPU returned non-finite FP16 values, falling back to CPU")
-                            runCatching { activeGpu.close() }
+                            runCatching { runOnGpuThread { activeGpu.close() } }
                             liteRtGpuModel = null
                             activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
                             gpuOut = null
@@ -467,8 +469,11 @@ class TiledRestorationModelRunner(private val context: Context) {
     fun close() = synchronized(lock) { closeLocked() }
 
     private fun closeLocked() {
-        runCatching { liteRtGpuModel?.close() }
+        val gpu = liteRtGpuModel
         liteRtGpuModel = null
+        if (gpu != null) {
+            runCatching { runOnGpuThread { gpu.close() } }
+        }
         runCatching { interpreter?.close() }
         interpreter = null
         activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
@@ -476,9 +481,27 @@ class TiledRestorationModelRunner(private val context: Context) {
         activeModelStamp = 0L
     }
 
+    private fun <T> runOnGpuThread(block: () -> T): T {
+        return if (isGpuThread.get() == true) {
+            block()
+        } else {
+            gpuExecutor.submit<T> { block() }.get()
+        }
+    }
+
     companion object {
         private const val TAG = "TiledRestorationRunner"
         private const val MAX_MODEL_BYTES = 2L * 1024L * 1024L * 1024L
+        private val isGpuThread = ThreadLocal.withInitial { false }
+        private val gpuExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread {
+                isGpuThread.set(true)
+                r.run()
+            }.apply {
+                name = "LiteRtGpuRestore"
+                isDaemon = true
+            }
+        }
         const val DEFAULT_MAX_OUTPUT_EDGE = 4096
 
         private val EXIF_COPY_TAGS = listOf(
