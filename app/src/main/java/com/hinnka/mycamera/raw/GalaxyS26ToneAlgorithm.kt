@@ -32,6 +32,7 @@ internal object GalaxyS26ToneShader {
             uniform float uGalaxyS26Vivid;
         """.trimIndent(),
         engineFunctions = """
+            ${RawDisplayGamut.GLSL}
             vec3 applyGalaxyS26(vec3 linearSrgb) {
                 vec3 rgb = max(uGalaxyS26DcpMatrix * linearSrgb, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -69,7 +70,7 @@ internal object GalaxyS26ToneShader {
                     vec3 chromaDir = rgb / max(luma, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
 
             vec3 applyEngineTone(vec3 color) {

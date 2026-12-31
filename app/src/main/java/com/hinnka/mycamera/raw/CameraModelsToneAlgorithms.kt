@@ -13,6 +13,7 @@ package com.hinnka.mycamera.raw
  */
 
 private const val COMMON_HELPERS_GLSL = """
+    ${RawDisplayGamut.GLSL}
     const vec3 LUMA709 = vec3(0.2126, 0.7152, 0.0722);
 
     float cmSkinMask(vec3 rgb, float y) {
@@ -82,7 +83,7 @@ internal object GooglePixelHdrToneShader {
                 float sat = mix(1.08, 1.03, skin) * mix(0.88, 1.0, smoothstep(0.0, 0.03, y3));
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.76, 1.0, 0.18, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyGooglePixelHdr(color); }
         """.trimIndent(),
@@ -114,7 +115,7 @@ internal object NikonRichPortraitToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, 1.09 + 0.02 * skin + 0.04 * green), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.72, 1.0, 0.18, vec3(1.0, 0.995, 0.985));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyNikonRichPortrait(color); }
         """.trimIndent(),
@@ -151,7 +152,7 @@ internal object XiaomiLeicaAuthToneShader {
                 float sat = 1.04 - 0.05 * green + 0.08 * redMask;
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.74, 1.0, 0.18, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyXiaomiLeicaAuth(color); }
         """.trimIndent(),
@@ -185,7 +186,7 @@ internal object SonySCinetoneToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.68, 0.99, 0.20, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applySonySCinetone(color); }
         """.trimIndent(),
@@ -218,7 +219,7 @@ internal object FujifilmClassicChromeToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, 0.94), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.68, 0.98, 0.18, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicChrome(color); }
         """.trimIndent(),
@@ -258,7 +259,7 @@ internal object FujifilmClassicNegToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, 1.07 - 0.08 * cmGreenMask(rgb, y3)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.68, 0.99, 0.22, vec3(1.0, 0.985, 0.965));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicNeg(color); }
         """.trimIndent(),
@@ -288,7 +289,7 @@ internal object FujifilmEternaToneShader {
                 float y2 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y2), rgb, 0.88), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.72, 0.99, 0.18, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiEterna(color); }
         """.trimIndent(),
@@ -321,7 +322,7 @@ internal object RicohPositiveFilmToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, 1.16), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.78, 1.0, 0.14, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRicohPositiveFilm(color); }
         """.trimIndent(),
@@ -374,7 +375,7 @@ internal object ArriRevealToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.02, 1.00, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyArriReveal(color); }
         """.trimIndent(),
@@ -419,7 +420,7 @@ internal object Kodak2383ToneShader {
                     rgb *= 1.0 - 0.10 * pow(clamp(chroma, 1e-5, 1.0), 1.35);
                 }
                 rgb = cmShoulder(rgb, 0.68, 0.985, 0.18, vec3(1.0, 0.975, 0.935));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyKodak2383(color); }
         """.trimIndent(),
@@ -468,7 +469,7 @@ internal object RedIpp2ToneShader {
                 float y3 = dot(rgb, LUMA709);
                 rgb = max(mix(vec3(y3), rgb, mix(1.08, 1.02, skin)), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.90, 1.0, 0.14, vec3(1.0));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRedIpp2(color); }
         """.trimIndent(),
@@ -484,53 +485,59 @@ internal object VivoX500ProMaxToneShader {
         engineFunctions = """
             $COMMON_HELPERS_GLSL
             vec3 applyVivoX500ProMax(vec3 linearSrgb) {
-                // Calibrated from 14 MIUI reference frames + real-world ZEISS Natural / TrueDynamic reviews:
-                // - True punchy reds (never clipping into orange)
-                // - Grounded earthy emerald greens (no neon foliage)
-                // - Believable jewel cyan-blue skies
+                // Reference-matched vivo X500 Pro Max (MIUI screenshots + ZEISS Vivid/Textured):
+                // - Pure punchy ruby reds (never clipping into orange)
+                // - Rich emerald greens (grounded, never neon)
+                // - Luminous jewel cyan-blue skies
                 // - Organic, protected warm skin tones
+                // D65-neutral column-major 3x3 (every GLSL row sum = 1.000):
+                //   Row0: 1.095 - 0.056 - 0.039 = 1.000
+                //   Row1: -0.024 + 1.060 - 0.036 = 1.000
+                //   Row2: -0.042 + 0.082 + 0.960 = 1.000
                 const mat3 M = mat3(
-                     1.055, -0.018, -0.028,
-                    -0.032,  1.038,  0.058,
-                    -0.023, -0.020,  0.970
+                     1.095, -0.024, -0.042,
+                    -0.056,  1.060,  0.082,
+                    -0.039, -0.036,  0.960
                 );
                 // Exposure compensation (-0.10 EV) is applied by RawRenderingEngine.defaultExposureCompensationEv
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    // Balanced S-curve around 0.44 display pivot with tight grounded toe (no flat milky blacks)
-                    float d = pow(max(y, 1e-6), 1.0 / 2.2);
-                    float c = clamp((d - 0.44) * 1.14 + 0.44, 0.0, 1.0);
-                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.34);
+                    // Punchy display-pivoted S-curve with HDR headroom preserved (never hard-clips highlights at 1.0)
+                    float ySdr = min(y, 1.0);
+                    float yHead = max(y - 1.0, 0.0);
+                    float d = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.43) * 1.22 + 0.43, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
                     float toe = smoothstep(0.0, 0.012, y);
-                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe;
-                    float gain = clamp(linOut / max(y, 1e-5), 0.0, 5.0);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe + yHead * 0.65;
+                    float gain = clamp(linOut / max(y, 1e-5), 0.0, 5.5);
                     rgb *= gain;
                 }
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                // Subtle cool slate-teal shadow depth + warm-neutral highlight protection
+                // Jewel cyan-teal shadow depth + warm luminous amber-gold highlight split
                 rgb = cmSplitTone(
                     rgb,
-                    vec3(-0.008, 0.003, 0.012) * (1.0 - 0.65 * skin),
-                    vec3(0.008, 0.003, -0.005),
-                    0.16,
-                    0.72
+                    vec3(-0.014, 0.005, 0.019) * (1.0 - 0.65 * skin),
+                    vec3(0.014, 0.005, -0.010),
+                    0.20,
+                    0.68
                 );
-                // Selective vibrance + restrained saturation (ruby-red & foliage safe)
+                // Stronger selective vibrance + pop saturation (linear RGB needs ~1.20x for true visual pop)
                 float y3 = dot(rgb, LUMA709);
                 float maxC = max(rgb.r, max(rgb.g, rgb.b));
                 float minC = min(rgb.r, min(rgb.g, rgb.b));
                 float chroma = clamp(maxC - minC, 0.0, 1.0);
-                float vibBoost = 1.0 + 0.20 * (1.0 - chroma);
-                float sat = mix(1.08 * vibBoost, 1.03, skin);
+                float vibBoost = 1.0 + 0.34 * (1.0 - chroma);
+                float sat = mix(1.20 * vibBoost, 1.05, skin);
                 rgb = max(mix(vec3(y3), rgb, sat), vec3(0.0));
                 // Protect pure reds from hue-shifting orange at high luminance
-                float redLead = smoothstep(0.18, 0.55, rgb.r - max(rgb.g, rgb.b));
-                rgb.g = mix(rgb.g, rgb.g * 0.96, redLead * 0.5);
+                float redLead = smoothstep(0.16, 0.52, rgb.r - max(rgb.g, rgb.b));
+                rgb.g = mix(rgb.g, rgb.g * 0.94, redLead * 0.55);
                 // Smooth TrueDynamic / T* filmic highlight shoulder starting at 0.72
-                rgb = cmShoulder(rgb, 0.72, 1.0, 0.16, vec3(1.000, 0.994, 0.984));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                rgb = cmShoulder(rgb, 0.72, 1.0, 0.14, vec3(1.004, 0.996, 0.984));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500ProMax(color); }
         """.trimIndent(),
@@ -547,27 +554,29 @@ internal object VivoX500NaturalToneShader {
             $COMMON_HELPERS_GLSL
             vec3 applyVivoX500Natural(vec3 linearSrgb) {
                 const mat3 M = mat3(
-                     1.022, -0.008, -0.012,
-                    -0.014,  1.016,  0.022,
-                    -0.008, -0.008,  0.990
+                     1.038, -0.012, -0.018,
+                    -0.022,  1.024,  0.032,
+                    -0.016, -0.012,  0.986
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, LUMA709);
                 if (y > 1e-5) {
-                    float d = pow(max(y, 1e-6), 1.0 / 2.2);
-                    float c = clamp((d - 0.45) * 1.04 + 0.45, 0.0, 1.0);
-                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
-                    float toe = smoothstep(0.0, 0.006, y);
-                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe;
+                    float ySdr = min(y, 1.0);
+                    float yHead = max(y - 1.0, 0.0);
+                    float d = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.44) * 1.08 + 0.44, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+                    float toe = smoothstep(0.0, 0.008, y);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) * toe + yHead * 0.65;
                     rgb *= clamp(linOut / max(y, 1e-5), 0.0, 4.5);
                 }
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
-                rgb = cmSplitTone(rgb, vec3(-0.002, 0.001, 0.003) * (1.0 - 0.7 * skin), vec3(0.003, 0.001, -0.002), 0.12, 0.78);
+                rgb = cmSplitTone(rgb, vec3(-0.004, 0.001, 0.006) * (1.0 - 0.7 * skin), vec3(0.004, 0.001, -0.003), 0.14, 0.76);
                 float y3 = dot(rgb, LUMA709);
-                rgb = max(mix(vec3(y3), rgb, mix(1.01, 1.00, skin)), vec3(0.0));
-                rgb = cmShoulder(rgb, 0.78, 1.0, 0.18, vec3(1.000, 0.998, 0.994));
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                rgb = max(mix(vec3(y3), rgb, mix(1.07, 1.02, skin)), vec3(0.0));
+                rgb = cmShoulder(rgb, 0.76, 1.0, 0.16, vec3(1.000, 0.998, 0.994));
+                return fitDisplaySrgb(rgb);
             }
             vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyVivoX500Natural(color); }
         """.trimIndent(),

@@ -54,6 +54,7 @@ internal object OppoLumoToneShader {
             uniform mat3 uOppoLumoDcpMatrix;
         """.trimIndent(),
         engineFunctions = """
+            ${RawDisplayGamut.GLSL}
             vec3 applyOppoLumoHasselblad(vec3 linearP3) {
                 vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
@@ -84,7 +85,7 @@ internal object OppoLumoToneShader {
                     vec3 chromaDir = rgb / max(lumaPost, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
 
             vec3 applyEngineTone(vec3 color) {

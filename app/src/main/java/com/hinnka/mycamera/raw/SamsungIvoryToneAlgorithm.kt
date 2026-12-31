@@ -15,6 +15,7 @@ internal object SamsungIvoryToneShader {
             uniform mat3 uOutputTransform;
         """.trimIndent(),
         engineFunctions = """
+            ${RawDisplayGamut.GLSL}
             vec3 applySamsungIvory(vec3 linearSrgb) {
                 vec3 rgb = max(linearSrgb, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -65,7 +66,7 @@ internal object SamsungIvoryToneShader {
                     vec3 chromaDir = rgb / max(driver, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0, 0.99, 0.97), desat) * rolled;
                 }
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
 
             vec3 applyEngineTone(vec3 color) {

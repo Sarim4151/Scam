@@ -44,6 +44,7 @@ internal object ApplePhotonicToneShader {
             uniform vec3 uApplePhotographicStyle;
         """.trimIndent(),
         engineFunctions = """
+            ${RawDisplayGamut.GLSL}
             vec3 applyApplePhotonic(vec3 linearSrgb) {
                 vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
 
@@ -87,7 +88,7 @@ internal object ApplePhotonicToneShader {
                 rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.015, -0.10) * w), vec3(0.0));
                 rgb *= (1.0 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
 
-                return clamp(rgb, vec3(0.0), vec3(1.0));
+                return fitDisplaySrgb(rgb);
             }
 
             vec3 applyEngineTone(vec3 color) {

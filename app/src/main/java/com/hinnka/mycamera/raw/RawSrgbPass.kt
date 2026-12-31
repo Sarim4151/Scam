@@ -67,6 +67,8 @@ internal class RawSrgbPass(
 
             uniform sampler2D uInputTexture;
 
+            ${RawDisplayGamut.GLSL}
+
             vec3 linearToSrgb(vec3 color) {
                 vec3 clampedColor = max(color, vec3(0.0));
                 vec3 low = clampedColor * 12.92;
@@ -80,7 +82,7 @@ internal class RawSrgbPass(
             }
 
             void main() {
-                vec3 color = texture(uInputTexture, vTexCoord).rgb;
+                vec3 color = fitDisplaySrgb(texture(uInputTexture, vTexCoord).rgb);
                 // Retain the former UNORM target's SDR range without its 8-bit quantization.
                 fragColor = vec4(clamp(linearToSrgb(color), 0.0, 1.0), 1.0);
             }
