@@ -172,6 +172,7 @@ object UniversalNightModePlanner {
                 highlightGuardStrength = prefs.getFloat("highlight_guard_strength", 0.70f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f,
                 saliencyFaceAeEnabled = prefs.getBoolean("saliency_face_ae", true),
             )
+            prefs.edit().putBoolean("enabled", false).apply()
             loaded = true
         }
     }

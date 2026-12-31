@@ -9826,6 +9826,8 @@ class Camera2Controller(private val context: Context) {
             val nightCfg = UniversalNightModePlanner.config.value
             val applyRealNightLongExposure = nightCfg.enabled &&
                 state.captureMode.isPhoto &&
+                !requestUsesManualExposure &&
+                !nightCfg.moonModeEnabled &&
                 !useMultiFrameTorch &&
                 !state.isLivePhotoEnabled &&
                 isManualSensorSupported &&
@@ -9834,10 +9836,10 @@ class Camera2Controller(private val context: Context) {
                 val chars = getActiveOpenCameraCharacteristics()
                 val expRange = chars?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
                 val isoRange = chars?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-                val minExp = expRange?.lower ?: 100_000L
-                val maxExp = expRange?.upper ?: 1_000_000_000L
-                val minIso = isoRange?.lower ?: 100
-                val maxIso = isoRange?.upper ?: 6400
+                val minExp = (expRange?.lower ?: 100_000L).coerceAtLeast(1L)
+                val maxExp = (expRange?.upper ?: 1_000_000_000L).coerceAtLeast(minExp)
+                val minIso = (isoRange?.lower ?: 100).coerceAtLeast(1)
+                val maxIso = (isoRange?.upper ?: 6400).coerceAtLeast(minIso)
                 val isTripod = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.TRIPOD ||
                     nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.ASTRO
                 // Collect 10x-25x more real photons than normal 1/24s auto-exposure!
@@ -9845,12 +9847,14 @@ class Camera2Controller(private val context: Context) {
                 val baseIso = baseResult?.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 } ?: 1600
                 val baseExp = baseResult?.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0L } ?: 41_666_667L
                 val baseBudget = baseIso.toDouble() * baseExp.toDouble() * 1.5
-                val targetIso = (baseBudget / targetShutterNs.toDouble()).toInt()
-                    .coerceIn(maxOf(minIso, if (isTripod) 400 else 800), minOf(maxIso, if (isTripod) 1600 else 2400))
+                val isoUpper = maxOf(minIso, minOf(maxIso, if (isTripod) 1600 else 2400))
+                val targetIso = (baseBudget / targetShutterNs.coerceAtLeast(1L).toDouble()).toInt()
+                    .coerceIn(minIso, isoUpper)
                 builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
                 builder.set(CaptureRequest.CONTROL_AE_LOCK, false)
                 builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, targetShutterNs)
                 builder.set(CaptureRequest.SENSOR_SENSITIVITY, targetIso)
+                builder.set(CaptureRequest.SENSOR_FRAME_DURATION, targetShutterNs)
                 PLog.i(
                     TAG,
                     "Real Night Sight exposure override: shutter=${targetShutterNs / 1_000_000L}ms iso=$targetIso " +
@@ -10186,11 +10190,7 @@ class Camera2Controller(private val context: Context) {
             val isRawCapture = isRawCaptureReader(reader)
             val shot = activePhotoCapture ?: error("Missing photo capture reservation")
             val isRawZslTopUp = shot.cachedFrameCount > 0
-            val currentState = if (isRawCapture) {
-                shot.state
-            } else {
-                stillFlashCaptureState ?: _state.value
-            }
+            val currentState = stillFlashCaptureState ?: shot.state
             val useMultiFrameTorch = isMultiFrameTorchCaptureActive
             if (shouldUseJpgMaxHdrCapture(currentState, isRawCapture)) {
                 val session = captureSession ?: run {

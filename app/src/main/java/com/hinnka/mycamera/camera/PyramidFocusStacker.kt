@@ -141,6 +141,9 @@ object PyramidFocusStacker {
                 val b = recon.b[i].roundToInt().coerceIn(0, 255)
                 (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
+            bestL.fill(null)
+            bestE.fill(null)
+            baseSum = null
             return Bitmap.createBitmap(w0, h0, Bitmap.Config.ARGB_8888).apply {
                 setPixels(outPx, 0, w0, 0, 0, w0, h0)
             }
@@ -157,8 +160,8 @@ object PyramidFocusStacker {
         val n0 = w0.toLong() * h0.toLong()
         if (n0 > 16_800_000L) return null
 
-        // Fast path: parallel Rust/rayon 4-level Laplacian PMax stacker
-        if (valid.size in 2..15 && n0 * valid.size.toLong() <= 48_000_000L &&
+        // Fast path: parallel Rust/rayon 4-level Laplacian PMax stacker (capped to avoid heap spikes)
+        if (valid.size in 2..15 && n0 * valid.size.toLong() <= 24_000_000L &&
             com.hinnka.mycamera.nativebridge.RustImageEngine.isAvailable
         ) {
             val outPx = runCatching {

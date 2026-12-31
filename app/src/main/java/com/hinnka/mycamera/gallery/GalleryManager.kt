@@ -2486,30 +2486,46 @@ object GalleryManager {
         shouldReplacePrior: Boolean,
     ) {
         val newUriStr = uri.toString()
-        val priorUrisToDelete = if (shouldReplacePrior) {
-            loadMetadata(context, id)?.exportedUris.orEmpty()
+        var preservedUris = emptyList<String>()
+        var deletedCount = 0
+        val failedToDelete = mutableListOf<String>()
+        if (shouldReplacePrior) {
+            val existing = loadMetadata(context, id)?.exportedUris.orEmpty()
                 .filter { old -> old.isNotBlank() && old != newUriStr }
-        } else {
-            emptyList()
-        }
-        priorUrisToDelete.forEach { oldUriStr ->
-            runCatching {
-                val parsed = Uri.parse(oldUriStr)
-                if (parsed.scheme == "content") {
-                    context.contentResolver.delete(parsed, null, null)
+            val (nonPhotoUris, photoUrisToReplace) = existing.partition { oldUriStr ->
+                val mime = runCatching { context.contentResolver.getType(Uri.parse(oldUriStr)) }.getOrNull().orEmpty()
+                mime.equals("image/x-adobe-dng", ignoreCase = true) ||
+                    mime.startsWith("video/", ignoreCase = true) ||
+                    oldUriStr.endsWith(".dng", ignoreCase = true)
+            }
+            preservedUris = nonPhotoUris
+            photoUrisToReplace.forEach { oldUriStr ->
+                val deleted = runCatching {
+                    val parsed = Uri.parse(oldUriStr)
+                    when {
+                        parsed.scheme != "content" -> false
+                        android.provider.DocumentsContract.isDocumentUri(context, parsed) ->
+                            android.provider.DocumentsContract.deleteDocument(context.contentResolver, parsed)
+                        else -> context.contentResolver.delete(parsed, null, null) > 0
+                    }
+                }.getOrDefault(false)
+                if (deleted) {
+                    deletedCount++
+                } else {
+                    failedToDelete.add(oldUriStr)
                 }
             }
         }
         updateMetadata(context, id) { current ->
             current.copy(
                 exportedUris = if (shouldReplacePrior) {
-                    listOf(newUriStr)
+                    (preservedUris + failedToDelete + newUriStr).distinct()
                 } else {
                     (current.exportedUris + newUriStr).distinct()
                 }
             )
         }
-        PLog.d(TAG, "Exported URI saved: $uri for photo $id (replaced=${priorUrisToDelete.size})")
+        PLog.d(TAG, "Exported URI saved: $uri for photo $id (replaced=$deletedCount kept=${preservedUris.size + failedToDelete.size})")
     }
 
     private suspend fun exportBitmapToMediaStore(
@@ -6888,6 +6904,7 @@ object GalleryManager {
                 }
 
                 PLog.d(TAG, "Photo imported: $photoId (isRaw: $isRaw)")
+                notifyPhotoLibraryChanged()
                 photoId
             } catch (e: Exception) {
                 PLog.e(TAG, "Failed to import photo", e)

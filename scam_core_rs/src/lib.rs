@@ -1432,8 +1432,16 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         Some(v) if v <= 64_000_000 => v,
         _ => return 0,
     };
-    let in_len = env.get_array_length(&flat_frames).unwrap_or(0) as usize;
-    let out_len = env.get_array_length(&out_pixels).unwrap_or(0) as usize;
+    let in_len = env
+        .get_array_length(&flat_frames)
+        .map_err(|_| { let _ = env.exception_clear(); })
+        .unwrap_or(0)
+        .max(0) as usize;
+    let out_len = env
+        .get_array_length(&out_pixels)
+        .map_err(|_| { let _ = env.exception_clear(); })
+        .unwrap_or(0)
+        .max(0) as usize;
     if in_len < total || out_len < n0 {
         return 0;
     }

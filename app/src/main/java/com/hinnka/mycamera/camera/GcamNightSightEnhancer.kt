@@ -29,6 +29,9 @@ object GcamNightSightEnhancer {
     /** Fast sampled mean luminance in `[0, 1]`. */
     fun computeMeanLuma(bitmap: Bitmap): Float {
         if (bitmap.isRecycled || bitmap.width < 4 || bitmap.height < 4) return 1f
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            bitmap.config == Bitmap.Config.HARDWARE
+        ) return 1f
         val stepX = (bitmap.width / 64).coerceAtLeast(1)
         val stepY = (bitmap.height / 64).coerceAtLeast(1)
         var sum = 0.0

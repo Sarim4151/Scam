@@ -69,25 +69,19 @@ jobs:
           if [[ -n "$RELEASE_KEYSTORE" && -n "$RELEASE_STORE_PASSWORD" && -n "$RELEASE_KEY_ALIAS" && -n "$RELEASE_KEY_PASSWORD" ]]; then
             printf '%s' "$RELEASE_KEYSTORE" | base64 -d > app/release.keystore
             echo "store_file=release.keystore" >> "$GITHUB_OUTPUT"
-            echo "store_pass=$RELEASE_STORE_PASSWORD" >> "$GITHUB_OUTPUT"
-            echo "key_alias=$RELEASE_KEY_ALIAS" >> "$GITHUB_OUTPUT"
-            echo "key_pass=$RELEASE_KEY_PASSWORD" >> "$GITHUB_OUTPUT"
+            echo "use_release_secrets=true" >> "$GITHUB_OUTPUT"
             echo "Using RELEASE_KEYSTORE secret"
           elif [[ -n "$DEBUG_KEYSTORE_BASE64" ]]; then
             mkdir -p ~/.android
             printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
             cp ~/.android/debug.keystore app/release.keystore
             echo "store_file=release.keystore" >> "$GITHUB_OUTPUT"
-            echo "store_pass=android" >> "$GITHUB_OUTPUT"
-            echo "key_alias=androiddebugkey" >> "$GITHUB_OUTPUT"
-            echo "key_pass=android" >> "$GITHUB_OUTPUT"
+            echo "use_release_secrets=false" >> "$GITHUB_OUTPUT"
             echo "Using DEBUG_KEYSTORE_BASE64 secret (same signature as debug APK)"
           else
             cp app/debug.keystore app/release.keystore
             echo "store_file=release.keystore" >> "$GITHUB_OUTPUT"
-            echo "store_pass=android" >> "$GITHUB_OUTPUT"
-            echo "key_alias=androiddebugkey" >> "$GITHUB_OUTPUT"
-            echo "key_pass=android" >> "$GITHUB_OUTPUT"
+            echo "use_release_secrets=false" >> "$GITHUB_OUTPUT"
             echo "Using bundled app/debug.keystore fallback"
           fi
 
@@ -95,11 +89,21 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           COLD_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.cold_build }}
+          USE_RELEASE_SECRETS: ${{ steps.keystore.outputs.use_release_secrets }}
+          SECRET_STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
           ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ steps.keystore.outputs.store_file }}
-          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ steps.keystore.outputs.store_pass }}
-          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
-          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
         run: |
+          if [[ "$USE_RELEASE_SECRETS" == "true" ]]; then
+            export ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD="$SECRET_STORE_PASS"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS="$SECRET_KEY_ALIAS"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD="$SECRET_KEY_PASS"
+          else
+            export ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD="android"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS="androiddebugkey"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD="android"
+          fi
           build_cache_option=--build-cache
           if [[ "$COLD_BUILD" == true ]]; then
             build_cache_option=--no-build-cache
@@ -112,10 +116,20 @@ jobs:
 
       - name: Align (16 KB), re-sign, and verify universal release APK
         env:
-          KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
-          STORE_PASS: ${{ steps.keystore.outputs.store_pass }}
-          KEY_PASS: ${{ steps.keystore.outputs.key_pass }}
+          USE_RELEASE_SECRETS: ${{ steps.keystore.outputs.use_release_secrets }}
+          SECRET_STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
+          if [[ "$USE_RELEASE_SECRETS" == "true" ]]; then
+            KEY_ALIAS="$SECRET_KEY_ALIAS"
+            STORE_PASS="$SECRET_STORE_PASS"
+            KEY_PASS="$SECRET_KEY_PASS"
+          else
+            KEY_ALIAS="androiddebugkey"
+            STORE_PASS="android"
+            KEY_PASS="android"
+          fi
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BUILD_TOOLS_DIR="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
           APK_PATH="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"

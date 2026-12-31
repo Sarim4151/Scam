@@ -298,6 +298,13 @@ class TiledRestorationModelRunner(private val context: Context) {
                             liteRtGpuModel = null
                             activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
                         }.getOrNull()
+                        if (gpuOut != null && gpuOut.any { !it.isFinite() }) {
+                            PLog.w(TAG, "LiteRT GPU returned non-finite FP16 values, falling back to CPU")
+                            runCatching { activeGpu.close() }
+                            liteRtGpuModel = null
+                            activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
+                            gpuOut = null
+                        }
                     }
                     if (gpuOut == null) {
                         if (inFloatBuf != null) {
@@ -464,6 +471,8 @@ class TiledRestorationModelRunner(private val context: Context) {
         liteRtGpuModel = null
         runCatching { interpreter?.close() }
         interpreter = null
+        activeBackend = NpuDelegateHelper.Backend.XNNPACK_CPU
+        activeModelName = null
         activeModelStamp = 0L
     }
 

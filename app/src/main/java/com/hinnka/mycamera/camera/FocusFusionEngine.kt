@@ -694,11 +694,13 @@ object FocusFusionEngine {
                     .onFailure { PLog.w(TAG, "PyramidFocusStacker finish failed; falling back", it) }
                     .getOrNull()
             } else null
+            // Release multi-band pyramid arrays before border crop & JPEG compression.
+            pyramidSession = null
 
             val fullBmp = if (pyramidBmp != null) {
                 PLog.i(TAG, "Merged $usedCount frames via 4-level Laplacian Pyramid PMax stacker")
                 pyramidBmp
-            } else if (fallbackCount >= 2) {
+            } else if (fallbackCount == usedCount && fallbackCount >= 2) {
                 val outPx = IntArray(n)
                 for (i in 0 until n) {
                     val inv = if (accW[i] > 0f) 1f / accW[i] else 0f
@@ -718,8 +720,13 @@ object FocusFusionEngine {
                 val cropY = maxAbsShiftY.coerceAtMost(h / 12)
                 val cw = (w - cropX * 2).coerceAtLeast(w / 2)
                 val ch = (h - cropY * 2).coerceAtLeast(h / 2)
-                Bitmap.createBitmap(fullBmp, cropX, cropY, cw, ch).also {
-                    if (it !== fullBmp && !fullBmp.isRecycled) fullBmp.recycle()
+                try {
+                    Bitmap.createBitmap(fullBmp, cropX, cropY, cw, ch).also {
+                        if (it !== fullBmp && !fullBmp.isRecycled) fullBmp.recycle()
+                    }
+                } catch (t: Throwable) {
+                    if (!fullBmp.isRecycled) fullBmp.recycle()
+                    throw t
                 }
             } else {
                 fullBmp

@@ -298,7 +298,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
         height: Int,
         strength: Float = 0.72f,
     ): FloatArray {
-        val s = strength.coerceIn(0f, 1f)
+        val s = strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: return linearRgb
         val sizeLong = width.toLong() * height.toLong() * 3L
         if (s <= 0.01f || width < 3 || height < 3 || sizeLong !in 1L..Int.MAX_VALUE.toLong() || linearRgb.size.toLong() < sizeLong) {
             return linearRgb
@@ -324,6 +324,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                         val nr = linearRgb[nIdx]
                         val ng = linearRgb[nIdx + 1]
                         val nb = linearRgb[nIdx + 2]
+                        if (!nr.isFinite() || !ng.isFinite() || !nb.isFinite()) continue
                         val ny = 0.2126f * nr + 0.7152f * ng + 0.0722f * nb
                         val dl = ny - y0
                         val w = exp(-(dl * dl) / 0.004f)

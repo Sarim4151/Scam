@@ -79,6 +79,7 @@ object AdaptiveToneLutRunner {
         }.getOrNull()
     }
 
+    @Synchronized
     fun apply(context: Context, source: Bitmap, strength: Float = 1.0f): Bitmap? {
         val interpreter = getInterpreter(context) ?: return null
         val basis = getBasis(context) ?: return null
@@ -97,8 +98,11 @@ object AdaptiveToneLutRunner {
             try {
                 val thumb = Bitmap.createScaledBitmap(swSource, inW.coerceAtLeast(16), inH.coerceAtLeast(16), true)
                 val px = IntArray(thumb.width * thumb.height)
-                thumb.getPixels(px, 0, thumb.width, 0, 0, thumb.width, thumb.height)
-                if (thumb !== swSource && !thumb.isRecycled) thumb.recycle()
+                try {
+                    thumb.getPixels(px, 0, thumb.width, 0, 0, thumb.width, thumb.height)
+                } finally {
+                    if (thumb !== swSource && !thumb.isRecycled) thumb.recycle()
+                }
 
             val inBuf = ByteBuffer.allocateDirect(px.size * 3 * 4).order(ByteOrder.nativeOrder())
             if (nchw) {
