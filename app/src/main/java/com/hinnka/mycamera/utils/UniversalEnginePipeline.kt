@@ -55,11 +55,66 @@ data class UniversalEngineFxState(
 }
 
 object UniversalEngineFxStore {
+    private const val PREFS_NAME = "universal_engine_fx_prefs"
+    @Volatile
+    private var prefs: android.content.SharedPreferences? = null
+    @Volatile
+    private var loaded = false
+
     private val _state = MutableStateFlow(UniversalEngineFxState())
     val state: StateFlow<UniversalEngineFxState> = _state.asStateFlow()
 
+    fun ensureLoaded(context: android.content.Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            prefs = sp
+            val tintName = sp.getString("anamorphic_tint", AnamorphicTint.BLUE.name)
+            val tint = AnamorphicTint.entries.firstOrNull { it.name == tintName } ?: AnamorphicTint.BLUE
+            val grainName = sp.getString("grain_tier", GrainTier.FINE.name)
+            val grain = GrainTier.entries.firstOrNull { it.name == grainName } ?: GrainTier.FINE
+            _state.value = UniversalEngineFxState(
+                apoFringeClean = sp.getBoolean("apo_fringe_clean", false),
+                telescopeAuto3x = sp.getBoolean("telescope_auto_3x", false),
+                hypermicroPolish = sp.getBoolean("hypermicro_polish", false),
+                exposureRescue = sp.getBoolean("exposure_rescue", false),
+                reflectionReducer = sp.getBoolean("reflection_reducer", false),
+                adaptiveSceneBalance = sp.getBoolean("adaptive_scene_balance", false),
+                halationBloom = sp.getBoolean("halation_bloom", false),
+                hdfBlackMist = sp.getBoolean("hdf_black_mist", false),
+                anamorphicStreaks = sp.getBoolean("anamorphic_streaks", false),
+                anamorphicTint = tint,
+                organicGrain = sp.getBoolean("organic_grain", false),
+                grainTier = grain,
+                colorMoireReduction = sp.getBoolean("color_moire_reduction", false),
+                subjectDetailBoost = sp.getBoolean("subject_detail_boost", false),
+                xpan65x24Crop = sp.getBoolean("xpan_65x24_crop", false),
+            )
+            loaded = true
+        }
+    }
+
     fun update(transform: (UniversalEngineFxState) -> UniversalEngineFxState) {
-        _state.value = transform(_state.value)
+        val next = transform(_state.value)
+        _state.value = next
+        prefs?.edit()
+            ?.putBoolean("apo_fringe_clean", next.apoFringeClean)
+            ?.putBoolean("telescope_auto_3x", next.telescopeAuto3x)
+            ?.putBoolean("hypermicro_polish", next.hypermicroPolish)
+            ?.putBoolean("exposure_rescue", next.exposureRescue)
+            ?.putBoolean("reflection_reducer", next.reflectionReducer)
+            ?.putBoolean("adaptive_scene_balance", next.adaptiveSceneBalance)
+            ?.putBoolean("halation_bloom", next.halationBloom)
+            ?.putBoolean("hdf_black_mist", next.hdfBlackMist)
+            ?.putBoolean("anamorphic_streaks", next.anamorphicStreaks)
+            ?.putString("anamorphic_tint", next.anamorphicTint.name)
+            ?.putBoolean("organic_grain", next.organicGrain)
+            ?.putString("grain_tier", next.grainTier.name)
+            ?.putBoolean("color_moire_reduction", next.colorMoireReduction)
+            ?.putBoolean("subject_detail_boost", next.subjectDetailBoost)
+            ?.putBoolean("xpan_65x24_crop", next.xpan65x24Crop)
+            ?.apply()
     }
 }
 

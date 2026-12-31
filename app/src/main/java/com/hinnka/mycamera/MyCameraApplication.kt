@@ -46,6 +46,7 @@ class MyCameraApplication : Application() {
         recoverPrivateGalleryIndex()
         com.hinnka.mycamera.camera.ScamFeaturesHub.ensureLoaded(this)
         com.hinnka.mycamera.camera.UniversalNightModePlanner.ensureLoaded(this)
+        com.hinnka.mycamera.utils.UniversalEngineFxStore.ensureLoaded(this)
 //        AppUpdateManager.startSilentUpdate(this)
 
         val userPreferencesRepository = contentRepository.userPreferencesRepository
