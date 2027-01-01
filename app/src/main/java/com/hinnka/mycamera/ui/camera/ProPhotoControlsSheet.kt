@@ -174,10 +174,7 @@ fun ProPhotoControlsSheet(
             ProToggle("Async Save Queue RAM Guard", "Prevents lag during rapid RAW bursts", cfg.asyncSaveThrottleEnabled) { v ->
                 ProPhotoControlsStore.update(context) { it.copy(asyncSaveThrottleEnabled = v) }
             }
-            ProToggle("Vivid Color Boost", "Skin-safe vibrance + contrast so photos are never dull or greyish", cfg.vividColorBoost) { v ->
-                ProPhotoControlsStore.update(context) { it.copy(vividColorBoost = v) }
-            }
-            ProToggle("Auto High-ISO Denoise (Bundled ONNX)", "Runs offline ffdnet_color.onnx automatically at ISO ≥ 3200", cfg.autoHighIsoDenoise) { v ->
+            ProToggle("Auto High-ISO Denoise (Bundled ONNX)", "Runs offline ffdnet_color.onnx automatically at ISO ≥ 1600", cfg.autoHighIsoDenoise) { v ->
                 ProPhotoControlsStore.update(context) { it.copy(autoHighIsoDenoise = v) }
             }
 

@@ -471,18 +471,6 @@ internal object AdobeCurveToneShader {
             return uDcpRgbTableOutMatrix * decoded;
         }
 
-        vec3 adobeVibrance(vec3 rgb) {
-            vec3 inGamut = clamp(rgb, vec3(0.0), vec3(1.0));
-            vec3 excess = rgb - inGamut;
-            vec3 g = pow(max(inGamut, vec3(1e-6)), vec3(1.0 / 2.2));
-            float gY = dot(g, vec3(0.2126, 0.7152, 0.0722));
-            float gChroma = clamp(max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b)), 0.0, 1.0);
-            float skin = step(g.g, g.r) * step(g.b, g.g) * (1.0 - smoothstep(0.35, 0.55, gChroma));
-            float boost = 1.0 + 0.26 * (1.0 - gChroma) * (1.0 - 0.5 * skin);
-            vec3 outG = max(mix(vec3(gY), g, boost), vec3(0.0));
-            return pow(max(outG, vec3(1e-6)), vec3(2.2)) + excess;
-        }
-
         vec3 applyEngineTone(vec3 color) {
             color = applyAdobeCurve(color);
             color = applyRgbToneCurves(color);
@@ -493,9 +481,6 @@ internal object AdobeCurveToneShader {
                 color = vec3(gray);
             }
             color = uOutputTransform * color;
-            if (uConvertToGrayscale == 0) {
-                color = adobeVibrance(color);
-            }
             return color;
         }
     """.trimIndent()
