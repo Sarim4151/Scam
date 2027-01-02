@@ -3089,6 +3089,15 @@ object GalleryManager {
                 previewBitmap = mirroredPreview
             }
 
+            val nightForBoost = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+            val boostedPreview = com.hinnka.mycamera.camera.VividColorBoost.apply(
+                context, checkNotNull(previewBitmap), skip = nightForBoost,
+            )
+            if (boostedPreview !== previewBitmap) {
+                previewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                previewBitmap = boostedPreview
+            }
+
             val originalFile = writeInternalOriginalPhoto(photoDir, checkNotNull(previewBitmap), photoQuality)
                 ?: return@withContext
             PLog.d(TAG, "saveYuvPhoto internal original saved=${originalFile.name}")
@@ -4264,6 +4273,14 @@ object GalleryManager {
                 if (!previewBitmap.isRecycled) previewBitmap.recycle()
                 previewBitmap = lifted
                 result = lifted
+            }
+            val boostedStack = com.hinnka.mycamera.camera.VividColorBoost.apply(
+                context, previewBitmap, skip = nightCfg.enabled,
+            )
+            if (boostedStack !== previewBitmap) {
+                if (!previewBitmap.isRecycled) previewBitmap.recycle()
+                previewBitmap = boostedStack
+                result = boostedStack
             }
             try {
                 val originalFile = writeInternalOriginalPhoto(photoDir, previewBitmap, photoQuality) ?: return@withContext

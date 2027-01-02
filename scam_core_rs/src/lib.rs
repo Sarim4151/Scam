@@ -1308,6 +1308,72 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     }
 }
 
+/// Parallel Rust (`rayon`) full-resolution AI delta transfer: applies (enhanced - original_small)
+/// onto full-res ARGB pixels without downsampling native 12-50 MP sharpness.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeApplyAiDeltaTransfer(
+    env: JNIEnv,
+    _class: JClass,
+    full_pixels: JIntArray,
+    full_w: jint,
+    full_h: jint,
+    orig_small: JIntArray,
+    enh_small: JIntArray,
+    small_w: jint,
+    small_h: jint,
+) -> jint {
+    if full_w < 1 || full_h < 1 || small_w < 1 || small_h < 1 {
+        return 0;
+    }
+    let wf = full_w as usize;
+    let hf = full_h as usize;
+    let ws = small_w as usize;
+    let hs = small_h as usize;
+    let (Some(len_f), Some(len_s)) = (wf.checked_mul(hf), ws.checked_mul(hs)) else {
+        return 0;
+    };
+    if env.get_array_length(&full_pixels).unwrap_or(0) < len_f as jint
+        || env.get_array_length(&orig_small).unwrap_or(0) < len_s as jint
+        || env.get_array_length(&enh_small).unwrap_or(0) < len_s as jint
+    {
+        return 0;
+    }
+    let mut fp = vec![0i32; len_f];
+    let mut op = vec![0i32; len_s];
+    let mut ep = vec![0i32; len_s];
+    if env.get_int_array_region(&full_pixels, 0, &mut fp).is_err()
+        || env.get_int_array_region(&orig_small, 0, &mut op).is_err()
+        || env.get_int_array_region(&enh_small, 0, &mut ep).is_err()
+    {
+        return 0;
+    }
+
+    fp.par_chunks_mut(wf).enumerate().for_each(|(y, row)| {
+        let sy = (y * hs / hf).min(hs - 1);
+        let s_row = sy * ws;
+        for (x, p) in row.iter_mut().enumerate() {
+            let sx = (x * ws / wf).min(ws - 1);
+            let si = s_row + sx;
+            let oc = op[si];
+            let ec = ep[si];
+            let dr = ((ec >> 16) & 0xFF) - ((oc >> 16) & 0xFF);
+            let dg = ((ec >> 8) & 0xFF) - ((oc >> 8) & 0xFF);
+            let db = (ec & 0xFF) - (oc & 0xFF);
+            let fc = *p;
+            let rr = (((fc >> 16) & 0xFF) + dr).clamp(0, 255);
+            let gg = (((fc >> 8) & 0xFF) + dg).clamp(0, 255);
+            let bb = ((fc & 0xFF) + db).clamp(0, 255);
+            *p = (0xFF << 24) | (rr << 16) | (gg << 8) | bb;
+        }
+    });
+
+    if env.set_int_array_region(&full_pixels, 0, &fp).is_ok() {
+        1
+    } else {
+        0
+    }
+}
+
 /// Parallel Rust (`rayon`) Snap-style HDR editor tone pass: Shadows, Highlights, Warmth, Vignette.
 /// Makes live slider dragging in Gallery Detail instant even at high resolution.
 #[no_mangle]

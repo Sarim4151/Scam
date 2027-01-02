@@ -10266,26 +10266,37 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                             val deltaH = hS
                                             val wF = outFull.width
                                             val hF = outFull.height
-                                            val rowBuf = IntArray(wF)
-                                            for (y in 0 until hF) {
-                                                val sy = (y.toLong() * deltaH / hF).toInt().coerceIn(0, deltaH - 1)
-                                                val sRow = sy * deltaW
-                                                outFull.getPixels(rowBuf, 0, wF, 0, y, wF, 1)
-                                                for (x in 0 until wF) {
-                                                    val sx = (x.toLong() * deltaW / wF).toInt().coerceIn(0, deltaW - 1)
-                                                    val si = sRow + sx
-                                                    val oc = oPx[si]
-                                                    val ec = ePx[si]
-                                                    val dr = ((ec shr 16) and 0xFF) - ((oc shr 16) and 0xFF)
-                                                    val dg = ((ec shr 8) and 0xFF) - ((oc shr 8) and 0xFF)
-                                                    val db = (ec and 0xFF) - (oc and 0xFF)
-                                                    val fc = rowBuf[x]
-                                                    val rr = (((fc shr 16) and 0xFF) + dr).coerceIn(0, 255)
-                                                    val gg = (((fc shr 8) and 0xFF) + dg).coerceIn(0, 255)
-                                                    val bb = ((fc and 0xFF) + db).coerceIn(0, 255)
-                                                    rowBuf[x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                                            val fullPx = if (wF.toLong() * hF.toLong() <= 24_000_000L) IntArray(wF * hF) else null
+                                            val rustDeltaOk = if (fullPx != null) {
+                                                outFull.getPixels(fullPx, 0, wF, 0, 0, wF, hF)
+                                                val ok = com.hinnka.mycamera.nativebridge.RustImageEngine.applyAiDeltaTransferInPlace(
+                                                    fullPx, wF, hF, oPx, ePx, deltaW, deltaH,
+                                                )
+                                                if (ok) outFull.setPixels(fullPx, 0, wF, 0, 0, wF, hF)
+                                                ok
+                                            } else false
+                                            if (!rustDeltaOk) {
+                                                val rowBuf = IntArray(wF)
+                                                for (y in 0 until hF) {
+                                                    val sy = (y.toLong() * deltaH / hF).toInt().coerceIn(0, deltaH - 1)
+                                                    val sRow = sy * deltaW
+                                                    outFull.getPixels(rowBuf, 0, wF, 0, y, wF, 1)
+                                                    for (x in 0 until wF) {
+                                                        val sx = (x.toLong() * deltaW / wF).toInt().coerceIn(0, deltaW - 1)
+                                                        val si = sRow + sx
+                                                        val oc = oPx[si]
+                                                        val ec = ePx[si]
+                                                        val dr = ((ec shr 16) and 0xFF) - ((oc shr 16) and 0xFF)
+                                                        val dg = ((ec shr 8) and 0xFF) - ((oc shr 8) and 0xFF)
+                                                        val db = (ec and 0xFF) - (oc and 0xFF)
+                                                        val fc = rowBuf[x]
+                                                        val rr = (((fc shr 16) and 0xFF) + dr).coerceIn(0, 255)
+                                                        val gg = (((fc shr 8) and 0xFF) + dg).coerceIn(0, 255)
+                                                        val bb = ((fc and 0xFF) + db).coerceIn(0, 255)
+                                                        rowBuf[x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                                                    }
+                                                    outFull.setPixels(rowBuf, 0, wF, 0, y, wF, 1)
                                                 }
-                                                outFull.setPixels(rowBuf, 0, wF, 0, y, wF, 1)
                                             }
                                             if (!origFileBmp.isRecycled) origFileBmp.recycle()
                                             outFull

@@ -423,6 +423,36 @@ object RustImageEngine {
     }
 
     @JvmStatic
+    private external fun nativeApplyAiDeltaTransfer(
+        fullPixels: IntArray,
+        fullWidth: Int,
+        fullHeight: Int,
+        origSmall: IntArray,
+        enhSmall: IntArray,
+        smallWidth: Int,
+        smallHeight: Int,
+    ): Int
+
+    /** Parallel Rust (`rayon`) full-res AI delta transfer without downsampling native megapixels. */
+    fun applyAiDeltaTransferInPlace(
+        fullPixels: IntArray,
+        fullWidth: Int,
+        fullHeight: Int,
+        origSmall: IntArray,
+        enhSmall: IntArray,
+        smallWidth: Int,
+        smallHeight: Int,
+    ): Boolean {
+        if (!isAvailable || fullWidth < 1 || fullHeight < 1 || smallWidth < 1 || smallHeight < 1) return false
+        val lenF = fullWidth.toLong() * fullHeight.toLong()
+        val lenS = smallWidth.toLong() * smallHeight.toLong()
+        if (fullPixels.size.toLong() < lenF || origSmall.size.toLong() < lenS || enhSmall.size.toLong() < lenS) return false
+        return runCatching {
+            nativeApplyAiDeltaTransfer(fullPixels, fullWidth, fullHeight, origSmall, enhSmall, smallWidth, smallHeight) == 1
+        }.getOrDefault(false)
+    }
+
+    @JvmStatic
     private external fun nativeSnapHdrEdit(
         pixels: IntArray,
         width: Int,
