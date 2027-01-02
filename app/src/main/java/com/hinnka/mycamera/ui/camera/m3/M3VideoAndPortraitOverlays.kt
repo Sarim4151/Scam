@@ -415,6 +415,30 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
     val nightCfg by com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState()
     val nightMotion by viewModel.nightSightPipeline.motionState.collectAsState()
     val nightStack by com.hinnka.mycamera.camera.UniversalNightModePlanner.stackProgress.collectAsState()
+    // Auto GCam-style Night Sight suggestion pill in dark Photo scenes
+    if (!nightCfg.enabled && state.captureMode == CaptureMode.PHOTO &&
+        (state.iso >= 1600 || state.shutterSpeed >= 40_000_000L)
+    ) {
+        val pillContext = androidx.compose.ui.platform.LocalContext.current
+        Text(
+            text = "☾ Night Sight?",
+            color = Color(0xFFC4B5FD),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .zIndex(12f)
+                .padding(top = 218.dp, start = 14.dp)
+                .background(Color.Black.copy(alpha = 0.70f), RoundedCornerShape(10.dp))
+                .clickable {
+                    com.hinnka.mycamera.camera.UniversalNightModePlanner.update(pillContext) {
+                        it.copy(enabled = true)
+                    }
+                    viewModel.nightSightPipeline.startGyroMonitoring()
+                }
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+        )
+    }
     if (nightCfg.enabled && state.captureMode == CaptureMode.PHOTO) {
         var loupePrevZoom by remember { mutableStateOf<Float?>(null) }
         val badgeText = when {
@@ -432,6 +456,16 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (nightStack.active && nightStack.totalFrames > 0) {
+                val frac = (nightStack.currentFrame.toFloat() / nightStack.totalFrames.toFloat()).coerceIn(0f, 1f)
+                androidx.compose.material3.CircularProgressIndicator(
+                    progress = { frac },
+                    color = Color(0xFFA78BFA),
+                    trackColor = Color.White.copy(alpha = 0.2f),
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Text(
                 text = badgeText,
                 color = Color(0xFFA78BFA),

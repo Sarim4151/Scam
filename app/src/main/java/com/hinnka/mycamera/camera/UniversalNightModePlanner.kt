@@ -72,7 +72,7 @@ object UniversalNightModePlanner {
         val lightTrailComposite: Boolean = false,
         val infinityFocusLock: Boolean = false,
         val moonModeEnabled: Boolean = false,
-        val antiOrangeWb: Boolean = false,
+        val antiOrangeWb: Boolean = true,
         val autoAiNightV3: Boolean = true,
         val toneMapStrength: Float = 0.28f,
         val shadowsLift: Float = 0.65f,
@@ -165,7 +165,7 @@ object UniversalNightModePlanner {
                 lightTrailComposite = prefs.getBoolean("light_trail", false),
                 infinityFocusLock = prefs.getBoolean("infinity_focus", false),
                 moonModeEnabled = prefs.getBoolean("moon_mode", false),
-                antiOrangeWb = prefs.getBoolean("anti_orange_wb", false),
+                antiOrangeWb = prefs.getBoolean("anti_orange_wb", true),
                 autoAiNightV3 = prefs.getBoolean("auto_ai_night_v3", true),
                 toneMapStrength = prefs.getFloat("tone_map_strength", 0.28f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.28f,
                 shadowsLift = prefs.getFloat("shadows_lift", 0.65f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f,
@@ -289,10 +289,10 @@ object UniversalNightModePlanner {
         val isoFactor = (rawBaseIso.toFloat() / max(splitIso, 1).toFloat()).coerceAtLeast(1.0f)
 
         val frameCount = when {
-            config.sceneMode == SceneMode.ASTRO -> if (device.supportsRaw) 12 else 8
-            tier == StabilityTier.TRIPOD_ULTRA -> if (device.supportsRaw) 10 else 6
-            tier == StabilityTier.HANDHELD_STEADY -> if (device.supportsRaw) 7 else 5
-            else -> if (device.supportsRaw) 4 else 3
+            config.sceneMode == SceneMode.ASTRO -> if (device.supportsRaw) 15 else 10
+            tier == StabilityTier.TRIPOD_ULTRA -> if (device.supportsRaw) 15 else 8
+            tier == StabilityTier.HANDHELD_STEADY -> if (device.supportsRaw) 12 else 7
+            else -> if (device.supportsRaw) 6 else 4
         }
 
         return NightModePlan(
