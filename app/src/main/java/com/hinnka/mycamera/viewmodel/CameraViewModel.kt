@@ -10068,6 +10068,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } else null
             if (applyPreviewEngine && activeEnginePlan != null) {
+                val engStartMs = android.os.SystemClock.elapsedRealtime()
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 if (photoFile.exists() && photoFile.length() > 0L) {
                     runCatching {
@@ -10132,7 +10133,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             } finally {
                                 rendered.recycle()
                             }
-                            PLog.d(TAG, "Applied engine ${activeEnginePlan.engine} to non-RAW photo $photoId")
+                            PLog.d(TAG, "Applied engine ${activeEnginePlan.engine} to non-RAW photo $photoId in ${android.os.SystemClock.elapsedRealtime() - engStartMs}ms")
                         }
                     }.onFailure { err ->
                         PLog.w(TAG, "Failed to apply engine ${activeEnginePlan.engine} to JPEG $photoId: ${err.message}")

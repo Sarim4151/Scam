@@ -278,8 +278,8 @@ object UniversalEnginePipeline {
         val maxHeap = Runtime.getRuntime().maxMemory().coerceAtLeast(128L * 1024L * 1024L)
         val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
             .coerceAtLeast(32L * 1024L * 1024L)
-        // Reserve room for Bitmap + IntArray + optional scratch IntArray (~36 bytes/px worst case)
-        val safeMaxPixels = (freeHeap / 36L).coerceIn(1_500_000L, 20_000_000L)
+        // Reserve room for Bitmap/IntArray + optional scratch IntArray (~28 bytes/px since decoded is recycled early)
+        val safeMaxPixels = (freeHeap / 28L).coerceIn(1_500_000L, 32_000_000L)
         var sample = 1
         while ((rawW.toLong() / sample) * (rawH.toLong() / sample) > safeMaxPixels && sample < 8) {
             sample *= 2
@@ -714,7 +714,7 @@ object UniversalEnginePipeline {
             val tmpFile = File(photoFile.parentFile, "${photoFile.name}.fx_tmp")
             try {
                 tmpFile.outputStream().use { os ->
-                    outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(75, 100), os)
+                    outBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(90, 100), os)
                     os.flush()
                 }
                 if (srcExif != null) {
