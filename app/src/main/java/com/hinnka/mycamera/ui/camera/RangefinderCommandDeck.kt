@@ -541,6 +541,9 @@ fun RangefinderMoreBentoSheet(
     onColorSliceClick: () -> Unit = {},
     colorScienceActive: Boolean = true,
     onColorScienceClick: () -> Unit = {},
+    analogModeLabel: String = "Off",
+    analogModeActive: Boolean = false,
+    onAnalogModeClick: () -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
     lensCorrectionEnabled: Boolean = false,
@@ -851,6 +854,9 @@ fun RangefinderMoreBentoSheet(
                 com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->
                     BentoCell("Save ${slot.label}", "Store", false, accentColor, { onBankSaveClick(slot) }, Modifier.weight(1f))
                 }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Analog Modes", analogModeLabel, analogModeActive, accentColor, onAnalogModeClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell(

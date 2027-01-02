@@ -1336,6 +1336,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
         ColorSliceShader.bind(locations.programId, ColorSliceStore.state.value)
         ColorSciencePipelineShader.bind(locations.programId, ColorScienceStore.state.value)
+        AnalogCreativeModeShader.bind(locations.programId, AnalogCreativeStore.state.value)
         val effectiveWaveletParams = if (waveletParams.isActive) {
             waveletParams
         } else {

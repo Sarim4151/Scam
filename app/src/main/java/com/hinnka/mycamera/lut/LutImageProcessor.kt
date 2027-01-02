@@ -1981,6 +1981,7 @@ void main() {
         ColorBalanceRgbShader.bind(program, colorBalanceParams)
         ColorSliceShader.bind(program, ColorSliceStore.state.value)
         ColorSciencePipelineShader.bind(program, ColorScienceStore.state.value)
+        AnalogCreativeModeShader.bind(program, AnalogCreativeStore.state.value)
         WaveletMicroContrastShader.bind(program, waveletParams)
         FilmEmulationShader.bind(program, filmEmulationParams)
         OpticalFilterShader.bind(program, opticalFilterParams)
@@ -3460,6 +3461,7 @@ void main() {
             ${ColorBalanceRgbShader.GLSL_UNIFORMS}
             ${ColorSliceShader.GLSL_UNIFORMS}
             ${ColorSciencePipelineShader.GLSL_UNIFORMS}
+            ${AnalogCreativeModeShader.GLSL_UNIFORMS}
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
@@ -3481,6 +3483,7 @@ void main() {
             ${ColorBalanceRgbShader.GLSL_FUNCTIONS}
             ${ColorSliceShader.GLSL_FUNCTIONS}
             ${ColorSciencePipelineShader.GLSL_FUNCTIONS}
+            ${AnalogCreativeModeShader.GLSL_FUNCTIONS}
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
@@ -3818,6 +3821,10 @@ void main() {
                     if (uProMistAmount > 0.001 || uAnamorphicStreak > 0.001) lin = applyOpticalFiltersLinear(lin, nMed, nFine);
                     if (uFilmPcgGrain > 0.001 || uFilmHalation > 0.001) lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
                     color.rgb = sanitizeColor(linearToSrgb(lin));
+                }
+
+                if (uAnalogMode != 0 && uAnalogIntensity > 0.01) {
+                    color.rgb = sanitizeColor(applyAnalogCreativeMode(color.rgb, vTexCoord, gl_FragCoord.xy, uTexelSize));
                 }
 
                 // === 曲线调整（色彩配方之后、HDF/LUT 之前） ===

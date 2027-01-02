@@ -27,6 +27,7 @@ import com.hinnka.mycamera.camera.ProExposurePriority
 import com.hinnka.mycamera.camera.ProLabStore
 import com.hinnka.mycamera.camera.UniversalNightModePlanner
 import com.hinnka.mycamera.frame.SmartExifFrameStyle
+import com.hinnka.mycamera.lut.AnalogCreativeStore
 import com.hinnka.mycamera.lut.ColorScienceStore
 import com.hinnka.mycamera.lut.ColorSliceStore
 import com.hinnka.mycamera.lut.OpticalBokehProfile
@@ -94,6 +95,7 @@ internal fun BoxScope.M3MoreBentoOverlay(
     val sceneClassifierState by viewModel.autoSceneClassifier.state.collectAsState()
     val colorSliceState by ColorSliceStore.state.collectAsState()
     val colorScienceState by ColorScienceStore.state.collectAsState()
+    val analogState by AnalogCreativeStore.state.collectAsState()
 
     Box(
         modifier = Modifier
@@ -277,13 +279,23 @@ internal fun BoxScope.M3MoreBentoOverlay(
             onColorSliceClick = {
                 onDismiss()
                 ColorScienceStore.update { it.copy(panelOpen = false) }
+                AnalogCreativeStore.update { it.copy(panelOpen = false) }
                 ColorSliceStore.update { it.copy(panelOpen = !it.panelOpen) }
             },
             colorScienceActive = colorScienceState.isAnyActive,
             onColorScienceClick = {
                 onDismiss()
                 ColorSliceStore.update { it.copy(panelOpen = false) }
+                AnalogCreativeStore.update { it.copy(panelOpen = false) }
                 ColorScienceStore.update { it.copy(panelOpen = !it.panelOpen) }
+            },
+            analogModeLabel = analogState.mode.label,
+            analogModeActive = analogState.isActive,
+            onAnalogModeClick = {
+                onDismiss()
+                ColorSliceStore.update { it.copy(panelOpen = false) }
+                ColorScienceStore.update { it.copy(panelOpen = false) }
+                AnalogCreativeStore.update { it.copy(panelOpen = !it.panelOpen) }
             },
             liveDepthBokehEnabled = liveDepthBokehOn,
             onLiveDepthBokehClick = {

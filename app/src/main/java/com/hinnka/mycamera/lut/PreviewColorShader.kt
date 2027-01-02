@@ -88,6 +88,7 @@ internal object PreviewColorShader {
             ${ColorBalanceRgbShader.GLSL_UNIFORMS}
             ${ColorSliceShader.GLSL_UNIFORMS}
             ${ColorSciencePipelineShader.GLSL_UNIFORMS}
+            ${AnalogCreativeModeShader.GLSL_UNIFORMS}
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
@@ -133,6 +134,7 @@ internal object PreviewColorShader {
             ${ColorBalanceRgbShader.GLSL_FUNCTIONS}
             ${ColorSliceShader.GLSL_FUNCTIONS}
             ${ColorSciencePipelineShader.GLSL_FUNCTIONS}
+            ${AnalogCreativeModeShader.GLSL_FUNCTIONS}
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
@@ -491,6 +493,10 @@ internal object PreviewColorShader {
                     if (uProMistAmount > 0.001 || uAnamorphicStreak > 0.001) lin = applyOpticalFiltersLinear(lin, nMed, nFine);
                     if (uFilmPcgGrain > 0.001 || uFilmHalation > 0.001) lin = applyFilmGrainAndHalationLinear(lin, gl_FragCoord.xy, nCoarse);
                     color.rgb = sanitizeColor(linearToSrgb(lin));
+                }
+
+                if (uAnalogMode != 0 && uAnalogIntensity > 0.01) {
+                    color.rgb = sanitizeColor(applyAnalogCreativeMode(color.rgb, uvCoord, gl_FragCoord.xy, uTexelSize));
                 }
 
                 if (uCurveEnabled) {
