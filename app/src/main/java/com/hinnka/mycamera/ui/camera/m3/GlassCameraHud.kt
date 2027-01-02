@@ -97,6 +97,7 @@ import com.hinnka.mycamera.camera.PortraitBokehShape
 import com.hinnka.mycamera.camera.PortraitOpticsStore
 import com.hinnka.mycamera.camera.PortraitVintageBokeh
 import com.hinnka.mycamera.gallery.MediaData
+import com.hinnka.mycamera.lut.OpticalBokehProfile
 import com.hinnka.mycamera.processor.BokehStyle
 import com.hinnka.mycamera.R
 import com.hinnka.mycamera.raw.RawRenderingEngine
@@ -580,6 +581,8 @@ internal fun GlassContextualSubPills(
     onNightSightToggle: () -> Unit,
     bokehStyle: BokehStyle = BokehStyle.NATURAL,
     onBokehStyleChange: (BokehStyle) -> Unit = {},
+    vintageBokehProfile: OpticalBokehProfile = OpticalBokehProfile.OFF,
+    onVintageBokehProfileChange: (OpticalBokehProfile) -> Unit = {},
     onMacroToolsClick: () -> Unit = {},
     onMacroSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -602,12 +605,14 @@ internal fun GlassContextualSubPills(
                     },
                 )
                 val activeBokehLabel = when {
+                    vintageBokehProfile != OpticalBokehProfile.OFF -> vintageBokehProfile.label
                     portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF -> portraitOpts.vintageBokeh.label
                     portraitOpts.bokehShape != PortraitBokehShape.ROUND -> portraitOpts.bokehShape.label
                     else -> baseBokehLabel
                 }
                 val hasCustomOpticsBokeh =
-                    portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF ||
+                    vintageBokehProfile != OpticalBokehProfile.OFF ||
+                        portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF ||
                         portraitOpts.bokehShape != PortraitBokehShape.ROUND ||
                         bokehStyle != BokehStyle.NATURAL
 
@@ -753,6 +758,9 @@ internal fun GlassContextualSubPills(
                                                     )
                                                 }
                                             }
+                                            if (vintageBokehProfile != OpticalBokehProfile.OFF) {
+                                                onVintageBokehProfileChange(OpticalBokehProfile.OFF)
+                                            }
                                         }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
@@ -776,6 +784,15 @@ internal fun GlassContextualSubPills(
                                         .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
                                         .clickable {
                                             PortraitOpticsStore.update { it.copy(bokehShape = shape) }
+                                            val mappedLive = when (shape) {
+                                                PortraitBokehShape.ROUND ->
+                                                    if (portraitOpts.vintageBokeh == PortraitVintageBokeh.OFF) OpticalBokehProfile.OFF else vintageBokehProfile
+                                                PortraitBokehShape.HEX_6 -> OpticalBokehProfile.BLADES_6
+                                                PortraitBokehShape.OCTA_8 -> OpticalBokehProfile.BLADES_9
+                                                PortraitBokehShape.HEART -> OpticalBokehProfile.SPHERICAL_GLOW
+                                                PortraitBokehShape.ANAMORPHIC_OVAL -> OpticalBokehProfile.SPHERICAL_GLOW
+                                            }
+                                            onVintageBokehProfileChange(mappedLive)
                                         }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
@@ -799,7 +816,35 @@ internal fun GlassContextualSubPills(
                                         .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
                                         .clickable {
                                             PortraitOpticsStore.update { it.copy(vintageBokeh = lens) }
+                                            val mappedLive = when (lens) {
+                                                PortraitVintageBokeh.OFF -> OpticalBokehProfile.OFF
+                                                PortraitVintageBokeh.HELIOS_44,
+                                                PortraitVintageBokeh.PETZVAL -> OpticalBokehProfile.SWIRLY_HELIOS
+                                                PortraitVintageBokeh.NOCTILUX -> OpticalBokehProfile.CATS_EYE_NOCTILUX
+                                            }
+                                            onVintageBokehProfileChange(mappedLive)
                                         }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Vintage", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            OpticalBokehProfile.entries.forEach { profile ->
+                                val selected = vintageBokehProfile == profile
+                                Text(
+                                    text = profile.label,
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
+                                        .clickable { onVintageBokehProfileChange(profile) }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -530,6 +531,8 @@ fun RangefinderMoreBentoSheet(
     depthModelEnabled: Boolean = false,
     depthModelLabel: String = "OFF",
     onDepthModelClick: () -> Unit = {},
+    liveDepthBackend: com.hinnka.mycamera.ml.LiveDepthBackend = com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST,
+    onSelectLiveDepthBackend: (com.hinnka.mycamera.ml.LiveDepthBackend) -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
     lensCorrectionEnabled: Boolean = false,
@@ -570,6 +573,8 @@ fun RangefinderMoreBentoSheet(
         modifier = modifier,
     ) {
         val scrollState = rememberScrollState()
+        val depthPickerExpandedState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val depthContext = androidx.compose.ui.platform.LocalContext.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -636,23 +641,73 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Depth Model", depthModelLabel, depthModelEnabled, accentColor, onDepthModelClick, Modifier.weight(1f))
+                BentoCell(
+                    "Depth Engine",
+                    liveDepthBackend.label.substringBefore(" ("),
+                    depthPickerExpandedState.value || liveDepthBackend != com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST,
+                    accentColor,
+                    { depthPickerExpandedState.value = !depthPickerExpandedState.value },
+                    Modifier.weight(1f),
+                )
                 BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
-                BentoCell("Import Depth", ".tflite 2GB", false, accentColor, onImportDepthModelClick, Modifier.weight(1f))
+            }
+            AnimatedVisibility(visible = depthPickerExpandedState.value) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.hinnka.mycamera.ml.LiveDepthBackend.entries.forEach { backend ->
+                        val ready = backend.isReady(depthContext)
+                        val selected = backend == liveDepthBackend
+                        val shortName = backend.label.substringBefore(" (")
+                        Text(
+                            text = when {
+                                selected -> "✓ $shortName"
+                                ready -> shortName
+                                else -> "↓ $shortName"
+                            },
+                            color = when {
+                                selected -> Color.Black
+                                ready -> Color.White
+                                else -> Color.White.copy(alpha = 0.55f)
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) accentColor else Color(0xFF1F1F24))
+                                .border(1.dp, if (selected) accentColor else Color(0xFF33333B), RoundedCornerShape(50))
+                                .clickable {
+                                    if (ready) {
+                                        onSelectLiveDepthBackend(backend)
+                                        depthPickerExpandedState.value = false
+                                    } else {
+                                        onModelCatalogClick()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Import Depth", ".tflite 2GB", false, accentColor, onImportDepthModelClick, Modifier.weight(1f))
                 BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
                 BentoCell("Mic Input", micLabel, micExternal, accentColor, onMicRefreshClick, Modifier.weight(1f))
-                BentoCell("Model Links", "Download", false, accentColor, onModelCatalogClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Model Links", "Download", false, accentColor, onModelCatalogClick, Modifier.weight(1f))
                 BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
                 BentoCell("HDR+ Bracket", if (hdrBracketEnabled) "ON" else "OFF", hdrBracketEnabled, accentColor, onHdrBracketClick, Modifier.weight(1f))
-                BentoCell("Lens Corr.", if (lensCorrectionEnabled) "ON" else "OFF", lensCorrectionEnabled, accentColor, onLensCorrectionClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Lens Corr.", if (lensCorrectionEnabled) "ON" else "OFF", lensCorrectionEnabled, accentColor, onLensCorrectionClick, Modifier.weight(1f))
                 BentoCell("Astro Mode", astroStackLabel, false, accentColor, onAstroStackClick, Modifier.weight(1f))
                 BentoCell("Match Look", "Photo → .cube", false, accentColor, onMatchLookClick, Modifier.weight(1f))
-                BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Blinkies", if (blinkiesEnabled) "R/B ON" else "OFF", blinkiesEnabled, accentColor, onBlinkiesClick, Modifier.weight(1f))
@@ -670,6 +725,7 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Neural AWB", if (neuralWbEnabled) "ON" else "OFF", neuralWbEnabled, accentColor, onNeuralWbClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
                 BentoCell("AI Restore", restorationBackendLabel, false, accentColor, onImportRestorationClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

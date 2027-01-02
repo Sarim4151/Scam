@@ -784,6 +784,10 @@ internal fun M3CameraLayout(
                 onBokehStyleChange = { style ->
                     viewModel.setDefaultBokehStyle(style)
                 },
+                vintageBokehProfile = viewModel.vintageBokehProfile.collectAsState().value,
+                onVintageBokehProfileChange = { profile ->
+                    viewModel.setVintageBokehProfile(profile)
+                },
                 onMacroToolsClick = {
                     viewModel.focusFusionSheetOpen.value = true
                 },
@@ -1887,15 +1891,28 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         showAiModelCatalog = true
                     },
-                    depthModelEnabled = remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
+                    depthModelEnabled = proLabState.universalDepthEnabled || remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
                         viewModel.isDepthEnabledForCurrentMode()
                     },
-                    depthModelLabel = remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
-                        val modeKey = viewModel.currentDepthModeKey()
-                        if (viewModel.isDepthEnabledForCurrentMode()) "ON • $modeKey" else "OFF • $modeKey"
+                    depthModelLabel = if (proLabState.universalDepthEnabled) {
+                        "ON • All"
+                    } else {
+                        remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
+                            val modeKey = viewModel.currentDepthModeKey()
+                            if (viewModel.isDepthEnabledForCurrentMode()) "ON • $modeKey" else "OFF"
+                        }
                     },
                     onDepthModelClick = {
                         viewModel.toggleUniversalDepthModel()
+                    },
+                    liveDepthBackend = viewModel.liveDepthBackend.collectAsState().value,
+                    onSelectLiveDepthBackend = { backend ->
+                        viewModel.setLiveDepthBackend(backend)
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Depth Engine: ${backend.label}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
                     },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = {

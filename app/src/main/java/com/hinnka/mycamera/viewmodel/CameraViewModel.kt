@@ -1261,9 +1261,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private val allDepthModes = setOf("PHOTO", "PRO", "PORTRAIT", "VIDEO", "NIGHT", "MACRO")
+
     fun isDepthEnabledForCurrentMode(): Boolean {
-        val key = currentDepthModeKey()
-        return key in com.hinnka.mycamera.camera.ProLabStore.state.value.depthEnabledModes
+        val cur = com.hinnka.mycamera.camera.ProLabStore.state.value
+        return cur.universalDepthEnabled || currentDepthModeKey() in cur.depthEnabledModes
     }
 
     fun toggleDepthForMode(modeKey: String = currentDepthModeKey()) {
@@ -1277,7 +1279,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             nowOn = modeKey in nextSet
             cur.copy(
                 depthEnabledModes = nextSet,
-                universalDepthEnabled = nextSet.isNotEmpty(),
+                universalDepthEnabled = nextSet.isNotEmpty() && cur.universalDepthEnabled,
             )
         }
         if (modeKey == "VIDEO" && !nowOn) {
@@ -1298,7 +1300,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun toggleUniversalDepthModel() = toggleDepthForMode(currentDepthModeKey())
+    /** Toggles the Depth Model across ALL camera modes (Photo, Pro, Portrait, Video, Night, Macro). */
+    fun toggleUniversalDepthModel() {
+        var nowOn = false
+        com.hinnka.mycamera.camera.ProLabStore.update { cur ->
+            nowOn = !cur.universalDepthEnabled
+            cur.copy(
+                universalDepthEnabled = nowOn,
+                depthEnabledModes = if (nowOn) allDepthModes else emptySet(),
+            )
+        }
+        if (!nowOn) {
+            com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
+            _liveDepthBokehEnabled.value = false
+        }
+        syncLiveDepthLoop()
+        syncCreativeShadersToRenderers()
+        val app = getApplication<android.app.Application>()
+        viewModelScope.launch(Dispatchers.Main) {
+            android.widget.Toast.makeText(
+                app,
+                "Depth Model (All Modes): ${if (nowOn) "ON" else "OFF"}",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     private fun syncLiveDepthLoop() {
         val modeDepth = isDepthEnabledForCurrentMode()
@@ -1738,6 +1764,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cycleVintageBokehProfile() {
         _vintageBokehProfile.value = _vintageBokehProfile.value.next()
+        syncCreativeShadersToRenderers()
+    }
+
+    fun setVintageBokehProfile(profile: com.hinnka.mycamera.lut.OpticalBokehProfile) {
+        if (_vintageBokehProfile.value == profile) return
+        _vintageBokehProfile.value = profile
         syncCreativeShadersToRenderers()
     }
 
