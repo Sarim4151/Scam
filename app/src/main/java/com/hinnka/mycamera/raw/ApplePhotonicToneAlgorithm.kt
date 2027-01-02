@@ -95,10 +95,20 @@ internal object ApplePhotonicToneShader {
                 float baseSat = mix(1.20, 1.06, skin);
                 vec3 gOut = max(mix(vec3(gY), gRgb, baseSat + uApplePhotographicStyle.z * 0.40 * protect), vec3(0.0));
                 rgb = pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4);
+                // Signature iPhone Photonic Engine hues: warm golden-amber midtones, soft yellow-greens, airy cyan-blue skies
+                float gEx = max((rgb.g - max(rgb.r, rgb.b)) * invY, 0.0);
+                float gMask = smoothstep(0.06, 0.45, gEx) * smoothstep(0.01, 0.05, y);
+                float bEx = max((rgb.b - max(rgb.r, rgb.g)) * invY, 0.0);
+                float bMask = smoothstep(0.06, 0.42, bEx) * smoothstep(0.01, 0.05, y);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(0.045, 0.020, -0.040) * gMask   // warm olive-yellow foliage like iPhone
+                    + vec3(-0.020, 0.018, 0.032) * bMask   // crisp airy cyan-blue skies
+                    + vec3(0.032, 0.010, -0.024) * skin    // warm golden-peach skin
+                ), vec3(0.0));
                 float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
-                float w = (uApplePhotographicStyle.y + 0.08) * protect * midGate;
-                rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.015, -0.10) * w), vec3(0.0));
-                rgb *= (1.05 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
+                float w = (uApplePhotographicStyle.y + 0.14) * protect * midGate;
+                rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.022, -0.10) * w), vec3(0.0));
+                rgb *= (1.06 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
 
                 return max(rgb, vec3(0.0));
             }

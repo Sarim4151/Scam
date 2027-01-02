@@ -78,11 +78,22 @@ internal object OppoLumoToneShader {
                 float gY = dot(gRgb, vec3(0.2290, 0.6917, 0.0793));
                 vec3 gOut = max(mix(vec3(gY), gRgb, 1.22), vec3(0.0));
                 rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4)) * 1.05;
+                // Signature Hasselblad HNCS hues: deep non-neon forest greens, rich crimson reds, airy medium-format blues
+                float yH = max(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 1e-4);
+                float invYH = 1.0 / yH;
+                float hGreen = smoothstep(0.06, 0.45, max(rgb.g - max(rgb.r, rgb.b), 0.0) * invYH) * smoothstep(0.01, 0.05, yH);
+                float hRed = smoothstep(0.08, 0.42, max(rgb.r - max(rgb.g, rgb.b), 0.0) * invYH) * smoothstep(0.01, 0.05, yH);
+                float hBlue = smoothstep(0.06, 0.42, max(rgb.b - max(rgb.r, rgb.g), 0.0) * invYH) * smoothstep(0.01, 0.05, yH);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(-0.045, 0.025, -0.020) * hGreen  // deep organic Hasselblad forest greens
+                    + vec3(0.055, -0.020, -0.020) * hRed    // refined deep crimson reds
+                    + vec3(-0.015, 0.012, 0.035) * hBlue    // airy dimensional blues
+                ), vec3(0.0));
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
                 float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));
                 float mdW = 4.0 * ySplit * (1.0 - ySplit);
-                rgb += vec3(-0.004, 0.0, 0.006) * shW + vec3(0.009, 0.002, -0.007) * mdW;
+                rgb += vec3(-0.006, 0.0, 0.008) * shW + vec3(0.012, 0.003, -0.009) * mdW;
                 rgb = max(rgb, vec3(0.0));
 
                 // Extended Hasselblad medium-format shoulder rolloff
