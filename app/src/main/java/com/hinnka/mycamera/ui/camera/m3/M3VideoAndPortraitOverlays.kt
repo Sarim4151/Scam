@@ -884,10 +884,6 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
         val ctx = LocalContext.current
         var stabMenuExpanded by remember { mutableStateOf(false) }
         val activeStab = cinemaMonitorState.stabPreset
-        val lensMm = (state.getCurrentCameraInfo()?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 24f).toInt()
-        val activeFps = state.videoConfig.fps.fps.coerceAtLeast(1)
-        val shutterSec = if (state.shutterSpeed > 0L) state.shutterSpeed / 1_000_000_000.0 else (1.0 / (activeFps * 2.0))
-        val shutterAngleDeg = (shutterSec * activeFps * 360.0).toInt().coerceIn(1, 360)
 
         Row(
             modifier = Modifier
@@ -992,24 +988,7 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
                 }
             }
 
-            // Dynamic rendering-engine-colored Cinema Info Strip (LENS · FPS · SHUTTER A)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("LENS", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    Text("${lensMm}mm", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("FPS", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    Text("$activeFps", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("SHUTTER A", color = adaptiveAccent.copy(alpha = 0.72f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    Text("${shutterAngleDeg}°", color = adaptiveAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            // Only the OIS/EIS stabilization dropdown remains in this top-center card.
         }
     }
 }

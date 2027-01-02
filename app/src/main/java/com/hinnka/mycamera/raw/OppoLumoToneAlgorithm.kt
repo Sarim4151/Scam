@@ -58,14 +58,19 @@ internal object OppoLumoToneShader {
             ${RawDisplayGamut.GLSL}
             ${DcpLookTableGlsl.FUNCTIONS}
             vec3 applyOppoLumoHasselblad(vec3 linearP3) {
-                vec3 rgb = max(uOppoLumoDcpMatrix * linearP3, vec3(0.0));
-                rgb = applyEngineDcpLookTable(rgb, 0.75);
+                // Direct P3-domain Oppo Lumo + Hasselblad X1D-50 (skip Adobe ProPhoto LookTable which muddies hues/sat).
+                vec3 rgb = max(uOppoLumoDcpMatrix * max(linearP3, vec3(0.0)), vec3(0.0));
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
-                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.18 contrast around 0.18
+                // Signature Hasselblad medium-format depth: rich velvety blacks + crisp perceptual midtones
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 1.18) * (1.0 - 0.018 * exp(-y * 9.0));
-                    rgb *= shaped / y;
+                    float ySdr = min(y, 1.0);
+                    float yHead = max(y - 1.0, 0.0);
+                    float d = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.43) * 1.24 + 0.43, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.34);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) + yHead * 0.62;
+                    rgb *= clamp(linOut / max(y, 1e-5), 0.0, 6.0);
                 }
                 float yPre = max(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0);
                 float sScale = yPre > 1.0 ? (1.0 / yPre) : 1.0;

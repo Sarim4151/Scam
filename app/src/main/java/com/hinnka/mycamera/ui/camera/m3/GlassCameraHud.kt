@@ -548,14 +548,16 @@ internal fun GlassTopToolbar(
                 fontFamily = XProMono,
                 letterSpacing = 1.1.sp,
             )
-            Text(
-                text = if (isVideo) "VIDEO · ${state.videoConfig.fps.fps}FPS" else glassEngineShortName(activeEngine),
-                color = if (state.isProfessionalMode || isVideo) GlassAmber.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.58f),
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = XProMono,
-                letterSpacing = 1.1.sp,
-            )
+            if (!isVideo) {
+                Text(
+                    text = glassEngineShortName(activeEngine),
+                    color = if (state.isProfessionalMode) GlassAmber.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.58f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = XProMono,
+                    letterSpacing = 1.1.sp,
+                )
+            }
         }
     }
 }

@@ -48,14 +48,19 @@ internal object ApplePhotonicToneShader {
             ${RawDisplayGamut.GLSL}
             ${DcpLookTableGlsl.FUNCTIONS}
             vec3 applyApplePhotonic(vec3 linearSrgb) {
-                vec3 rgb = max(uAppleDcpMatrix * linearSrgb, vec3(0.0));
-                rgb = applyEngineDcpLookTable(rgb, 0.75);
+                // Direct sRGB-domain Apple Photonic Engine (skip Adobe ProPhoto LookTable which muddies sRGB hues/sat).
+                vec3 rgb = max(uAppleDcpMatrix * max(linearSrgb, vec3(0.0)), vec3(0.0));
 
-                // True Apple Photonic Engine contrast anchored at 0.18 (rich deep blacks, zero milky lift)
+                // Luminous perceptual Photonic S-curve (clean warm highlights, open shadows, true blacks)
                 float y0 = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
                 if (y0 > 1e-5) {
-                    float shaped = 0.18 * pow(y0 / 0.18, 1.12);
-                    rgb *= shaped / y0;
+                    float ySdr = min(y0, 1.0);
+                    float yHead = max(y0 - 1.0, 0.0);
+                    float d = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.42) * 1.18 + 0.42, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.26);
+                    float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) + yHead * 0.65;
+                    rgb *= clamp(linOut / max(y0, 1e-5), 0.0, 6.0);
                 }
 
                 // Bright natural highlight rolloff: preserves midtones/skin up to 0.76 linear
