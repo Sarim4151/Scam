@@ -787,8 +787,11 @@ fun ProLabSheet(
                         LabToggleRow("Clipping Predictor & Auto EV Fix", "Hi ${String.format(Locale.US, "%.1f%%", sLab.clipHighlightPct)} • Sh ${String.format(Locale.US, "%.1f%%", sLab.clipShadowPct)} (tap to scan + fix EV)", sLab.suggestedEvDelta != 0, accentColor) {
                             onSmartLabAction("clip_auto_ev")
                         }
-                        LabToggleRow("Composition Guide: ${sLab.compositionGuide.label}", "Tap to cycle Off / Golden Ratio / Symmetry / Diagonals", sLab.compositionGuide.ordinal != 0, accentColor) {
+                        LabToggleRow("Composition Guide: ${sLab.compositionGuide.label}", if (sLab.compositionGuide.tip.isNotBlank()) sLab.compositionGuide.tip else "Tap to cycle 17 framing guides (Portrait, Travel, Food, Cinema)", sLab.compositionGuide.ordinal != 0, accentColor) {
                             com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(compositionGuide = it.compositionGuide.next()) }
+                        }
+                        LabToggleRow("Portrait Pose Overlay: ${sLab.portraitPoseGuide.label}", if (sLab.portraitPoseGuide.tip.isNotBlank()) sLab.portraitPoseGuide.tip else "Tap to cycle 8 original wireframe pose guides", sLab.portraitPoseGuide.ordinal != 0, accentColor) {
+                            com.hinnka.mycamera.utils.SmartLabStore.update { it.copy(portraitPoseGuide = it.portraitPoseGuide.next()) }
                         }
                         LabToggleRow("ND-Filter Calculator: ${sLab.ndStop.label}", "Tap to compute shutter speed for ND8/16/64/1000", false, accentColor) {
                             onSmartLabAction("nd_calc")

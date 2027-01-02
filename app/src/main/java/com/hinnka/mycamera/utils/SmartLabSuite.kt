@@ -20,13 +20,42 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-enum class CompositionGuideStyle(val label: String) {
-    OFF("Off"),
-    GOLDEN_RATIO("Golden Ratio"),
-    SYMMETRY("Symmetry Axis"),
-    DIAGONALS("Leading Diagonals"),
+enum class CompositionGuideStyle(val label: String, val tip: String = "") {
+    OFF("Off", ""),
+    GOLDEN_RATIO("Golden Ratio", "Place subject on a gold intersection"),
+    SYMMETRY("Symmetry Axis", "Center horizon & verticals evenly"),
+    DIAGONALS("Leading Diagonals", "Align roads/edges along diagonals"),
+    PORTRAIT_HEADSHOT("Portrait: Headshot", "Eye-level · 0° · 50–85mm · 0.8–1.2m"),
+    PORTRAIT_HALF_BODY("Portrait: Half Body", "Chest-level · 0° · 50mm · 1.5m"),
+    PORTRAIT_FULL_BODY("Portrait: Full Body", "Waist-level · +5° tilt · 35–50mm · 2.5–3m"),
+    PORTRAIT_HERO_LOW("Portrait: Hero Low-Angle", "Knee-level · +15° tilt · 24–35mm · 2m"),
+    PORTRAIT_WINDOW("Portrait: Window Side", "Eye-level · 45° side light · 50mm · 1.5m"),
+    TRAVEL_LANDMARK("Travel: Landmark", "Chest-level · 24mm · person on left 1/3"),
+    TRAVEL_STREET_LEAD("Travel: Street Lead", "Hip-level · 28–35mm · vanishing center"),
+    TRAVEL_ARCHITECTURE("Travel: Architecture", "Keep verticals parallel · 24mm · level"),
+    TRAVEL_CAFE_POV("Travel: Cafe POV", "Seated eye-level · 35mm · cup in fore-1/3"),
+    FOOD_OVERHEAD("Food: Flat-Lay 90°", "Directly above · 90° down · 24–35mm · 0.5m"),
+    FOOD_HERO_45("Food: Hero 45°", "Table edge · 45° down · 50mm · 0.4–0.6m"),
+    FOOD_LOW_STACK("Food: Low Stack", "Plate-level · 10° down · 50–85mm · 0.5m"),
+    CINEMA_239("Cinema: 2.39:1 Frame", "Level · keep eyes on upper third line"),
+    RULE_OF_THIRDS_PRO("Rule of Thirds Pro", "Match eyes/horizon to 1/3 intersections"),
     ;
     fun next(): CompositionGuideStyle = entries[(ordinal + 1) % entries.size]
+}
+
+/** Original minimalist vector pose wireframe templates for Portrait Mode framing. */
+enum class PortraitPoseStyle(val label: String, val tip: String) {
+    OFF("Off", ""),
+    STANDING_RELAXED("Standing Relaxed", "Weight on back leg, shoulders angled 30°"),
+    SHOULDER_TURN("Shoulder Turn", "Turn torso 45°, look over front shoulder"),
+    SIDE_PROFILE("Side Profile", "90° side stance, chin slightly forward & up"),
+    WALKING_CANDID("Walking Candid", "Step naturally toward 1/3 line, loose arms"),
+    HERO_LOW("Hero Low-Angle", "Wide stance, chin slightly down, camera low"),
+    SEATED_CLASSIC("Seated Classic", "Lean slightly forward, elbows on knees"),
+    LOOKING_BACK("Looking Back", "Back 3/4 to lens, head turned smoothly back"),
+    HANDS_POCKETS("Hands in Pockets", "Thumbs visible, relax shoulders & neck"),
+    ;
+    fun next(): PortraitPoseStyle = entries[(ordinal + 1) % entries.size]
 }
 
 enum class NdFilterStop(val label: String, val factor: Int, val stops: Int) {
@@ -40,6 +69,7 @@ enum class NdFilterStop(val label: String, val factor: Int, val stops: Int) {
 
 data class SmartLabState(
     val compositionGuide: CompositionGuideStyle = CompositionGuideStyle.OFF,
+    val portraitPoseGuide: PortraitPoseStyle = PortraitPoseStyle.OFF,
     val ndStop: NdFilterStop = NdFilterStop.ND64,
     val dirtyLensWarning: Boolean = false,
     val lensClarityMessage: String = "Tap to scan lens clarity",
@@ -56,7 +86,9 @@ data class SmartLabState(
     val thermalCelsius: Float = 32f,
 ) {
     fun hasOverlay(): Boolean =
-        compositionGuide != CompositionGuideStyle.OFF || dirtyLensWarning
+        compositionGuide != CompositionGuideStyle.OFF ||
+            portraitPoseGuide != PortraitPoseStyle.OFF ||
+            dirtyLensWarning
 }
 
 object SmartLabStore {
