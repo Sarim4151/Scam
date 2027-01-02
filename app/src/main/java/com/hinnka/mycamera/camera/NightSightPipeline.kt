@@ -559,7 +559,16 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 UniversalNightModePlanner.NightToneStyle.BALANCED -> Unit
             }
 
-            if (config.darkCurrentHotPixelClean && width >= 4 && height >= 4) {
+            val rustNightDone = com.hinnka.mycamera.nativebridge.RustImageEngine.nightPostProcessLinearRgbInPlace(
+                rgb = cleaned,
+                width = width,
+                height = height,
+                hotPixelClean = config.darkCurrentHotPixelClean,
+                lightPollutionReject = config.astroLightPollutionReject,
+                wienerDenoise = config.wienerFrequencyDenoise,
+                psfDeconv = config.psfStarDeconvolution,
+            )
+            if (!rustNightDone && config.darkCurrentHotPixelClean && width >= 4 && height >= 4) {
                 // Remove isolated thermal hot pixels & subtle dark-current pedestal before tone lift
                 val stride = width * 3
                 for (y in 1 until height - 1) {
@@ -574,7 +583,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                     }
                 }
             }
-            if (config.astroLightPollutionReject) {
+            if (!rustNightDone && config.astroLightPollutionReject) {
                 // Subtract warm sodium/LED low-luminance city-glow pedestal cleanly
                 var sr = 0.0; var sg = 0.0; var sb = 0.0; var cnt = 0
                 val stepPx = maxOf(1, (width * height) / 4096)
@@ -602,7 +611,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                     }
                 }
             }
-            if (config.wienerFrequencyDenoise && width >= 4 && height >= 4) {
+            if (!rustNightDone && config.wienerFrequencyDenoise && width >= 4 && height >= 4) {
                 // Fast adaptive Wiener shrinkage on low-SNR dark regions (preserves crisp stars & edges)
                 val stride = width * 3
                 val noiseVar = 0.00035f
@@ -624,7 +633,7 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                     }
                 }
             }
-            if (config.psfStarDeconvolution && width >= 4 && height >= 4) {
+            if (!rustNightDone && config.psfStarDeconvolution && width >= 4 && height >= 4) {
                 // Gentle halo-free PSF tightening on bright pinpoint stars & distant lamps
                 val stride = width * 3
                 for (y in 1 until height - 1) {

@@ -546,4 +546,44 @@ object RustImageEngine {
             if (nativePyramidFocusStack(flatFrames, frameCount, width, height, out) == 1) out else null
         }.getOrNull()
     }
+
+    @JvmStatic
+    private external fun nativeNightPostProcessLinearRgb(
+        rgb: FloatArray,
+        width: Int,
+        height: Int,
+        doHotPixel: Int,
+        doLightPollution: Int,
+        doWiener: Int,
+        doPsfDeconv: Int,
+    ): Int
+
+    /**
+     * Fused parallel Rust (`rayon`) Night Sight linear-RGB post-process:
+     * hot-pixel/dark-current clean + light-pollution subtract + Wiener sky denoise + PSF star deconv.
+     */
+    fun nightPostProcessLinearRgbInPlace(
+        rgb: FloatArray,
+        width: Int,
+        height: Int,
+        hotPixelClean: Boolean,
+        lightPollutionReject: Boolean,
+        wienerDenoise: Boolean,
+        psfDeconv: Boolean,
+    ): Boolean {
+        if (!isAvailable || width < 4 || height < 4) return false
+        if (rgb.size.toLong() < width.toLong() * height.toLong() * 3L) return false
+        if (!hotPixelClean && !lightPollutionReject && !wienerDenoise && !psfDeconv) return true
+        return runCatching {
+            nativeNightPostProcessLinearRgb(
+                rgb,
+                width,
+                height,
+                if (hotPixelClean) 1 else 0,
+                if (lightPollutionReject) 1 else 0,
+                if (wienerDenoise) 1 else 0,
+                if (psfDeconv) 1 else 0,
+            ) == 1
+        }.getOrDefault(false)
+    }
 }

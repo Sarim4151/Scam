@@ -1922,3 +1922,166 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+/// Fused parallel Night Sight post-process (`rayon`):
+/// 1. Isolated hot-pixel & dark-current pedestal suppression
+/// 2. Warm sodium/LED light-pollution sky gradient subtraction
+/// 3. Adaptive Wiener low-SNR dark-sky denoising (preserves stars & edges)
+/// 4. Halo-free PSF tightening on bright pinpoint stars & distant lamps
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeNightPostProcessLinearRgb(
+    mut env: JNIEnv,
+    _class: JClass,
+    rgb: jni::objects::JFloatArray,
+    width: jint,
+    height: jint,
+    do_hot_pixel: jint,
+    do_light_pollution: jint,
+    do_wiener: jint,
+    do_psf_deconv: jint,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 4 || h < 4 {
+        return 0;
+    }
+    let px_count = match w.checked_mul(h) {
+        Some(n) if n <= 24_000_000 => n,
+        _ => return 0,
+    };
+    let len = match px_count.checked_mul(3) {
+        Some(n) => n,
+        None => return 0,
+    };
+    let arr_len = match env.get_array_length(&rgb) {
+        Ok(l) => l as usize,
+        Err(_) => {
+            let _ = env.exception_clear();
+            return 0;
+        }
+    };
+    if arr_len < len {
+        return 0;
+    }
+    let mut buf = vec![0.0f32; len];
+    if env.get_float_array_region(&rgb, 0, &mut buf).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let stride = w * 3;
+
+    if do_hot_pixel != 0 {
+        let src = buf.clone();
+        buf.par_chunks_mut(stride).enumerate().for_each(|(y, row)| {
+            if y == 0 || y + 1 >= h {
+                return;
+            }
+            let row_off = y * stride;
+            for x in 1..w - 1 {
+                let base = x * 3;
+                let idx = row_off + base;
+                for c in 0..3 {
+                    let v = src[idx + c];
+                    let n_avg = 0.25 * (src[idx - 3 + c] + src[idx + 3 + c] + src[idx - stride + c] + src[idx + stride + c]);
+                    if v > n_avg * 2.8 + 0.04 {
+                        row[base + c] = n_avg;
+                    }
+                }
+            }
+        });
+    }
+
+    if do_light_pollution != 0 {
+        let step_px = (px_count / 4096).max(1);
+        let mut sr = 0.0f64;
+        let mut sg = 0.0f64;
+        let mut sb = 0.0f64;
+        let mut cnt = 0usize;
+        let mut p = 0usize;
+        while p + 2 < len {
+            let r = buf[p];
+            let g = buf[p + 1];
+            let b = buf[p + 2];
+            let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (0.008..=0.16).contains(&y) {
+                sr += r as f64;
+                sg += g as f64;
+                sb += b as f64;
+                cnt += 1;
+            }
+            p += step_px * 3;
+        }
+        if cnt >= 32 {
+            let avg_r = (sr / cnt as f64) as f32;
+            let avg_g = (sg / cnt as f64) as f32;
+            let avg_b = (sb / cnt as f64) as f32;
+            let min_c = avg_r.min(avg_g).min(avg_b);
+            let sub_r = ((avg_r - min_c) * 0.45).clamp(0.0, 0.035);
+            let sub_g = ((avg_g - min_c) * 0.45).clamp(0.0, 0.025);
+            let sub_b = ((avg_b - min_c) * 0.45).clamp(0.0, 0.020);
+            buf.par_chunks_mut(3).for_each(|px| {
+                let y = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+                let bg_w = 1.0 - (y / 0.30).clamp(0.0, 1.0);
+                px[0] = (px[0] - sub_r * bg_w).max(0.0);
+                px[1] = (px[1] - sub_g * bg_w).max(0.0);
+                px[2] = (px[2] - sub_b * bg_w).max(0.0);
+            });
+        }
+    }
+
+    if do_wiener != 0 {
+        let src = buf.clone();
+        let noise_var = 0.00035f32;
+        buf.par_chunks_mut(stride).enumerate().for_each(|(y, row)| {
+            if y == 0 || y + 1 >= h {
+                return;
+            }
+            let row_off = y * stride;
+            for x in 1..w - 1 {
+                let base = x * 3;
+                let idx = row_off + base;
+                let l = 0.2126 * src[idx] + 0.7152 * src[idx + 1] + 0.0722 * src[idx + 2];
+                if l < 0.22 {
+                    for c in 0..3 {
+                        let v = src[idx + c];
+                        let n_avg = 0.25 * (src[idx - 3 + c] + src[idx + 3 + c] + src[idx - stride + c] + src[idx + stride + c]);
+                        let diff = v - n_avg;
+                        let sig_var = (diff * diff - noise_var).max(0.0);
+                        let w_gain = sig_var / (sig_var + noise_var);
+                        row[base + c] = n_avg + w_gain * diff;
+                    }
+                }
+            }
+        });
+    }
+
+    if do_psf_deconv != 0 {
+        let src = buf.clone();
+        buf.par_chunks_mut(stride).enumerate().for_each(|(y, row)| {
+            if y == 0 || y + 1 >= h {
+                return;
+            }
+            let row_off = y * stride;
+            for x in 1..w - 1 {
+                let base = x * 3;
+                let idx = row_off + base;
+                let l = 0.2126 * src[idx] + 0.7152 * src[idx + 1] + 0.0722 * src[idx + 2];
+                if l > 0.42 {
+                    for c in 0..3 {
+                        let v = src[idx + c];
+                        let n_avg = 0.25 * (src[idx - 3 + c] + src[idx + 3 + c] + src[idx - stride + c] + src[idx + stride + c]);
+                        let boost = ((v - n_avg) * 0.28).clamp(-0.08, 0.14);
+                        row[base + c] = (v + boost).clamp(0.0, 1.0);
+                    }
+                }
+            }
+        });
+    }
+
+    if env.set_float_array_region(&rgb, 0, &buf).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}
