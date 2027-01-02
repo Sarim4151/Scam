@@ -36,6 +36,11 @@ internal class RawSrgbPass(
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, input.textureId)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(activeProgram, "uInputTexture"), 0)
+        GLES30.glUniform2f(
+            GLES30.glGetUniformLocation(activeProgram, "uTexelSize"),
+            1f / input.width.coerceAtLeast(1),
+            1f / input.height.coerceAtLeast(1),
+        )
         quad.bindIdentityTextureMatrix(activeProgram)
         quad.draw(activeProgram)
         RawGlesProgram.logErrors("RawSrgbPass.render")
@@ -66,8 +71,10 @@ internal class RawSrgbPass(
             out vec4 fragColor;
 
             uniform sampler2D uInputTexture;
+            uniform vec2 uTexelSize;
 
             ${RawDisplayGamut.GLSL}
+            ${FidelityFxDetailPass.GLSL_FUNCTIONS}
 
             vec3 linearToSrgb(vec3 color) {
                 vec3 clampedColor = max(color, vec3(0.0));
@@ -82,7 +89,13 @@ internal class RawSrgbPass(
             }
 
             void main() {
-                vec3 color = fitDisplaySrgb(texture(uInputTexture, vTexCoord).rgb);
+                vec3 c = fitDisplaySrgb(texture(uInputTexture, vTexCoord).rgb);
+                // Subtle single-pass AMD FidelityFX RCAS (zero-halo anti-ringing + noise limiter).
+                vec3 t = fitDisplaySrgb(texture(uInputTexture, vTexCoord + vec2(0.0, -uTexelSize.y)).rgb);
+                vec3 l = fitDisplaySrgb(texture(uInputTexture, vTexCoord + vec2(-uTexelSize.x, 0.0)).rgb);
+                vec3 r = fitDisplaySrgb(texture(uInputTexture, vTexCoord + vec2(uTexelSize.x, 0.0)).rgb);
+                vec3 b = fitDisplaySrgb(texture(uInputTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb);
+                vec3 color = applyFidelityFxRcas(c, t, l, r, b, 0.22);
                 // Retain the former UNORM target's SDR range without its 8-bit quantization.
                 fragColor = vec4(clamp(linearToSrgb(color), 0.0, 1.0), 1.0);
             }
