@@ -537,6 +537,8 @@ fun RangefinderMoreBentoSheet(
     onSelectSubjectMaskBackend: (com.hinnka.mycamera.ml.SubjectMaskBackend) -> Unit = {},
     sceneDetectorBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
     onSelectSceneDetectorBackend: (com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit = {},
+    colorSliceActive: Boolean = false,
+    onColorSliceClick: () -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
     lensCorrectionEnabled: Boolean = false,
@@ -835,6 +837,7 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
+                BentoCell("ColorSlice", if (colorSliceActive) "ON • Live" else "6-Vector", colorSliceActive, accentColor, onColorSliceClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->

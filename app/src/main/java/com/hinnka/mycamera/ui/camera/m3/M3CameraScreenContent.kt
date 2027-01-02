@@ -1691,6 +1691,16 @@ internal fun M3CameraLayout(
         val hfLabel = String.format("H %.1fm", hfMeters)
 
         // Opaque modal bottom sheet + click-blocking scrim for MORE drawer (zero bleed-through)
+        val colorSliceState by com.hinnka.mycamera.lut.ColorSliceStore.state.collectAsState()
+        com.hinnka.mycamera.ui.camera.LiveColorSliceBar(
+            visible = colorSliceState.panelOpen && !stealthPureGlass,
+            accentColor = adaptiveAccent,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(24f)
+                .padding(bottom = 178.dp),
+        )
+
         if (moreBentoOpen && !stealthPureGlass) {
             Box(
                 modifier = Modifier
@@ -1931,6 +1941,11 @@ internal fun M3CameraLayout(
                             "Scene Model: ${backend.label}",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
+                    },
+                    colorSliceActive = colorSliceState.isActive,
+                    onColorSliceClick = {
+                        moreBentoOpen = false
+                        com.hinnka.mycamera.lut.ColorSliceStore.update { it.copy(panelOpen = !it.panelOpen) }
                     },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = {
