@@ -23,8 +23,8 @@ import kotlin.math.roundToInt
  */
 object GcamNightSightEnhancer {
     private const val TAG = "GcamNightSight"
-    private const val DARK_LUMA_THRESHOLD = 0.24f
-    private const val TARGET_NIGHT_MID_LUMA = 0.30f
+    private const val DARK_LUMA_THRESHOLD = 0.16f
+    private const val TARGET_NIGHT_MID_LUMA = 0.22f
 
     /** Fast sampled mean luminance in `[0, 1]`. */
     fun computeMeanLuma(bitmap: Bitmap): Float {
@@ -96,13 +96,13 @@ object GcamNightSightEnhancer {
                 else -> 1.08f
             }) * (0.85f + 0.30f * effectiveShadowLift)
 
-            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.08f + 0.42f * safeHlGuard)
+            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.18f + 0.55f * safeHlGuard)
             val lut = IntArray(256) { i ->
                 val x = i / 255f
-                val lifted = (x * linearGain).coerceAtMost(1.45f).pow(gamma)
-                val skyWeight = ((lifted - 0.02f) / 0.07f).coerceIn(0f, 1f)
-                val anchored = lifted * (0.68f + 0.32f * skyWeight)
-                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f)))
+                val lifted = (x * linearGain).coerceAtMost(1.25f).pow(gamma)
+                val skyWeight = ((lifted - 0.015f) / 0.10f).coerceIn(0f, 1f)
+                val anchored = lifted * (0.25f + 0.75f * skyWeight)
+                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.62f).coerceAtLeast(0f)))
                 (shoulder * 255f).roundToInt().coerceIn(0, 255)
             }
 
@@ -216,29 +216,29 @@ object GcamNightSightEnhancer {
             val safeHlGuard = highlightGuardStrength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.70f
             val profile = NightDeviceProfileRegistry.resolveProfile(SensorSpecificTuningState.enabled.value)
             val effectiveShadowLift = minOf(safeShadows, profile.maxShadowLift)
-            // Adaptive gamma + gain: lifts pitch-dark 0.01-0.08 frames dramatically while keeping blacks grounded
-            val safeMean = meanLuma.coerceIn(0.008f, DARK_LUMA_THRESHOLD)
-            val liftScale = (0.55f + 0.90f * effectiveShadowLift)
-            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.18f, 0.44f)
+            // Clean, noise-safe adaptive gamma + gain: keeps true night blacks rich & avoids 8-bit milky banding
+            val safeMean = meanLuma.coerceIn(0.012f, DARK_LUMA_THRESHOLD)
+            val liftScale = (0.65f + 0.55f * effectiveShadowLift)
+            val targetMid = (TARGET_NIGHT_MID_LUMA * liftScale).coerceIn(0.14f, 0.30f)
             val gamma = (ln(targetMid.toDouble()) / ln(safeMean.toDouble()))
                 .toFloat()
-                .coerceIn(0.36f, 0.90f)
+                .coerceIn(0.58f, 0.92f)
             val linearGain = (when {
-                meanLuma < 0.03f -> 2.4f
-                meanLuma < 0.08f -> 1.75f
-                meanLuma < 0.14f -> 1.35f
-                else -> 1.12f
-            }) * (0.80f + 0.40f * effectiveShadowLift)
+                meanLuma < 0.03f -> 1.65f
+                meanLuma < 0.08f -> 1.38f
+                meanLuma < 0.14f -> 1.18f
+                else -> 1.06f
+            }) * (0.88f + 0.24f * effectiveShadowLift)
 
-            // Shadow-safe tone LUT with sky/black-floor anchor + streetlight highlight roll-off
-            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.08f + 0.42f * safeHlGuard)
+            // True-black sky/noise-floor anchor + clean streetlight highlight roll-off
+            val hlRoll = if (safeHlGuard <= 0.001f) 0f else (0.18f + 0.55f * safeHlGuard)
             val lut = IntArray(256) { i ->
                 val x = i / 255f
-                val lifted = (x * linearGain).coerceAtMost(1.45f).pow(gamma)
-                // Smooth black-floor anchor so deep night skies remain rich black instead of milky grey
-                val skyWeight = ((lifted - 0.02f) / 0.07f).coerceIn(0f, 1f)
-                val anchored = lifted * (0.68f + 0.32f * skyWeight)
-                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.68f).coerceAtLeast(0f)))
+                val lifted = (x * linearGain).coerceAtMost(1.25f).pow(gamma)
+                // Anchor near-black pixels down so night skies stay rich black instead of milky grey
+                val skyWeight = ((lifted - 0.015f) / 0.10f).coerceIn(0f, 1f)
+                val anchored = lifted * (0.25f + 0.75f * skyWeight)
+                val shoulder = if (hlRoll <= 0f) anchored else (anchored / (1f + hlRoll * (anchored - 0.62f).coerceAtLeast(0f)))
                 (shoulder * 255f).roundToInt().coerceIn(0, 255)
             }
 
@@ -249,8 +249,8 @@ object GcamNightSightEnhancer {
             src.getPixels(px, 0, w, 0, 0, w, h)
 
             // 1. Single-copy fused Night Sight Rust (`rayon`) pass: tone lift + shadow tint + skin balance
-            //    + hot-pixel/chroma cleanup + optional 8x8 CLAHE (saves ~6x 48MB JNI copies per 12MP shot).
-            val claheBlend = safeToneMap.coerceIn(0f, 0.85f)
+            //    + hot-pixel/chroma cleanup + restrained 8x8 CLAHE (avoids halos & mushy grain on 8-bit JPEGs).
+            val claheBlend = safeToneMap.coerceIn(0f, 0.35f)
             val allInOneRustOk = n.toLong() <= 16_800_000L && RustImageEngine.nightSightFusedInPlace(
                 pixels = px,
                 width = w,
