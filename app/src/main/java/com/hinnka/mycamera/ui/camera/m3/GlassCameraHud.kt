@@ -82,6 +82,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -92,7 +93,12 @@ import com.hinnka.mycamera.camera.CameraInfo
 import com.hinnka.mycamera.camera.CameraState
 import com.hinnka.mycamera.camera.LensType
 import com.hinnka.mycamera.camera.PhotoCaptureProgress
+import com.hinnka.mycamera.camera.PortraitBokehShape
+import com.hinnka.mycamera.camera.PortraitOpticsStore
+import com.hinnka.mycamera.camera.PortraitVintageBokeh
 import com.hinnka.mycamera.gallery.MediaData
+import com.hinnka.mycamera.processor.BokehStyle
+import com.hinnka.mycamera.R
 import com.hinnka.mycamera.raw.RawRenderingEngine
 import com.hinnka.mycamera.ui.camera.CameraParameter
 import com.hinnka.mycamera.ui.camera.autoRotate
@@ -572,11 +578,14 @@ internal fun GlassContextualSubPills(
     onApertureChange: (Float) -> Unit,
     onLightingClick: () -> Unit,
     onNightSightToggle: () -> Unit,
+    bokehStyle: BokehStyle = BokehStyle.NATURAL,
+    onBokehStyleChange: (BokehStyle) -> Unit = {},
     onMacroToolsClick: () -> Unit = {},
     onMacroSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var apertureSliderExpanded by remember(activeTab) { mutableStateOf(false) }
+    var bokehPanelExpanded by remember(activeTab) { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -584,25 +593,72 @@ internal fun GlassContextualSubPills(
     ) {
         when (activeTab) {
             GlassCameraTab.PORTRAIT -> {
+                val portraitOpts by PortraitOpticsStore.state.collectAsState()
+                val baseBokehLabel = stringResource(
+                    when (bokehStyle) {
+                        BokehStyle.DEFAULT -> R.string.gallery_bokeh_style_default
+                        BokehStyle.NATURAL -> R.string.gallery_bokeh_style_natural
+                        BokehStyle.BUBBLE -> R.string.gallery_bokeh_style_bubble
+                    },
+                )
+                val activeBokehLabel = when {
+                    portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF -> portraitOpts.vintageBokeh.label
+                    portraitOpts.bokehShape != PortraitBokehShape.ROUND -> portraitOpts.bokehShape.label
+                    else -> baseBokehLabel
+                }
+                val hasCustomOpticsBokeh =
+                    portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF ||
+                        portraitOpts.bokehShape != PortraitBokehShape.ROUND ||
+                        bokehStyle != BokehStyle.NATURAL
+
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 4.dp, start = 12.dp, end = 12.dp),
                 ) {
                     Row(
                         modifier = Modifier
                             .height(36.dp)
                             .frostedGlassSurface(RoundedCornerShape(50), highlighted = apertureSliderExpanded)
-                            .clickable { apertureSliderExpanded = !apertureSliderExpanded }
-                            .padding(horizontal = 14.dp),
+                            .clickable {
+                                apertureSliderExpanded = !apertureSliderExpanded
+                                if (apertureSliderExpanded) bokehPanelExpanded = false
+                            }
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = String.format("f/%.1f ▾", virtualAperture.takeIf { it > 0f } ?: 2.8f),
+                            text = String.format(Locale.US, "f/%.1f ▾", virtualAperture.takeIf { it > 0f } ?: 2.8f),
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .frostedGlassSurface(
+                                RoundedCornerShape(50),
+                                highlighted = bokehPanelExpanded || hasCustomOpticsBokeh,
+                            )
+                            .clickable {
+                                bokehPanelExpanded = !bokehPanelExpanded
+                                if (bokehPanelExpanded) apertureSliderExpanded = false
+                            }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "◉ $activeBokehLabel ▾",
+                            color = if (bokehPanelExpanded || hasCustomOpticsBokeh) GlassAmber else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
                         )
                     }
 
@@ -611,15 +667,16 @@ internal fun GlassContextualSubPills(
                             .height(36.dp)
                             .frostedGlassSurface(RoundedCornerShape(50), highlighted = lightingEnabled)
                             .clickable(onClick = onLightingClick)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = "☀ $lightingLabel ▾",
                             color = if (lightingEnabled) GlassAmber else Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -647,6 +704,106 @@ internal fun GlassContextualSubPills(
                             modifier = Modifier.weight(1f),
                         )
                         Text("f/16", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                    }
+                }
+
+                AnimatedVisibility(visible = bokehPanelExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .padding(top = 8.dp, start = 20.dp, end = 20.dp)
+                            .fillMaxWidth()
+                            .frostedGlassSurface(RoundedCornerShape(18.dp), deep = true)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Style", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            BokehStyle.entries.forEach { style ->
+                                val selected = bokehStyle == style &&
+                                    portraitOpts.vintageBokeh == PortraitVintageBokeh.OFF &&
+                                    portraitOpts.bokehShape == PortraitBokehShape.ROUND
+                                val label = stringResource(
+                                    when (style) {
+                                        BokehStyle.DEFAULT -> R.string.gallery_bokeh_style_default
+                                        BokehStyle.NATURAL -> R.string.gallery_bokeh_style_natural
+                                        BokehStyle.BUBBLE -> R.string.gallery_bokeh_style_bubble
+                                    },
+                                )
+                                Text(
+                                    text = label,
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
+                                        .clickable {
+                                            onBokehStyleChange(style)
+                                            if (portraitOpts.vintageBokeh != PortraitVintageBokeh.OFF ||
+                                                portraitOpts.bokehShape != PortraitBokehShape.ROUND
+                                            ) {
+                                                PortraitOpticsStore.update {
+                                                    it.copy(
+                                                        vintageBokeh = PortraitVintageBokeh.OFF,
+                                                        bokehShape = PortraitBokehShape.ROUND,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Shape", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            PortraitBokehShape.entries.forEach { shape ->
+                                val selected = portraitOpts.bokehShape == shape
+                                Text(
+                                    text = shape.label,
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
+                                        .clickable {
+                                            PortraitOpticsStore.update { it.copy(bokehShape = shape) }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Lens", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            PortraitVintageBokeh.entries.forEach { lens ->
+                                val selected = portraitOpts.vintageBokeh == lens
+                                Text(
+                                    text = lens.label,
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) GlassAmber else Color.White.copy(alpha = 0.12f))
+                                        .clickable {
+                                            PortraitOpticsStore.update { it.copy(vintageBokeh = lens) }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

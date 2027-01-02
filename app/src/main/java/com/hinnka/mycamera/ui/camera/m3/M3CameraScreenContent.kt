@@ -780,6 +780,10 @@ internal fun M3CameraLayout(
                 onNightSightToggle = {
                     com.hinnka.mycamera.camera.UniversalNightModePlanner.setSheetOpen(true)
                 },
+                bokehStyle = prefsSnapshot.defaultBokehStyle,
+                onBokehStyleChange = { style ->
+                    viewModel.setDefaultBokehStyle(style)
+                },
                 onMacroToolsClick = {
                     viewModel.focusFusionSheetOpen.value = true
                 },

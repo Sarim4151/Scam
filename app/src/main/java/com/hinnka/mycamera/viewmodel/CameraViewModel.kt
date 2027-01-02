@@ -1120,6 +1120,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _keepManualEngineOnModeSwitch.value = enabled
         userPreferencesRepository.updateAsync { keepManualEngineOnModeSwitchPref = enabled }
     }
+
+    fun setDefaultBokehStyle(style: com.hinnka.mycamera.processor.BokehStyle) {
+        userPreferencesRepository.updateAsync { defaultBokehStyle = style }
+    }
     private var autoSceneJob: Job? = null
 
     private val _colorBalanceParams = MutableStateFlow(com.hinnka.mycamera.lut.ColorBalanceRgbParams())
