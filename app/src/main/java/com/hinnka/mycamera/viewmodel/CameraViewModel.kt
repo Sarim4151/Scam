@@ -6039,7 +6039,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         camera.captureMode,
                     )
                 }.distinctUntilChanged(),
-                com.hinnka.mycamera.camera.UniversalNightModePlanner.config.map { it.enabled }.distinctUntilChanged(),
+                combine(
+                    com.hinnka.mycamera.camera.UniversalNightModePlanner.config.map { it.enabled }.distinctUntilChanged(),
+                    com.hinnka.mycamera.camera.ProPhotoControlsStore.state.map { it.allowCustomEngineInPhoto }.distinctUntilChanged(),
+                ) { nightOn, photoEngines -> nightOn to photoEngines },
             ) { prefs, dcps, (modeState, _), _ ->
                 val (lens, isLinearRawCapture, _) = modeState
                 val (lensId, sensorSizeGroup) = lens
@@ -6806,8 +6809,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Normal Photo and Night always use the Standard rendering engine.
             // Custom rendering engines are selectable in Pro, Video, and Macro modes (not Night).
             val isNightActive = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+            val allowInPhoto = com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.allowCustomEngineInPhoto
             val allowCustomEngine = !isNightActive && (
-                state.value.captureMode == CaptureMode.VIDEO ||
+                allowInPhoto ||
+                    state.value.captureMode == CaptureMode.VIDEO ||
                     state.value.isProfessionalMode ||
                     _macroModeState.value.enabled
                 )
@@ -10045,8 +10050,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Non-RAW JPEG saves apply custom RawRenderingEngine in Pro, Video & Macro modes (not Night);
             // Normal Photo and Night always use the Standard rendering engine.
             val isNightSaveActive = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+            val allowSaveInPhoto = com.hinnka.mycamera.camera.ProPhotoControlsStore.state.value.allowCustomEngineInPhoto
             val allowCustomSaveEngine = !isNightSaveActive && (
-                settings.state.captureMode == CaptureMode.VIDEO ||
+                allowSaveInPhoto ||
+                    settings.state.captureMode == CaptureMode.VIDEO ||
                     settings.state.isProfessionalMode ||
                     _macroModeState.value.enabled
                 )

@@ -31,6 +31,7 @@ data class ProPhotoControlsState(
     val asyncSaveThrottleEnabled: Boolean = true,
     val autoHighIsoDenoise: Boolean = false,
     val vividColorBoost: Boolean = false,
+    val allowCustomEngineInPhoto: Boolean = false,
     val activeSlot: String = "",
     val customSlots: Map<String, CustomModeSlotData> = emptyMap(),
 )
@@ -87,6 +88,7 @@ object ProPhotoControlsStore {
                 asyncSaveThrottleEnabled = sp.getBoolean("save_throttle", true),
                 autoHighIsoDenoise = sp.getBoolean("auto_high_iso_denoise", false),
                 vividColorBoost = sp.getBoolean("vivid_color_boost", false),
+                allowCustomEngineInPhoto = sp.getBoolean("allow_engine_in_photo", false),
                 customSlots = slots,
             )
             loaded = true
@@ -108,6 +110,7 @@ object ProPhotoControlsStore {
                 .putBoolean("save_throttle", next.asyncSaveThrottleEnabled)
                 .putBoolean("auto_high_iso_denoise", next.autoHighIsoDenoise)
                 .putBoolean("vivid_color_boost", next.vividColorBoost)
+                .putBoolean("allow_engine_in_photo", next.allowCustomEngineInPhoto)
                 .apply()
         }
     }

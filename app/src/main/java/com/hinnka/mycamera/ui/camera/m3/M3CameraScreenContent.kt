@@ -492,9 +492,11 @@ internal fun M3CameraLayout(
             )
         }
         val nightPlannerOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState().value.enabled
+        val allowEnginesInPhoto = com.hinnka.mycamera.camera.ProPhotoControlsStore.state.collectAsState().value.allowCustomEngineInPhoto
         val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
         val allowEngineSelector = !nightPlannerOn && (
-            state.captureMode == CaptureMode.VIDEO ||
+            allowEnginesInPhoto ||
+                state.captureMode == CaptureMode.VIDEO ||
                 state.isProfessionalMode ||
                 isMacroEngineActive
             )

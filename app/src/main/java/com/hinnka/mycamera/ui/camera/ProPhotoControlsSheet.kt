@@ -112,7 +112,8 @@ fun ProPhotoControlsSheet(
                                     val nightOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
                                     val engineApplied = !nightOn && (
                                         camState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO ||
-                                            camState.isProfessionalMode
+                                            camState.isProfessionalMode ||
+                                            cfg.allowCustomEngineInPhoto
                                         )
                                     val note = if (!engineApplied && data.engineName.isNotBlank() && data.engineName != RawRenderingEngine.Standard.name) {
                                         " — switch to Pro/Video/Macro to apply ${data.engineName}"
@@ -188,6 +189,9 @@ fun ProPhotoControlsSheet(
             }
             ProToggle("Vivid Color Boost", "Optional skin-safe vibrance + contrast for YUV photos", cfg.vividColorBoost) { v ->
                 ProPhotoControlsStore.update(context) { it.copy(vividColorBoost = v) }
+            }
+            ProToggle("Allow Engines in Photo Mode", "Unlock all 35 rendering engines outside Pro/Video/Macro", cfg.allowCustomEngineInPhoto) { v ->
+                ProPhotoControlsStore.update(context) { it.copy(allowCustomEngineInPhoto = v) }
             }
             ProToggle("Auto High-ISO Denoise (Bundled ONNX)", "Runs offline ffdnet_color.onnx automatically at ISO ≥ 3200", cfg.autoHighIsoDenoise) { v ->
                 ProPhotoControlsStore.update(context) { it.copy(autoHighIsoDenoise = v) }
