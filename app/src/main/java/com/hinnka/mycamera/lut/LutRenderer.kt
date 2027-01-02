@@ -1334,7 +1334,17 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         VirtualLightingShader.bind(locations.programId, virtualLightingConfig, mirrorHorizontal = (lensFacing == 0))
         com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.programId, rangefinderFocusPeakingEnabled, focusPeakingColor)
         ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
-        WaveletMicroContrastShader.bind(locations.programId, waveletParams)
+        val effectiveWaveletParams = if (waveletParams.isActive) {
+            waveletParams
+        } else {
+            yuvEnginePreviewPlan?.let { plan ->
+                val isp = com.hinnka.mycamera.raw.EngineIspProfile.forEngine(plan.engine)
+                if (isp.waveletFineDefault != 0f || isp.waveletMediumDefault != 0f) {
+                    WaveletContrastParams(fine = isp.waveletFineDefault, medium = isp.waveletMediumDefault)
+                } else waveletParams
+            } ?: waveletParams
+        }
+        WaveletMicroContrastShader.bind(locations.programId, effectiveWaveletParams)
         FilmEmulationShader.bind(locations.programId, filmEmulationParams)
         OpticalFilterShader.bind(locations.programId, opticalFilterParams)
         NaturalPortraitTextureShader.bind(locations.programId, portraitTextureParams)

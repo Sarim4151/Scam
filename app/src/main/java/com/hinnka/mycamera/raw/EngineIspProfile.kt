@@ -34,6 +34,8 @@ data class EngineIspProfile(
                 lumaDenoiseMultiplier = 0.85f,
                 chromaDenoiseMultiplier = 1.10f,
                 sharpeningMultiplier = 0.78f,
+                waveletFineDefault = 0.08f,
+                waveletMediumDefault = 0.16f,
                 highlightClipThreshold = 0.98f,
             )
 
@@ -60,6 +62,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 0.90f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.35f,
+                waveletFineDefault = 0.20f,
+                waveletMediumDefault = 0.14f,
                 highlightClipThreshold = 0.97f,
             )
 
@@ -78,6 +82,8 @@ data class EngineIspProfile(
                 lumaDenoiseMultiplier = 0.78f,
                 chromaDenoiseMultiplier = 1.12f,
                 sharpeningMultiplier = 0.76f,
+                waveletFineDefault = 0.10f,
+                waveletMediumDefault = 0.18f,
                 highlightClipThreshold = 0.98f,
             )
 
@@ -111,6 +117,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 1.04f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.30f,
+                waveletFineDefault = 0.16f,
+                waveletMediumDefault = 0.10f,
                 highlightClipThreshold = 0.96f,
             )
 
@@ -120,6 +128,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 1.00f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.25f,
+                waveletFineDefault = 0.12f,
+                waveletMediumDefault = 0.12f,
                 highlightClipThreshold = 0.94f,
             )
 
@@ -129,6 +139,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 0.85f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.30f,
+                waveletFineDefault = 0.16f,
+                waveletMediumDefault = 0.12f,
                 highlightClipThreshold = 0.95f,
             )
 
@@ -166,6 +178,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 0.96f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.32f,
+                waveletFineDefault = 0.22f,
+                waveletMediumDefault = 0.16f,
                 highlightClipThreshold = 0.99f,
             )
 
@@ -197,6 +211,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 1.08f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.30f,
+                waveletFineDefault = 0.18f,
+                waveletMediumDefault = 0.14f,
                 highlightClipThreshold = 0.96f,
             )
 
@@ -239,6 +255,8 @@ data class EngineIspProfile(
                 sharpeningMultiplier = 0.96f,
                 polyblurMode = PolyblurMode.SUBTLE,
                 polyblurStrength = 0.28f,
+                waveletFineDefault = 0.22f,
+                waveletMediumDefault = 0.16f,
                 highlightClipThreshold = 0.97f,
             )
 
