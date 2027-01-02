@@ -254,35 +254,42 @@ object UniversalNightModePlanner {
             }
         }
 
-        // Safe shutter ceiling tuned for focal length & OIS to guarantee crisp handheld shots
+        // Real GCam-style shutter ceilings: push shutter LONGER to gather photons and slash ISO noise!
         val focalSafe = max(24f, device.focalLength35mm)
         val reciprocalNs = (1_000_000_000.0 / focalSafe).toLong()
-        val oisBonus = if (device.hasOis) 2.2 else 1.0
+        val oisBonus = if (device.hasOis) 4.0 else 1.5
         val maxShutterNs = when {
-            config.sceneMode == SceneMode.ASTRO -> min(device.maxExposureNs, 4_000_000_000L)
-            tier == StabilityTier.TRIPOD_ULTRA -> min(device.maxExposureNs, 500_000_000L)
-            tier == StabilityTier.HANDHELD_STEADY -> min(device.maxExposureNs, (reciprocalNs * oisBonus).toLong().coerceIn(16_666_667L, 125_000_000L))
-            else -> min(device.maxExposureNs, (reciprocalNs * 0.85).toLong().coerceIn(12_500_000L, 33_333_333L))
+            config.sceneMode == SceneMode.ASTRO -> min(device.maxExposureNs, 12_000_000_000L) // up to 12s/frame
+            tier == StabilityTier.TRIPOD_ULTRA -> min(device.maxExposureNs, 3_000_000_000L)   // up to 3s/frame
+            tier == StabilityTier.HANDHELD_STEADY -> min(device.maxExposureNs, (reciprocalNs * oisBonus).toLong().coerceIn(66_666_667L, 500_000_000L)) // up to 0.5s with OIS
+            else -> min(device.maxExposureNs, (reciprocalNs * 1.25).toLong().coerceIn(25_000_000L, 100_000_000L))
         }.coerceAtLeast(device.minExposureNs)
 
         val rawBaseExpNs = autoExposureNs.coerceIn(device.minExposureNs, device.maxExposureNs)
         val rawBaseIso = autoIso.coerceIn(device.minIso, device.maxIso)
 
-        // Highlight Guard intentionally under-exposes slightly to protect streetlights & neon signs
+        // Subtle Highlight Guard so streetlights stay intact while shadows gather real photons
         val evBias = if (config.highlightGuard) {
             when (tier) {
-                StabilityTier.TRIPOD_ULTRA -> -0.50f
-                StabilityTier.HANDHELD_STEADY -> -0.67f
-                StabilityTier.MOVING_FAST -> -0.33f
+                StabilityTier.TRIPOD_ULTRA -> -0.25f
+                StabilityTier.HANDHELD_STEADY -> -0.33f
+                StabilityTier.MOVING_FAST -> -0.20f
             }
         } else {
-            0f
+            0.35f
         }
         val evScale = Math.pow(2.0, evBias.toDouble())
-        val totalExposureBudget = rawBaseExpNs.toDouble() * rawBaseIso.toDouble() * evScale
+        val lightBoost = when {
+            config.sceneMode == SceneMode.ASTRO -> 6.0
+            tier == StabilityTier.TRIPOD_ULTRA -> 4.0
+            tier == StabilityTier.HANDHELD_STEADY -> 2.5
+            else -> 1.5
+        }
+        val totalExposureBudget = rawBaseExpNs.toDouble() * rawBaseIso.toDouble() * evScale * lightBoost
 
-        // Exposure/ISO splitting: push shutter up to safe ceiling to slash ISO without exceeding anti-blur limit
-        val targetShutterNs = rawBaseExpNs.coerceAtMost(maxShutterNs).coerceIn(device.minExposureNs, device.maxExposureNs)
+        // GCam Exposure/ISO splitting: actually PUSH shutter UP toward maxShutterNs (not coerceAtMost autoExp!)
+        // so the sensor gathers 4x-12x more real photons while slashing ISO shot & read noise.
+        val targetShutterNs = maxShutterNs.coerceIn(device.minExposureNs, device.maxExposureNs)
         val splitIso = (totalExposureBudget / max(targetShutterNs.toDouble(), 1.0))
             .roundToInt()
             .coerceIn(device.minIso, device.maxIso)
@@ -290,9 +297,9 @@ object UniversalNightModePlanner {
 
         val frameCount = when {
             config.sceneMode == SceneMode.ASTRO -> if (device.supportsRaw) 15 else 10
-            tier == StabilityTier.TRIPOD_ULTRA -> if (device.supportsRaw) 15 else 8
-            tier == StabilityTier.HANDHELD_STEADY -> if (device.supportsRaw) 12 else 7
-            else -> if (device.supportsRaw) 6 else 4
+            tier == StabilityTier.TRIPOD_ULTRA -> if (device.supportsRaw) 15 else 10
+            tier == StabilityTier.HANDHELD_STEADY -> if (device.supportsRaw) 15 else 8
+            else -> if (device.supportsRaw) 8 else 5
         }
 
         return NightModePlan(

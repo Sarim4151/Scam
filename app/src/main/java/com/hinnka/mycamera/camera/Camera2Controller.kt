@@ -9840,25 +9840,39 @@ class Camera2Controller(private val context: Context) {
                 val maxExp = (expRange?.upper ?: 1_000_000_000L).coerceAtLeast(minExp)
                 val minIso = (isoRange?.lower ?: 100).coerceAtLeast(1)
                 val maxIso = (isoRange?.upper ?: 6400).coerceAtLeast(minIso)
-                val isTripod = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.TRIPOD ||
-                    nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.ASTRO
-                // Collect 10x-25x more real photons than normal 1/24s auto-exposure!
-                val targetShutterNs = (if (isTripod) 1_000_000_000L else 250_000_000L).coerceIn(minExp, maxExp)
+                val isAstro = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.ASTRO
+                val isTripod = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.TRIPOD || isAstro
+                // Gather dramatically more real photons per frame (GCam Night Sight / Astro physics):
+                // Handheld OIS: 500ms/frame | Tripod: 2.0s/frame | Astro: 8.0s/frame (clamped to sensor max)
+                val desiredShutterNs = when {
+                    isAstro -> 8_000_000_000L
+                    isTripod -> 2_000_000_000L
+                    else -> 500_000_000L
+                }
+                val targetShutterNs = desiredShutterNs.coerceIn(minExp, maxExp)
+                val maxFrameDur = chars?.get(CameraCharacteristics.SENSOR_INFO_MAX_FRAME_DURATION) ?: maxExp
+                val targetFrameDurationNs = (targetShutterNs + 5_000_000L).coerceIn(targetShutterNs, maxFrameDur.coerceAtLeast(targetShutterNs))
                 val baseIso = baseResult?.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 } ?: 1600
                 val baseExp = baseResult?.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0L } ?: 41_666_667L
-                val baseBudget = baseIso.toDouble() * baseExp.toDouble() * 1.5
-                val isoUpper = maxOf(minIso, minOf(maxIso, if (isTripod) 1600 else 2400))
+                val lightBoost = when {
+                    isAstro -> 6.0
+                    isTripod -> 4.0
+                    else -> 2.5
+                }
+                val baseBudget = baseIso.toDouble() * baseExp.toDouble() * lightBoost
+                val isoUpper = maxOf(minIso, minOf(maxIso, if (isTripod) 1600 else 3200))
                 val targetIso = (baseBudget / targetShutterNs.coerceAtLeast(1L).toDouble()).toInt()
                     .coerceIn(minIso, isoUpper)
                 builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
                 builder.set(CaptureRequest.CONTROL_AE_LOCK, false)
                 builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, targetShutterNs)
                 builder.set(CaptureRequest.SENSOR_SENSITIVITY, targetIso)
-                builder.set(CaptureRequest.SENSOR_FRAME_DURATION, targetShutterNs)
+                builder.set(CaptureRequest.SENSOR_FRAME_DURATION, targetFrameDurationNs)
                 PLog.i(
                     TAG,
-                    "Real Night Sight exposure override: shutter=${targetShutterNs / 1_000_000L}ms iso=$targetIso " +
-                        "(base=${baseExp / 1_000_000L}ms iso=$baseIso tripod=$isTripod)",
+                    "Real Night Sight exposure override: shutter=${targetShutterNs / 1_000_000L}ms " +
+                        "frameDur=${targetFrameDurationNs / 1_000_000L}ms iso=$targetIso " +
+                        "(base=${baseExp / 1_000_000L}ms iso=$baseIso tripod=$isTripod astro=$isAstro)",
                 )
             } else if (shouldSwitchToManualExposure) {
                 val lockedIso = baseResult?.get(CaptureResult.SENSOR_SENSITIVITY)
