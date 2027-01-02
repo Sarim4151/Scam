@@ -104,11 +104,21 @@ fun ProPhotoControlsSheet(
                                     if (data.iso > 0) viewModel.setIso(data.iso)
                                     if (data.shutterNs > 0L) viewModel.setShutterSpeed(data.shutterNs)
                                     if (data.wbKelvin in 2000..10000) viewModel.setAwbTemperature(data.wbKelvin)
+                                    if (data.zoomRatio >= 0.5f) viewModel.setZoomRatio(data.zoomRatio)
+                                    viewModel.setExposureCompensation(data.evComp)
                                     if (data.depthOn != viewModel.isDepthEnabledForCurrentMode()) {
                                         viewModel.toggleDepthForMode()
                                     }
+                                    val nightOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.value.enabled
+                                    val engineApplied = !nightOn && (
+                                        camState.captureMode == com.hinnka.mycamera.video.CaptureMode.VIDEO ||
+                                            camState.isProfessionalMode
+                                        )
+                                    val note = if (!engineApplied && data.engineName.isNotBlank() && data.engineName != RawRenderingEngine.Standard.name) {
+                                        " — switch to Pro/Video/Macro to apply ${data.engineName}"
+                                    } else ""
                                     ProPhotoControlsStore.update(context) { it.copy(activeSlot = slot) }
-                                    Toast.makeText(context, "Recalled $slot (${data.engineName.ifBlank { "Current" }})", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Recalled $slot (${data.engineName.ifBlank { "Current" }})$note", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "Tap Save below to store $slot", Toast.LENGTH_SHORT).show()
                                 }
@@ -125,6 +135,8 @@ fun ProPhotoControlsSheet(
                                         iso = camState.iso,
                                         shutterNs = camState.shutterSpeed,
                                         wbKelvin = camState.actualAwbTemperature ?: camState.awbTemperature,
+                                        zoomRatio = camState.zoomRatio,
+                                        evComp = camState.exposureCompensation,
                                         depthOn = viewModel.isDepthEnabledForCurrentMode(),
                                     ),
                                 )

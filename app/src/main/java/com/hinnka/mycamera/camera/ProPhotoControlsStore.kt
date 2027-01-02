@@ -15,6 +15,8 @@ data class CustomModeSlotData(
     val iso: Int = 0,
     val shutterNs: Long = 0L,
     val wbKelvin: Int = 0,
+    val zoomRatio: Float = 0f,
+    val evComp: Int = 0,
     val depthOn: Boolean = false,
     val saved: Boolean = false,
 )
@@ -69,6 +71,8 @@ object ProPhotoControlsStore {
                     iso = sp.getInt("${slot}_iso", 0),
                     shutterNs = sp.getLong("${slot}_shutter", 0L),
                     wbKelvin = sp.getInt("${slot}_wb", 0),
+                    zoomRatio = sp.getFloat("${slot}_zoom", 0f),
+                    evComp = sp.getInt("${slot}_ev", 0),
                     depthOn = sp.getBoolean("${slot}_depth", false),
                     saved = sp.getBoolean("${slot}_saved", false),
                 )
@@ -123,6 +127,8 @@ object ProPhotoControlsStore {
                 .putInt("${saved.slot}_iso", saved.iso)
                 .putLong("${saved.slot}_shutter", saved.shutterNs)
                 .putInt("${saved.slot}_wb", saved.wbKelvin)
+                .putFloat("${saved.slot}_zoom", saved.zoomRatio)
+                .putInt("${saved.slot}_ev", saved.evComp)
                 .putBoolean("${saved.slot}_depth", saved.depthOn)
                 .putBoolean("${saved.slot}_saved", true)
                 .apply()
