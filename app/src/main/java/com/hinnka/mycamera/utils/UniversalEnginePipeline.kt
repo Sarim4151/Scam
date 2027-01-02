@@ -207,9 +207,10 @@ object UniversalEnginePipeline {
     }
 
     private fun boxBlurFloat(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+        val r = radius.coerceIn(1, 20)
+        com.hinnka.mycamera.nativebridge.RustImageEngine.boxBlurFloat(src, w, h, r)?.let { return it }
         val tmp = FloatArray(src.size)
         val dst = FloatArray(src.size)
-        val r = radius.coerceIn(1, 20)
         parallelRows(0, h) { yStart, yEnd ->
             for (y in yStart until yEnd) {
                 val row = y * w

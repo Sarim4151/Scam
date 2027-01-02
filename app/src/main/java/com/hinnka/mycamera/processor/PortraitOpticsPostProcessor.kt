@@ -161,6 +161,28 @@ object PortraitOpticsPostProcessor {
         val invH = 1f / h.toFloat().coerceAtLeast(1f)
         val edgeSoft = (0.14f + opts.hairFeather * 0.22f).coerceIn(0.12f, 0.42f)
 
+        if (selfieMasks == null && w.toLong() * h.toLong() <= 32_000_000L) {
+            val allPx = IntArray(w * h)
+            mutable.getPixels(allPx, 0, w, 0, 0, w, h)
+            val bgMode = when (opts.backgroundStyle) {
+                PortraitBackgroundStyle.NORMAL -> 0
+                PortraitBackgroundStyle.COLOR_POP -> 1
+                PortraitBackgroundStyle.BW_BACKGROUND -> 2
+                PortraitBackgroundStyle.STUDIO_DARK -> 3
+            }
+            val rustParams = floatArrayOf(
+                minV, span, edgeSoft, bgMode.toFloat(),
+                opts.specularBoost, if (opts.locaFringing) 1f else 0f,
+                if (opts.keyLightEnabled) 1f else 0f, opts.keyLightX, opts.keyLightY, opts.keyLightIntensity,
+                if (opts.rimLightEnabled) 1f else 0f, if (opts.rimLightWarm) 1f else 0f, opts.rimLightIntensity,
+                opts.eyeCatchlight,
+            )
+            if (com.hinnka.mycamera.nativebridge.RustImageEngine.portraitOpticsPassInPlace(allPx, w, h, dVals, dW, dH, rustParams)) {
+                mutable.setPixels(allPx, 0, w, 0, 0, w, h)
+                return mutable
+            }
+        }
+
         for (y in 0 until h) {
             mutable.getPixels(row, 0, w, 0, y, w, 1)
             val ny = y * invH

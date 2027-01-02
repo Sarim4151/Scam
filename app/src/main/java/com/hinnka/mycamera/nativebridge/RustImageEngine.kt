@@ -629,4 +629,51 @@ object RustImageEngine {
             nativeProColorGradeArgb(pixels, count, params, slices) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeBoxBlurFloat(
+        src: FloatArray,
+        dst: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+    ): Int
+
+    fun boxBlurFloat(src: FloatArray, width: Int, height: Int, radius: Int): FloatArray? {
+        if (!isAvailable || width <= 0 || height <= 0) return null
+        val n = width.toLong() * height.toLong()
+        if (n <= 0L || src.size.toLong() < n) return null
+        return runCatching {
+            val dst = FloatArray(n.toInt())
+            if (nativeBoxBlurFloat(src, dst, width, height, radius.coerceIn(1, 20)) == 1) dst else null
+        }.getOrNull()
+    }
+
+    @JvmStatic
+    private external fun nativePortraitOpticsPass(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        depthVals: FloatArray,
+        dWidth: Int,
+        dHeight: Int,
+        params: FloatArray,
+    ): Int
+
+    fun portraitOpticsPassInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        depthVals: FloatArray,
+        dWidth: Int,
+        dHeight: Int,
+        params: FloatArray,
+    ): Boolean {
+        if (!isAvailable || width <= 0 || height <= 0 || dWidth <= 0 || dHeight <= 0 || params.size < 14) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
+        if (depthVals.size.toLong() < dWidth.toLong() * dHeight.toLong()) return false
+        return runCatching {
+            nativePortraitOpticsPass(pixels, width, height, depthVals, dWidth, dHeight, params) == 1
+        }.getOrDefault(false)
+    }
 }

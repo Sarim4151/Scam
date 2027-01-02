@@ -2312,3 +2312,203 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+/// Parallel Rust (`rayon`) separable sliding-window box blur for float planes.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeBoxBlurFloat(
+    mut env: JNIEnv,
+    _class: JClass,
+    src_arr: jni::objects::JFloatArray,
+    dst_arr: jni::objects::JFloatArray,
+    width: jint,
+    height: jint,
+    radius: jint,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    let r = (radius as usize).clamp(1, 20);
+    let len = match w.checked_mul(h) {
+        Some(n) if n > 0 && n <= 48_000_000 => n,
+        _ => return 0,
+    };
+    let s_len = match env.get_array_length(&src_arr) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    let d_len = match env.get_array_length(&dst_arr) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    if s_len < len || d_len < len {
+        return 0;
+    }
+    let mut src = vec![0.0f32; len];
+    if env.get_float_array_region(&src_arr, 0, &mut src).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let mut tmp = vec![0.0f32; len];
+    tmp.par_chunks_mut(w).enumerate().for_each(|(y, row_out)| {
+        let row_off = y * w;
+        let mut sum = 0.0f32;
+        let mut count = 0usize;
+        for x in 0..w.min(r) {
+            sum += src[row_off + x];
+            count += 1;
+        }
+        for x in 0..w {
+            if x + r < w { sum += src[row_off + x + r]; count += 1; }
+            if x > r { sum -= src[row_off + x - r - 1]; count -= 1; }
+            row_out[x] = if count > 0 { sum / count as f32 } else { 0.0 };
+        }
+    });
+    let mut dst = vec![0.0f32; len];
+    // Transpose-free parallel vertical pass grouped by column strips
+    let chunk_w = 64usize;
+    let num_chunks = (w + chunk_w - 1) / chunk_w;
+    let col_results: Vec<(usize, Vec<f32>)> = (0..num_chunks)
+        .into_par_iter()
+        .map(|ci| {
+            let x0 = ci * chunk_w;
+            let x1 = (x0 + chunk_w).min(w);
+            let cw = x1 - x0;
+            let mut local = vec![0.0f32; cw * h];
+            for (lx, x) in (x0..x1).enumerate() {
+                let mut sum = 0.0f32;
+                let mut count = 0usize;
+                for y in 0..h.min(r) {
+                    sum += tmp[y * w + x];
+                    count += 1;
+                }
+                for y in 0..h {
+                    if y + r < h { sum += tmp[(y + r) * w + x]; count += 1; }
+                    if y > r { sum -= tmp[(y - r - 1) * w + x]; count -= 1; }
+                    local[y * cw + lx] = if count > 0 { sum / count as f32 } else { 0.0 };
+                }
+            }
+            (x0, local)
+        })
+        .collect();
+    for (x0, local) in col_results {
+        let cw = (x0 + chunk_w).min(w) - x0;
+        for y in 0..h {
+            let dst_off = y * w + x0;
+            let src_off = y * cw;
+            dst[dst_off..dst_off + cw].copy_from_slice(&local[src_off..src_off + cw]);
+        }
+    }
+    if env.set_float_array_region(&dst_arr, 0, &dst).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}
+
+/// Parallel Rust (`rayon`) depth-guided Portrait Optics pass (when selfie multiclass masks aren't used).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativePortraitOpticsPass(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    depth_vals: jni::objects::JFloatArray,
+    d_width: jint,
+    d_height: jint,
+    params: jni::objects::JFloatArray,
+) -> jint {
+    let (w, h) = (width as usize, height as usize);
+    let (dw, dh) = (d_width as usize, d_height as usize);
+    let len = match w.checked_mul(h) {
+        Some(n) if n > 0 && n <= 32_000_000 => n,
+        _ => return 0,
+    };
+    let dlen = match dw.checked_mul(dh) {
+        Some(n) if n > 0 && n <= 16_000_000 => n,
+        _ => return 0,
+    };
+    if env.get_array_length(&pixels).unwrap_or(0) as usize < len
+        || env.get_array_length(&depth_vals).unwrap_or(0) as usize < dlen
+        || env.get_array_length(&params).unwrap_or(0) as usize < 14
+    {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let mut cfg = [0.0f32; 14];
+    let mut d = vec![0.0f32; dlen];
+    let mut buf = vec![0i32; len];
+    if env.get_float_array_region(&params, 0, &mut cfg).is_err()
+        || env.get_float_array_region(&depth_vals, 0, &mut d).is_err()
+        || env.get_int_array_region(&pixels, 0, &mut buf).is_err()
+    {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let (min_v, span, edge_soft, bg_mode) = (cfg[0], cfg[1].max(1e-4), cfg[2], cfg[3] as i32);
+    let (spec_boost, loca, key_on, key_x, key_y, key_int) = (cfg[4], cfg[5] > 0.5, cfg[6] > 0.5, cfg[7], cfg[8], cfg[9]);
+    let (rim_on, rim_warm, rim_int, eye_pop) = (cfg[10] > 0.5, cfg[11] > 0.5, cfg[12], cfg[13]);
+    let (inv_w, inv_h) = (1.0 / (w.max(1) as f32), 1.0 / (h.max(1) as f32));
+    let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
+        let t = ((x - e0) / (e1 - e0).max(1e-4)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    buf.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let ny = y as f32 * inv_h;
+        let dy = ((ny * dh as f32) as usize).min(dh - 1);
+        let d_row = dy * dw;
+        for (x, px_ref) in row.iter_mut().enumerate() {
+            let nx = x as f32 * inv_w;
+            let dx = ((nx * dw as f32) as usize).min(dw - 1);
+            let near = ((d[d_row + dx] - min_v) / span).clamp(0.0, 1.0);
+            let bg = smoothstep(0.45 - edge_soft * 0.5, 0.45 + edge_soft * 0.5, 1.0 - near);
+            let fg = 1.0 - bg;
+            let px = *px_ref as u32;
+            let mut r = ((px >> 16) & 0xFF) as f32 / 255.0;
+            let mut g = ((px >> 8) & 0xFF) as f32 / 255.0;
+            let mut b = (px & 0xFF) as f32 / 255.0;
+            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if bg > 0.01 {
+                match bg_mode {
+                    1 => { let t = bg * 0.88; r += (luma - r) * t; g += (luma - g) * t; b += (luma - b) * t; }
+                    2 => { r += (luma - r) * bg; g += (luma - g) * bg; b += (luma - b) * bg; }
+                    3 => { let dim = 1.0 - bg * 0.58; r *= dim; g *= dim; b *= dim; }
+                    _ => {}
+                }
+                if spec_boost > 0.02 && luma > 0.68 {
+                    let lift = (luma - 0.68) * spec_boost * bg * 0.45;
+                    r += lift; g += lift; b += lift;
+                }
+            }
+            if loca {
+                let band = (1.0 - (bg - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+                if band > 0.2 { g += band * 0.022; r -= band * 0.010; b += band * 0.014; }
+            }
+            if key_on && fg > 0.05 {
+                let d2 = (nx - key_x) * (nx - key_x) + (ny - key_y) * (ny - key_y);
+                let gain = 1.0 + (-d2 / 0.22).exp() * key_int * 0.28 * fg;
+                r *= gain; g *= gain; b *= gain;
+            }
+            if rim_on && fg > 0.1 && bg > 0.15 {
+                let d2 = (nx - 0.80) * (nx - 0.80) + (ny - 0.30) * (ny - 0.30);
+                let rim = (-d2 / 0.30).exp() * (bg * fg * 4.0).clamp(0.0, 1.0) * rim_int * 0.42;
+                if rim_warm { r += rim * 1.15; g += rim * 0.85; b += rim * 0.50; }
+                else { r += rim * 0.55; g += rim * 0.90; b += rim * 1.25; }
+            }
+            if eye_pop > 0.02 && fg > 0.35 {
+                let pop = eye_pop * 0.14 * fg;
+                r += (r - 0.5) * pop; g += (g - 0.5) * pop; b += (b - 0.5) * pop;
+            }
+            let ri = (r.clamp(0.0, 1.0) * 255.0) as u32;
+            let gi = (g.clamp(0.0, 1.0) * 255.0) as u32;
+            let bi = (b.clamp(0.0, 1.0) * 255.0) as u32;
+            *px_ref = (0xFF00_0000 | (ri << 16) | (gi << 8) | bi) as i32;
+        }
+    });
+    if env.set_int_array_region(&pixels, 0, &buf).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}
