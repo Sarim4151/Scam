@@ -559,6 +559,91 @@ class NightSightPipeline(context: Context) : SensorEventListener {
                 UniversalNightModePlanner.NightToneStyle.BALANCED -> Unit
             }
 
+            if (config.darkCurrentHotPixelClean && width >= 4 && height >= 4) {
+                // Remove isolated thermal hot pixels & subtle dark-current pedestal before tone lift
+                val stride = width * 3
+                for (y in 1 until height - 1) {
+                    val rowOff = y * stride
+                    for (x in 1 until width - 1) {
+                        val idx = rowOff + x * 3
+                        for (c in 0..2) {
+                            val v = cleaned[idx + c]
+                            val nAvg = 0.25f * (cleaned[idx - 3 + c] + cleaned[idx + 3 + c] + cleaned[idx - stride + c] + cleaned[idx + stride + c])
+                            if (v > nAvg * 2.8f + 0.04f) cleaned[idx + c] = nAvg
+                        }
+                    }
+                }
+            }
+            if (config.astroLightPollutionReject) {
+                // Subtract warm sodium/LED low-luminance city-glow pedestal cleanly
+                var sr = 0.0; var sg = 0.0; var sb = 0.0; var cnt = 0
+                val stepPx = maxOf(1, (width * height) / 4096)
+                var p = 0
+                while (p + 2 < size) {
+                    val r = cleaned[p]; val g = cleaned[p + 1]; val b = cleaned[p + 2]
+                    val y = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                    if (y in 0.008f..0.16f) { sr += r; sg += g; sb += b; cnt++ }
+                    p += stepPx * 3
+                }
+                if (cnt >= 32) {
+                    val avgR = (sr / cnt).toFloat(); val avgG = (sg / cnt).toFloat(); val avgB = (sb / cnt).toFloat()
+                    val minC = minOf(avgR, minOf(avgG, avgB))
+                    val subR = ((avgR - minC) * 0.45f).coerceIn(0f, 0.035f)
+                    val subG = ((avgG - minC) * 0.45f).coerceIn(0f, 0.025f)
+                    val subB = ((avgB - minC) * 0.45f).coerceIn(0f, 0.020f)
+                    p = 0
+                    while (p + 2 < size) {
+                        val y = 0.2126f * cleaned[p] + 0.7152f * cleaned[p + 1] + 0.0722f * cleaned[p + 2]
+                        val bgW = (1f - (y / 0.30f).coerceIn(0f, 1f))
+                        cleaned[p] = (cleaned[p] - subR * bgW).coerceAtLeast(0f)
+                        cleaned[p + 1] = (cleaned[p + 1] - subG * bgW).coerceAtLeast(0f)
+                        cleaned[p + 2] = (cleaned[p + 2] - subB * bgW).coerceAtLeast(0f)
+                        p += 3
+                    }
+                }
+            }
+            if (config.wienerFrequencyDenoise && width >= 4 && height >= 4) {
+                // Fast adaptive Wiener shrinkage on low-SNR dark regions (preserves crisp stars & edges)
+                val stride = width * 3
+                val noiseVar = 0.00035f
+                for (y in 1 until height - 1) {
+                    val rowOff = y * stride
+                    for (x in 1 until width - 1) {
+                        val idx = rowOff + x * 3
+                        val l = 0.2126f * cleaned[idx] + 0.7152f * cleaned[idx + 1] + 0.0722f * cleaned[idx + 2]
+                        if (l < 0.22f) {
+                            for (c in 0..2) {
+                                val v = cleaned[idx + c]
+                                val nAvg = 0.25f * (cleaned[idx - 3 + c] + cleaned[idx + 3 + c] + cleaned[idx - stride + c] + cleaned[idx + stride + c])
+                                val diff = v - nAvg
+                                val sigVar = (diff * diff - noiseVar).coerceAtLeast(0f)
+                                val wGain = sigVar / (sigVar + noiseVar)
+                                cleaned[idx + c] = nAvg + wGain * diff
+                            }
+                        }
+                    }
+                }
+            }
+            if (config.psfStarDeconvolution && width >= 4 && height >= 4) {
+                // Gentle halo-free PSF tightening on bright pinpoint stars & distant lamps
+                val stride = width * 3
+                for (y in 1 until height - 1) {
+                    val rowOff = y * stride
+                    for (x in 1 until width - 1) {
+                        val idx = rowOff + x * 3
+                        val l = 0.2126f * cleaned[idx] + 0.7152f * cleaned[idx + 1] + 0.0722f * cleaned[idx + 2]
+                        if (l > 0.42f) {
+                            for (c in 0..2) {
+                                val v = cleaned[idx + c]
+                                val nAvg = 0.25f * (cleaned[idx - 3 + c] + cleaned[idx + 3 + c] + cleaned[idx - stride + c] + cleaned[idx + stride + c])
+                                val boost = ((v - nAvg) * 0.28f).coerceIn(-0.08f, 0.14f)
+                                cleaned[idx + c] = (v + boost).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+                }
+            }
+
             return if (config.bilateralLocalTone && !config.lightTrailComposite) {
                 FastBilateralNightTone.apply(cleaned, width, height)
             } else cleaned

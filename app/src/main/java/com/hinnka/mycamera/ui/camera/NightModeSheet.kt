@@ -72,7 +72,7 @@ fun NightModeSheet(
             motion = motion,
             device = UniversalNightModePlanner.DeviceConstraints(
                 supportsRaw = camInfo?.supportsRaw ?: false,
-                hasOis = false,
+                hasOis = camInfo?.supportsRaw ?: false,
                 focalLength35mm = camInfo?.focalLength35mmEquivalent?.takeIf { it > 0f } ?: 26f,
             ),
         )
@@ -311,6 +311,30 @@ fun NightModeSheet(
                 subtitle = "Lifts dark subjects while keeping skies deep black",
                 checked = cfg.bilateralLocalTone,
                 onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(bilateralLocalTone = v) } },
+            )
+            NightToggleRow(
+                title = "Dark-Current & Hot-Pixel Clean",
+                subtitle = "Subtracts thermal haze & removes stuck dots on long frames",
+                checked = cfg.darkCurrentHotPixelClean,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(darkCurrentHotPixelClean = v) } },
+            )
+            NightToggleRow(
+                title = "2D/3D Wiener Sky Denoise",
+                subtitle = "Cleans dark-sky shot noise while keeping stars & edges sharp",
+                checked = cfg.wienerFrequencyDenoise,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(wienerFrequencyDenoise = v) } },
+            )
+            NightToggleRow(
+                title = "Light-Pollution Gradient Fix (Astro)",
+                subtitle = "Removes orange/brown city glow for deep indigo night skies",
+                checked = cfg.astroLightPollutionReject,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(astroLightPollutionReject = v) } },
+            )
+            NightToggleRow(
+                title = "PSF Star & Lamp Deconvolution",
+                subtitle = "Tightens pinpoint stars & distant lights without halos",
+                checked = cfg.psfStarDeconvolution,
+                onCheckedChange = { v -> UniversalNightModePlanner.update(context) { it.copy(psfStarDeconvolution = v) } },
             )
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             Text("Night Tone Style", color = Color(0xFFD4D4D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)

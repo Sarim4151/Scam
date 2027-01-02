@@ -62,12 +62,16 @@ object UniversalNightModePlanner {
         val shadowCleanStrength: Float = 0.72f,
         val highlightGuard: Boolean = true,
         val chromaCleanup: Boolean = true,
-        val darkFrameSubtraction: Boolean = false,
+        val darkFrameSubtraction: Boolean = true,
         val redNightUi: Boolean = false,
         val darkShadingCorrection: Boolean = true,
         val motionRejectAlign: Boolean = true,
         val starFieldAlign: Boolean = true,
         val bilateralLocalTone: Boolean = true,
+        val darkCurrentHotPixelClean: Boolean = true,
+        val wienerFrequencyDenoise: Boolean = true,
+        val astroLightPollutionReject: Boolean = true,
+        val psfStarDeconvolution: Boolean = true,
         val toneStyle: NightToneStyle = NightToneStyle.BALANCED,
         val lightTrailComposite: Boolean = false,
         val infinityFocusLock: Boolean = false,
@@ -155,12 +159,16 @@ object UniversalNightModePlanner {
                 shadowCleanStrength = prefs.getFloat("shadow_clean", 0.72f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.72f,
                 highlightGuard = prefs.getBoolean("highlight_guard", true),
                 chromaCleanup = prefs.getBoolean("chroma_cleanup", true),
-                darkFrameSubtraction = prefs.getBoolean("dark_frame", false),
+                darkFrameSubtraction = prefs.getBoolean("dark_frame", true),
                 redNightUi = prefs.getBoolean("red_night_ui", false),
                 darkShadingCorrection = prefs.getBoolean("dark_shading", true),
                 motionRejectAlign = prefs.getBoolean("motion_reject", true),
                 starFieldAlign = prefs.getBoolean("star_align", true),
                 bilateralLocalTone = prefs.getBoolean("bilateral_tone", true),
+                darkCurrentHotPixelClean = prefs.getBoolean("dark_current_hot_pixel", true),
+                wienerFrequencyDenoise = prefs.getBoolean("wiener_denoise", true),
+                astroLightPollutionReject = prefs.getBoolean("light_pollution_reject", true),
+                psfStarDeconvolution = prefs.getBoolean("psf_star_deconv", true),
                 toneStyle = tone,
                 lightTrailComposite = prefs.getBoolean("light_trail", false),
                 infinityFocusLock = prefs.getBoolean("infinity_focus", false),
@@ -205,6 +213,10 @@ object UniversalNightModePlanner {
                 .putBoolean("motion_reject", next.motionRejectAlign)
                 .putBoolean("star_align", next.starFieldAlign)
                 .putBoolean("bilateral_tone", next.bilateralLocalTone)
+                .putBoolean("dark_current_hot_pixel", next.darkCurrentHotPixelClean)
+                .putBoolean("wiener_denoise", next.wienerFrequencyDenoise)
+                .putBoolean("light_pollution_reject", next.astroLightPollutionReject)
+                .putBoolean("psf_star_deconv", next.psfStarDeconvolution)
                 .putString("tone_style", next.toneStyle.name)
                 .putBoolean("light_trail", next.lightTrailComposite)
                 .putBoolean("infinity_focus", next.infinityFocusLock)
