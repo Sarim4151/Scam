@@ -605,16 +605,20 @@ float mtf_luma_mix(float per_layer, float per_layer_luma, float luma_blurred) {
 
 // srgb_encode
 float srgb_encode(float lin) {
-    float curve = 1.055 * pow(max(lin, 0.0031308), 1.0 / 2.4) - 0.055;
-    return lin <= 0.0031308 ? lin * 12.92
-        : (lin >= 1.0 ? 1.0 + (lin - 1.0) * (1.055 / 2.4) : curve);
+    float safe = lin > 0.0 ? lin : 0.0;
+    float curve = 1.055 * pow(max(safe, 0.0031308), 1.0 / 2.4) - 0.055;
+    return safe > 0.0031308
+        ? (safe >= 1.0 ? 1.0 + (safe - 1.0) * (1.055 / 2.4) : curve)
+        : safe * 12.92;
 }
 
 // srgb_decode
 float srgb_decode(float coded) {
-    float curve = pow(max((coded + 0.055) / 1.055, 0.0), 2.4);
-    return coded <= 0.04045 ? coded / 12.92
-        : (coded >= 1.0 ? 1.0 + (coded - 1.0) / (1.055 / 2.4) : curve);
+    float safe = coded > 0.0 ? coded : 0.0;
+    float curve = pow(max((safe + 0.055) / 1.055, 1e-6), 2.4);
+    return safe > 0.04045
+        ? (safe >= 1.0 ? 1.0 + (safe - 1.0) / (1.055 / 2.4) : curve)
+        : safe / 12.92;
 }
 
 // host_transfer_encode_shaped

@@ -62,35 +62,37 @@ internal object OppoLumoToneShader {
                 rgb = applyEngineDcpLookTable(rgb, 0.75);
                 float y = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
 
-                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.11 contrast around 0.18
+                // Signature Hasselblad medium-format depth: velvety shadow toe + crisp 1.18 contrast around 0.18
                 if (y > 1e-5) {
-                    float shaped = 0.18 * pow(y / 0.18, 1.12) * (1.0 - 0.015 * exp(-y * 9.0));
+                    float shaped = 0.18 * pow(y / 0.18, 1.18) * (1.0 - 0.018 * exp(-y * 9.0));
                     rgb *= shaped / y;
                 }
-                vec3 gRgb = pow(max(clamp(rgb, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                float yPre = max(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0);
+                float sScale = yPre > 1.0 ? (1.0 / yPre) : 1.0;
+                vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2290, 0.6917, 0.0793));
-                vec3 gOut = max(mix(vec3(gY), gRgb, 1.14), vec3(0.0));
-                rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) + max(rgb - vec3(1.0), vec3(0.0))) * 1.03;
+                vec3 gOut = max(mix(vec3(gY), gRgb, 1.22), vec3(0.0));
+                rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4)) * 1.05;
                 // Subtle cool shadow / rich amber midtone split gated above true black so blacks stay neutral
                 float ySplit = clamp(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0, 1.0);
                 float shW = smoothstep(0.0, 0.025, ySplit) * (1.0 - smoothstep(0.025, 0.28, ySplit));
                 float mdW = 4.0 * ySplit * (1.0 - ySplit);
-                rgb += vec3(-0.002, 0.0, 0.0035) * shW + vec3(0.006, 0.0015, -0.005) * mdW;
+                rgb += vec3(-0.004, 0.0, 0.006) * shW + vec3(0.009, 0.002, -0.007) * mdW;
                 rgb = max(rgb, vec3(0.0));
 
-                // Extended Hasselblad medium-format shoulder rolloff: preserves midtones up to 0.62 linear.
+                // Extended Hasselblad medium-format shoulder rolloff
                 float lumaPost = dot(rgb, vec3(0.2290, 0.6917, 0.0793));
-                const float knee = 0.72;
-                const float ceiling = 1.0;
+                const float knee = 0.78;
+                const float ceiling = 1.04;
                 if (lumaPost > knee) {
                     float excess = lumaPost - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.74, 0.97, rolled) * 0.18;
+                    float desat = smoothstep(0.80, 1.02, rolled) * 0.14;
                     vec3 chromaDir = rgb / max(lumaPost, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0), desat) * rolled;
                 }
-                return fitDisplaySrgb(rgb);
+                return max(rgb, vec3(0.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

@@ -612,7 +612,11 @@ internal object FotufilmInputToneShader {
         engineUniforms = "uniform mat3 uOutputTransform;",
         engineFunctions = """
             vec3 applyEngineTone(vec3 color) {
-                return color;
+                return vec3(
+                    color.r > 0.0 ? color.r : 0.0,
+                    color.g > 0.0 ? color.g : 0.0,
+                    color.b > 0.0 ? color.b : 0.0
+                );
             }
         """.trimIndent(),
         includeAdobeProfilePipeline = false,

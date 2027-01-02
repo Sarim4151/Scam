@@ -20,7 +20,7 @@ object NoiseReductionLevel {
     const val HIGH_QUALITY = 2
     const val ZERO_SHUTTER_LAG = 3
     const val MINIMAL = 4
-    const val DEFAULT = HIGH_QUALITY
+    const val DEFAULT = FAST
 
     fun normalize(level: Int): Int = when (level) {
         OFF, FAST, HIGH_QUALITY, ZERO_SHUTTER_LAG, MINIMAL -> level

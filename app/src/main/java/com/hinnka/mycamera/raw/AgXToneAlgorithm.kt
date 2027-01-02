@@ -13,7 +13,7 @@ internal object AgXToneShader {
         const float DT_AGX_MIN_RANGE_EV = 0.2;
         const float DT_AGX_CURVE_GAMMA = 2.2;
         const float DT_AGX_PIVOT_Y = 0.4586564469;
-        const float DT_AGX_SLOPE = 3.0;
+        const float DT_AGX_SLOPE = 3.45;
         const float DT_AGX_HUE_MIX = 0.6;
 
         vec3 agxSanitize(vec3 color) {
@@ -33,9 +33,9 @@ internal object AgXToneShader {
 
         vec3 agxRenderingToBase(vec3 color) {
             return vec3(
-                dot(vec3(1.1203173359, -0.0999545154, -0.0203628205), color),
-                dot(vec3(-0.1213527019, 1.1417155224, -0.0203628205), color),
-                dot(vec3(-0.1213527019, -0.0999545154, 1.2213072173), color)
+                dot(vec3(1.1977722, -0.1318912, -0.0658811), color),
+                dot(vec3(-0.1714378, 1.3594584, -0.1880206), color),
+                dot(vec3(-0.1242714, -0.0970770, 1.2213483), color)
             );
         }
 
@@ -256,6 +256,9 @@ internal object AgXToneShader {
             vec3 renderingRgb = agxBaseToRendering(baseRgb);
             vec3 tonedRenderingRgb = agxToneMapping(renderingRgb);
             vec3 baseOut = agxRenderingToBase(tonedRenderingRgb);
+            baseOut = pow(max(baseOut, vec3(1e-6)), vec3(1.06));
+            float agxY = dot(baseOut, vec3(0.2627, 0.6780, 0.0593));
+            baseOut = max(mix(vec3(agxY), baseOut, 1.12), vec3(0.0));
             return gamutMapOklchToTarget(baseOut, uOutputTransform);
         }
     """.trimIndent()

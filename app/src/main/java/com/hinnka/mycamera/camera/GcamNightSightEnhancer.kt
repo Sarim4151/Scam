@@ -191,12 +191,13 @@ object GcamNightSightEnhancer {
         val maxEdge = maxOf(bounds.outWidth, bounds.outHeight)
         if (maxEdge <= 0) return false
         var sample = 1
-        while (maxEdge / sample > 4096) sample *= 2
+        while (maxEdge / sample > 5120) sample *= 2
 
         val src = BitmapFactory.decodeFile(
             photoFile.absolutePath,
             BitmapFactory.Options().apply {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
+                inMutable = true
                 inSampleSize = sample
             },
         ) ?: return false
@@ -293,13 +294,18 @@ object GcamNightSightEnhancer {
                 }
             }
 
-            val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
-                setPixels(px, 0, w, 0, 0, w, h)
+            val result = if (src.isMutable) {
+                src.setPixels(px, 0, w, 0, 0, w, h)
+                src
+            } else {
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                    setPixels(px, 0, w, 0, 0, w, h)
+                }
             }
-            out = result
+            out = if (result !== src) result else null
 
             val okWrite = FileOutputStream(tmp).use { fos ->
-                result.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(88, 98), fos)
+                result.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(90, 100), fos)
             }
             if (!okWrite || tmp.length() <= 1024L) return false
 

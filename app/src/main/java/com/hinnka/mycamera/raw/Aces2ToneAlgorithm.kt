@@ -20,9 +20,9 @@ internal object Aces2ToneShader {
             float aces2Tonescale(float y) {
                 // ACES 2.0 parametric Michaelis-Menten tonescale with exact asymptote 1.000
                 // Anchored: 0.18 -> 0.1800 linear (0.461 sRGB); smooth 6.5+ EV highlight rolloff (no hard clip).
-                const float n = 1.18;
-                const float t1 = 0.009;
-                const float s2 = 0.574810;
+                const float n = 1.24;
+                const float t1 = 0.011;
+                const float s2 = 0.513689;
                 if (y <= 1e-6) return 0.0;
                 float num = pow(y, n);
                 float ts = num / (num + s2);
@@ -46,13 +46,11 @@ internal object Aces2ToneShader {
                 float yOut = aces2Tonescale(yIn);
                 float J_out = okCbrt(yOut);
 
-                // 4. Analytical hue-locked colorfulness rolloff in highlights & deep shadows (guards bright blue LEDs)
-                float maxCh = max(rgb.r, max(rgb.g, rgb.b));
-                float hlDriver = max(J_out, maxCh / (maxCh + 1.0));
-                float hlRolloff = 1.0 - smoothstep(0.70, 0.995, hlDriver) * 0.85;
+                // 4. Analytical hue-locked colorfulness rolloff preserving mid/highlight chroma
+                float hlRolloff = 1.0 - smoothstep(0.80, 1.0, J_out) * 0.58;
                 float shRolloff = smoothstep(0.0, 0.12, J_out);
-                float chromaScale = (J_in > 1e-5) ? clamp(J_out / J_in, 0.55, 1.35) : 1.0;
-                float C_out = C_in * mix(1.0, chromaScale, 0.45) * hlRolloff * mix(0.75, 1.0, shRolloff);
+                float chromaScale = (J_in > 1e-5) ? clamp(J_out / J_in, 0.75, 1.25) : 1.0;
+                float C_out = C_in * mix(1.0, chromaScale, 0.55) * 1.06 * hlRolloff * mix(0.92, 1.0, shRolloff);
 
                 // 5. Reconstruct linear Rec.2020 & apply target-gamut OkLCh mapping (sRGB/P3 aware)
                 vec3 outRec2020 = oklabToLinearRec2020(vec3(J_out, hDir * C_out));

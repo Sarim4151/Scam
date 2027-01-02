@@ -158,10 +158,21 @@ object UniversalEnginePipeline {
     private fun screen(base: Float, glow: Float): Float =
         1f - (1f - base.coerceIn(0f, 1f)) * (1f - glow.coerceIn(0f, 1f))
 
+    private val rowWorkers: Int by lazy {
+        Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    }
+
+    private val rowExecutor: java.util.concurrent.ExecutorService by lazy {
+        val nextId = java.util.concurrent.atomic.AtomicInteger(1)
+        java.util.concurrent.Executors.newFixedThreadPool(rowWorkers) { r ->
+            Thread(r, "ScamFxRow-${nextId.getAndIncrement()}").apply { isDaemon = true }
+        }
+    }
+
     private fun parallelRows(fromY: Int, untilY: Int, block: (yStart: Int, yEnd: Int) -> Unit) {
         val total = untilY - fromY
         if (total <= 0) return
-        val workers = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+        val workers = rowWorkers
         if (total < 64 || workers <= 1) {
             block(fromY, untilY)
             return
@@ -177,7 +188,7 @@ object UniversalEnginePipeline {
                 continue
             }
             try {
-                Thread {
+                rowExecutor.execute {
                     try {
                         if (firstErr.get() == null) block(yStart, yEnd)
                     } catch (t: Throwable) {
@@ -185,7 +196,7 @@ object UniversalEnginePipeline {
                     } finally {
                         latch.countDown()
                     }
-                }.start()
+                }
             } catch (t: Throwable) {
                 firstErr.compareAndSet(null, t)
                 latch.countDown()
@@ -268,7 +279,7 @@ object UniversalEnginePipeline {
         val freeHeap = (maxHeap - (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
             .coerceAtLeast(32L * 1024L * 1024L)
         // Reserve room for Bitmap + IntArray + optional scratch IntArray (~36 bytes/px worst case)
-        val safeMaxPixels = (freeHeap / 36L).coerceIn(1_500_000L, 12_000_000L)
+        val safeMaxPixels = (freeHeap / 36L).coerceIn(1_500_000L, 20_000_000L)
         var sample = 1
         while ((rawW.toLong() / sample) * (rawH.toLong() / sample) > safeMaxPixels && sample < 8) {
             sample *= 2

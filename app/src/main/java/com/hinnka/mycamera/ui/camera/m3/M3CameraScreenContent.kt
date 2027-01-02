@@ -493,7 +493,11 @@ internal fun M3CameraLayout(
         }
         val nightPlannerOn = com.hinnka.mycamera.camera.UniversalNightModePlanner.config.collectAsState().value.enabled
         val isMacroEngineActive = activeGlassTab == GlassCameraTab.MACRO || activeMacroOn
-        val allowEngineSelector = !nightPlannerOn && (state.isProfessionalMode || isMacroEngineActive)
+        val allowEngineSelector = !nightPlannerOn && (
+            state.captureMode == CaptureMode.VIDEO ||
+                state.isProfessionalMode ||
+                isMacroEngineActive
+            )
         val showEngineFilmStrip = allowEngineSelector && engineFilmStripOpen
         LaunchedEffect(state.captureMode, state.isProfessionalMode) {
             when {

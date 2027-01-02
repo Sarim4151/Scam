@@ -177,8 +177,18 @@ internal object CanonToneShader {
                 ivec3 inputCode = ivec3(safeScaled);
                 vec3 encoded = vec3(canonYuvToRgb(canonRecipe(inputCode))) / 65535.0;
                 if (canonWord(0xf) == 1) {
-                    return uOutputTransform * mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
-                               step(vec3(0.04045), encoded));
+                    vec3 safeEnc = vec3(
+                        encoded.r > 0.0 ? encoded.r : 0.0,
+                        encoded.g > 0.0 ? encoded.g : 0.0,
+                        encoded.b > 0.0 ? encoded.b : 0.0
+                    );
+                    bvec3 isHigh = greaterThan(safeEnc, vec3(0.04045));
+                    vec3 upper = pow(max((safeEnc + 0.055) / 1.055, vec3(1e-6)), vec3(2.4));
+                    return uOutputTransform * vec3(
+                        isHigh.r ? upper.r : safeEnc.r / 12.92,
+                        isHigh.g ? upper.g : safeEnc.g / 12.92,
+                        isHigh.b ? upper.b : safeEnc.b / 12.92
+                    );
                 }
                 return uOutputTransform * canonIccToLinearSrgb(encoded);
             }

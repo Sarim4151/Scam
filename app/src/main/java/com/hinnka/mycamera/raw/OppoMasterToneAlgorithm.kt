@@ -80,7 +80,7 @@ internal object OppoMasterToneShader {
             // proproc_gamma_table.bin matches ST.2084 PQ (round(PQ(i / 65535) * 1023) for all 65536 entries).
             // Photon scene white corresponds to 1023/65535 in ProProc's base 10-bit PQ domain.
             vec3 masterGamma(vec3 x) {
-                vec3 l = clamp(x * (1023.0 / 65535.0), vec3(0.0), vec3(1.0));
+                vec3 l = clamp(x * (0.58 * 1023.0 / 65535.0), vec3(0.0), vec3(1.0));
                 vec3 lp = pow(max(l, vec3(1e-12)), vec3(0.1593017578125));
                 vec3 pq = pow((0.8359375 + 18.8515625 * lp) / (1.0 + 18.6875 * lp), vec3(78.84375));
                 return mix(vec3(0.0), pq, greaterThan(l, vec3(0.0)));
@@ -150,7 +150,9 @@ internal object OppoMasterToneShader {
                 float brightness = dot(vec3(masterTone(h.r), masterTone(h.g), masterTone(h.b)), y);
                 vec3 reference = mix(12.92 * light, 1.055010719 * pow(max(light, vec3(1e-7)), vec3(1.0 / 2.4)) - 0.055010719,
                                      greaterThanEqual(light, vec3(0.00304128256)));
-                vec3 encoded = clamp(brightness * reference / (dot(reference, y) + 1.1920929e-7), 0.0, 1.0);
+                vec3 scaled = max(brightness * reference / (dot(reference, y) + 1.1920929e-7), vec3(0.0));
+                float peak = max(scaled.r, max(scaled.g, scaled.b));
+                vec3 encoded = peak > 1.0 ? mix(clamp(scaled, 0.0, 1.0), scaled / peak, 0.70) : clamp(scaled, 0.0, 1.0);
                 // The shared output pass expects linear RGB and performs display encoding once.
                 return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
                            greaterThan(encoded, vec3(0.04045)));

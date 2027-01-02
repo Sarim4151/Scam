@@ -52,7 +52,11 @@ internal object LumixToneShader {
             }
 
             vec3 applyEngineTone(vec3 color) {
-                vec3 camera = clamp(color * uLumixStyleGain, 0.0, 1.0);
+                vec3 camera = vec3(
+                    color.r > 0.0 ? min(color.r * uLumixStyleGain, 1.0) : 0.0,
+                    color.g > 0.0 ? min(color.g * uLumixStyleGain, 1.0) : 0.0,
+                    color.b > 0.0 ? min(color.b * uLumixStyleGain, 1.0) : 0.0
+                );
                 vec3 shaped = vec3(lumixShape(camera.r), lumixShape(camera.g), lumixShape(camera.b));
                 vec3 encoded = clamp(mix(lumixCube(uLumixLow, shaped),
                                          lumixCube(uLumixHigh, shaped), uLumixHighWeight), 0.0, uLumixOutputClip);
@@ -60,8 +64,18 @@ internal object LumixToneShader {
                 // PhotoStyle already produces output code values. The shared pipeline expects
                 // linear sRGB and encodes once in RawSrgbPass. Decode here so neutral editing
                 // preserves those code values, including a deliberately flat V-Log preview.
-                return uOutputTransform * mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)),
-                           step(vec3(0.04045), encoded));
+                vec3 safeEnc = vec3(
+                    encoded.r > 0.0 ? encoded.r : 0.0,
+                    encoded.g > 0.0 ? encoded.g : 0.0,
+                    encoded.b > 0.0 ? encoded.b : 0.0
+                );
+                bvec3 isHigh = greaterThan(safeEnc, vec3(0.04045));
+                vec3 upper = pow(max((safeEnc + 0.055) / 1.055, vec3(1e-6)), vec3(2.4));
+                return uOutputTransform * vec3(
+                    isHigh.r ? upper.r : safeEnc.r / 12.92,
+                    isHigh.g ? upper.g : safeEnc.g / 12.92,
+                    isHigh.b ? upper.b : safeEnc.b / 12.92
+                );
             }
         """.trimIndent(),
     )

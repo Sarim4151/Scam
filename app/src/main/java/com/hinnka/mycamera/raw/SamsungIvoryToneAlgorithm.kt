@@ -46,30 +46,31 @@ internal object SamsungIvoryToneShader {
                     smoothstep(0.005, 0.03, yNorm);
                 float greenExcess = max((rgb.g - max(rgb.r, rgb.b)) * invY, 0.0);
                 float greenMask = smoothstep(0.08, 0.55, greenExcess) * smoothstep(0.005, 0.03, yNorm);
-                float sat = 1.10 - 0.08 * greenMask - 0.04 * skinMask;
-                vec3 gRgb = pow(max(clamp(rgb, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                float sat = 1.14 - 0.08 * greenMask - 0.04 * skinMask;
+                float sScale = yNorm > 1.0 ? (1.0 / yNorm) : 1.0;
+                vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
                 vec3 gOut = max(mix(vec3(gY), gRgb, sat), vec3(0.0));
-                rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) + max(rgb - vec3(1.0), vec3(0.0))) * 1.04;
+                rgb = (pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4)) * 1.05;
                 float yPost = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-                rgb += vec3(0.012, 0.005, -0.006) * (skinMask * (1.0 - hiMask * 0.5) * smoothstep(0.0, 0.03, yPost));
+                rgb += vec3(0.016, 0.008, -0.009) * (skinMask * (1.0 - hiMask * 0.5) * smoothstep(0.0, 0.03, yPost));
                 rgb = max(rgb, vec3(0.0));
 
-                // 4. Clean photographic highlight shoulder driven by peak channel (prevents saturated clipping)
+                // 4. Clean photographic highlight shoulder driven by peak channel
                 float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
                 float peak = max(rgb.r, max(rgb.g, rgb.b));
                 float driver = max(luma, peak);
-                const float knee = 0.74;
-                const float ceiling = 1.0;
+                const float knee = 0.78;
+                const float ceiling = 1.02;
                 if (driver > knee) {
                     float excess = driver - knee;
                     float head = ceiling - knee;
                     float rolled = knee + head * (excess / (excess + head));
-                    float desat = smoothstep(0.76, 0.98, rolled) * 0.16;
+                    float desat = smoothstep(0.80, 1.00, rolled) * 0.14;
                     vec3 chromaDir = rgb / max(driver, 1e-5);
                     rgb = mix(chromaDir, vec3(1.0, 0.99, 0.97), desat) * rolled;
                 }
-                return fitDisplaySrgb(rgb);
+                return max(rgb, vec3(0.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

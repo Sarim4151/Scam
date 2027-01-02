@@ -31,17 +31,12 @@ internal object OriginalToneShaders {
             }
             """
                 float chromaScale = $chromaExpr;
-                vec3 delta = (rgb / y - vec3(1.0)) * outY * chromaScale;
-                // Fit along the hue direction toward equal-channel grey instead of clipping channels.
-                float fit = 1.0;
-                for (int c = 0; c < 3; c++) {
-                    if (delta[c] > 0.0) {
-                        fit = min(fit, (1.0 - outY) / delta[c]);
-                    } else if (delta[c] < 0.0) {
-                        fit = min(fit, -outY / delta[c]);
-                    }
-                }
-                return uOutputTransform * (vec3(outY) + delta * clamp(fit, 0.0, 1.0));
+                vec3 scaled = max(rgb * (outY / y), vec3(0.0));
+                float sScale = outY > 1.0 ? (1.0 / outY) : 1.0;
+                vec3 gRgb = pow(max(clamp(scaled * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
+                vec3 gOut = max(mix(vec3(gY), gRgb, chromaScale), vec3(0.0));
+                return uOutputTransform * (pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4));
             """.trimIndent()
         }
 
@@ -73,23 +68,23 @@ internal object OriginalToneShaders {
     }
 
     val NEUTRAL_TONE_DEFINITION = buildDefinition(
-        Params(contrastPower = 1.0f, shoulderKnee = 0.80f),
+        Params(contrastPower = 1.08f, shoulderKnee = 0.84f, baseChromaScale = 1.06f),
     )
 
     val SOFT_PORTRAIT_DEFINITION = buildDefinition(
-        Params(contrastPower = 0.94f, shoulderKnee = 0.72f, baseChromaScale = 0.90f),
+        Params(contrastPower = 0.98f, shoulderKnee = 0.78f, baseChromaScale = 1.02f),
     )
 
     val SILVER_MONOCHROME_DEFINITION = buildDefinition(
-        Params(contrastPower = 1.08f, shoulderKnee = 0.80f, monochrome = true),
+        Params(contrastPower = 1.24f, shoulderKnee = 0.82f, monochrome = true),
     )
 
     val SONY_INSPIRED_NATURAL_DEFINITION = buildDefinition(
         Params(
-            contrastPower = 1.02f,
-            shoulderKnee = 0.76f,
-            baseChromaScale = 0.95f,
-            highlightDesaturation = 0.25f,
+            contrastPower = 1.12f,
+            shoulderKnee = 0.82f,
+            baseChromaScale = 1.12f,
+            highlightDesaturation = 0.12f,
         ),
     )
 }

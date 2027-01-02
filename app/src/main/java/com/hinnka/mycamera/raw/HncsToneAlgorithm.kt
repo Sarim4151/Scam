@@ -129,7 +129,11 @@ internal object HncsToneShader {
 
         vec3 hncsApplyFilmCurve(vec3 color) {
             float gain = max(uHncsFilmCurveGain, HNCS_EPSILON);
-            vec3 source = max(color, vec3(0.0)) / gain;
+            vec3 source = vec3(
+                color.r > 0.0 ? color.r : 0.0,
+                color.g > 0.0 ? color.g : 0.0,
+                color.b > 0.0 ? color.b : 0.0
+            ) / gain;
             return vec3(
                 hncsSampleFilmCurve(source.r),
                 hncsSampleFilmCurve(source.g),
@@ -145,6 +149,11 @@ internal object HncsToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
+            color = vec3(
+                color.r > 0.0 ? color.r : 0.0,
+                color.g > 0.0 ? color.g : 0.0,
+                color.b > 0.0 ? color.b : 0.0
+            );
             color = uHncsTargetCameraToHncs * color;
             if (uHncsDiagnosticStage == 1) {
                 return color;

@@ -2,13 +2,14 @@ package com.hinnka.mycamera.raw
 
 internal object DarktableSigmoidToneShader {
     val DARKTABLE_SIGMOID_COMBINED_FUNCTIONS = """
+        ${OklabGamutMapGlsl.GLSL_FUNCTIONS}
 
         const float DT_SIGMOID_WHITE_TARGET = 1.0;
-        const float DT_SIGMOID_PAPER_EXPOSURE = 0.354355423;
-        const float DT_SIGMOID_FILM_FOG = 0.00142637086;
-        const float DT_SIGMOID_FILM_POWER = 1.5;
+        const float DT_SIGMOID_PAPER_EXPOSURE = 0.209652;
+        const float DT_SIGMOID_FILM_FOG = 0.0008;
+        const float DT_SIGMOID_FILM_POWER = 1.80;
         const float DT_SIGMOID_PAPER_POWER = 1.0;
-        const float DT_SIGMOID_HUE_PRESERVATION = 1.0;
+        const float DT_SIGMOID_HUE_PRESERVATION = 0.85;
 
         vec3 desaturateNegativeValues(vec3 color) {
             float pixelAverage = max((color.r + color.g + color.b) / 3.0, 0.0);
@@ -126,7 +127,7 @@ internal object DarktableSigmoidToneShader {
         }
 
         vec3 applyEngineTone(vec3 color) {
-            return uOutputTransform * applyDarktableSigmoid(color);
+            return gamutMapOklchToTarget(applyDarktableSigmoid(color), uOutputTransform);
         }
     """.trimIndent()
 

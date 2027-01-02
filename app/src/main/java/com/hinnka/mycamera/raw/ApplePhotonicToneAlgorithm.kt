@@ -82,18 +82,20 @@ internal object ApplePhotonicToneShader {
                     smoothstep(0.005, 0.03, y);
                 float protect = 1.0 - 0.65 * skin;
 
-                // Perceptual gamma-space saturation so Apple colours pop cleanly while keeping skin true
-                vec3 gRgb = pow(max(clamp(rgb, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
+                // Perceptual gamma-space saturation with warm Photonic pop while keeping skin true & HDR intact
+                float yPre = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
+                float sScale = yPre > 1.0 ? (1.0 / yPre) : 1.0;
+                vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
-                float baseSat = mix(1.14, 1.04, skin);
-                vec3 gOut = max(mix(vec3(gY), gRgb, baseSat + uApplePhotographicStyle.z * 0.36 * protect), vec3(0.0));
-                rgb = pow(max(gOut, vec3(1e-6)), vec3(2.2)) + max(rgb - vec3(1.0), vec3(0.0));
+                float baseSat = mix(1.20, 1.06, skin);
+                vec3 gOut = max(mix(vec3(gY), gRgb, baseSat + uApplePhotographicStyle.z * 0.40 * protect), vec3(0.0));
+                rgb = pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(sScale, 1e-4);
                 float midGate = smoothstep(0.0, 0.04, y) * (1.0 - smoothstep(0.75, 0.98, y));
-                float w = uApplePhotographicStyle.y * protect * midGate;
+                float w = (uApplePhotographicStyle.y + 0.08) * protect * midGate;
                 rgb = max(rgb * (vec3(1.0) + vec3(0.10, 0.015, -0.10) * w), vec3(0.0));
-                rgb *= (1.03 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
+                rgb *= (1.05 + uApplePhotographicStyle.x * 0.18 * (1.0 - 0.3 * skin) * (1.0 - smoothstep(0.75, 0.96, y)));
 
-                return fitDisplaySrgb(rgb);
+                return max(rgb, vec3(0.0));
             }
 
             vec3 applyEngineTone(vec3 color) {

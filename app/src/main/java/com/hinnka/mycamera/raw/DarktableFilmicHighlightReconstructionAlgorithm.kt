@@ -19,6 +19,7 @@ object DarktableFilmicHighlightReconstructionShaders {
     private const val COMMON = """
         precision highp float;
         precision highp int;
+        precision highp sampler2D;
 
         in vec2 vTexCoord;
         out vec4 fragColor;

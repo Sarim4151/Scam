@@ -6842,9 +6842,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 // Publish an immediate neutral fallback plan so Leica/Canon/Lumix/HNCS never
                 // stay blank while waiting for the first frame's Camera2 WB metadata.
                 resolve(session.source.value)
-                // StateFlow conflates frame metadata while resolving so Auto WB changes cannot starve plan generation.
-                session.source.map { if (settings.engine.isLumix) it else it?.copy(iso = 100) }
-                    .distinctUntilChanged().collect { resolve(it) }
+                // Quantize WB gains to 2% steps so tiny live AWB jitter doesn't trigger expensive 65-cube LUT re-bakes.
+                session.source.map { src ->
+                    if (src == null) return@map null
+                    val qGains = src.whiteBalanceGains.map { g -> (g * 50f).toInt() / 50f }
+                    src.copy(
+                        whiteBalanceGains = qGains,
+                        iso = if (settings.engine.isLumix) src.iso else 100,
+                    )
+                }.distinctUntilChanged().collect { resolve(it) }
             } else {
                 resolve(null)
             }
@@ -10185,6 +10191,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             }
                             var bmp = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
                                 ?: return@runCatching
+                            val origDecodedW = bmp.width
+                            val origDecodedH = bmp.height
                             var modified = false
                             try {
                                 if (shouldRunHighIsoDenoise) {
@@ -10226,8 +10234,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                                     }
                                 }
                                 if (modified) {
-                                    // #4 Preserve full-res 12-50MP sharpness when AI runner processed a 1280px working frame
-                                    val origFileBmp = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
+                                    // Preserve full-res sharpness only when the AI runner actually downscaled bmp
+                                    // (skips a redundant full-res JPEG decode on 1:1 passes).
+                                    val wasDownscaled = bmp.width < origDecodedW || bmp.height < origDecodedH
+                                    val origFileBmp = if (wasDownscaled) {
+                                        android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, opts)
+                                    } else {
+                                        null
+                                    }
                                     val finalBmp = if (origFileBmp != null &&
                                         (origFileBmp.width > bmp.width || origFileBmp.height > bmp.height)
                                     ) {

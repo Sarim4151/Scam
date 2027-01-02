@@ -19,7 +19,11 @@ internal object SpektrafilmToneShader {
     /** Maps linear ProPhoto RGB through the film (and print) stages back to linear ProPhoto RGB. */
     val SPECTRAL_FILM_FUNCTIONS = """
         vec3 linearToProPhoto(vec3 color) {
-            vec3 clamped = max(color, vec3(0.0));
+            vec3 clamped = vec3(
+                color.r > 0.0 ? color.r : 0.0,
+                color.g > 0.0 ? color.g : 0.0,
+                color.b > 0.0 ? color.b : 0.0
+            );
             vec3 isHigh = step(vec3(0.001953125), clamped);
             vec3 lowPart = 16.0 * clamped;
             vec3 highPart = pow(max(clamped, vec3(1e-6)), vec3(1.0 / 1.8));
@@ -27,7 +31,11 @@ internal object SpektrafilmToneShader {
         }
 
         vec3 proPhotoToLinear(vec3 color) {
-            vec3 clamped = clamp(color, 0.0, 1.0);
+            vec3 clamped = vec3(
+                color.r > 0.0 ? min(color.r, 1.0) : 0.0,
+                color.g > 0.0 ? min(color.g, 1.0) : 0.0,
+                color.b > 0.0 ? min(color.b, 1.0) : 0.0
+            );
             vec3 isHigh = step(vec3(0.03125), clamped);
             vec3 lowPart = clamped / 16.0;
             vec3 highPart = pow(max(clamped, vec3(1e-6)), vec3(1.8));

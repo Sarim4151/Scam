@@ -379,39 +379,39 @@ internal object AdobeCurveToneShader {
     """.trimIndent()
     val ADOBE_COMBINED_FUNCTIONS = """
         float encodeRgbTableGammaChannel(float value, int gammaMode) {
-            float v = clamp(value, 0.0, 1.0);
+            float v = value > 0.0 ? min(value, 1.0) : 0.0;
             if (gammaMode == 1) {
-                return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+                return v > 0.0031308 ? 1.055 * pow(max(v, 1e-6), 1.0 / 2.4) - 0.055 : v * 12.92;
             }
             if (gammaMode == 2) {
-                return v <= 0.0 ? 0.0 : pow(v, 1.0 / 1.8);
+                return v > 0.0 ? pow(max(v, 1e-6), 1.0 / 1.8) : 0.0;
             }
             if (gammaMode == 3) {
-                return v <= 0.0 ? 0.0 : pow(v, 1.0 / 2.2);
+                return v > 0.0 ? pow(max(v, 1e-6), 1.0 / 2.2) : 0.0;
             }
             if (gammaMode == 4) {
-                return v < 0.018053968510807
-                    ? 4.5 * v
-                    : 1.09929682680944 * pow(v, 0.45) - 0.09929682680944;
+                return v >= 0.018053968510807
+                    ? 1.09929682680944 * pow(max(v, 1e-6), 0.45) - 0.09929682680944
+                    : 4.5 * v;
             }
             return v;
         }
 
         float decodeRgbTableGammaChannel(float value, int gammaMode) {
-            float v = clamp(value, 0.0, 1.0);
+            float v = value > 0.0 ? min(value, 1.0) : 0.0;
             if (gammaMode == 1) {
-                return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4);
+                return v > 0.04045 ? pow(max((v + 0.055) / 1.055, 1e-6), 2.4) : v / 12.92;
             }
             if (gammaMode == 2) {
-                return v <= 0.0 ? 0.0 : pow(v, 1.8);
+                return v > 0.0 ? pow(max(v, 1e-6), 1.8) : 0.0;
             }
             if (gammaMode == 3) {
-                return v <= 0.0 ? 0.0 : pow(v, 2.2);
+                return v > 0.0 ? pow(max(v, 1e-6), 2.2) : 0.0;
             }
             if (gammaMode == 4) {
-                return v < 0.0812428582986315
-                    ? v / 4.5
-                    : pow((v + 0.09929682680944) / 1.09929682680944, 1.0 / 0.45);
+                return v >= 0.0812428582986315
+                    ? pow(max((v + 0.09929682680944) / 1.09929682680944, 1e-6), 1.0 / 0.45)
+                    : v / 4.5;
             }
             return v;
         }

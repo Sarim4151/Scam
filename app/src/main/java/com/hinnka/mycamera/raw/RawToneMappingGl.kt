@@ -345,8 +345,8 @@ object RawToneMappingGl {
     private const val FILMIC_OUTPUT_POWER = 3.614815775f
     private const val FILMIC_DISPLAY_BLACK = 0.0001517634f
     private const val FILMIC_DEFAULT_DYNAMIC_RANGE = 12.21f
-    private const val FILMIC_DEFAULT_CONTRAST = 1.433801098f
-    private const val FILMIC_LATITUDE = 0.0001f
+    private const val FILMIC_DEFAULT_CONTRAST = 1.62f
+    private const val FILMIC_LATITUDE = 0.25f
     private const val FILMIC_SAFETY_MARGIN = 0.01f
     private val BRADFORD_D65_TO_D50 = floatArrayOf(
         1.0478112f, 0.0228866f, -0.0501270f,

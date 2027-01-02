@@ -32,9 +32,9 @@ internal object OpenDrtToneShader {
 
                 // 3. Michaelis-Menten tone scale with exact asymptote 1.000 anchored at 0.18 -> 0.461 sRGB,
                 // open smooth shadows, and a broad gentle 6.5+ EV highlight shoulder (no hard clip).
-                const float contrast = 1.05;
-                const float flare = 0.005;
-                const float lp = 0.732806;
+                const float contrast = 1.20;
+                const float flare = 0.012;
+                const float lp = 0.547598;
                 float nPow = pow(norm, contrast);
                 float ts = nPow / (nPow + lp);
                 float toe = (ts * ts) / (ts + flare);
@@ -42,7 +42,7 @@ internal object OpenDrtToneShader {
 
                 // 4. Hue-preserving highlight desaturation / smooth chromaticity rolloff
                 vec3 ratio = insetRgb / norm;
-                float dechroma = smoothstep(0.48, 0.99, tonedNorm);
+                float dechroma = pow(smoothstep(0.56, 1.0, tonedNorm), 1.6) * 0.78;
                 vec3 desatRatio = mix(ratio, vec3(1.0), dechroma);
                 vec3 toned = desatRatio * tonedNorm;
 

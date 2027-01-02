@@ -16,6 +16,17 @@ import kotlin.math.min
  */
 object ZoomUpscaleEnhancer {
 
+    private val sharpenWorkers: Int by lazy {
+        Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    }
+
+    private val sharpenExecutor: java.util.concurrent.ExecutorService by lazy {
+        val nextId = java.util.concurrent.atomic.AtomicInteger(1)
+        java.util.concurrent.Executors.newFixedThreadPool(sharpenWorkers) { r ->
+            Thread(r, "ScamZoomSharp-${nextId.getAndIncrement()}").apply { isDaemon = true }
+        }
+    }
+
     private val EXIF_TAGS = listOf(
         ExifInterface.TAG_ORIENTATION,
         ExifInterface.TAG_MAKE,
@@ -123,7 +134,7 @@ object ZoomUpscaleEnhancer {
                 else -> 0.56f
             }
             val out = px.copyOf()
-            val workers = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+            val workers = sharpenWorkers
             val rowsPerWorker = ((h - 2) + workers - 1) / workers
             val latch = java.util.concurrent.CountDownLatch(workers)
             val firstErr = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
@@ -135,7 +146,7 @@ object ZoomUpscaleEnhancer {
                     continue
                 }
                 try {
-                    Thread {
+                    sharpenExecutor.execute {
                         try {
                             for (y in yStart until yEnd) {
                                 if (firstErr.get() != null) break
@@ -171,7 +182,7 @@ object ZoomUpscaleEnhancer {
                         } finally {
                             latch.countDown()
                         }
-                    }.start()
+                    }
                 } catch (t: Throwable) {
                     firstErr.compareAndSet(null, t)
                     latch.countDown()

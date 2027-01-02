@@ -99,7 +99,7 @@ internal object DarktableFilmicToneShader {
         vec3 applyDarktableFilmic(vec3 color) {
             vec3 naiveRgb = darktableFilmicRgbTone(color);
             vec3 maxRgb = darktableFilmicMaxRgbTone(color);
-            return 0.5 * naiveRgb + 0.5 * maxRgb;
+            return 0.55 * naiveRgb + 0.45 * maxRgb;
         }
 
         vec3 darktableFilmicBt2020ToLms(vec3 color) {
@@ -366,7 +366,7 @@ internal object DarktableFilmicToneShader {
             vec4 ychOriginal = darktableFilmicProfileRgbToYch(originalColor, false);
             vec4 ychFinal = darktableFilmicProfileRgbToYch(tonedColor, false);
 
-            ychFinal.y = min(ychOriginal.y, ychFinal.y);
+            ychFinal.y = mix(ychFinal.y, min(ychOriginal.y, ychFinal.y), 0.35);
             ychFinal.z = ychOriginal.z;
             ychFinal.w = ychOriginal.w;
             ychFinal.x = clamp(
@@ -374,7 +374,7 @@ internal object DarktableFilmicToneShader {
                 DT_FILMIC_Y_1931_TO_2006 * DT_FILMIC_DISPLAY_BLACK,
                 DT_FILMIC_Y_1931_TO_2006 * DT_FILMIC_DISPLAY_WHITE
             );
-            ychFinal = darktableFilmicDesaturateV4(ychOriginal, ychFinal, 0.0);
+            ychFinal = darktableFilmicDesaturateV4(ychOriginal, ychFinal, 0.18);
             ychFinal = darktableFilmicGamutCheckYrg(ychFinal);
 
             return darktableFilmicGamutCheckRgb(ychFinal, false);

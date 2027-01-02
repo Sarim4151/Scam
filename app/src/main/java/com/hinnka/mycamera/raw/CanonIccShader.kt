@@ -64,7 +64,7 @@ internal object CanonIccShader {
             return v > 6.0/29.0 ? v*v*v : (v-4.0/29.0)*(108.0/841.0);
         }
         float canonIccSrgbDecode(float v) {
-            return v <= 0.04045 ? v/12.92 : pow((v+0.055)/1.055,2.4);
+            return v > 0.04045 ? pow(max((v + 0.055) / 1.055, 1e-6), 2.4) : (v > 0.0 ? v / 12.92 : 0.0);
         }
         vec3 canonIccToLinearSrgb(vec3 rawRecipeRgbNormalized) {
             vec3 shaped;
