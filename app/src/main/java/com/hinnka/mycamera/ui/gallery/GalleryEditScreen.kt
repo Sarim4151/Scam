@@ -3372,11 +3372,8 @@ fun GalleryEditScreen(
                 context = context,
                 photoId = activePhotoId,
                 onApplyProject = { proj ->
-                    val baseBmp = originalBeforeAiBitmap ?: previewBitmap ?: return@GalleryLocalMaskDialog
+                    val baseBmp = pendingAiBitmap ?: previewBitmap ?: return@GalleryLocalMaskDialog
                     if (proj.adjustments.isEmpty()) {
-                        previewBitmap = baseBmp
-                        pendingAiBitmap = null
-                        pendingAiTag = null
                         return@GalleryLocalMaskDialog
                     }
                     aiRestoreScope.launch {
@@ -3384,6 +3381,9 @@ fun GalleryEditScreen(
                             com.hinnka.mycamera.gallery.LocalAdjustmentApplier.apply(baseBmp, proj)
                         }
                         if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = baseBmp
+                        aiUndoStack.add(baseBmp to "Local Masks")
+                        if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                        appliedAiSteps.add("Local Masks")
                         pendingAiBitmap = masked
                         pendingAiTag = "local_masks"
                         showingBeforeAi = false

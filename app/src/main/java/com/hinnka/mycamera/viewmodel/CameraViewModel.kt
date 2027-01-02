@@ -1624,6 +1624,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val snap = com.hinnka.mycamera.camera.CustomShootingBanks.load(getApplication(), slot) ?: return false
         runCatching { RawRenderingEngine.valueOf(snap.engineName) }.getOrNull()?.let { setRawColorEngine(it) }
         runCatching { AspectRatio.valueOf(snap.aspectRatioName) }.getOrNull()?.let { setAspectRatio(it) }
+        if (snap.lutId != null) setLut(snap.lutId)
         _colorBalanceParams.value = com.hinnka.mycamera.lut.ColorBalanceRgbParams(
             enabled = snap.cbEnabled,
             saturation = snap.cbSaturation,
@@ -11489,6 +11490,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         subjectAwareLightingEngine.close()
         autoSceneClassifier.close()
         com.hinnka.mycamera.ml.TfliteVisionModelRunner.closeAll()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            com.hinnka.mycamera.ml.SharedDepthEstimator.close()
+        }
         if (tiledRestorationRunnerInitialized) tiledRestorationRunner.close()
         if (gyroMotionPsfEstimatorInitialized) gyroMotionPsfEstimator.release()
         com.hinnka.mycamera.camera.LiveNovelFeaturesBridge.release()

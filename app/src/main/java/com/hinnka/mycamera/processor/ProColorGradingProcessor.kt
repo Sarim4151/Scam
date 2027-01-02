@@ -171,13 +171,25 @@ object ProColorGradingProcessor {
         if (p.isIdentity()) return src
         val w = src.width
         val h = src.height
-        val pixels = IntArray(w * h)
-        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        val bandRows = 256.coerceAtMost(h)
+        val band = IntArray(w * bandRows)
+        val outBmp = if (src.isMutable && src.config == Bitmap.Config.ARGB_8888) {
+            src.copy(Bitmap.Config.ARGB_8888, true) ?: return src
+        } else {
+            src.copy(Bitmap.Config.ARGB_8888, true) ?: return src
+        }
 
+        // Fast low-RAM auto-WB / auto-exposure estimation using a small scaled sample
         val wbGains = when (p.wbPreset) {
             WbRepairPreset.OFF -> floatArrayOf(1f, 1f, 1f)
             WbRepairPreset.AUTO -> {
-                val est = estimateShadesOfGrayGains(pixels, w, h)
+                val sampleW = min(w, 160)
+                val sampleH = min(h, 160)
+                val sampleBmp = if (w <= 160 && h <= 160) src else Bitmap.createScaledBitmap(src, sampleW, sampleH, false)
+                val spx = IntArray(sampleW * sampleH)
+                sampleBmp.getPixels(spx, 0, sampleW, 0, 0, sampleW, sampleH)
+                if (sampleBmp !== src && !sampleBmp.isRecycled) sampleBmp.recycle()
+                val est = estimateShadesOfGrayGains(spx, sampleW, sampleH)
                 val s = p.wbStrength.coerceIn(0f, 1f)
                 floatArrayOf(1f + (est[0] - 1f) * s, 1f + (est[1] - 1f) * s, 1f + (est[2] - 1f) * s)
             }
@@ -191,13 +203,18 @@ object ProColorGradingProcessor {
             }
         }
         val expCorr = if (p.autoExposureFix) {
-            (estimateAutoExposureDelta(pixels, w, h) + p.exposureCorrection).coerceIn(-1f, 1f)
+            val sampleW = min(w, 160)
+            val sampleH = min(h, 160)
+            val sampleBmp = if (w <= 160 && h <= 160) src else Bitmap.createScaledBitmap(src, sampleW, sampleH, false)
+            val spx = IntArray(sampleW * sampleH)
+            sampleBmp.getPixels(spx, 0, sampleW, 0, 0, sampleW, sampleH)
+            if (sampleBmp !== src && !sampleBmp.isRecycled) sampleBmp.recycle()
+            (estimateAutoExposureDelta(spx, sampleW, sampleH) + p.exposureCorrection).coerceIn(-1f, 1f)
         } else p.exposureCorrection.coerceIn(-1f, 1f)
 
         val activeSlices = p.slices.entries.filter {
             abs(it.value.hueShift) >= 0.003f || abs(it.value.sat) >= 0.005f || abs(it.value.density) >= 0.005f
         }
-        val out = IntArray(w * h)
         val wr = wbGains[0]; val wg = wbGains[1]; val wb = wbGains[2]
         val pivot = 0.18f
         val slope = p.cdlSlope; val offset = p.cdlOffset; val power = p.cdlPower
@@ -216,10 +233,14 @@ object ProColorGradingProcessor {
         val gG = -p.gainY * 0.18f
         val gB = -p.gainX * 0.26f + p.gainY * 0.10f
 
-        IntStream.range(0, h).parallel().forEach { y ->
-            val rowOff = y * w
-            for (x in 0 until w) {
-                val px = pixels[rowOff + x]
+        var y0 = 0
+        while (y0 < h) {
+            val rows = min(bandRows, h - y0)
+            outBmp.getPixels(band, 0, w, 0, y0, w, rows)
+            IntStream.range(0, rows).parallel().forEach { ry ->
+                val rowOff = ry * w
+                for (x in 0 until w) {
+                    val px = band[rowOff + x]
                 var r = srgbToLinLut[(px ushr 16) and 0xFF] * wr
                 var g = srgbToLinLut[(px ushr 8) and 0xFF] * wg
                 var b = srgbToLinLut[px and 0xFF] * wb
@@ -306,14 +327,17 @@ object ProColorGradingProcessor {
                 val outG = linearToSrgb(-1.26843800f * lF + 2.60975740f * mF - 0.34131940f * sF)
                 val outB = linearToSrgb(-0.00419609f * lF - 0.70341861f * mF + 1.70761470f * sF)
 
-                out[rowOff + x] = Color.argb(
-                    (px ushr 24) and 0xFF,
-                    (outR * 255f + 0.5f).toInt().coerceIn(0, 255),
-                    (outG * 255f + 0.5f).toInt().coerceIn(0, 255),
-                    (outB * 255f + 0.5f).toInt().coerceIn(0, 255),
-                )
+                    band[rowOff + x] = Color.argb(
+                        (px ushr 24) and 0xFF,
+                        (outR * 255f + 0.5f).toInt().coerceIn(0, 255),
+                        (outG * 255f + 0.5f).toInt().coerceIn(0, 255),
+                        (outB * 255f + 0.5f).toInt().coerceIn(0, 255),
+                    )
+                }
             }
+            outBmp.setPixels(band, 0, w, 0, y0, w, rows)
+            y0 += rows
         }
-        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+        return outBmp
     }
 }
