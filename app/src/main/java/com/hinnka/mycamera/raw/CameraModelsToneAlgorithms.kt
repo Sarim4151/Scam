@@ -32,6 +32,18 @@ private val COMMON_HELPERS_GLSL = """
         return smoothstep(0.05, 0.45, ex) * smoothstep(0.005, 0.03, y);
     }
 
+    float cmBlueMask(vec3 rgb, float y) {
+        float invY = 1.0 / max(y, 1e-4);
+        float ex = max(rgb.b - max(rgb.r, rgb.g), 0.0) * invY;
+        return smoothstep(0.06, 0.42, ex) * smoothstep(0.01, 0.05, y);
+    }
+
+    float cmRedMask(vec3 rgb, float y) {
+        float invY = 1.0 / max(y, 1e-4);
+        float ex = max(rgb.r - max(rgb.g, rgb.b), 0.0) * invY;
+        return smoothstep(0.08, 0.42, ex) * smoothstep(0.01, 0.05, y);
+    }
+
     vec3 cmShoulder(vec3 rgb, float knee, float ceiling, float desatAmt, vec3 targetWhite) {
         float luma = dot(rgb, LUMA709);
         float peak = max(rgb.r, max(rgb.g, rgb.b));
@@ -106,6 +118,8 @@ internal object GooglePixelHdrToneShader {
                 rgb = cmPerceptualGrade(rgb, 1.22, 0.34, 0.43, 1.06, 1.18, 0.18, 0.72);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
+                float blue = cmBlueMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0) + vec3(-0.032, 0.016, 0.045) * blue), vec3(0.0));
                 rgb = cmSplitTone(rgb, vec3(-0.008, 0.001, 0.011) * (1.0 - 0.75 * skin), vec3(0.0), 0.24, 0.78);
                 rgb = cmShoulder(rgb, 0.84, 1.02, 0.10, vec3(1.0));
                 return max(rgb, vec3(0.0));
@@ -135,7 +149,12 @@ internal object NikonRichPortraitToneShader {
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
                 float green = cmGreenMask(rgb, y2);
-                rgb = max(rgb * (vec3(1.0) + vec3(0.036, 0.008, -0.022) * skin + vec3(0.018, 0.022, -0.024) * green), vec3(0.0));
+                float blue = cmBlueMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(0.036, 0.008, -0.022) * skin
+                    + vec3(0.018, 0.024, -0.024) * green
+                    + vec3(-0.014, 0.012, 0.028) * blue
+                ), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.82, 1.02, 0.10, vec3(1.004, 0.998, 0.988));
                 return max(rgb, vec3(0.0));
             }
@@ -163,8 +182,13 @@ internal object XiaomiLeicaAuthToneShader {
                 rgb = cmPerceptualGrade(rgb, 1.34, 0.46, 0.46, 0.92, 1.12, 0.12, 0.65);
                 float y2 = dot(rgb, LUMA709);
                 float green = cmGreenMask(rgb, y2);
-                float redMask = smoothstep(0.08, 0.38, (rgb.r - max(rgb.g, rgb.b)) / max(y2, 1e-4));
-                rgb = max(rgb * (vec3(1.0) + vec3(0.065, -0.025, -0.025) * redMask - vec3(0.04, 0.01, -0.015) * green), vec3(0.0));
+                float blue = cmBlueMask(rgb, y2);
+                float redMask = cmRedMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(0.072, -0.028, -0.028) * redMask
+                    + vec3(-0.036, 0.008, -0.022) * green
+                    + vec3(-0.024, -0.010, 0.018) * blue
+                ), vec3(0.0));
                 rgb = cmSplitTone(rgb, vec3(-0.008, -0.004, 0.008), vec3(0.009, 0.004, -0.007), 0.24, 0.70);
                 rgb = cmShoulder(rgb, 0.80, 1.02, 0.10, vec3(1.0));
                 return max(rgb, vec3(0.0));
@@ -222,6 +246,12 @@ internal object FujifilmClassicChromeToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 rgb = cmPerceptualGrade(rgb, 1.20, 0.32, 0.45, 0.98, 0.84, 0.10, 0.55);
                 float y2 = dot(rgb, LUMA709);
+                float blue = cmBlueMask(rgb, y2);
+                float red = cmRedMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(-0.042, 0.032, 0.026) * blue   // signature Classic Chrome teal-cyan skies
+                    + vec3(-0.022, -0.004, -0.012) * red  // muted weathered editorial reds
+                ), vec3(0.0));
                 rgb = max(rgb + vec3(0.006, 0.009, 0.011) * (1.0 - smoothstep(0.0, 0.20, y2)), vec3(0.0));
                 rgb = cmSplitTone(rgb, vec3(-0.018, 0.004, 0.018), vec3(0.006, 0.002, -0.010), 0.34, 0.68);
                 rgb = cmShoulder(rgb, 0.76, 0.99, 0.16, vec3(1.0));
@@ -249,6 +279,13 @@ internal object FujifilmClassicNegToneShader {
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 rgb = cmPerceptualGrade(rgb, 1.36, 0.48, 0.44, 0.98, 1.18, 0.16, 0.55);
+                float y2 = dot(rgb, LUMA709);
+                float green = cmGreenMask(rgb, y2);
+                float red = cmRedMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(-0.030, 0.024, 0.018) * green  // Superia cyan-green foliage shift
+                    + vec3(0.048, -0.018, 0.010) * red    // classic amber-magenta reds
+                ), vec3(0.0));
                 rgb = cmSplitTone(rgb, vec3(-0.022, 0.012, 0.014), vec3(0.026, -0.004, -0.018), 0.34, 0.54);
                 rgb = cmShoulder(rgb, 0.78, 1.02, 0.14, vec3(1.01, 0.99, 0.96));
                 return max(rgb, vec3(0.0));
@@ -303,6 +340,12 @@ internal object RicohPositiveFilmToneShader {
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 rgb = cmPerceptualGrade(rgb, 1.42, 0.52, 0.44, 1.02, 1.30, 0.20, 0.55);
                 float y2 = dot(rgb, LUMA709);
+                float blue = cmBlueMask(rgb, y2);
+                float red = cmRedMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(0.045, -0.012, -0.018) * red   // bold slide reds
+                    + vec3(-0.024, 0.008, 0.052) * blue   // deep cobalt Ricoh skies
+                ), vec3(0.0));
                 rgb = max(rgb + vec3(0.004, 0.010, -0.008) * cmGreenMask(rgb, y2) * smoothstep(0.0, 0.05, y2), vec3(0.0));
                 rgb = cmShoulder(rgb, 0.84, 1.04, 0.08, vec3(1.0));
                 return max(rgb, vec3(0.0));
@@ -381,6 +424,13 @@ internal object Kodak2383ToneShader {
                 );
                 vec3 rgb = max(M * max(linearSrgb, vec3(0.0)), vec3(0.0));
                 rgb = cmPerceptualGrade(rgb, 1.36, 0.48, 0.44, 1.00, 1.22, 0.16, 0.50);
+                float y2 = dot(rgb, LUMA709);
+                float blue = cmBlueMask(rgb, y2);
+                float red = cmRedMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(-0.036, 0.028, 0.038) * blue   // Kodak 2383 deep cyan-teal skies
+                    + vec3(0.058, -0.022, -0.022) * red   // clean subtractive print crimson
+                ), vec3(0.0));
                 rgb = cmSplitTone(rgb, vec3(-0.022, 0.006, 0.020), vec3(0.028, 0.012, -0.026), 0.34, 0.52);
                 float chroma = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
                 if (chroma > 1e-5) {
@@ -462,6 +512,12 @@ internal object VivoX500ProMaxToneShader {
                 rgb = cmPerceptualGrade(rgb, 1.28, 0.40, 0.42, 1.08, 1.26, 0.20, 0.65);
                 float y2 = dot(rgb, LUMA709);
                 float skin = cmSkinMask(rgb, y2);
+                float blue = cmBlueMask(rgb, y2);
+                float green = cmGreenMask(rgb, y2);
+                rgb = max(rgb * (vec3(1.0)
+                    + vec3(-0.024, 0.022, 0.048) * blue   // ZEISS Vivid sky pop
+                    + vec3(-0.018, 0.032, -0.014) * green // lush vivo foliage
+                ), vec3(0.0));
                 // Crisp cool shadow depth + warm highlights (neutral-safe)
                 rgb = cmSplitTone(rgb, vec3(-0.012, 0.002, 0.014) * (1.0 - 0.72 * skin), vec3(0.014, 0.004, -0.010), 0.22, 0.68);
                 // Prevent high-chroma reds/oranges from turning neon
