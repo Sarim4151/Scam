@@ -1740,7 +1740,7 @@ internal fun M3CameraLayout(
                         val angle = (idx * 60.0) * Math.PI / 180.0
                         val cx = center.x + (r * kotlin.math.cos(angle)).toFloat()
                         val cy = center.y + (r * kotlin.math.sin(angle)).toFloat()
-                        drawCircle(color = if (csActive) Color.Black.copy(alpha = 0.82f) else col, radius = dotR, center = Offset(cx, cy))
+                        drawCircle(color = if (csActive) Color.Black.copy(alpha = 0.82f) else col, radius = dotR, center = androidx.compose.ui.geometry.Offset(cx, cy))
                     }
                 }
             }

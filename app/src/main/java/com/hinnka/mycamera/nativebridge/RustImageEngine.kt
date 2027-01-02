@@ -586,4 +586,47 @@ object RustImageEngine {
             ) == 1
         }.getOrDefault(false)
     }
+
+    @JvmStatic
+    private external fun nativeComputeLumaHistogram256(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strideStep: Int,
+        outBins: IntArray,
+    ): Int
+
+    fun computeLumaHistogram256(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        strideStep: Int = 1,
+        outBins: IntArray = IntArray(256),
+    ): IntArray? {
+        if (!isAvailable || width <= 0 || height <= 0 || outBins.size < 256) return null
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return null
+        return runCatching {
+            if (nativeComputeLumaHistogram256(pixels, width, height, strideStep.coerceAtLeast(1), outBins) == 1) outBins else null
+        }.getOrNull()
+    }
+
+    @JvmStatic
+    private external fun nativeProColorGradeArgb(
+        pixels: IntArray,
+        count: Int,
+        params: FloatArray,
+        slices: FloatArray,
+    ): Int
+
+    fun proColorGradeArgbInPlace(
+        pixels: IntArray,
+        count: Int,
+        params: FloatArray,
+        slices: FloatArray,
+    ): Boolean {
+        if (!isAvailable || count <= 0 || pixels.size < count || params.size < 20 || slices.size < 18) return false
+        return runCatching {
+            nativeProColorGradeArgb(pixels, count, params, slices) == 1
+        }.getOrDefault(false)
+    }
 }

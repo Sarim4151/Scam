@@ -233,10 +233,36 @@ object ProColorGradingProcessor {
         val gG = -p.gainY * 0.18f
         val gB = -p.gainX * 0.26f + p.gainY * 0.10f
 
+        val rustParams = floatArrayOf(
+            wr, wg, wb, expCorr,
+            slope, offset, power, contrast,
+            sat, density, skinProt,
+            lR, lG, lB,
+            mR, mG, mB,
+            gR, gG, gB,
+        )
+        val rustSlices = FloatArray(18)
+        for (vec in ColorSliceVector.entries) {
+            val adj = p.slices[vec]
+            if (adj != null) {
+                rustSlices[vec.ordinal * 3] = adj.hueShift
+                rustSlices[vec.ordinal * 3 + 1] = adj.sat
+                rustSlices[vec.ordinal * 3 + 2] = adj.density
+            }
+        }
+
         var y0 = 0
         while (y0 < h) {
             val rows = min(bandRows, h - y0)
             outBmp.getPixels(band, 0, w, 0, y0, w, rows)
+            val rustDone = com.hinnka.mycamera.nativebridge.RustImageEngine.proColorGradeArgbInPlace(
+                band, w * rows, rustParams, rustSlices,
+            )
+            if (rustDone) {
+                outBmp.setPixels(band, 0, w, 0, y0, w, rows)
+                y0 += rows
+                continue
+            }
             IntStream.range(0, rows).parallel().forEach { ry ->
                 val rowOff = ry * w
                 for (x in 0 until w) {

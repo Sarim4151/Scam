@@ -2085,3 +2085,230 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
         0
     }
 }
+
+/// Parallel Rust (`rayon`) 256-bin luminance histogram (zero Kotlin GC pressure).
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeComputeLumaHistogram256(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    stride_step: jint,
+    out_bins: JIntArray,
+) -> jint {
+    let w = width as usize;
+    let h = height as usize;
+    let step = (stride_step as usize).max(1);
+    let len = match w.checked_mul(h) {
+        Some(n) if n > 0 && n <= 64_000_000 => n,
+        _ => return 0,
+    };
+    let arr_len = match env.get_array_length(&pixels) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    let out_len = match env.get_array_length(&out_bins) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    if arr_len < len || out_len < 256 {
+        return 0;
+    }
+    let mut buf = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut buf).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let hist = buf
+        .par_chunks(16_384)
+        .fold(
+            || [0i32; 256],
+            |mut local, chunk| {
+                let mut i = 0usize;
+                while i < chunk.len() {
+                    let px = chunk[i] as u32;
+                    let r = (px >> 16) & 0xFF;
+                    let g = (px >> 8) & 0xFF;
+                    let b = px & 0xFF;
+                    let y = ((54 * r + 183 * g + 19 * b) >> 8) as usize;
+                    local[y.min(255)] += 1;
+                    i += step;
+                }
+                local
+            },
+        )
+        .reduce(
+            || [0i32; 256],
+            |mut a, b| {
+                for i in 0..256 {
+                    a[i] += b[i];
+                }
+                a
+            },
+        );
+    if env.set_int_array_region(&out_bins, 0, &hist).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}
+
+/// Parallel Rust (`rayon`) band-safe Pro Color Grading kernel:
+/// WB gains + smooth exposure recovery + ASC CDL + 0.18-pivot contrast +
+/// 3-way Lift/Gamma/Gain wheels + Oklab subtractive saturation / film density + skin protection.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeProColorGradeArgb(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    count: jint,
+    params: jni::objects::JFloatArray,
+    slices: jni::objects::JFloatArray,
+) -> jint {
+    let n = count as usize;
+    if n == 0 || n > 16_000_000 {
+        return 0;
+    }
+    let p_len = match env.get_array_length(&pixels) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    let cfg_len = match env.get_array_length(&params) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    let sl_len = match env.get_array_length(&slices) {
+        Ok(l) => l as usize,
+        Err(_) => { let _ = env.exception_clear(); return 0; }
+    };
+    if p_len < n || cfg_len < 20 || sl_len < 18 {
+        return 0;
+    }
+    let mut cfg = [0.0f32; 20];
+    if env.get_float_array_region(&params, 0, &mut cfg).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let mut sl = [0.0f32; 18];
+    if env.get_float_array_region(&slices, 0, &mut sl).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+    let mut buf = vec![0i32; n];
+    if env.get_int_array_region(&pixels, 0, &mut buf).is_err() {
+        let _ = env.exception_clear();
+        return 0;
+    }
+
+    let mut lut = [0.0f32; 256];
+    for i in 0..256 {
+        let v = i as f32 / 255.0;
+        lut[i] = if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    }
+    let (wr, wg, wb, exp_corr) = (cfg[0], cfg[1], cfg[2], cfg[3]);
+    let (slope, offset, power, contrast) = (cfg[4], cfg[5], cfg[6], cfg[7]);
+    let (sat, density, skin_prot) = (cfg[8], cfg[9], cfg[10]);
+    let (lr, lg, lb) = (cfg[11], cfg[12], cfg[13]);
+    let (mr, mg, mb) = (cfg[14], cfg[15], cfg[16]);
+    let (gr, gg, gb) = (cfg[17], cfg[18], cfg[19]);
+    let centers: [f32; 6] = [0.45, 0.92, 1.65, 2.48, -2.55, -1.65];
+    let widths: [f32; 6] = [0.50, 0.45, 0.50, 0.58, 0.55, 0.58];
+    let has_slices = sl.iter().any(|&v| v.abs() >= 0.003);
+    let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
+        let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let wrap_hue = |a: f32, b: f32| -> f32 {
+        let mut d = a - b;
+        let pi = std::f32::consts::PI;
+        let two_pi = 2.0 * pi;
+        while d > pi { d -= two_pi; }
+        while d < -pi { d += two_pi; }
+        d
+    };
+    let lin_to_srgb = |v: f32| -> f32 {
+        let c = v.clamp(0.0, 1.0);
+        if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+    };
+
+    buf.par_iter_mut().for_each(|px_ref| {
+        let px = *px_ref as u32;
+        let mut r = lut[((px >> 16) & 0xFF) as usize] * wr;
+        let mut g = lut[((px >> 8) & 0xFF) as usize] * wg;
+        let mut b = lut[(px & 0xFF) as usize] * wb;
+        if exp_corr.abs() >= 0.005 {
+            let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b).max(0.0);
+            let gain = if exp_corr > 0.0 {
+                let sw = 1.0 - smoothstep(0.08, 0.72, luma);
+                1.0 + exp_corr * (0.45 + 1.35 * sw)
+            } else {
+                let hw = smoothstep(0.18, 0.85, luma);
+                (1.0 + exp_corr * (0.28 + 0.42 * hw)).max(0.28)
+            };
+            r *= gain; g *= gain; b *= gain;
+        }
+        r = (r * slope + offset).max(0.0).powf(power);
+        g = (g * slope + offset).max(0.0).powf(power);
+        b = (b * slope + offset).max(0.0).powf(power);
+        if (contrast - 1.0).abs() >= 0.005 {
+            let pivot = 0.18f32;
+            r = pivot * (r.max(1e-6) / pivot).powf(contrast);
+            g = pivot * (g.max(1e-6) / pivot).powf(contrast);
+            b = pivot * (b.max(1e-6) / pivot).powf(contrast);
+        }
+        let lum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+        let ws = (1.0 - lum) * (1.0 - lum);
+        let wm = 4.0 * lum * (1.0 - lum);
+        let wh = lum * lum;
+        r = (r + lr * ws + mr * wm + gr * wh).max(0.0);
+        g = (g + lg * ws + mg * wm + gg * wh).max(0.0);
+        b = (b + lb * ws + mb * wm + gb * wh).max(0.0);
+
+        let lp = (0.41216561 * r + 0.53627521 * g + 0.05145757 * b).max(0.0).cbrt();
+        let mp = (0.21185911 * r + 0.68071896 * g + 0.10740658 * b).max(0.0).cbrt();
+        let sp = (0.08830979 * r + 0.28184787 * g + 0.63026136 * b).max(0.0).cbrt();
+        let mut o_l = 0.21045426 * lp + 0.79361779 * mp - 0.00407205 * sp;
+        let oa = 1.97799850 * lp - 2.42859221 * mp + 0.45059371 * sp;
+        let ob = 0.02590404 * lp + 0.78277177 * mp - 0.80867577 * sp;
+        let mut chroma = (oa * oa + ob * ob).sqrt();
+        let mut hue = if chroma > 1e-5 { ob.atan2(oa) } else { 0.0 };
+        let skin_w = 1.0 - smoothstep(0.18, 0.55, wrap_hue(hue, 0.92).abs());
+        chroma *= 1.0 + (sat - 1.0) * (1.0 - skin_prot * 0.45 * skin_w);
+        o_l -= chroma * density * 0.14 * (1.0 - skin_prot * 0.35 * skin_w);
+        if has_slices {
+            let mut dh = 0.0f32; let mut ds = 0.0f32; let mut dd = 0.0f32;
+            for i in 0..6 {
+                let d = wrap_hue(hue, centers[i]).abs();
+                if d < widths[i] {
+                    let wv = 1.0 - smoothstep(0.0, widths[i], d);
+                    dh += sl[i * 3] * wv;
+                    ds += sl[i * 3 + 1] * wv;
+                    dd += sl[i * 3 + 2] * wv;
+                }
+            }
+            hue += dh;
+            chroma *= (1.0 + ds).max(0.0);
+            o_l = (o_l - chroma * dd * 0.16).max(0.0);
+        }
+        let na = chroma * hue.cos();
+        let nb = chroma * hue.sin();
+        let ol = o_l.max(0.0);
+        let l3 = ol + 0.39633778 * na + 0.21580376 * nb;
+        let m3 = ol - 0.10556135 * na - 0.06385417 * nb;
+        let s3 = ol - 0.08948418 * na - 1.29148555 * nb;
+        let (lf, mf, sf) = (l3 * l3 * l3, m3 * m3 * m3, s3 * s3 * s3);
+        let out_r = (lin_to_srgb(4.07674166 * lf - 3.30771159 * mf + 0.23096993 * sf) * 255.0 + 0.5).clamp(0.0, 255.0) as u32;
+        let out_g = (lin_to_srgb(-1.26843800 * lf + 2.60975740 * mf - 0.34131940 * sf) * 255.0 + 0.5).clamp(0.0, 255.0) as u32;
+        let out_b = (lin_to_srgb(-0.00419609 * lf - 0.70341861 * mf + 1.70761470 * sf) * 255.0 + 0.5).clamp(0.0, 255.0) as u32;
+        *px_ref = ((px & 0xFF00_0000) | (out_r << 16) | (out_g << 8) | out_b) as i32;
+    });
+
+    if env.set_int_array_region(&pixels, 0, &buf).is_ok() {
+        1
+    } else {
+        let _ = env.exception_clear();
+        0
+    }
+}
