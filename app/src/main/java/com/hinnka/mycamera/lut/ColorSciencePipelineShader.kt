@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.update
  */
 data class ColorScienceParams(
     val panelOpen: Boolean = false,
-    val acesRgcEnabled: Boolean = true,
+    val acesRgcEnabled: Boolean = false,
     val cat16Strength: Float = 0.0f,        // 0..1
     val cat16WarmthShift: Float = 0.0f,     // -1 (cool/shade) .. +1 (warm/tungsten)
-    val lensMatchEnabled: Boolean = true,
-    val skinAnchorStrength: Float = 0.40f,  // 0..1
-    val highlightRollOff: Float = 0.35f,    // 0..1
+    val lensMatchEnabled: Boolean = false,
+    val skinAnchorStrength: Float = 0.0f,   // 0..1
+    val highlightRollOff: Float = 0.0f,     // 0..1
     val fpeDyeStrength: Float = 0.0f,       // 0..1
 ) {
     val isAnyActive: Boolean
@@ -71,26 +71,16 @@ object ColorSciencePipelineShader {
             return d;
         }
 
-        // 1. ACES 1.3 Reference Gamut Compression (soft parabolic pull above neutral distance threshold)
+        // 1. Fast algebraic ACES-style Reference Gamut Compression (zero pow() calls)
         vec3 sciAcesRgc(vec3 c) {
             float ach = max(c.r, max(c.g, c.b));
             if (ach <= 1e-5) return max(c, vec3(0.0));
             vec3 d = (ach - c) / ach;
             vec3 thr = vec3(0.815, 0.803, 0.880);
             vec3 lim = vec3(1.147, 1.264, 1.312);
-            vec3 cd;
-            for (int i = 0; i < 3; i++) {
-                float di = d[i];
-                float ti = thr[i];
-                float li = lim[i];
-                if (di <= ti) {
-                    cd[i] = di;
-                } else {
-                    float s = (li - ti) / pow(max(pow(max(1.0 - ti, 1e-5), -1.2) - 1.0, 1e-5), 0.8333333);
-                    float nd = (di - ti) / max(s, 1e-5);
-                    cd[i] = ti + s * nd / pow(max(1.0 + pow(max(nd, 0.0), 1.2), 1e-5), 0.8333333);
-                }
-            }
+            vec3 excess = max(d - thr, vec3(0.0));
+            vec3 span = max(lim - thr, vec3(0.05));
+            vec3 cd = min(d, thr) + span * (excess / (excess + span));
             return max(ach - cd * ach, vec3(0.0));
         }
 

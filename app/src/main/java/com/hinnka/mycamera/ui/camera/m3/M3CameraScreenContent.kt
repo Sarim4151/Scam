@@ -1703,6 +1703,48 @@ internal fun M3CameraLayout(
         val colorSliceState by com.hinnka.mycamera.lut.ColorSliceStore.state.collectAsState()
         val analogCreativeState by com.hinnka.mycamera.lut.AnalogCreativeStore.state.collectAsState()
         val liveBarBottomPad = if (isProTabActive) 268.dp else 196.dp
+        // Direct round transparent 6-vector ColorSlice button on the viewfinder
+        if (!stealthPureGlass && !moreBentoOpen && !showProLabSheet && !showSceneModesSheet && !vLightStudioOpen && activePanel == ActivePanel.NONE) {
+            val csActive = colorSliceState.isActive || colorSliceState.panelOpen
+            androidx.compose.foundation.layout.Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .zIndex(23f)
+                    .padding(end = 12.dp, top = 110.dp)
+                    .size(40.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(
+                        if (csActive) adaptiveAccent.copy(alpha = 0.82f)
+                        else Color.Black.copy(alpha = 0.32f),
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (csActive) adaptiveAccent else Color.White.copy(alpha = 0.35f),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                    )
+                    .clickable {
+                        com.hinnka.mycamera.lut.ColorScienceStore.update { it.copy(panelOpen = false) }
+                        com.hinnka.mycamera.lut.AnalogCreativeStore.update { it.copy(panelOpen = false) }
+                        com.hinnka.mycamera.lut.ColorSliceStore.update { it.copy(panelOpen = !it.panelOpen) }
+                    },
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
+                    val r = size.minDimension * 0.42f
+                    val dotR = size.minDimension * 0.13f
+                    val colors = listOf(
+                        Color(0xFFFF5252), Color(0xFFFFA06B), Color(0xFFFFD54F),
+                        Color(0xFF66BB6A), Color(0xFF26C6DA), Color(0xFF538DFF),
+                    )
+                    colors.forEachIndexed { idx, col ->
+                        val angle = (idx * 60.0) * Math.PI / 180.0
+                        val cx = center.x + (r * kotlin.math.cos(angle)).toFloat()
+                        val cy = center.y + (r * kotlin.math.sin(angle)).toFloat()
+                        drawCircle(color = if (csActive) Color.Black.copy(alpha = 0.82f) else col, radius = dotR, center = Offset(cx, cy))
+                    }
+                }
+            }
+        }
         com.hinnka.mycamera.ui.camera.LiveAnalogModesBar(
             visible = analogCreativeState.panelOpen && !stealthPureGlass,
             accentColor = adaptiveAccent,
