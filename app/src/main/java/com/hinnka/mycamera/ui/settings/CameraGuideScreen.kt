@@ -30,7 +30,7 @@ import com.hinnka.mycamera.ml.SceneDetectorBackend
 import com.hinnka.mycamera.ml.SubjectMaskBackend
 
 /**
- * Complete in-app reference guide explaining every camera mode, all 33 RAW rendering engines,
+ * Complete in-app reference guide explaining every camera mode, all 35 RAW rendering engines,
  * all 48 Pro Scene Modes, Concert/Macro/Night/Custom Modes, Video Tuning & Audio DSP,
  * all 14 Pro Lab tabs (with instant live search), every AI/computational model, Virtual Lighting
  * Studio, noise/detail tech, and performance/audit safeguards.
@@ -409,7 +409,7 @@ fun CameraGuideScreen(
                     "Zero-DCE" to "Lightweight neural-inspired curve enhancement that gently lifts dark shadows in low light.",
                     "Neural AWB" to "Adaptive white-balance correction that tames mixed indoor LED/tungsten color casts.",
                     "AI Restore" to "Imports a custom .tflite restoration/upscaling model (shows active model name when ready).",
-                    "Load / Save C1 & C2" to "Saves and recalls your complete custom shooting banks (engine, settings, mode setup) in 1 tap.",
+                    "Load / Save C1–C3" to "Saves and recalls your complete custom shooting banks (engine, LUT, zoom, EV, Video Log & settings) in 1 tap.",
                 ),
             )
 
@@ -622,7 +622,7 @@ fun CameraGuideScreen(
                 title = "New Features & Performance Upgrades",
                 accent = Color(0xFF22D3EE),
                 items = listOf(
-                    "Pro-Only Rendering Engines" to "Custom RAW rendering engines (Fotufilm, ACES2, AgX, Spektrafilm, etc.) now run strictly in Pro mode so normal Photo mode opens faster and shoots with minimal lag.",
+                    "Pro-Only Rendering Engines (Opt-In Photo)" to "Custom RAW rendering engines (Fotufilm, ACES2, AgX, Spektrafilm, etc.) default to Pro/Video/Macro so normal Photo mode opens faster, or enable 'Allow Engines in Photo Mode' to use them everywhere.",
                     "Faster RAW Pipeline (Zero Quality Loss)" to "Ports upstream bit-exact C++ RAW kernels, pooled denoise scratch textures, fused sharpening pass, uniform caching in Fotufilm, and guide-bitmap reuse across all engines.",
                     "8 New Glass & Editorial Frames" to "Added GeoTag, Liquid, Liquid Glass, Liquid Sand, Golden Glass Particles, Inset Glass, Camera Signature, and Editorial Lens Credit frames.",
                     "Auto Tone (AI 3D LUT)" to "Bundled Image-Adaptive 3D LUT model in Gallery → More → Auto Tone (AI 3D LUT) with preview-before-export.",

@@ -864,13 +864,10 @@ internal fun BoxScope.M3VideoAndPortraitOverlays(
             accentColor = adaptiveAccent,
             onUpdate = { next ->
                 viewModel.updateMacroModeState(next)
-                com.hinnka.mycamera.camera.ProLabStore.update { cur ->
-                    val updatedSet = if (next.enabled && next.aiModelEnabled && next.aiModelMode == "DEPTH_BOKEH") {
-                        cur.depthEnabledModes + "MACRO"
-                    } else {
-                        cur.depthEnabledModes - "MACRO"
-                    }
-                    cur.copy(depthEnabledModes = updatedSet)
+                val wantMacroDepth = next.enabled && next.aiModelEnabled && next.aiModelMode == "DEPTH_BOKEH"
+                val hasMacroDepth = "MACRO" in com.hinnka.mycamera.camera.ProLabStore.state.value.depthEnabledModes
+                if (wantMacroDepth != hasMacroDepth) {
+                    viewModel.toggleDepthForMode("MACRO")
                 }
             },
             onOpenFocusFusion = { viewModel.focusFusionSheetOpen.value = true },
