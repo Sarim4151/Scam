@@ -381,6 +381,7 @@ fun GalleryEditScreen(
     var pendingAiTag by remember(editSourcePhoto?.id) { mutableStateOf<String?>(null) }
     var showAiSplitSlider by remember(editSourcePhoto?.id) { mutableStateOf(false) }
     var showAiBrushEraser by remember(editSourcePhoto?.id) { mutableStateOf(false) }
+    var showProColorGradingSheet by remember(editSourcePhoto?.id) { mutableStateOf(false) }
     val appliedAiSteps = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<String>() }
     val aiUndoStack = remember(editSourcePhoto?.id) { androidx.compose.runtime.mutableStateListOf<Pair<android.graphics.Bitmap, String>>() }
 
@@ -1977,6 +1978,17 @@ fun GalleryEditScreen(
                                         )
                                     }
                                     DropdownMenuItem(
+                                        text = { Text("Pro Color Grade • WB/Exp Fix") },
+                                        enabled = !isRunningAiRestore && previewBitmap != null,
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showProColorGradingSheet = true
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = AppIcons.AutoAwesome, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("One-Tap Remaster (Auto Polish)") },
                                         enabled = !isRunningAiRestore && previewBitmap != null,
                                         onClick = {
@@ -3383,6 +3395,40 @@ fun GalleryEditScreen(
         }
     }
 
+    if (showProColorGradingSheet) {
+        val gradeSource = previewBitmap
+        if (gradeSource != null && !gradeSource.isRecycled) {
+            ProColorGradingSheet(
+                sourceBitmap = gradeSource,
+                onDismiss = { showProColorGradingSheet = false },
+                onApply = { gradeParams ->
+                    showProColorGradingSheet = false
+                    if (gradeParams.isIdentity()) return@ProColorGradingSheet
+                    isRunningAiRestore = true
+                    aiRestoreScope.launch {
+                        try {
+                            val outBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                com.hinnka.mycamera.processor.ProColorGradingProcessor.apply(gradeSource, gradeParams)
+                            }
+                            if (originalBeforeAiBitmap == null) originalBeforeAiBitmap = gradeSource
+                            aiUndoStack.add(gradeSource to "Pro Color Grade")
+                            if (aiUndoStack.size > 5) aiUndoStack.removeAt(0)
+                            appliedAiSteps.add("Pro Color Grade")
+                            pendingAiBitmap = outBmp
+                            pendingAiTag = "pro_color_grade"
+                            showingBeforeAi = false
+                            previewBitmap = outBmp
+                            Toast.makeText(context, "Color Grade applied — tap ✓ then Export", Toast.LENGTH_SHORT).show()
+                        } finally {
+                            isRunningAiRestore = false
+                        }
+                    }
+                },
+            )
+        } else {
+            showProColorGradingSheet = false
+        }
+    }
     if (showAiSplitSlider) {
         val beforeBmp = originalBeforeAiBitmap
         val afterBmp = pendingAiBitmap
