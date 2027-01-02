@@ -106,6 +106,11 @@ fun ProPhotoControlsSheet(
                                     if (data.wbKelvin in 2000..10000) viewModel.setAwbTemperature(data.wbKelvin)
                                     if (data.zoomRatio >= 0.5f) viewModel.setZoomRatio(data.zoomRatio)
                                     viewModel.setExposureCompensation(data.evComp)
+                                    if (data.videoLogName.isNotBlank()) {
+                                        com.hinnka.mycamera.video.VideoLogProfile.entries
+                                            .firstOrNull { it.name == data.videoLogName }
+                                            ?.let { viewModel.setVideoLogProfile(it) }
+                                    }
                                     if (data.depthOn != viewModel.isDepthEnabledForCurrentMode()) {
                                         viewModel.toggleDepthForMode()
                                     }
@@ -138,6 +143,7 @@ fun ProPhotoControlsSheet(
                                         wbKelvin = camState.actualAwbTemperature ?: camState.awbTemperature,
                                         zoomRatio = camState.zoomRatio,
                                         evComp = camState.exposureCompensation,
+                                        videoLogName = camState.videoConfig.logProfile.name,
                                         depthOn = viewModel.isDepthEnabledForCurrentMode(),
                                     ),
                                 )

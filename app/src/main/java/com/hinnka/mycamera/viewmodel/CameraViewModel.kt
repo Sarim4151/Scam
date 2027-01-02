@@ -10141,6 +10141,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
             val universalCfg = com.hinnka.mycamera.utils.UniversalEngineFxStore.state.value
             if (universalCfg.hasAnyActive(settings.state.zoomRatio)) {
+                val fxStartMs = android.os.SystemClock.elapsedRealtime()
                 val photoFile = GalleryManager.getPhotoFile(context, photoId)
                 withContext(Dispatchers.Default) {
                     runCatching {
@@ -10154,6 +10155,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                             subjectMaskW = maskSnap?.width ?: 0,
                             subjectMaskH = maskSnap?.height ?: 0,
                         )
+                        PLog.i(TAG, "Save timing: UniversalEngineFX ${photoId} took ${android.os.SystemClock.elapsedRealtime() - fxStartMs}ms")
                     }.onFailure { err ->
                         PLog.w(TAG, "Universal engine FX skipped for $photoId: ${err.message}")
                     }
@@ -10171,8 +10173,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Always run GCam-style Night Sight lift + shadow chroma cleanup on dark non-RAW frames
             // (fixes pitch-black ISO 8960 captures when auto exposure sets state.iso=100)
             if (!isRawCapture && !settings.preferences.phantomMode && nightPhotoFile != null && nightPhotoFile.exists() && nightPhotoFile.length() > 0L) {
+                val nsStartMs = android.os.SystemClock.elapsedRealtime()
                 withContext(Dispatchers.IO) {
-                    com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
+                    val ran = com.hinnka.mycamera.camera.GcamNightSightEnhancer.enhanceFileIfDark(
                         photoFile = nightPhotoFile,
                         isNightMode = nightCfg.enabled,
                         exifIso = effectiveIso,
@@ -10183,6 +10186,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         gyroMotionRadPerSec = nightSightPipeline.motionState.value.smoothedRadPerSec,
                         skinSafeFaceRestore = nightCfg.saliencyFaceAeEnabled,
                     )
+                    if (ran) {
+                        PLog.i(TAG, "Save timing: NightSight ${photoId} took ${android.os.SystemClock.elapsedRealtime() - nsStartMs}ms")
+                    }
                 }
             }
             val shouldRunNightAi = nightCfg.enabled && (nightCfg.autoAiNightV3 || effectiveIso >= 3200)

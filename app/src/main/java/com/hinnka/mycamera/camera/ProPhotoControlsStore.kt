@@ -17,6 +17,7 @@ data class CustomModeSlotData(
     val wbKelvin: Int = 0,
     val zoomRatio: Float = 0f,
     val evComp: Int = 0,
+    val videoLogName: String = "",
     val depthOn: Boolean = false,
     val saved: Boolean = false,
 )
@@ -74,6 +75,7 @@ object ProPhotoControlsStore {
                     wbKelvin = sp.getInt("${slot}_wb", 0),
                     zoomRatio = sp.getFloat("${slot}_zoom", 0f),
                     evComp = sp.getInt("${slot}_ev", 0),
+                    videoLogName = sp.getString("${slot}_vlog", "") ?: "",
                     depthOn = sp.getBoolean("${slot}_depth", false),
                     saved = sp.getBoolean("${slot}_saved", false),
                 )
@@ -132,6 +134,7 @@ object ProPhotoControlsStore {
                 .putInt("${saved.slot}_wb", saved.wbKelvin)
                 .putFloat("${saved.slot}_zoom", saved.zoomRatio)
                 .putInt("${saved.slot}_ev", saved.evComp)
+                .putString("${saved.slot}_vlog", saved.videoLogName)
                 .putBoolean("${saved.slot}_depth", saved.depthOn)
                 .putBoolean("${saved.slot}_saved", true)
                 .apply()
