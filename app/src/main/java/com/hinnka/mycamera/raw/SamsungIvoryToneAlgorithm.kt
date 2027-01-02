@@ -20,13 +20,16 @@ internal object SamsungIvoryToneShader {
                 vec3 rgb = max(linearSrgb, vec3(0.0));
                 float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 
-                // 1. Soft velvety tone curve anchored cleanly at middle gray (0.18 -> 0.18 linear)
-                //    with rich clean blacks (zero milky lift).
+                // 1. Soft velvety perceptual display-gamma S-curve (clean warm midtones & rich true blacks)
                 if (y > 1e-5) {
-                    float lifted = 0.18 * pow(y / 0.18, 1.02);
+                    float ySdr = min(y, 1.0);
+                    float yHead = max(y - 1.0, 0.0);
+                    float d = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                    float c = clamp((d - 0.43) * 1.12 + 0.43, 0.0, 1.0);
+                    float s = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
                     float matteToe = 0.002 * smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.22, y));
-                    float shaped = max(lifted + matteToe, 0.0);
-                    rgb *= shaped / y;
+                    float shaped = max(pow(max(s, 1e-6), 2.2) + yHead * 0.62 + matteToe, 0.0);
+                    rgb *= clamp(shaped / max(y, 1e-5), 0.0, 6.0);
                 }
 
                 // 2. Signature Samsung Ivory color balance:

@@ -18,7 +18,14 @@ internal object OriginalToneShaders {
         val shapeLine = if (params.contrastPower == 1.0f) {
             "float shaped = y;"
         } else {
-            "float shaped = 0.18 * pow(y / 0.18, ${params.contrastPower});"
+            """
+                float ySdr = min(y, 1.0);
+                float yHead = max(y - 1.0, 0.0);
+                float dG = pow(max(ySdr, 1e-6), 1.0 / 2.2);
+                float cG = clamp((dG - 0.42) * ${params.contrastPower} + 0.42, 0.0, 1.0);
+                float sG = mix(cG, cG * cG * (3.0 - 2.0 * cG), 0.24);
+                float shaped = max(pow(max(sG, 1e-6), 2.2) + yHead * 0.62, 0.0);
+            """.trimIndent()
         }
 
         val postShoulder = if (params.monochrome) {
