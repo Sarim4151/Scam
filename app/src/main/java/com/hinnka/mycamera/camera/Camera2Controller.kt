@@ -9842,12 +9842,12 @@ class Camera2Controller(private val context: Context) {
                 val maxIso = (isoRange?.upper ?: 6400).coerceAtLeast(minIso)
                 val isAstro = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.ASTRO
                 val isTripod = nightCfg.sceneMode == UniversalNightModePlanner.SceneMode.TRIPOD || isAstro
-                // Gather dramatically more real photons per frame (GCam Night Sight / Astro physics):
-                // Handheld OIS: 500ms/frame | Tripod: 2.0s/frame | Astro: 8.0s/frame (clamped to sensor max)
+                // Gather maximum real photons per frame (flagship Night Sight / GCam Astro physics):
+                // Handheld OIS: 800ms/frame | Tripod: 3.0s/frame | Astro: 12.0s/frame (clamped to sensor max)
                 val desiredShutterNs = when {
-                    isAstro -> 8_000_000_000L
-                    isTripod -> 2_000_000_000L
-                    else -> 500_000_000L
+                    isAstro -> 12_000_000_000L
+                    isTripod -> 3_000_000_000L
+                    else -> 800_000_000L
                 }
                 val targetShutterNs = desiredShutterNs.coerceIn(minExp, maxExp)
                 val maxFrameDur = chars?.get(CameraCharacteristics.SENSOR_INFO_MAX_FRAME_DURATION) ?: maxExp
@@ -9855,9 +9855,9 @@ class Camera2Controller(private val context: Context) {
                 val baseIso = baseResult?.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 } ?: 1600
                 val baseExp = baseResult?.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0L } ?: 41_666_667L
                 val lightBoost = when {
-                    isAstro -> 6.0
-                    isTripod -> 4.0
-                    else -> 2.5
+                    isAstro -> 8.0
+                    isTripod -> 5.0
+                    else -> 3.5
                 }
                 val baseBudget = baseIso.toDouble() * baseExp.toDouble() * lightBoost
                 val isoUpper = maxOf(minIso, minOf(maxIso, if (isTripod) 1600 else 3200))

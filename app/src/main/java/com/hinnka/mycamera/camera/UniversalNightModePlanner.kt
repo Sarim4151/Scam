@@ -257,12 +257,12 @@ object UniversalNightModePlanner {
         // Real GCam-style shutter ceilings: push shutter LONGER to gather photons and slash ISO noise!
         val focalSafe = max(24f, device.focalLength35mm)
         val reciprocalNs = (1_000_000_000.0 / focalSafe).toLong()
-        val oisBonus = if (device.hasOis) 4.0 else 1.5
+        val oisBonus = if (device.hasOis) 6.5 else 2.2
         val maxShutterNs = when {
-            config.sceneMode == SceneMode.ASTRO -> min(device.maxExposureNs, 12_000_000_000L) // up to 12s/frame
-            tier == StabilityTier.TRIPOD_ULTRA -> min(device.maxExposureNs, 3_000_000_000L)   // up to 3s/frame
-            tier == StabilityTier.HANDHELD_STEADY -> min(device.maxExposureNs, (reciprocalNs * oisBonus).toLong().coerceIn(66_666_667L, 500_000_000L)) // up to 0.5s with OIS
-            else -> min(device.maxExposureNs, (reciprocalNs * 1.25).toLong().coerceIn(25_000_000L, 100_000_000L))
+            config.sceneMode == SceneMode.ASTRO -> min(device.maxExposureNs, 16_000_000_000L) // up to 16s/frame (GCam Astro)
+            tier == StabilityTier.TRIPOD_ULTRA -> min(device.maxExposureNs, 4_000_000_000L)   // up to 4s/frame
+            tier == StabilityTier.HANDHELD_STEADY -> min(device.maxExposureNs, (reciprocalNs * oisBonus).toLong().coerceIn(125_000_000L, 1_000_000_000L)) // up to 1.0s handheld with OIS
+            else -> min(device.maxExposureNs, (reciprocalNs * 2.0).toLong().coerceIn(50_000_000L, 200_000_000L))
         }.coerceAtLeast(device.minExposureNs)
 
         val rawBaseExpNs = autoExposureNs.coerceIn(device.minExposureNs, device.maxExposureNs)
@@ -280,10 +280,10 @@ object UniversalNightModePlanner {
         }
         val evScale = Math.pow(2.0, evBias.toDouble())
         val lightBoost = when {
-            config.sceneMode == SceneMode.ASTRO -> 6.0
-            tier == StabilityTier.TRIPOD_ULTRA -> 4.0
-            tier == StabilityTier.HANDHELD_STEADY -> 2.5
-            else -> 1.5
+            config.sceneMode == SceneMode.ASTRO -> 8.0
+            tier == StabilityTier.TRIPOD_ULTRA -> 5.0
+            tier == StabilityTier.HANDHELD_STEADY -> 3.5
+            else -> 2.0
         }
         val totalExposureBudget = rawBaseExpNs.toDouble() * rawBaseIso.toDouble() * evScale * lightBoost
 
