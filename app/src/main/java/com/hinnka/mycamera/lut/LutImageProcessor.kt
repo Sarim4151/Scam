@@ -1846,7 +1846,7 @@ void main() {
                 toneBase.bind(program)
             }
         }
-        logInput.bind(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uInverseAcr3Texture"), textureUnit = 7)
+        logInput.bind(com.hinnka.mycamera.lut.GlUniformCache.loc(program, "uInverseAcr3Texture"), textureUnit = 4)
 
         // 设置纹理 uniform
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -3752,9 +3752,14 @@ void main() {
                         vTexCoord,
                         vec3(rY - cY, dY - cY, cY)
                     );
-                    if (uVLightEnabled <= 0.5 && (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001)) {
-                        vLit = applySubjectAwareSeparation(vLit, vTexCoord, 0.14, 0.18);
-                    }
+                    color.rgb = sanitizeColor(linearToSrgb(vLit));
+                } else if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                    vec3 vLit = applySubjectAwareSeparation(
+                        srgbToLinear(max(color.rgb, vec3(0.0))),
+                        vTexCoord,
+                        0.14,
+                        0.18
+                    );
                     color.rgb = sanitizeColor(linearToSrgb(vLit));
                 }
 

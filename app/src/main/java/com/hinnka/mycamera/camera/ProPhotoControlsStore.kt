@@ -91,6 +91,7 @@ object ProPhotoControlsStore {
                 autoHighIsoDenoise = sp.getBoolean("auto_high_iso_denoise", false),
                 vividColorBoost = sp.getBoolean("vivid_color_boost", false),
                 allowCustomEngineInPhoto = sp.getBoolean("allow_engine_in_photo", false),
+                activeSlot = sp.getString("active_slot", "") ?: "",
                 customSlots = slots,
             )
             loaded = true
@@ -113,6 +114,7 @@ object ProPhotoControlsStore {
                 .putBoolean("auto_high_iso_denoise", next.autoHighIsoDenoise)
                 .putBoolean("vivid_color_boost", next.vividColorBoost)
                 .putBoolean("allow_engine_in_photo", next.allowCustomEngineInPhoto)
+                .putString("active_slot", next.activeSlot)
                 .apply()
         }
     }

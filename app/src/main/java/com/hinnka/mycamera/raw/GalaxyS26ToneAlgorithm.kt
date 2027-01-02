@@ -68,7 +68,8 @@ internal object GalaxyS26ToneShader {
                 float satNatural = 1.24 + 0.08 * blueMask - 0.04 * greenMask - 0.08 * skinMask;
                 float satVivid = 1.44 + 0.12 * blueMask - 0.02 * greenMask - 0.14 * skinMask;
                 float sat = mix(satNatural, satVivid, vivid);
-                float sScale = yNorm > 1.0 ? (1.0 / yNorm) : 1.0;
+                float peakPre = max(rgb.r, max(rgb.g, rgb.b));
+                float sScale = peakPre > 1.0 ? (1.0 / peakPre) : 1.0;
                 vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
                 float gChroma = max(gRgb.r, max(gRgb.g, gRgb.b)) - min(gRgb.r, min(gRgb.g, gRgb.b));

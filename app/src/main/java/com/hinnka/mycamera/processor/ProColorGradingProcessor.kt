@@ -268,7 +268,7 @@ object ProColorGradingProcessor {
                 val ob = 0.02590404f * lp + 0.78277177f * mp - 0.80867577f * sp
 
                 var chroma = sqrt(oa * oa + ob * ob)
-                var hue = atan2(ob, oa)
+                var hue = if (chroma > 1e-5f) atan2(ob, oa) else 0f
 
                 // Skin protection window around ~53° (0.92 rad)
                 val skinW = 1f - smoothstep(0.18f, 0.55f, abs(wrapHueDiff(hue, ColorSliceVector.SKIN.centerRad)))
@@ -276,17 +276,23 @@ object ProColorGradingProcessor {
                 chroma *= globalSatScale
                 oL -= chroma * density * 0.14f * (1f - skinProt * 0.35f * skinW)
 
-                // 6-Vector ColorSlice
+                // 6-Vector ColorSlice (accumulate from unmodified hue to match live ColorSliceShader)
                 if (activeSlices.isNotEmpty()) {
+                    var dH = 0f
+                    var dS = 0f
+                    var dD = 0f
                     for ((vec, adj) in activeSlices) {
                         val d = abs(wrapHueDiff(hue, vec.centerRad))
                         if (d < vec.halfWidthRad) {
                             val wVec = 1f - smoothstep(0f, vec.halfWidthRad, d)
-                            hue += adj.hueShift * wVec
-                            chroma *= (1f + adj.sat * wVec).coerceAtLeast(0f)
-                            oL -= chroma * adj.density * 0.16f * wVec
+                            dH += adj.hueShift * wVec
+                            dS += adj.sat * wVec
+                            dD += adj.density * wVec
                         }
                     }
+                    hue += dH
+                    chroma *= (1f + dS).coerceAtLeast(0f)
+                    oL = max(0f, oL - chroma * dD * 0.16f)
                 }
 
                 val na = chroma * cos(hue)

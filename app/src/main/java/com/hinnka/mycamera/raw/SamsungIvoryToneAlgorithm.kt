@@ -50,7 +50,8 @@ internal object SamsungIvoryToneShader {
                 float greenExcess = max((rgb.g - max(rgb.r, rgb.b)) * invY, 0.0);
                 float greenMask = smoothstep(0.08, 0.55, greenExcess) * smoothstep(0.005, 0.03, yNorm);
                 float sat = 1.14 - 0.08 * greenMask - 0.04 * skinMask;
-                float sScale = yNorm > 1.0 ? (1.0 / yNorm) : 1.0;
+                float peakPre = max(rgb.r, max(rgb.g, rgb.b));
+                float sScale = peakPre > 1.0 ? (1.0 / peakPre) : 1.0;
                 vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
                 vec3 gOut = max(mix(vec3(gY), gRgb, sat), vec3(0.0));

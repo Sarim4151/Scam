@@ -202,7 +202,31 @@ fun SmartLabOverlay(
                         knL = Offset(cx - w * 0.10f, h * 0.66f); ftL = Offset(cx - w * 0.09f, h * 0.84f)
                         knR = Offset(cx + w * 0.10f, h * 0.66f); ftR = Offset(cx + w * 0.09f, h * 0.84f)
                     }
-                    else -> {
+                    PortraitPoseStyle.HERO_LOW -> {
+                        shL = Offset(cx - w * 0.13f, h * 0.34f); shR = Offset(cx + w * 0.13f, h * 0.34f)
+                        hipC = Offset(cx, h * 0.53f)
+                        elL = Offset(cx - w * 0.19f, h * 0.45f); haL = Offset(cx - w * 0.12f, h * 0.52f)
+                        elR = Offset(cx + w * 0.19f, h * 0.45f); haR = Offset(cx + w * 0.12f, h * 0.52f)
+                        knL = Offset(cx - w * 0.10f, h * 0.69f); ftL = Offset(cx - w * 0.13f, h * 0.86f)
+                        knR = Offset(cx + w * 0.10f, h * 0.69f); ftR = Offset(cx + w * 0.13f, h * 0.86f)
+                    }
+                    PortraitPoseStyle.LOOKING_BACK -> {
+                        shL = Offset(cx - w * 0.09f, h * 0.36f); shR = Offset(cx + w * 0.13f, h * 0.39f)
+                        hipC = Offset(cx + w * 0.02f, h * 0.56f)
+                        elL = Offset(cx - w * 0.11f, h * 0.47f); haL = Offset(cx - w * 0.06f, h * 0.54f)
+                        elR = Offset(cx + w * 0.16f, h * 0.49f); haR = Offset(cx + w * 0.10f, h * 0.56f)
+                        knL = Offset(cx - w * 0.04f, h * 0.71f); ftL = Offset(cx - w * 0.06f, h * 0.85f)
+                        knR = Offset(cx + w * 0.08f, h * 0.71f); ftR = Offset(cx + w * 0.10f, h * 0.85f)
+                    }
+                    PortraitPoseStyle.HANDS_POCKETS -> {
+                        shL = Offset(cx - w * 0.11f, h * 0.36f); shR = Offset(cx + w * 0.11f, h * 0.36f)
+                        hipC = Offset(cx, h * 0.55f)
+                        elL = Offset(cx - w * 0.16f, h * 0.46f); haL = Offset(cx - w * 0.07f, h * 0.56f)
+                        elR = Offset(cx + w * 0.16f, h * 0.46f); haR = Offset(cx + w * 0.07f, h * 0.56f)
+                        knL = Offset(cx - w * 0.06f, h * 0.70f); ftL = Offset(cx - w * 0.07f, h * 0.85f)
+                        knR = Offset(cx + w * 0.08f, h * 0.70f); ftR = Offset(cx + w * 0.11f, h * 0.85f)
+                    }
+                    PortraitPoseStyle.STANDING_RELAXED, else -> {
                         shL = Offset(cx - w * 0.11f, h * 0.36f); shR = Offset(cx + w * 0.11f, h * 0.36f)
                         hipC = Offset(cx, h * 0.55f)
                         elL = Offset(cx - w * 0.15f, h * 0.46f); haL = Offset(cx - w * 0.08f, h * 0.55f)

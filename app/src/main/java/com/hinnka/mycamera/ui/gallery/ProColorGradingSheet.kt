@@ -60,11 +60,19 @@ fun ProColorGradingSheet(
         }
     }
     var previewBmp by remember(thumbSource) { mutableStateOf(thumbSource) }
+    DisposableEffect(thumbSource, sourceBitmap) {
+        onDispose {
+            if (thumbSource !== sourceBitmap && !thumbSource.isRecycled) thumbSource.recycle()
+        }
+    }
     LaunchedEffect(params, thumbSource) {
         delay(35)
-        previewBmp = withContext(Dispatchers.Default) {
+        val next = withContext(Dispatchers.Default) {
             ProColorGradingProcessor.apply(thumbSource, params)
         }
+        val prev = previewBmp
+        previewBmp = next
+        if (prev !== thumbSource && prev !== next && !prev.isRecycled) prev.recycle()
     }
 
     ModalBottomSheet(

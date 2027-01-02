@@ -144,6 +144,9 @@ class DepthBokehProcessor(context: Context) {
         )
         PortraitDepthSidecarStore.save(baseDepth, appContext)
         val processed = result?.let { PortraitOpticsPostProcessor.applyIfNeeded(it, baseDepth, appContext) }
+        if (result != null && processed !== null && processed !== result && result !== originalImage && !result.isRecycled) {
+            result.recycle()
+        }
         val finishedAt = SystemClock.elapsedRealtime()
         PLog.d(TAG, "Lens blur pipeline: model=$depthModel depthCache=$depthFromCache " +
             "depth=${depthReadyAt - startedAt}ms subjectAndMatte=${renderStartedAt - depthReadyAt}ms " +
@@ -168,7 +171,7 @@ class DepthBokehProcessor(context: Context) {
             focusX = null,
             focusY = null,
             aperture = aperture,
-            bokehStyle = bokehStyle,
+            bokehStyle = PortraitOpticsPostProcessor.resolveBokehStyle(bokehStyle),
             portrait = PortraitBokehDepth.fromSegmentation(matte),
             restoreGrainSigma = grainSigma,
         )

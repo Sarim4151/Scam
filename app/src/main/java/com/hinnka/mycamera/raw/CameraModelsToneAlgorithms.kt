@@ -83,7 +83,8 @@ private val COMMON_HELPERS_GLSL = """
         // Apply saturation/vibrance in perceptual gamma space while preserving HDR headroom above 1.0!
         float yPost = max(dot(rgb, LUMA709), 0.0);
         float skin = cmSkinMask(rgb, yPost);
-        float scaleSdr = yPost > 1.0 ? (1.0 / yPost) : 1.0;
+        float peakPost = max(rgb.r, max(rgb.g, rgb.b));
+        float scaleSdr = peakPost > 1.0 ? (1.0 / peakPost) : 1.0;
         vec3 sdrRgb = clamp(rgb * scaleSdr, 0.0, 1.0);
         vec3 gRgb = pow(max(sdrRgb, vec3(1e-6)), vec3(1.0 / 2.2));
         float gY = dot(gRgb, LUMA709);

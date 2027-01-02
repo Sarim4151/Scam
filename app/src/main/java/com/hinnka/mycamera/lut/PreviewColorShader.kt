@@ -425,9 +425,14 @@ internal object PreviewColorShader {
                         uvCoord,
                         vec3(rY - cY, dY - cY, cY)
                     );
-                    if (uVLightEnabled <= 0.5 && (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001)) {
-                        vLit = applySubjectAwareSeparation(vLit, uvCoord, 0.14, 0.18);
-                    }
+                    color.rgb = sanitizeColor(linearToSrgb(vLit));
+                } else if (uSubjectMaskEnabled > 0.5 || uSubjectBgFalloff > 0.001) {
+                    vec3 vLit = applySubjectAwareSeparation(
+                        srgbToLinear(max(color.rgb, vec3(0.0))),
+                        uvCoord,
+                        0.14,
+                        0.18
+                    );
                     color.rgb = sanitizeColor(linearToSrgb(vLit));
                 }
 

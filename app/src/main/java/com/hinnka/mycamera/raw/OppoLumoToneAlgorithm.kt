@@ -72,8 +72,8 @@ internal object OppoLumoToneShader {
                     float linOut = max(pow(max(s, 1e-6), 2.2), 0.0) + yHead * 0.62;
                     rgb *= clamp(linOut / max(y, 1e-5), 0.0, 6.0);
                 }
-                float yPre = max(dot(rgb, vec3(0.2290, 0.6917, 0.0793)), 0.0);
-                float sScale = yPre > 1.0 ? (1.0 / yPre) : 1.0;
+                float peakPre = max(rgb.r, max(rgb.g, rgb.b));
+                float sScale = peakPre > 1.0 ? (1.0 / peakPre) : 1.0;
                 vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2290, 0.6917, 0.0793));
                 vec3 gOut = max(mix(vec3(gY), gRgb, 1.22), vec3(0.0));

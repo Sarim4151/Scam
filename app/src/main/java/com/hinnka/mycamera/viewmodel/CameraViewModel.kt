@@ -1279,7 +1279,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             nowOn = modeKey in nextSet
             cur.copy(
                 depthEnabledModes = nextSet,
-                universalDepthEnabled = nextSet.isNotEmpty() && cur.universalDepthEnabled,
+                universalDepthEnabled = nextSet.size == allDepthModes.size && cur.universalDepthEnabled,
             )
         }
         if (modeKey == "VIDEO" && !nowOn) {
@@ -1538,6 +1538,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (next && _vintageBokehProfile.value == com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
             _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.SWIRLY_HELIOS
             syncCreativeShadersToRenderers()
+        } else if (!next && _vintageBokehProfile.value != com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+            _vintageBokehProfile.value = com.hinnka.mycamera.lut.OpticalBokehProfile.OFF
+            syncCreativeShadersToRenderers()
         }
         syncLiveDepthLoop()
     }
@@ -1771,6 +1774,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (_vintageBokehProfile.value == profile) return
         _vintageBokehProfile.value = profile
         syncCreativeShadersToRenderers()
+        if (profile != com.hinnka.mycamera.lut.OpticalBokehProfile.OFF) {
+            syncLiveDepthLoop()
+        }
     }
 
     fun cycleSmartExifFrameStyle() {

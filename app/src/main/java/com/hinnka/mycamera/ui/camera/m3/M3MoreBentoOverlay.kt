@@ -124,12 +124,14 @@ internal fun BoxScope.M3MoreBentoOverlay(
             autoUprightEnabled = autoUprightOn,
             accentColor = adaptiveAccent,
             onMacroClick = {
+                UniversalNightModePlanner.update(context) { it.copy(enabled = false) }
                 onSelectGlassTab(GlassCameraTab.MACRO)
                 onCaptureModeSelected(CameraShootingMode.PHOTO)
                 viewModel.setMacroModeEnabled(true)
                 onDismiss()
             },
             onNightClick = {
+                viewModel.setMacroModeEnabled(false)
                 onSelectGlassTab(GlassCameraTab.NIGHT)
                 onCaptureModeSelected(CameraShootingMode.PHOTO)
                 onRawToneMappingParametersChange(rawToneMappingParameters.copy(usePhotonHdr = true))

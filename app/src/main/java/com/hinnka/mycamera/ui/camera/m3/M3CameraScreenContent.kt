@@ -1701,13 +1701,14 @@ internal fun M3CameraLayout(
             }
         }
         val colorSliceState by com.hinnka.mycamera.lut.ColorSliceStore.state.collectAsState()
+        val liveBarBottomPad = if (isProTabActive) 268.dp else 196.dp
         com.hinnka.mycamera.ui.camera.LiveColorScienceBar(
             visible = colorScienceState.panelOpen && !stealthPureGlass,
             accentColor = adaptiveAccent,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(24f)
-                .padding(bottom = 178.dp),
+                .padding(bottom = liveBarBottomPad),
         )
         com.hinnka.mycamera.ui.camera.LiveColorSliceBar(
             visible = colorSliceState.panelOpen && !stealthPureGlass,
@@ -1715,7 +1716,7 @@ internal fun M3CameraLayout(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(24f)
-                .padding(bottom = 178.dp),
+                .padding(bottom = liveBarBottomPad),
         )
 
         if (moreBentoOpen && !stealthPureGlass) {

@@ -94,8 +94,8 @@ object PortraitOpticsPostProcessor {
         val opts = PortraitOpticsStore.state.value
         return when {
             opts.vintageBokeh == PortraitVintageBokeh.HELIOS_44 ||
-                opts.vintageBokeh == PortraitVintageBokeh.PETZVAL ||
-                opts.bokehShape == PortraitBokehShape.HEART -> BokehStyle.BUBBLE
+                opts.vintageBokeh == PortraitVintageBokeh.PETZVAL -> BokehStyle.DEFAULT
+            opts.bokehShape == PortraitBokehShape.HEART -> BokehStyle.BUBBLE
             opts.vintageBokeh == PortraitVintageBokeh.NOCTILUX ||
                 opts.bokehShape == PortraitBokehShape.ANAMORPHIC_OVAL ||
                 opts.bokehShape == PortraitBokehShape.HEX_6 ||

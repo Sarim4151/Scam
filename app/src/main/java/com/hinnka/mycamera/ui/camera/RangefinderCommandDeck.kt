@@ -845,6 +845,10 @@ fun RangefinderMoreBentoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->
                     BentoCell("Load ${slot.label}", "Tap", false, accentColor, { onBankLoadClick(slot) }, Modifier.weight(1f))
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->
                     BentoCell("Save ${slot.label}", "Store", false, accentColor, { onBankSaveClick(slot) }, Modifier.weight(1f))
                 }
             }

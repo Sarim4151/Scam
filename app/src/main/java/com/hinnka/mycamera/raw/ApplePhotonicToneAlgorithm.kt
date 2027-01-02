@@ -88,8 +88,8 @@ internal object ApplePhotonicToneShader {
                 float protect = 1.0 - 0.65 * skin;
 
                 // Perceptual gamma-space saturation with warm Photonic pop while keeping skin true & HDR intact
-                float yPre = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
-                float sScale = yPre > 1.0 ? (1.0 / yPre) : 1.0;
+                float peakPre = max(rgb.r, max(rgb.g, rgb.b));
+                float sScale = peakPre > 1.0 ? (1.0 / peakPre) : 1.0;
                 vec3 gRgb = pow(max(clamp(rgb * sScale, 0.0, 1.0), vec3(1e-6)), vec3(1.0 / 2.2));
                 float gY = dot(gRgb, vec3(0.2126, 0.7152, 0.0722));
                 float baseSat = mix(1.20, 1.06, skin);

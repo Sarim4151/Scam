@@ -120,13 +120,22 @@ fun LiveColorSliceBar(
             }
 
             LiveSliceSlider("Hue", current.hueShift, -0.35f..0.35f, accentColor) { v ->
-                ColorSliceStore.update { it.withVector(selectedVec, current.copy(hueShift = v)) }
+                ColorSliceStore.update {
+                    val cur = it.vectors.getOrNull(selectedVec.index) ?: LiveSliceVec()
+                    it.withVector(selectedVec, cur.copy(hueShift = v))
+                }
             }
             LiveSliceSlider("Sat", current.sat, -0.8f..0.8f, accentColor) { v ->
-                ColorSliceStore.update { it.withVector(selectedVec, current.copy(sat = v)) }
+                ColorSliceStore.update {
+                    val cur = it.vectors.getOrNull(selectedVec.index) ?: LiveSliceVec()
+                    it.withVector(selectedVec, cur.copy(sat = v))
+                }
             }
             LiveSliceSlider("Density", current.density, -0.5f..0.8f, accentColor) { v ->
-                ColorSliceStore.update { it.withVector(selectedVec, current.copy(density = v)) }
+                ColorSliceStore.update {
+                    val cur = it.vectors.getOrNull(selectedVec.index) ?: LiveSliceVec()
+                    it.withVector(selectedVec, cur.copy(density = v))
+                }
             }
             LiveSliceSlider("Film Density", state.subtractiveDensity, 0f..1f, accentColor) { v ->
                 ColorSliceStore.update { it.copy(enabled = true, subtractiveDensity = v) }
