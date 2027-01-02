@@ -527,6 +527,9 @@ fun RangefinderMoreBentoSheet(
     onNeuralWbClick: () -> Unit = {},
     onImportRestorationClick: () -> Unit = {},
     onModelCatalogClick: () -> Unit = {},
+    depthModelEnabled: Boolean = false,
+    depthModelLabel: String = "OFF",
+    onDepthModelClick: () -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
     lensCorrectionEnabled: Boolean = false,
@@ -632,9 +635,9 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Export .cube", "33³ LUT", false, accentColor, onExportCubeLutClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
+                BentoCell("Depth Model", depthModelLabel, depthModelEnabled, accentColor, onDepthModelClick, Modifier.weight(1f))
+                BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
                 BentoCell("Import Depth", ".tflite 2GB", false, accentColor, onImportDepthModelClick, Modifier.weight(1f))
-                BentoCell("HDR+ Bracket", if (hdrBracketEnabled) "ON" else "OFF", hdrBracketEnabled, accentColor, onHdrBracketClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("Lens Cal.", "Gray Card", false, accentColor, onLensCalibrateClick, Modifier.weight(1f))
@@ -642,28 +645,31 @@ fun RangefinderMoreBentoSheet(
                 BentoCell("Model Links", "Download", false, accentColor, onModelCatalogClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
+                BentoCell("Teleprompter", if (teleprompterEnabled) "ON" else "OFF", teleprompterEnabled, accentColor, onTeleprompterClick, Modifier.weight(1f))
+                BentoCell("HDR+ Bracket", if (hdrBracketEnabled) "ON" else "OFF", hdrBracketEnabled, accentColor, onHdrBracketClick, Modifier.weight(1f))
                 BentoCell("Lens Corr.", if (lensCorrectionEnabled) "ON" else "OFF", lensCorrectionEnabled, accentColor, onLensCorrectionClick, Modifier.weight(1f))
-                BentoCell("Astro Mode", astroStackLabel, false, accentColor, onAstroStackClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Astro Mode", astroStackLabel, false, accentColor, onAstroStackClick, Modifier.weight(1f))
                 BentoCell("Match Look", "Photo → .cube", false, accentColor, onMatchLookClick, Modifier.weight(1f))
                 BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
-                BentoCell("Blinkies", if (blinkiesEnabled) "R/B ON" else "OFF", blinkiesEnabled, accentColor, onBlinkiesClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Blinkies", if (blinkiesEnabled) "R/B ON" else "OFF", blinkiesEnabled, accentColor, onBlinkiesClick, Modifier.weight(1f))
                 BentoCell("Zoom Ramp", zoomRampLabel, zoomRampLabel != "OFF", accentColor, onZoomRampClick, Modifier.weight(1f))
                 BentoCell("Rack Focus", rackFocusLabel, rackFocusLabel != "OFF", accentColor, onRackFocusClick, Modifier.weight(1f))
-                BentoCell("Cine Guide", cineGuideLabel, cineGuideLabel != "OFF", accentColor, onCineGuideClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Cine Guide", cineGuideLabel, cineGuideLabel != "OFF", accentColor, onCineGuideClick, Modifier.weight(1f))
                 BentoCell("Auto Zoom SR", if (autoZoomSrEnabled) ">3x AI" else "OFF", autoZoomSrEnabled, accentColor, onAutoZoomSrClick, Modifier.weight(1f))
                 BentoCell("Auto ESRGAN", if (autoSuperResEnabled) "ON • Auto" else "OFF", autoSuperResEnabled, accentColor, onAutoSuperResClick, Modifier.weight(1f))
-                BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell("Red Night", if (redNightUiEnabled) "ON" else "OFF", redNightUiEnabled, Color(0xFFFF3B30), onRedNightUiClick, Modifier.weight(1f))
                 BentoCell("Zero-DCE", if (zeroDceEnabled) "ON" else "OFF", zeroDceEnabled, accentColor, onZeroDceClick, Modifier.weight(1f))
                 BentoCell("Neural AWB", if (neuralWbEnabled) "ON" else "OFF", neuralWbEnabled, accentColor, onNeuralWbClick, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("AI Restore", restorationBackendLabel, false, accentColor, onImportRestorationClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

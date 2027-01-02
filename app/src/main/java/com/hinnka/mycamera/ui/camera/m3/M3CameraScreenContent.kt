@@ -1887,6 +1887,16 @@ internal fun M3CameraLayout(
                         moreBentoOpen = false
                         showAiModelCatalog = true
                     },
+                    depthModelEnabled = remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
+                        viewModel.isDepthEnabledForCurrentMode()
+                    },
+                    depthModelLabel = remember(proLabState.depthEnabledModes, state.captureMode, state.isProfessionalMode, macroHudState.enabled, nightPlannerOn) {
+                        val modeKey = viewModel.currentDepthModeKey()
+                        if (viewModel.isDepthEnabledForCurrentMode()) "ON • $modeKey" else "OFF • $modeKey"
+                    },
+                    onDepthModelClick = {
+                        viewModel.toggleUniversalDepthModel()
+                    },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = {
                         val next = !liveDepthBokehOn

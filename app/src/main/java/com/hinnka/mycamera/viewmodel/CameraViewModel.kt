@@ -1283,6 +1283,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (modeKey == "VIDEO" && !nowOn) {
             com.hinnka.mycamera.video.VideoRecorder.latestDepthMask = null
         }
+        if (!nowOn && modeKey == currentDepthModeKey() && _liveDepthBokehEnabled.value) {
+            _liveDepthBokehEnabled.value = false
+        }
         syncLiveDepthLoop()
         syncCreativeShadersToRenderers()
         val app = getApplication<android.app.Application>()
@@ -1495,6 +1498,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             liveDepthJob = null
             subjectAwareLightingEngine.clearMask()
             com.hinnka.mycamera.ml.MediaPipeFaceMeshEngine.clear()
+            if (!state.value.isCapturing) {
+                viewModelScope.launch(Dispatchers.Default) {
+                    com.hinnka.mycamera.ml.SharedDepthEstimator.close()
+                }
+            }
         }
     }
 
