@@ -397,6 +397,32 @@ object RustImageEngine {
     }
 
     @JvmStatic
+    private external fun nativeNightToneLiftAndSkin(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+        skinRestore: Int,
+    ): Int
+
+    /**
+     * Fused parallel Rust (`rayon`) Night Sight LUT tone-lift + noise-floor cleanup + optional skin-safe balance.
+     */
+    fun nightToneLiftAndSkinInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+        skinRestore: Boolean,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 2 || height < 2 || lut.size < 256) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
+        return runCatching {
+            nativeNightToneLiftAndSkin(pixels, width, height, lut, if (skinRestore) 1 else 0) == 1
+        }.getOrDefault(false)
+    }
+
+    @JvmStatic
     private external fun nativeSnapHdrEdit(
         pixels: IntArray,
         width: Int,

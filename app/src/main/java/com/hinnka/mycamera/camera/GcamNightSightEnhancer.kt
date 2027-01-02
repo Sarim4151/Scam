@@ -248,9 +248,10 @@ object GcamNightSightEnhancer {
             val px = IntArray(n)
             src.getPixels(px, 0, w, 0, 0, w, h)
 
-            // 1. Apply Night Sight adaptive tone lift + subtle red/brown shadow-tint neutralization
-            //    Uses parallel Rust `rayon` kernel when available, with pure-Kotlin fallback.
-            if (!RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
+            // 1. Apply fused Night Sight adaptive tone lift + shadow-tint cleanup + optional skin-safe balance
+            //    in one parallel Rust `rayon` pass when available, with pure-Kotlin fallback.
+            val fusedRustOk = RustImageEngine.nightToneLiftAndSkinInPlace(px, w, h, lut, skinSafeFaceRestore)
+            if (!fusedRustOk && !RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
                 for (i in 0 until n) {
                     val c = px[i]
                     var r = lut[(c shr 16) and 0xFF]
@@ -271,8 +272,8 @@ object GcamNightSightEnhancer {
             // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup (covers up to 16.8 MP / 4096x4096)
             if (n.toLong() <= 16_800_000L) {
                 RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
-                // 2b. Optional skin-safe gentle highlight/chroma balance for night portraits
-                if (skinSafeFaceRestore) {
+                // 2b. Fallback skin-safe restore only when fused Rust kernel was unavailable
+                if (skinSafeFaceRestore && !fusedRustOk) {
                     applySkinSafeNightRestore(px, w, h)
                 }
                 // 3. Lightweight gyro-guided motion deblur when mild handheld shake occurred

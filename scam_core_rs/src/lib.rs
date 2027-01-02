@@ -1233,6 +1233,81 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
 }
 
 
+/// Parallel Rust (`rayon`) fused Night Sight LUT tone-lift + shadow tint cleanup + optional YCbCr skin-safe balance.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeNightToneLiftAndSkin(
+    env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    lut_arr: JIntArray,
+    skin_restore: jint,
+) -> jint {
+    if width < 2 || height < 2 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let lut_len = env.get_array_length(&lut_arr).unwrap_or(0) as usize;
+    if lut_len < 256 || env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
+    let mut lut = [0i32; 256];
+    if env.get_int_array_region(&lut_arr, 0, &mut lut).is_err() {
+        return 0;
+    }
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+    let do_skin = skin_restore != 0;
+
+    px.par_chunks_mut(w).for_each(|row| {
+        for p in row.iter_mut() {
+            let c = *p;
+            let orig_r = (c >> 16) & 0xFF;
+            let orig_g = (c >> 8) & 0xFF;
+            let orig_b = c & 0xFF;
+            let mut r = lut[orig_r as usize].clamp(0, 255);
+            let mut g = lut[orig_g as usize].clamp(0, 255);
+            let mut b = lut[orig_b as usize].clamp(0, 255);
+            let orig_max = orig_r.max(orig_g).max(orig_b);
+            if orig_max < 28 {
+                let y = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as i32;
+                r = (r * 25 + y * 75) / 100;
+                g = (g * 25 + y * 75) / 100;
+                b = (b * 25 + y * 75) / 100;
+            } else if do_skin {
+                let rf = r as f32;
+                let gf = g as f32;
+                let bf = b as f32;
+                let y = 0.299 * rf + 0.587 * gf + 0.114 * bf;
+                if y >= 28.0 && y <= 235.0 {
+                    let cb = 128.0 - 0.168736 * rf - 0.331264 * gf + 0.5 * bf;
+                    let cr = 128.0 + 0.5 * rf - 0.418688 * gf - 0.081312 * bf;
+                    if (77.0..=127.0).contains(&cb) && (133.0..=173.0).contains(&cr) {
+                        r = (rf * 0.94 + y * 0.06).round().clamp(0.0, 255.0) as i32;
+                        g = (gf * 0.96 + y * 0.04).round().clamp(0.0, 255.0) as i32;
+                        b = (bf * 0.94 + y * 0.06).round().clamp(0.0, 255.0) as i32;
+                    }
+                }
+            }
+            let a = (c >> 24) & 0xFF;
+            *p = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    if env.set_int_array_region(&pixels, 0, &px).is_ok() {
+        1
+    } else {
+        0
+    }
+}
+
 /// Parallel Rust (`rayon`) Snap-style HDR editor tone pass: Shadows, Highlights, Warmth, Vignette.
 /// Makes live slider dragging in Gallery Detail instant even at high resolution.
 #[no_mangle]
