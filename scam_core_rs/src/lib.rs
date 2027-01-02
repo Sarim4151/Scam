@@ -1374,6 +1374,206 @@ pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nat
     }
 }
 
+/// Single-copy fused Night Sight Rust (`rayon`) pipeline:
+/// 1) Adaptive LUT tone lift + near-black tint cleanup + optional YCbCr skin-safe balance
+/// 2) Isolated hot-pixel removal + chroma speckle smoothing
+/// 3) Optional 8x8 tiled CLAHE luminance boost
+/// Eliminates redundant JNI array copies across all three stages.
+#[no_mangle]
+pub extern "system" fn Java_com_hinnka_mycamera_nativebridge_RustImageEngine_nativeNightSightFused(
+    env: JNIEnv,
+    _class: JClass,
+    pixels: JIntArray,
+    width: jint,
+    height: jint,
+    lut_arr: JIntArray,
+    skin_restore: jint,
+    hot_threshold: jfloat,
+    clahe_blend: jfloat,
+    clahe_clip: jfloat,
+) -> jint {
+    if width < 16 || height < 16 {
+        return 0;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let Some(len) = w.checked_mul(h) else {
+        return 0;
+    };
+    let lut_len = env.get_array_length(&lut_arr).unwrap_or(0) as usize;
+    if lut_len < 256 || env.get_array_length(&pixels).unwrap_or(0) < len as jint {
+        return 0;
+    }
+    let mut lut = [0i32; 256];
+    if env.get_int_array_region(&lut_arr, 0, &mut lut).is_err() {
+        return 0;
+    }
+    let mut px = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut px).is_err() {
+        return 0;
+    }
+    let do_skin = skin_restore != 0;
+
+    // Stage 1: Tone lift + shadow tint cleanup + optional skin-safe balance (in-place)
+    px.par_chunks_mut(w).for_each(|row| {
+        for p in row.iter_mut() {
+            let c = *p;
+            let orig_r = (c >> 16) & 0xFF;
+            let orig_g = (c >> 8) & 0xFF;
+            let orig_b = c & 0xFF;
+            let mut r = lut[orig_r as usize].clamp(0, 255);
+            let mut g = lut[orig_g as usize].clamp(0, 255);
+            let mut b = lut[orig_b as usize].clamp(0, 255);
+            let orig_max = orig_r.max(orig_g).max(orig_b);
+            if orig_max < 28 {
+                let y = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as i32;
+                r = (r * 25 + y * 75) / 100;
+                g = (g * 25 + y * 75) / 100;
+                b = (b * 25 + y * 75) / 100;
+            } else if do_skin {
+                let rf = r as f32;
+                let gf = g as f32;
+                let bf = b as f32;
+                let y = 0.299 * rf + 0.587 * gf + 0.114 * bf;
+                if y >= 28.0 && y <= 235.0 {
+                    let cb = 128.0 - 0.168736 * rf - 0.331264 * gf + 0.5 * bf;
+                    let cr = 128.0 + 0.5 * rf - 0.418688 * gf - 0.081312 * bf;
+                    if (77.0..=127.0).contains(&cb) && (133.0..=173.0).contains(&cr) {
+                        r = (rf * 0.94 + y * 0.06).round().clamp(0.0, 255.0) as i32;
+                        g = (gf * 0.96 + y * 0.04).round().clamp(0.0, 255.0) as i32;
+                        b = (bf * 0.94 + y * 0.06).round().clamp(0.0, 255.0) as i32;
+                    }
+                }
+            }
+            let a = (c >> 24) & 0xFF;
+            *p = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    });
+
+    // Stage 2: Hot-pixel removal + chroma speckle cleanup
+    let thresh = if hot_threshold.is_finite() { hot_threshold.clamp(12.0, 120.0) } else { 42.0 };
+    let mut cleaned = px.clone();
+    cleaned.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        if y == 0 || y >= h - 1 {
+            return;
+        }
+        let yw = y * w;
+        for x in 1..(w - 1) {
+            let i = yw + x;
+            let c = px[i];
+            let a = (c >> 24) & 0xFF;
+            let r = ((c >> 16) & 0xFF) as f32;
+            let g = ((c >> 8) & 0xFF) as f32;
+            let b = (c & 0xFF) as f32;
+            let l = 0.299 * r + 0.587 * g + 0.114 * b;
+            let n0 = px[i - w];
+            let n1 = px[i + w];
+            let n2 = px[i - 1];
+            let n3 = px[i + 1];
+            let mut lums = [argb_luma(n0), argb_luma(n1), argb_luma(n2), argb_luma(n3)];
+            lums.sort_by(|u, v| u.partial_cmp(v).unwrap_or(std::cmp::Ordering::Equal));
+            let med_l = 0.5 * (lums[1] + lums[2]);
+            if (l - med_l).abs() > thresh && (lums[3] - lums[0]) < thresh * 0.65 {
+                let ar = (((n0 >> 16) & 0xFF) + ((n1 >> 16) & 0xFF) + ((n2 >> 16) & 0xFF) + ((n3 >> 16) & 0xFF)) / 4;
+                let ag = (((n0 >> 8) & 0xFF) + ((n1 >> 8) & 0xFF) + ((n2 >> 8) & 0xFF) + ((n3 >> 8) & 0xFF)) / 4;
+                let ab = ((n0 & 0xFF) + (n1 & 0xFF) + (n2 & 0xFF) + (n3 & 0xFF)) / 4;
+                row[x] = (a << 24) | (ar << 16) | (ag << 8) | ab;
+            } else {
+                let avg_r = (((n0 >> 16) & 0xFF) + ((n1 >> 16) & 0xFF) + ((n2 >> 16) & 0xFF) + ((n3 >> 16) & 0xFF)) as f32 * 0.25;
+                let avg_g = (((n0 >> 8) & 0xFF) + ((n1 >> 8) & 0xFF) + ((n2 >> 8) & 0xFF) + ((n3 >> 8) & 0xFF)) as f32 * 0.25;
+                let avg_b = ((n0 & 0xFF) + (n1 & 0xFF) + (n2 & 0xFF) + (n3 & 0xFF)) as f32 * 0.25;
+                let avg_l = 0.299 * avg_r + 0.587 * avg_g + 0.114 * avg_b;
+                let nr = (l + (avg_r - avg_l) * 0.35 + (r - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                let ng = (l + (avg_g - avg_l) * 0.35 + (g - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                let nb = (l + (avg_b - avg_l) * 0.35 + (b - l) * 0.65).round().clamp(0.0, 255.0) as i32;
+                row[x] = (a << 24) | (nr << 16) | (ng << 8) | nb;
+            }
+        }
+    });
+
+    // Stage 3: Optional 8x8 tiled CLAHE luminance boost reusing the same buffer
+    let alpha = if clahe_blend.is_finite() { clahe_blend.clamp(0.0, 1.0) } else { 0.0 };
+    if alpha > 0.02 {
+        let gx = 8usize;
+        let gy = 8usize;
+        let tile_w = (w as f32) / (gx as f32);
+        let tile_h = (h as f32) / (gy as f32);
+        let lum = extract_luma_fast(&cleaned);
+        let mut cdfs = vec![0.0f32; gx * gy * 256];
+        let clip_factor = if clahe_clip.is_finite() { clahe_clip.clamp(1.0, 6.0) } else { 2.0 };
+        cdfs.par_chunks_mut(256).enumerate().for_each(|(tid, cdf)| {
+            let tx = tid % gx;
+            let ty = tid / gx;
+            let x0 = ((tx as f32) * tile_w).floor() as usize;
+            let x1 = (((tx + 1) as f32) * tile_w).ceil().min(w as f32) as usize;
+            let y0 = ((ty as f32) * tile_h).floor() as usize;
+            let y1 = (((ty + 1) as f32) * tile_h).ceil().min(h as f32) as usize;
+            let mut hist = [0u32; 256];
+            let mut total = 0u32;
+            for y in y0..y1 {
+                let row = y * w;
+                for x in x0..x1 {
+                    hist[lum[row + x].round().clamp(0.0, 255.0) as usize] += 1;
+                    total += 1;
+                }
+            }
+            if total == 0 {
+                for i in 0..256 { cdf[i] = i as f32; }
+                return;
+            }
+            let max_bin = ((total as f32 / 256.0) * clip_factor).max(1.0) as u32;
+            let mut excess = 0u32;
+            for b in hist.iter_mut() {
+                if *b > max_bin { excess += *b - max_bin; *b = max_bin; }
+            }
+            let inc = excess / 256;
+            let rem = (excess % 256) as usize;
+            for (i, b) in hist.iter_mut().enumerate() {
+                *b += inc + if i < rem { 1 } else { 0 };
+            }
+            let inv_total = 255.0 / (total as f32);
+            let mut cum = 0u32;
+            for i in 0..256 { cum += hist[i]; cdf[i] = (cum as f32) * inv_total; }
+        });
+        cleaned.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            let fy = ((y as f32) + 0.5) / tile_h - 0.5;
+            let ty0 = fy.floor().clamp(0.0, (gy - 1) as f32) as usize;
+            let ty1 = (ty0 + 1).min(gy - 1);
+            let wy = (fy - (ty0 as f32)).clamp(0.0, 1.0);
+            let wy0 = 1.0 - wy;
+            let base = y * w;
+            for x in 0..w {
+                let fx = ((x as f32) + 0.5) / tile_w - 0.5;
+                let tx0 = fx.floor().clamp(0.0, (gx - 1) as f32) as usize;
+                let tx1 = (tx0 + 1).min(gx - 1);
+                let wx = (fx - (tx0 as f32)).clamp(0.0, 1.0);
+                let wx0 = 1.0 - wx;
+                let old_l = lum[base + x];
+                let bin = old_l.round().clamp(0.0, 255.0) as usize;
+                let c00 = cdfs[(ty0 * gx + tx0) * 256 + bin];
+                let c10 = cdfs[(ty0 * gx + tx1) * 256 + bin];
+                let c01 = cdfs[(ty1 * gx + tx0) * 256 + bin];
+                let c11 = cdfs[(ty1 * gx + tx1) * 256 + bin];
+                let eq_l = wy0 * (wx0 * c00 + wx * c10) + wy * (wx0 * c01 + wx * c11);
+                let new_l = old_l + (eq_l - old_l) * alpha;
+                let scale = if old_l > 1.0 { (new_l / old_l).clamp(0.4, 2.5) } else { 1.0 };
+                let c = row[x];
+                let a = (c >> 24) & 0xFF;
+                let r = (((c >> 16) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+                let g = (((c >> 8) & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+                let b = ((c & 0xFF) as f32 * scale).round().clamp(0.0, 255.0) as i32;
+                row[x] = (a << 24) | (r << 16) | (g << 8) | b;
+            }
+        });
+    }
+
+    if env.set_int_array_region(&pixels, 0, &cleaned).is_ok() {
+        1
+    } else {
+        0
+    }
+}
+
 /// Parallel Rust (`rayon`) Snap-style HDR editor tone pass: Shadows, Highlights, Warmth, Vignette.
 /// Makes live slider dragging in Gallery Detail instant even at high resolution.
 #[no_mangle]

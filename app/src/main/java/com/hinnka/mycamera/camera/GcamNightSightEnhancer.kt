@@ -248,50 +248,61 @@ object GcamNightSightEnhancer {
             val px = IntArray(n)
             src.getPixels(px, 0, w, 0, 0, w, h)
 
-            // 1. Apply fused Night Sight adaptive tone lift + shadow-tint cleanup + optional skin-safe balance
-            //    in one parallel Rust `rayon` pass when available, with pure-Kotlin fallback.
-            val fusedRustOk = RustImageEngine.nightToneLiftAndSkinInPlace(px, w, h, lut, skinSafeFaceRestore)
-            if (!fusedRustOk && !RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
-                for (i in 0 until n) {
-                    val c = px[i]
-                    var r = lut[(c shr 16) and 0xFF]
-                    var g = lut[(c shr 8) and 0xFF]
-                    var b = lut[c and 0xFF]
-                    // Suppress faint dark reddish-brown sensor noise floor in near-black pixels
-                    val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
-                    if (origMax < 28) {
-                        val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
-                        r = (r * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
-                        g = (g * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
-                        b = (b * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
-                    }
-                    px[i] = Color.argb(255, r, g, b)
-                }
-            }
-
-            // 2. Parallel Rust NEON hot-pixel & chroma speckle cleanup (covers up to 16.8 MP / 4096x4096)
-            if (n.toLong() <= 16_800_000L) {
-                RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
-                // 2b. Fallback skin-safe restore only when fused Rust kernel was unavailable
-                if (skinSafeFaceRestore && !fusedRustOk) {
-                    applySkinSafeNightRestore(px, w, h)
-                }
-                // 3. Lightweight gyro-guided motion deblur when mild handheld shake occurred
+            // 1. Single-copy fused Night Sight Rust (`rayon`) pass: tone lift + shadow tint + skin balance
+            //    + hot-pixel/chroma cleanup + optional 8x8 CLAHE (saves ~6x 48MB JNI copies per 12MP shot).
+            val claheBlend = safeToneMap.coerceIn(0f, 0.85f)
+            val allInOneRustOk = n.toLong() <= 16_800_000L && RustImageEngine.nightSightFusedInPlace(
+                pixels = px,
+                width = w,
+                height = h,
+                lut = lut,
+                skinRestore = skinSafeFaceRestore,
+                hotThreshold = profile.hotPixelThreshold,
+                claheBlend = claheBlend,
+                claheClip = 1.6f + 1.4f * claheBlend,
+            )
+            if (allInOneRustOk) {
                 if (gyroMotionRadPerSec in 0.025f..0.35f) {
                     val deblurStrength = ((gyroMotionRadPerSec - 0.02f) / 0.25f).coerceIn(0.20f, 0.65f)
                     RustImageEngine.motionDeblurInPlace(px, w, h, strength = deblurStrength)
                 }
-                // 4. Parallel Rust 8x8 tiled CLAHE driven by Snap-style Tone Map Strength slider
-                val claheBlend = safeToneMap.coerceIn(0f, 0.85f)
-                if (claheBlend > 0.02f) {
-                    RustImageEngine.claheLuminanceInPlace(
-                        pixels = px,
-                        width = w,
-                        height = h,
-                        gridSize = 8,
-                        clipLimit = 1.6f + 1.4f * claheBlend,
-                        blendStrength = claheBlend,
-                    )
+            } else {
+                val fusedRustOk = RustImageEngine.nightToneLiftAndSkinInPlace(px, w, h, lut, skinSafeFaceRestore)
+                if (!fusedRustOk && !RustImageEngine.nightToneLiftInPlace(px, w, h, lut)) {
+                    for (i in 0 until n) {
+                        val c = px[i]
+                        var r = lut[(c shr 16) and 0xFF]
+                        var g = lut[(c shr 8) and 0xFF]
+                        var b = lut[c and 0xFF]
+                        val origMax = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
+                        if (origMax < 28) {
+                            val y = (0.299f * r + 0.587f * g + 0.114f * b).roundToInt()
+                            r = (r * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                            g = (g * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                            b = (b * 0.25f + y * 0.75f).roundToInt().coerceIn(0, 255)
+                        }
+                        px[i] = Color.argb(255, r, g, b)
+                    }
+                }
+                if (n.toLong() <= 16_800_000L) {
+                    RustImageEngine.removeHotPixelsAndCleanChromaInPlace(px, w, h, hotThreshold = profile.hotPixelThreshold)
+                    if (skinSafeFaceRestore && !fusedRustOk) {
+                        applySkinSafeNightRestore(px, w, h)
+                    }
+                    if (gyroMotionRadPerSec in 0.025f..0.35f) {
+                        val deblurStrength = ((gyroMotionRadPerSec - 0.02f) / 0.25f).coerceIn(0.20f, 0.65f)
+                        RustImageEngine.motionDeblurInPlace(px, w, h, strength = deblurStrength)
+                    }
+                    if (claheBlend > 0.02f) {
+                        RustImageEngine.claheLuminanceInPlace(
+                            pixels = px,
+                            width = w,
+                            height = h,
+                            gridSize = 8,
+                            clipLimit = 1.6f + 1.4f * claheBlend,
+                            blendStrength = claheBlend,
+                        )
+                    }
                 }
             }
 

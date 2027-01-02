@@ -453,6 +453,43 @@ object RustImageEngine {
     }
 
     @JvmStatic
+    private external fun nativeNightSightFused(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+        skinRestore: Int,
+        hotThreshold: Float,
+        claheBlend: Float,
+        claheClip: Float,
+    ): Int
+
+    /**
+     * Single-copy fused Night Sight Rust (`rayon`) pass:
+     * tone lift + shadow tint cleanup + optional skin balance + hot-pixel/chroma cleanup + CLAHE.
+     */
+    fun nightSightFusedInPlace(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        lut: IntArray,
+        skinRestore: Boolean,
+        hotThreshold: Float,
+        claheBlend: Float,
+        claheClip: Float,
+    ): Boolean {
+        if (!isAvailable || pixels.isEmpty() || width < 16 || height < 16 || lut.size < 256) return false
+        if (pixels.size.toLong() < width.toLong() * height.toLong()) return false
+        return runCatching {
+            nativeNightSightFused(
+                pixels, width, height, lut,
+                if (skinRestore) 1 else 0,
+                hotThreshold, claheBlend, claheClip,
+            ) == 1
+        }.getOrDefault(false)
+    }
+
+    @JvmStatic
     private external fun nativeSnapHdrEdit(
         pixels: IntArray,
         width: Int,
