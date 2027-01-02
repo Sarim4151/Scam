@@ -33,14 +33,14 @@ object BayerRawDenoiser {
     }
 
     /**
-     * Runs RAM-guarded tiled neural denoising using `pmrid_bayer.onnx` when available.
+     * Runs RAM-guarded 4-channel Bayer-packed tiled neural denoising using `pmrid_bayer.onnx` (`[1,4,384,384]`).
      * Falls back safely to returning `source` untouched if memory is tight or inference fails.
      */
     suspend fun denoiseIfAvailable(
         context: Context,
         source: Bitmap,
         iso: Int,
-        tileSize: Int = 256,
+        tileSize: Int = 384,
     ): Bitmap = withContext(Dispatchers.Default) {
         val res = DeviceCapabilityProfile.current()?.resources
         if (res != null && (res.lowMemory || res.backoffScale <= 0.25f)) {
@@ -48,14 +48,11 @@ object BayerRawDenoiser {
             return@withContext source
         }
         if (!isAvailable(context)) return@withContext source
-        val isoSigma = (iso / 6400f).coerceIn(0.02f, 0.20f)
-        OnnxEnhancementRunner.runTiledRgb(
+        OnnxEnhancementRunner.runTiledBayer4Ch(
             context = context,
             modelName = MODEL_NAME,
             source = source,
             tileSize = tileSize,
-            scale = 1,
-            sigma = isoSigma,
         ) ?: source
     }
 }

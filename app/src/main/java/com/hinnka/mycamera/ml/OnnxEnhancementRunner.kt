@@ -290,6 +290,135 @@ object OnnxEnhancementRunner {
         }
     }
 
+    /**
+     * Runs a 4-channel Bayer-packed NCHW ONNX denoiser (e.g. `pmrid_bayer.onnx` `[1,4,384,384]`)
+     * by packing 2×2 RGGB quads into 4 planes `[R, Gr, Gb, B]`, running overlap-feathered tiles,
+     * and reconstructing the denoised `ARGB_8888` image without tensor shape mismatches.
+     */
+    fun runTiledBayer4Ch(
+        context: Context,
+        modelName: String,
+        source: Bitmap,
+        tileSize: Int = 384,
+        overlap: Int = 32,
+    ): Bitmap? {
+        val file = modelFile(context, modelName)
+        if (!file.isFile) return null
+        val session = getSession(file) ?: return null
+        val ortEnv = env ?: return null
+        val inputName = session.inputNames.firstOrNull() ?: return null
+
+        var swSrc: Bitmap? = null
+        return runCatching {
+            val baseSrc = if (source.config == Bitmap.Config.HARDWARE) {
+                source.copy(Bitmap.Config.ARGB_8888, false)?.also { swSrc = it } ?: return null
+            } else source
+            // Force even dimensions so 2×2 RGGB quad packing is exact
+            val inW = (baseSrc.width and 1.inv()).coerceAtLeast(2)
+            val inH = (baseSrc.height and 1.inv()).coerceAtLeast(2)
+            val halfW = inW / 2
+            val halfH = inH / 2
+            val srcPx = IntArray(inW * inH)
+            baseSrc.getPixels(srcPx, 0, inW, 0, 0, inW, inH)
+
+            val planeSize = tileSize * tileSize
+            val inData = FloatArray(4 * planeSize)
+            val accR = FloatArray(inW * inH)
+            val accG = FloatArray(inW * inH)
+            val accB = FloatArray(inW * inH)
+            val accW = FloatArray(inW * inH)
+            val step = (tileSize - overlap).coerceAtLeast(tileSize / 2)
+
+            var y0 = 0
+            while (y0 < halfH) {
+                val ty = minOf(y0, (halfH - tileSize).coerceAtLeast(0))
+                var x0 = 0
+                while (x0 < halfW) {
+                    val tx = minOf(x0, (halfW - tileSize).coerceAtLeast(0))
+                    for (py in 0 until tileSize) {
+                        val qy = (ty + py).coerceIn(0, halfH - 1)
+                        val r0 = (qy * 2) * inW
+                        val r1 = (qy * 2 + 1) * inW
+                        for (px in 0 until tileSize) {
+                            val qx = (tx + px).coerceIn(0, halfW - 1)
+                            val c00 = srcPx[r0 + qx * 2]
+                            val c01 = srcPx[r0 + qx * 2 + 1]
+                            val c10 = srcPx[r1 + qx * 2]
+                            val c11 = srcPx[r1 + qx * 2 + 1]
+                            val idx = py * tileSize + px
+                            inData[idx] = Color.red(c00) / 255f
+                            inData[planeSize + idx] = Color.green(c01) / 255f
+                            inData[2 * planeSize + idx] = Color.green(c10) / 255f
+                            inData[3 * planeSize + idx] = Color.blue(c11) / 255f
+                        }
+                    }
+
+                    val shape = longArrayOf(1L, 4L, tileSize.toLong(), tileSize.toLong())
+                    val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(inData), shape)
+                    val outArr = try {
+                        session.run(mapOf(inputName to tensor)).use { result ->
+                            val outTensor = result[0] as? OnnxTensor ?: return@use null
+                            val fb = outTensor.floatBuffer ?: return@use null
+                            FloatArray(fb.remaining()).also { fb.get(it) }
+                        }
+                    } finally {
+                        tensor.close()
+                    } ?: return null
+
+                    if (outArr.size < 4 * planeSize) return null
+                    val halfTile = tileSize * 0.5f
+                    for (py in 0 until tileSize) {
+                        val qy = ty + py
+                        if (qy >= halfH) continue
+                        val wy = minOf(py + 0.5f, tileSize - py - 0.5f, halfTile).coerceAtLeast(0.5f)
+                        val oRow0 = (qy * 2) * inW
+                        val oRow1 = (qy * 2 + 1) * inW
+                        for (px in 0 until tileSize) {
+                            val qx = tx + px
+                            if (qx >= halfW) continue
+                            val wx = minOf(px + 0.5f, tileSize - px - 0.5f, halfTile).coerceAtLeast(0.5f)
+                            val wgt = wx * wy
+                            val idx = py * tileSize + px
+                            val rVal = outArr[idx].coerceIn(0f, 1f)
+                            val grVal = outArr[planeSize + idx].coerceIn(0f, 1f)
+                            val gbVal = outArr[2 * planeSize + idx].coerceIn(0f, 1f)
+                            val bVal = outArr[3 * planeSize + idx].coerceIn(0f, 1f)
+                            val gAvg = 0.5f * (grVal + gbVal)
+                            val x2 = qx * 2
+                            val i00 = oRow0 + x2
+                            val i01 = i00 + 1
+                            val i10 = oRow1 + x2
+                            val i11 = i10 + 1
+                            accR[i00] += rVal * wgt; accG[i00] += gAvg * wgt; accB[i00] += bVal * wgt; accW[i00] += wgt
+                            accR[i01] += rVal * wgt; accG[i01] += grVal * wgt; accB[i01] += bVal * wgt; accW[i01] += wgt
+                            accR[i10] += rVal * wgt; accG[i10] += gbVal * wgt; accB[i10] += bVal * wgt; accW[i10] += wgt
+                            accR[i11] += rVal * wgt; accG[i11] += gAvg * wgt; accB[i11] += bVal * wgt; accW[i11] += wgt
+                        }
+                    }
+
+                    if (tx + tileSize >= halfW) break
+                    x0 += step
+                }
+                if (ty + tileSize >= halfH) break
+                y0 += step
+            }
+
+            val dstPx = IntArray(inW * inH)
+            for (i in dstPx.indices) {
+                val w = accW[i].takeIf { it > 0f } ?: 1f
+                val r = ((accR[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                val g = ((accG[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                val b = ((accB[i] / w) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                dstPx[i] = Color.argb(255, r, g, b)
+            }
+            Bitmap.createBitmap(dstPx, inW, inH, Bitmap.Config.ARGB_8888)
+        }.onFailure {
+            PLog.e(TAG, "Bayer 4-ch ONNX inference failed for $modelName", it)
+        }.getOrNull().also {
+            swSrc?.let { b -> if (b !== source && !b.isRecycled) b.recycle() }
+        }
+    }
+
     @Synchronized
     fun invalidate(modelName: String) {
         val canonical = CATALOG_ALIASES[modelName] ?: modelName
