@@ -226,7 +226,7 @@ fun SmartLabOverlay(
                         knL = Offset(cx - w * 0.06f, h * 0.70f); ftL = Offset(cx - w * 0.07f, h * 0.85f)
                         knR = Offset(cx + w * 0.08f, h * 0.70f); ftR = Offset(cx + w * 0.11f, h * 0.85f)
                     }
-                    PortraitPoseStyle.STANDING_RELAXED, else -> {
+                    else -> {
                         shL = Offset(cx - w * 0.11f, h * 0.36f); shR = Offset(cx + w * 0.11f, h * 0.36f)
                         hipC = Offset(cx, h * 0.55f)
                         elL = Offset(cx - w * 0.15f, h * 0.46f); haL = Offset(cx - w * 0.08f, h * 0.55f)
