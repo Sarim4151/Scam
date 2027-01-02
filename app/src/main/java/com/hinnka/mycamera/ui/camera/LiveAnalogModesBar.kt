@@ -95,6 +95,19 @@ fun LiveAnalogModesBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (s.mode == AnalogCreativeMode.SPEKTRA_DIR) {
+                        Text(
+                            text = if (s.grainEnabled) "Grain ON" else "Grain OFF",
+                            color = if (s.grainEnabled) Color.Black else Color.White.copy(alpha = 0.75f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (s.grainEnabled) accentColor else Color.White.copy(alpha = 0.14f))
+                                .clickable { AnalogCreativeStore.update { it.copy(grainEnabled = !it.grainEnabled) } }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
                     Text("Intensity", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, modifier = Modifier.width(56.dp))
                     Slider(
                         value = s.intensity.coerceIn(0f, 1f),

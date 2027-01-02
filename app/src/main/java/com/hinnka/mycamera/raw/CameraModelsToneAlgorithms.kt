@@ -96,6 +96,16 @@ private val COMMON_HELPERS_GLSL = """
         return pow(max(gOut, vec3(1e-6)), vec3(2.2)) / max(scaleSdr, 1e-4);
     }
 
+    vec3 cmApplyDirCouplers(vec3 rgb, float amt) {
+        vec3 c = max(rgb, vec3(0.0));
+        vec3 dir = max(vec3(
+            1.06 * c.r - 0.04 * c.g - 0.02 * c.b,
+           -0.02 * c.r + 1.04 * c.g - 0.02 * c.b,
+           -0.03 * c.r - 0.02 * c.g + 1.05 * c.b
+        ), vec3(0.0));
+        return max(mix(c, dir, clamp(amt, 0.0, 1.0)), vec3(0.0));
+    }
+
     float cmScurve(float y, float contrast) {
         if (y <= 1e-5) return 0.0;
         return 0.18 * pow(y / 0.18, contrast);
@@ -224,7 +234,7 @@ internal object SonySCinetoneToneShader {
                 rgb = cmShoulder(rgb, 0.76, 1.0, 0.14, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applySonySCinetone(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applySonySCinetone(color), 0.32); }
         """.trimIndent(),
     )
 }
@@ -258,7 +268,7 @@ internal object FujifilmClassicChromeToneShader {
                 rgb = cmShoulder(rgb, 0.76, 0.99, 0.16, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicChrome(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyFujiClassicChrome(color), 0.38); }
         """.trimIndent(),
     )
 }
@@ -291,7 +301,7 @@ internal object FujifilmClassicNegToneShader {
                 rgb = cmShoulder(rgb, 0.78, 1.02, 0.14, vec3(1.01, 0.99, 0.96));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiClassicNeg(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyFujiClassicNeg(color), 0.55); }
         """.trimIndent(),
     )
 }
@@ -318,7 +328,7 @@ internal object FujifilmEternaToneShader {
                 rgb = cmShoulder(rgb, 0.76, 0.98, 0.16, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyFujiEterna(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyFujiEterna(color), 0.30); }
         """.trimIndent(),
     )
 }
@@ -351,7 +361,7 @@ internal object RicohPositiveFilmToneShader {
                 rgb = cmShoulder(rgb, 0.84, 1.04, 0.08, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRicohPositiveFilm(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyRicohPositiveFilm(color), 0.48); }
         """.trimIndent(),
     )
 }
@@ -403,7 +413,7 @@ internal object ArriRevealToneShader {
                 rgb = cmShoulder(rgb, 0.90, 1.04, 0.12, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyArriReveal(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyArriReveal(color), 0.28); }
         """.trimIndent(),
     )
 }
@@ -440,7 +450,7 @@ internal object Kodak2383ToneShader {
                 rgb = cmShoulder(rgb, 0.76, 1.02, 0.12, vec3(1.01, 0.99, 0.94));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyKodak2383(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyKodak2383(color), 0.60); }
         """.trimIndent(),
     )
 }
@@ -488,7 +498,7 @@ internal object RedIpp2ToneShader {
                 rgb = cmShoulder(rgb, 0.90, 1.04, 0.12, vec3(1.0));
                 return max(rgb, vec3(0.0));
             }
-            vec3 applyEngineTone(vec3 color) { return uOutputTransform * applyRedIpp2(color); }
+            vec3 applyEngineTone(vec3 color) { return uOutputTransform * cmApplyDirCouplers(applyRedIpp2(color), 0.35); }
         """.trimIndent(),
     )
 }

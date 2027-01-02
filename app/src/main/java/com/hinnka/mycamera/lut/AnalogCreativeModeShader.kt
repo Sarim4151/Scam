@@ -26,6 +26,7 @@ enum class AnalogCreativeMode(val id: Int, val label: String, val subtitle: Stri
 data class AnalogCreativeState(
     val mode: AnalogCreativeMode = AnalogCreativeMode.OFF,
     val intensity: Float = 0.75f,
+    val grainEnabled: Boolean = true,
     val panelOpen: Boolean = false,
 ) {
     val isActive: Boolean get() = mode != AnalogCreativeMode.OFF && intensity > 0.01f
@@ -52,6 +53,7 @@ object AnalogCreativeModeShader {
     val GLSL_UNIFORMS = """
         uniform int uAnalogMode;
         uniform float uAnalogIntensity;
+        uniform float uAnalogGrain;
     """.trimIndent()
 
     val GLSL_FUNCTIONS = """
@@ -75,11 +77,14 @@ object AnalogCreativeModeShader {
                    -0.02 * c.r + 1.04 * c.g - 0.02 * c.b,
                    -0.03 * c.r - 0.02 * c.g + 1.05 * c.b
                 ), vec3(0.0));
-                float midWeight = clamp(4.0 * luma * (1.0 - luma), 0.15, 1.0);
-                float gFine = anHash(fragCoord * 1.0) - 0.5;
-                float gMed = anHash(floor(fragCoord * 0.5)) - 0.5;
-                float gCoarse = anHash(floor(fragCoord * 0.25)) - 0.5;
-                float grain = (0.50 * gFine + 0.32 * gMed + 0.18 * gCoarse) * 0.075 * midWeight;
+                float grain = 0.0;
+                if (uAnalogGrain > 0.5) {
+                    float midWeight = clamp(4.0 * luma * (1.0 - luma), 0.15, 1.0);
+                    float gFine = anHash(fragCoord * 1.0) - 0.5;
+                    float gMed = anHash(floor(fragCoord * 0.5)) - 0.5;
+                    float gCoarse = anHash(floor(fragCoord * 0.25)) - 0.5;
+                    grain = (0.50 * gFine + 0.32 * gMed + 0.18 * gCoarse) * 0.075 * midWeight;
+                }
                 outC = clamp(dir + vec3(grain), 0.0, 1.0);
             } else if (uAnalogMode == 2) {
                 // Film Rebate: overscan dark film border + warm corner light leak
@@ -158,5 +163,6 @@ object AnalogCreativeModeShader {
     fun bind(program: Int, state: AnalogCreativeState) {
         GLES30.glUniform1i(GlUniformCache.loc(program, "uAnalogMode"), if (state.isActive) state.mode.id else 0)
         GLES30.glUniform1f(GlUniformCache.loc(program, "uAnalogIntensity"), state.intensity.coerceIn(0f, 1f))
+        GLES30.glUniform1f(GlUniformCache.loc(program, "uAnalogGrain"), if (state.grainEnabled) 1f else 0f)
     }
 }
