@@ -460,13 +460,13 @@ fun CameraGuideScreen(
                 items = listOf(
                     "ACES 2.0 / JP2499 / OpenDRT" to "Flagship cinema display transforms with ACES Reference Gamut Compression (stops neon/LED magenta clipping) and OkLCh hue-locked gamut mapping.",
                     "Leica / HNCS / Canon / Lumix" to "True camera-inspired colorimetric profiles calibrated for rangefinder micro-contrast, medium-format smoothness, flattering skin, or crisp hybrid video.",
-                    "Samsung Ivory" to "Natural skin tones, warm ivory highlights, soft contrast curve, and balanced everyday color science.",
-                    "Oppo LUMO×H / Oppo Master / Apple Photonic / Galaxy S26 / Sony" to "Flagship smartphone color science with velvety shadows, skin protection, and restrained foliage greens.",
-                    "Spektrafilm / Fotufilm / AgX / Sigmoid / Filmic" to "Physical film & scene-referred darkroom curves (with RGC neon protection on AgX/Sigmoid/Filmic).",
-                    "Neutral / Soft Portrait / Silver Monochrome / Standard" to "Reference neutral, gentle portrait tones, true high-contrast B&W, and Adobe DCP baseline.",
-                    "Google Pixel HDR / Nikon Rich Portrait / Xiaomi Leica Auth" to "Calibrated mobile & mirrorless profiles with natural shadow lift, rich skin depth, and Leica-inspired contrast.",
-                    "Sony S-Cinetone / Fujifilm Classic Chrome / Classic Neg / Eterna" to "Rich cinema & documentary film simulations with balanced greens, soft rolloff, and authentic tonal separation.",
-                    "Ricoh Positive Film / ARRI Reveal / Kodak 2383 / RED IPP2" to "Street slide pop and theatrical cinema print transforms with smooth near-black toe & gain safety.",
+                    "Samsung Ivory" to "Velvety perceptual display-gamma S-curve, creamy warm-ivory highlights, cool-slate shadows, and protected skin tones.",
+                    "Oppo LUMO×H / Oppo Master / Apple Photonic / Galaxy S26 / Sony" to "Flagship smartphone color science with selective hue signatures: iPhone golden-amber warmth & cyan skies, S26 crisp neutral whites & sky/emerald pop, Hasselblad deep forest greens & crimson reds, and fixed OppoMaster peak-preserving HLG→SDR.",
+                    "Spektrafilm / Fotufilm / AgX / Sigmoid / Filmic" to "Physical film & scene-referred darkroom curves (exact AgX inverse matrix + Look punch, Darktable Sigmoid Oklab gamut mapping, Darktable Filmic latitude/contrast).",
+                    "Neutral / Soft Portrait / Silver Monochrome / Standard" to "Perceptual display-gamma Neutral, gentle Soft Portrait, crisp Silver Monochrome, and NaN-guarded Adobe DCP baseline.",
+                    "Google Pixel HDR / Nikon Rich Portrait / Xiaomi Leica Auth" to "Selective camera hues: Pixel cool-cyan skies & neutral whites, Nikon golden skin & emerald foliage, Xiaomi Leica deep crimson, olive greens & steel-navy blues.",
+                    "Sony S-Cinetone / Fujifilm Classic Chrome / Classic Neg / Eterna" to "Authentic cinema & film hues: Classic Chrome teal-cyan skies & muted reds, Classic Neg cyan-green foliage & amber-magenta reds, Eterna pastel cinema flatness.",
+                    "Ricoh Positive Film / ARRI Reveal / Kodak 2383 / RED IPP2" to "Bold slide reds & cobalt skies (Ricoh), deep cyan-teal skies & print crimson (Kodak 2383), and controlled wide-latitude cinema transforms (ARRI/RED).",
                 ),
             )
 
@@ -489,6 +489,10 @@ fun CameraGuideScreen(
                     "AMD FidelityFX CAS / RCAS" to "Adaptive sharpening that enhances soft texture while backing off on sharp edges and high-ISO noise (zero ringing halos).",
                     "Natural Portrait Texture" to "Frequency separation evens blotchy low-frequency skin tone while preserving 100% of pores, hair, and pet fur, with melanin-safe YCbCr harmonizing.",
                     "Per-Lens Gray Card WB" to "Samples the center viewfinder patch to save exact per-lens temperature & tint offsets for tricky indoor LEDs.",
+                    "Tip: Shoot RAW / Pro for Real Texture" to "Hardware vendor ISPs smooth walls, foliage, and wood grain before Scam receives YUV frames. Merging 6–12 linear RAW frames in Pro mode bypasses that smeared ISP look completely.",
+                    "Tip: Keep NR Level FAST (or OFF/MINIMAL)" to "Default NoiseReductionLevel is now FAST (not HIGH_QUALITY) to avoid watercolor smoothing on fine fabric, hair, and paper text. Use Clean Denoise or raw_tuning profiles with restored sabre_luma / spatial_luma revert_factor.",
+                    "Tip: JPEG Quality 95–100 & Good WB" to "Scam now enforces a JPEG quality floor of 90 on post-processed saves (keep slider at 95–100 for crisp fine detail). Use Gray Card WB under green/cool indoor LEDs.",
+                    "Tip: Enable Engines in Photo Mode" to "Pro Controls → 'Allow Engines in Photo Mode' unlocks all 35 tuned rendering engines outside Pro/Video/Macro, and 'Vivid Color Boost' (OFF default) adds optional skin-safe YUV vibrance.",
                 ),
             )
 
@@ -660,6 +664,10 @@ fun CameraGuideScreen(
                     "Live Video Audio Console DSP" to "In-place stereo PCM gain, tanh soft-knee safety limiter, LOW_CUT (120 Hz) & VOICE_FOCUS (200 Hz + 2 dB lift) high-pass filtering, plus safe AudioRecord handoff before recording starts.",
                     "MagicTouch (Tap to Segment)" to "Fixed live preview & photo dispatch to MediaPipe InteractiveSegmenter (.task) with accurate readiness check and tap-point support.",
                     "RAM Caps, GL Binary Cache & Menu Lag Fix" to "Persistent glProgramBinary shader caching, flat LiquidGlass fast-path for smooth menus, restored dynamic RAM/thermal caps across ZSL/burst/LUT/frame caches, leak fixes, and universal Sensor-Specific Tuning gating (OFF by default).",
+                    "All 35 Engines Upgraded + Flagship Hue Signatures" to "HDR-safe perceptual display-gamma grading across all custom engines (zero indoor-darkening 0.18-pivot curves, zero ProPhoto LookTable washout), selective sky/foliage/red/skin hues, GLSL ES 3.00 NaN/pow() guards, and highp sampler2D fix.",
+                    "Optical Micro-Acutance & Anti-Smoothing" to "PolyblurMode.SUBTLE + live EngineIspProfile wavelet micro-contrast defaults wired in LutRenderer, restored sabre_luma/spatial_luma revert_factor, middle contrast_gain 0.95, and small/medium sensor luma scale 0.95.",
+                    "Fused Rust Night Sight + Clean Deep-Black Curve" to "Single-copy fused nativeNightSightFused (tone lift + skin balance + hot-pixel/chroma + 8×8 CLAHE), Liba 15-frame burst budget, default adaptive Night AWB, dark-scene '☾ Night Sight?' pill, live hold-still progress ring, and deep-black 0.58+ gamma curve.",
+                    "Speed, C1–C3 Banks & Clean Video UI" to "Shared daemon thread pools (UniversalEnginePipeline & ZoomUpscaleEnhancer), 32 MP FX cap (JPEG floor 90), parallel Rust AI delta transfer, 4-channel Bayer ONNX runner (pmrid_bayer.onnx), 2% AWB LUT hysteresis, C1–C3 zoom/EV/Video Log recall, Save timing logs, and clean OIS/EIS ▾ video dropdown card.",
                 ),
             )
 
