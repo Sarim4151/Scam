@@ -1,7 +1,7 @@
 # Scam Camera — Consolidated Knowledge & Project Memory
 
 Everything needed to resume **Scam** (`com.sarim.scam`) in a fresh conversation with zero lost context.
-**Last updated:** `2027-01-03` | **HEAD:** `d3a259e` (`main`, tracks `origin/main`, `460` commits ahead of `upstream/main`).
+**Last updated:** `2027-01-03` | **HEAD:** `c4fe0ee` (`main`, tracks `origin/main`).
 
 ## 1. Repository, Locations & Build Metadata
 
@@ -32,13 +32,22 @@ Everything needed to resume **Scam** (`com.sarim.scam`) in a fresh conversation 
 
 ---
 
-## 2. All 20 Pushed Commits (`3455194..d3a259e`)
+## 2. All Recent Pushed Commits (`3455194..c4fe0ee`)
 
 | Commit | CI | Summary |
 | :--- | :--- | :--- |
-| `d3a259e` | `in_progress` | `feat(guides)`: 14 new framing guides (Portrait/Travel/Food/Cinema + tips) & 8 original portrait pose wireframes (`SmartLabSuite.kt`, `SmartLabOverlay.kt`, `ProLabSheet.kt`). |
-| `c17e60f` | `in_progress` | `feat(detail)`: wired zero-halo AMD FidelityFX RCAS (`0.22`) into `RawSrgbPass.kt` (+ `uTexelSize` uniform). |
-| `d1ff69d` | `in_progress` | `docs(guide)`: updated in-app `CameraGuideScreen.kt` (all 35 engines, texture/color/noise tips, Night Sight & UI upgrades). |
+| `c4fe0ee` | `in_progress` | `fix(build)`: extracted `M3MoreBentoOverlay.kt` (~395 lines) out of `M3CameraLayout$lambda$9$0` to permanently fix JVM 64 KB `MethodTooLargeException`. |
+| `6d02104` | `in_progress` | `feat(color-science)`: 6-stage live GLES ES 3.00 pipeline (`ColorSciencePipelineShader.kt`, `LiveColorScienceBar.kt`): ACES 1.3 RGC, CAT16 adaptation, Dual-Illuminant per-lens CCM match (`UW`/`Main`/`Tele`), Fitzpatrick I–VI Skin Anchor, Hue-Preserving Highlight Roll-Off, FPE 3×3 dye crosstalk. |
+| `2984cf4` | `in_progress` | `feat(color)`: live 6-vector Oklab `ColorSliceShader.kt` + `LiveColorSliceBar.kt` hooked into `PreviewColorShader`, `LutRenderer`, `LutImageProcessor`, and 3-dot menu. |
+| `90b219e` | fixed by `c4fe0ee` | `feat(gallery)`: **Pro Color Grade • WB/Exp Fix** (`ProColorGradingProcessor.kt`, `ProColorGradingSheet.kt`, `GalleryEditScreen.kt`): Shades-of-Gray Auto WB + 5 presets, Auto/manual over-under exposure recovery, ASC CDL + pivot contrast, 3-way Lift/Gamma/Gain wheels, Oklab film density, 6-vector ColorSlice, Copy/Paste Grade clipboard. |
+| `4aee871` | fixed by `c4fe0ee` | `feat(menu)`: inline **`Mask Model`** (`SubjectMaskBackend`) & **`Scene Model`** (`SceneDetectorBackend`) pickers alongside `Depth Engine` & `AI Restore` in 3-dot menu. |
+| `f70f2e2` | fixed by `c4fe0ee` | `feat(portrait+depth)`: synced live GLSL `VintageBokehShader` (`OpticalBokehProfile`) inside Portrait viewfinder panel; `toggleUniversalDepthModel()` toggles all 6 modes (`ON • All`); inline `Depth Engine` (`LiveDepthBackend`) picker in 3-dot menu. |
+| `5cf4b35` | fixed by `c4fe0ee` | `fix(depth)`: confirmed `SharedDepthEstimator` singleton mutex/dispatcher; synced `_liveDepthBokehEnabled = false` on depth OFF, called `SharedDepthEstimator.close()` when idle, added `Depth Model` cell to 3-dot menu. |
+| `ca50098` | **PASS** | `feat(portrait)`: inline Bokeh Type pill + expandable Style/Shape/Lens panel in Portrait viewfinder (`GlassCameraHud.kt`, `CameraViewModel.setDefaultBokehStyle`). |
+| `863b13e` | **PASS** | `docs`: committed `SCAM_MEMORY.md` to `origin/main` for session recovery. |
+| `d3a259e` | **PASS** | `feat(guides)`: 14 new framing guides (Portrait/Travel/Food/Cinema + tips) & 8 original portrait pose wireframes (`SmartLabSuite.kt`, `SmartLabOverlay.kt`, `ProLabSheet.kt`). |
+| `c17e60f` | **PASS** | `feat(detail)`: wired zero-halo AMD FidelityFX RCAS (`0.22`) into `RawSrgbPass.kt` (+ `uTexelSize` uniform). |
+| `d1ff69d` | **PASS** | `docs(guide)`: updated in-app `CameraGuideScreen.kt` (all 35 engines, texture/color/noise tips, Night Sight & UI upgrades). |
 | `9562b85` | **PASS** | `color(engines)`: added `cmBlueMask`/`cmRedMask` & selective sky/foliage/red/skin hue signatures across `CameraModelsToneAlgorithms.kt` (`GooglePixelHdr`, `NikonRichPortrait`, `XiaomiLeicaAuth`, `FujifilmClassicChrome`, `FujifilmClassicNeg`, `RicohPositiveFilm`, `Kodak2383`, `VivoX500ProMax`). |
 | `470bb0c` | **PASS** | `color(flagship)`: added authentic hue signatures to `ApplePhotonicToneAlgorithm.kt` (warm golden-amber, olive foliage, cyan skies, peach skin) & `OppoLumoToneAlgorithm.kt` (deep forest greens, crimson reds, airy blues, velvet shadow/amber split). |
 | `3fcad82` | **PASS** | `fix(color)`: replaced remaining `0.18 * pow(y / 0.18, ...)` indoor-darkening curves in `SamsungIvoryToneAlgorithm.kt` & `OriginalToneAlgorithms.kt` (`NeutralTone`, `SoftPortrait`, `SilverMonochrome`, `SonyInspiredNatural`). |
