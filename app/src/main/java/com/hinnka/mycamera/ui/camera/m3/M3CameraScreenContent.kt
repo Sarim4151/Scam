@@ -1914,6 +1914,24 @@ internal fun M3CameraLayout(
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
+                    subjectMaskBackend = viewModel.subjectMaskBackend.collectAsState().value,
+                    onSelectSubjectMaskBackend = { backend ->
+                        viewModel.setSubjectMaskBackend(backend)
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Mask Model: ${backend.label}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    sceneDetectorBackend = viewModel.autoSceneClassifier.state.collectAsState().value.backend,
+                    onSelectSceneDetectorBackend = { backend ->
+                        viewModel.setSceneDetectorBackend(backend)
+                        android.widget.Toast.makeText(
+                            contextForToast,
+                            "Scene Model: ${backend.label}",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = {
                         val next = !liveDepthBokehOn

@@ -533,6 +533,10 @@ fun RangefinderMoreBentoSheet(
     onDepthModelClick: () -> Unit = {},
     liveDepthBackend: com.hinnka.mycamera.ml.LiveDepthBackend = com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST,
     onSelectLiveDepthBackend: (com.hinnka.mycamera.ml.LiveDepthBackend) -> Unit = {},
+    subjectMaskBackend: com.hinnka.mycamera.ml.SubjectMaskBackend = com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST,
+    onSelectSubjectMaskBackend: (com.hinnka.mycamera.ml.SubjectMaskBackend) -> Unit = {},
+    sceneDetectorBackend: com.hinnka.mycamera.ml.SceneDetectorBackend = com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
+    onSelectSceneDetectorBackend: (com.hinnka.mycamera.ml.SceneDetectorBackend) -> Unit = {},
     liveDepthBokehEnabled: Boolean = false,
     onLiveDepthBokehClick: () -> Unit = {},
     lensCorrectionEnabled: Boolean = false,
@@ -573,7 +577,7 @@ fun RangefinderMoreBentoSheet(
         modifier = modifier,
     ) {
         val scrollState = rememberScrollState()
-        val depthPickerExpandedState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val openModelPickerState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         val depthContext = androidx.compose.ui.platform.LocalContext.current
         Column(
             modifier = Modifier
@@ -644,14 +648,33 @@ fun RangefinderMoreBentoSheet(
                 BentoCell(
                     "Depth Engine",
                     liveDepthBackend.label.substringBefore(" ("),
-                    depthPickerExpandedState.value || liveDepthBackend != com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST,
+                    openModelPickerState.value == "DEPTH" || liveDepthBackend != com.hinnka.mycamera.ml.LiveDepthBackend.AUTO_FAST,
                     accentColor,
-                    { depthPickerExpandedState.value = !depthPickerExpandedState.value },
+                    { openModelPickerState.value = if (openModelPickerState.value == "DEPTH") null else "DEPTH" },
                     Modifier.weight(1f),
                 )
                 BentoCell("Depth Bokeh", if (liveDepthBokehEnabled) "ON" else "OFF", liveDepthBokehEnabled, accentColor, onLiveDepthBokehClick, Modifier.weight(1f))
             }
-            AnimatedVisibility(visible = depthPickerExpandedState.value) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoCell(
+                    "Mask Model",
+                    subjectMaskBackend.label.substringBefore(" ("),
+                    openModelPickerState.value == "MASK" || subjectMaskBackend != com.hinnka.mycamera.ml.SubjectMaskBackend.AUTO_BEST,
+                    accentColor,
+                    { openModelPickerState.value = if (openModelPickerState.value == "MASK") null else "MASK" },
+                    Modifier.weight(1f),
+                )
+                BentoCell(
+                    "Scene Model",
+                    sceneDetectorBackend.label.substringBefore(" ("),
+                    openModelPickerState.value == "SCENE" || sceneDetectorBackend != com.hinnka.mycamera.ml.SceneDetectorBackend.ML_KIT_FAST,
+                    accentColor,
+                    { openModelPickerState.value = if (openModelPickerState.value == "SCENE") null else "SCENE" },
+                    Modifier.weight(1f),
+                )
+                BentoCell("AI Restore", restorationBackendLabel, false, accentColor, onImportRestorationClick, Modifier.weight(1f))
+            }
+            AnimatedVisibility(visible = openModelPickerState.value == "DEPTH") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -684,7 +707,93 @@ fun RangefinderMoreBentoSheet(
                                 .clickable {
                                     if (ready) {
                                         onSelectLiveDepthBackend(backend)
-                                        depthPickerExpandedState.value = false
+                                        openModelPickerState.value = null
+                                    } else {
+                                        onModelCatalogClick()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(visible = openModelPickerState.value == "MASK") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.hinnka.mycamera.ml.SubjectMaskBackend.entries.forEach { backend ->
+                        val ready = backend.isReady(depthContext)
+                        val selected = backend == subjectMaskBackend
+                        val shortName = backend.label.substringBefore(" (")
+                        Text(
+                            text = when {
+                                selected -> "✓ $shortName"
+                                ready -> shortName
+                                else -> "↓ $shortName"
+                            },
+                            color = when {
+                                selected -> Color.Black
+                                ready -> Color.White
+                                else -> Color.White.copy(alpha = 0.55f)
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) accentColor else Color(0xFF1F1F24))
+                                .border(1.dp, if (selected) accentColor else Color(0xFF33333B), RoundedCornerShape(50))
+                                .clickable {
+                                    if (ready) {
+                                        onSelectSubjectMaskBackend(backend)
+                                        openModelPickerState.value = null
+                                    } else {
+                                        onModelCatalogClick()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(visible = openModelPickerState.value == "SCENE") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.hinnka.mycamera.ml.SceneDetectorBackend.entries.forEach { backend ->
+                        val ready = backend.isReady(depthContext)
+                        val selected = backend == sceneDetectorBackend
+                        val shortName = backend.label.substringBefore(" (")
+                        Text(
+                            text = when {
+                                selected -> "✓ $shortName"
+                                ready -> shortName
+                                else -> "↓ $shortName"
+                            },
+                            color = when {
+                                selected -> Color.Black
+                                ready -> Color.White
+                                else -> Color.White.copy(alpha = 0.55f)
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) accentColor else Color(0xFF1F1F24))
+                                .border(1.dp, if (selected) accentColor else Color(0xFF33333B), RoundedCornerShape(50))
+                                .clickable {
+                                    if (ready) {
+                                        onSelectSceneDetectorBackend(backend)
+                                        openModelPickerState.value = null
                                     } else {
                                         onModelCatalogClick()
                                     }
@@ -726,7 +835,6 @@ fun RangefinderMoreBentoSheet(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoCell("AEB Bracket", aebLabel, aebLabel != "OFF", accentColor, onAebClick, Modifier.weight(1f))
-                BentoCell("AI Restore", restorationBackendLabel, false, accentColor, onImportRestorationClick, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.hinnka.mycamera.camera.CustomShootingBanks.BankSlot.entries.forEach { slot ->
