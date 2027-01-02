@@ -6030,13 +6030,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 userPreferencesRepository.userPreferences,
                 contentRepository.availableDcps,
                 state.map { camera ->
-                    Triple(
-                        camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
-                        camera.isRawMaxEnabled,
-                        camera.isProfessionalMode,
+                    Pair(
+                        Triple(
+                            camera.currentCameraId to camera.getCurrentCameraInfo()?.sensorSizeGroup,
+                            camera.isRawMaxEnabled,
+                            camera.isProfessionalMode,
+                        ),
+                        camera.captureMode,
                     )
                 }.distinctUntilChanged(),
-            ) { prefs, dcps, (lens, isLinearRawCapture, isProfessionalMode) ->
+                com.hinnka.mycamera.camera.UniversalNightModePlanner.config.map { it.enabled }.distinctUntilChanged(),
+            ) { prefs, dcps, (modeState, _), _ ->
+                val (lens, isLinearRawCapture, _) = modeState
                 val (lensId, sensorSizeGroup) = lens
                 val settings = if (prefs.phantomMode) null else {
                     val film = resolveRawSpectralFilmSettings(prefs)
