@@ -87,6 +87,7 @@ internal object PreviewColorShader {
             ${FocusPeakingShader.GLSL_UNIFORMS}
             ${ColorBalanceRgbShader.GLSL_UNIFORMS}
             ${ColorSliceShader.GLSL_UNIFORMS}
+            ${ColorSciencePipelineShader.GLSL_UNIFORMS}
             ${WaveletMicroContrastShader.GLSL_UNIFORMS}
             ${FilmEmulationShader.GLSL_UNIFORMS}
             ${OpticalFilterShader.GLSL_UNIFORMS}
@@ -131,6 +132,7 @@ internal object PreviewColorShader {
             ${FocusPeakingShader.GLSL_FUNCTIONS}
             ${ColorBalanceRgbShader.GLSL_FUNCTIONS}
             ${ColorSliceShader.GLSL_FUNCTIONS}
+            ${ColorSciencePipelineShader.GLSL_FUNCTIONS}
             ${WaveletMicroContrastShader.GLSL_FUNCTIONS}
             ${FilmEmulationShader.GLSL_FUNCTIONS}
             ${OpticalFilterShader.GLSL_FUNCTIONS}
@@ -433,7 +435,10 @@ internal object PreviewColorShader {
                     color.rgb = sanitizeColor(applyVintageBokehPreview(color.rgb, uvCoord, uTexelSize));
                 }
 
-                if (uCbEnabled > 0.5 || uCsEnabled > 0.5 || uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
+                if (uCbEnabled > 0.5 || uCsEnabled > 0.5 ||
+                    uSciAcesRgc > 0.5 || uSciCat16 > 0.005 || uSciLensMatch > 0.5 ||
+                    uSciSkinAnchor > 0.005 || uSciHighlightRoll > 0.005 || uSciFpeDye > 0.005 ||
+                    uFilmPcgGrain > 0.001 || uFilmHalation > 0.001 ||
                     uProMistAmount > 0.001 || uAnamorphicStreak > 0.001 ||
                     uZeroDceEnabled > 0.5 || uNeuralWbEnabled > 0.5 ||
                     uPortraitSkinEvenness > 0.001 || uSubjectDetailPop > 0.001 || uSkinToneHarmonize > 0.001 ||
@@ -475,6 +480,7 @@ internal object PreviewColorShader {
                     lin = applyNeuralWhiteBalanceLinear(lin);
                     lin = applyColorBalanceRgbLinear(lin);
                     lin = applyColorSliceLinear(lin);
+                    lin = applyColorSciencePipelineLinear(lin);
                     if (needsPortrait) lin = applyNaturalPortraitTextureLinear(lin, nFine, nMed, uvCoord);
                     if (needsWavelet) lin = applyWaveletMicroContrast(lin, nFine, nMed, nCoarse);
                     if (uProMistAmount > 0.001 || uAnamorphicStreak > 0.001) lin = applyOpticalFiltersLinear(lin, nMed, nFine);

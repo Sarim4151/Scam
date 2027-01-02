@@ -1691,7 +1691,24 @@ internal fun M3CameraLayout(
         val hfLabel = String.format("H %.1fm", hfMeters)
 
         // Opaque modal bottom sheet + click-blocking scrim for MORE drawer (zero bleed-through)
+        val colorScienceState by com.hinnka.mycamera.lut.ColorScienceStore.state.collectAsState()
+        val activeFocal35 = state.getCurrentCameraInfo()?.focalLength35mmEquivalent ?: 26f
+        LaunchedEffect(activeFocal35) {
+            com.hinnka.mycamera.lut.ColorScienceStore.activeLensSlot = when {
+                activeFocal35 < 20f -> 1
+                activeFocal35 > 45f -> 2
+                else -> 0
+            }
+        }
         val colorSliceState by com.hinnka.mycamera.lut.ColorSliceStore.state.collectAsState()
+        com.hinnka.mycamera.ui.camera.LiveColorScienceBar(
+            visible = colorScienceState.panelOpen && !stealthPureGlass,
+            accentColor = adaptiveAccent,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(24f)
+                .padding(bottom = 178.dp),
+        )
         com.hinnka.mycamera.ui.camera.LiveColorSliceBar(
             visible = colorSliceState.panelOpen && !stealthPureGlass,
             accentColor = adaptiveAccent,
@@ -1945,7 +1962,14 @@ internal fun M3CameraLayout(
                     colorSliceActive = colorSliceState.isActive,
                     onColorSliceClick = {
                         moreBentoOpen = false
+                        com.hinnka.mycamera.lut.ColorScienceStore.update { it.copy(panelOpen = false) }
                         com.hinnka.mycamera.lut.ColorSliceStore.update { it.copy(panelOpen = !it.panelOpen) }
+                    },
+                    colorScienceActive = colorScienceState.isAnyActive,
+                    onColorScienceClick = {
+                        moreBentoOpen = false
+                        com.hinnka.mycamera.lut.ColorSliceStore.update { it.copy(panelOpen = false) }
+                        com.hinnka.mycamera.lut.ColorScienceStore.update { it.copy(panelOpen = !it.panelOpen) }
                     },
                     liveDepthBokehEnabled = liveDepthBokehOn,
                     onLiveDepthBokehClick = {

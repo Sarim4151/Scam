@@ -1335,6 +1335,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         com.hinnka.mycamera.camera.FocusPeakingShader.bind(locations.programId, rangefinderFocusPeakingEnabled, focusPeakingColor)
         ColorBalanceRgbShader.bind(locations.programId, colorBalanceParams)
         ColorSliceShader.bind(locations.programId, ColorSliceStore.state.value)
+        ColorSciencePipelineShader.bind(locations.programId, ColorScienceStore.state.value)
         val effectiveWaveletParams = if (waveletParams.isActive) {
             waveletParams
         } else {
